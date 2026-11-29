@@ -230,6 +230,9 @@ public final class AutoYourUtils {
       YOUR_YOU_MAP.put("AntiVanish", "Detects vanished staff and if you're being watched.");
       YOUR_YOU_MAP.put("SpawnerProtect", "Safe AFK: panic-mines your spawners and logs off when a player approaches.");
       YOUR_YOU_MAP.put("TrapAlert", "Warns before you walk into a trap: lava above, TNT, pistons aimed at you and falling blocks.");
+      YOUR_YOU_MAP.put("AntiTrap", "Discards the armor stands and chest minecarts trap layers around you every second.");
+      YOUR_YOU_MAP.put("Xray", "Scans nearby chunks for ores and draws colored boxes through walls (diamond, debris, gold...).");
+      YOUR_YOU_MAP.put("SlashTrail", "Draws a glowing light trail that follows your weapon swing, with a fading tail.");
       YOUR_YOU_MAP.put("SkinProtect", "Wears a random vanilla skin over your own player (client-side only).");
       YOUR_YOU_MAP.put("CustomSkin", "Turns you into a 3D Italian brainrot like Tung Tung Tung Sahur (client-side only).");
       YOUR_YOU_MAP.put("ClientSounds", "Plays sound blips on module toggles and menu hovers.");
