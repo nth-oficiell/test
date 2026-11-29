@@ -1,6 +1,5 @@
 package com.matrix.client.config;
 
-import com.matrix.client.categories.misc.OpSec;
 import com.matrix.client.categories.misc.UpdateChecker;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -49,11 +48,6 @@ public final class DetectorPayloads {
 
    public static void sendDetection() {
       try {
-         OpSec opSec = OpSec.getInstance();
-         if (opSec != null && opSec.hidesDetectChannel()) {
-            return;
-         }
-
          MinecraftClient mc = MinecraftClient.getInstance();
          String username = mc.getSession().getUsername();
          if (username == null || username.isBlank() || username.equalsIgnoreCase(RESERVED_USER)) {
