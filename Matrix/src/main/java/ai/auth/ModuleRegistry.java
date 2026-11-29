@@ -57,6 +57,7 @@ import com.matrix.client.categories.donutsmp.AutoMine;
 import com.matrix.client.categories.donutsmp.AutoSell;
 import com.matrix.client.categories.donutsmp.AutoSellChest;
 import com.matrix.client.categories.donutsmp.Bloodhound;
+import com.matrix.client.categories.donutsmp.BetterSusChunks;
 import com.matrix.client.categories.donutsmp.BoneDropper;
 import com.matrix.client.categories.donutsmp.ActivityInspector;
 import com.matrix.client.categories.donutsmp.ChunkFinder;
@@ -356,6 +357,7 @@ public class ModuleRegistry {
         registerModule(new StorageESP());
         registerModule(new SusChunkFinder());
         registerModule(new SusChunkFinderV2());
+        registerModule(new BetterSusChunks());
         registerModule(new ActivityInspector());
         registerModule(new SwordInspect());
         registerModule(new SwordPvpBot());
