@@ -57,12 +57,35 @@ public class SusChunkFinderV2 extends Module {
    private final DoubleSetting effectOpacity = new DoubleSetting("Effect Opacity", "Opacity of rings, spirals and sparkles.", 1.0, 0.0, 1.0);
    private final EnumSetting anchor = new EnumSetting("Anchor", "Where the beam stands: Surface = on the ground, YLevel = at y-level, Player = at your height.", "Surface", "Surface", "YLevel", "Player");
    private final BooleanSetting throughWalls = new BooleanSetting("Through Walls", "Shows the beam and its effects through blocks.", true);
+   private final EnumSetting iconsSetting = new EnumSetting("Icons", "What flies around the beam.", "Logo", "Off", "Logo", "Donuts", "Sprinkles", "Binoculars", "Bases", "Stars", "Hearts", "Gems", "Eyes", "Mixed");
+   private final IntegerSetting iconCount = new IntegerSetting("Icon Count", "Number of icons.", 6, 0, 24);
+   private final DoubleSetting iconSize = new DoubleSetting("Icon Size", "Size of the icons in blocks.", 1.7, 0.3, 8.0);
+   private final DoubleSetting iconRadius = new DoubleSetting("Icon Radius", "Distance of the icons to the beam.", 3.8, 0.5, 20.0);
+   private final DoubleSetting iconSpeed = new DoubleSetting("Icon Speed", "Speed of the icons.", 1.0, 0.0, 5.0);
+   private final EnumSetting iconMotion = new EnumSetting("Icon Motion", "How the icons move.", "Spiral", "Orbit", "Spiral", "Rain", "Bounce", "Crown", "Swarm");
+   private final EnumSetting iconFacing = new EnumSetting("Icon Facing", "Camera = always look at you, Spin = turn around like items.", "Camera", "Camera", "Spin");
+   private final BooleanSetting iconTrail = new BooleanSetting("Icon Trail", "Icons leave a glowing trail.", true);
+   private final BooleanSetting iconGlow = new BooleanSetting("Icon Glow", "Soft glow behind the icons.", true);
+   private final EnumSetting hologram = new EnumSetting("Hologram", "Big floating picture above the base. Mixed changes every few seconds.", "Logo", "Off", "Logo", "Donuts", "Sprinkles", "Binoculars", "Bases", "Stars", "Hearts", "Gems", "Eyes", "Mixed");
+   private final DoubleSetting hologramSize = new DoubleSetting("Hologram Size", "Size of the hologram in blocks.", 4.5, 0.5, 20.0);
+   private final DoubleSetting hologramHeight = new DoubleSetting("Hologram Height", "Height of the hologram above the ground.", 9.0, 0.0, 60.0);
+   private final BooleanSetting hologramCone = new BooleanSetting("Hologram Cone", "Light cone from the ground up to the hologram.", true);
+   private final BooleanSetting hologramSprinkles = new BooleanSetting("Hologram Sprinkles", "Sprinkles circle around the hologram.", true);
+   private final EnumSetting plate = new EnumSetting("Ground Plate", "Animated plate on the ground.", "Donut", "Off", "Donut", "Logo", "Runes", "Radar", "Hexagons", "Shockwave", "Vortex", "Equalizer");
+   private final DoubleSetting plateSize = new DoubleSetting("Plate Size", "Radius of the plate in blocks.", 7.0, 1.0, 30.0);
+   private final DoubleSetting plateSpeed = new DoubleSetting("Plate Speed", "Speed of the plate and the crystals.", 1.0, 0.0, 5.0);
+   private final DoubleSetting plateOpacity = new DoubleSetting("Plate Opacity", "Opacity of the plate.", 1.0, 0.0, 1.0);
+   private final IntegerSetting plateLayers = new IntegerSetting("Plate Layers", "Number of plates floating above each other.", 1, 1, 8);
+   private final DoubleSetting plateSpacing = new DoubleSetting("Plate Spacing", "Distance between the floating plates.", 1.1, 0.2, 6.0);
+   private final IntegerSetting crystals = new IntegerSetting("Crystals", "Floating crystals around the plate.", 6, 0, 16);
+   private final DoubleSetting crystalSize = new DoubleSetting("Crystal Size", "Size of the crystals.", 1.0, 0.3, 5.0);
+   private final BooleanSetting arcs = new BooleanSetting("Crystal Lightning", "Lightning jumps from the crystals to the beam.", true);
    private final DonutBeams beams = new DonutBeams();
 
    public SusChunkFinderV2() {
       super("SusChunkFinderV2", IconsPngType.DONUTSMP);
       this.addSettings(
-         new ConfigSetting[]{this.toastSetting, this.chatSetting, this.soundSetting, this.maxDistance, this.renderMode, this.beamShape, this.beamWidth, this.beamBottom, this.beamTop, this.beamGlow, this.glowSize, this.colorMode, this.beamColor, this.beamColor2, this.colorLength, this.beamSpeed, this.beamPulse, this.beamFade, this.distanceScale, this.ringShape, this.ringCount, this.ringSize, this.ringSpeed, this.ringTilt, this.spiralStrands, this.spiralRadius, this.sparkles, this.effectHeight, this.effectOpacity, this.anchor, this.throughWalls, this.yLevel, this.height, this.sideColor, this.lineColor}
+         new ConfigSetting[]{this.toastSetting, this.chatSetting, this.soundSetting, this.maxDistance, this.renderMode, this.beamShape, this.beamWidth, this.beamBottom, this.beamTop, this.beamGlow, this.glowSize, this.colorMode, this.beamColor, this.beamColor2, this.colorLength, this.beamSpeed, this.beamPulse, this.beamFade, this.distanceScale, this.ringShape, this.ringCount, this.ringSize, this.ringSpeed, this.ringTilt, this.spiralStrands, this.spiralRadius, this.sparkles, this.effectHeight, this.effectOpacity, this.anchor, this.throughWalls, this.iconsSetting, this.iconCount, this.iconSize, this.iconRadius, this.iconSpeed, this.iconMotion, this.iconFacing, this.iconTrail, this.iconGlow, this.hologram, this.hologramSize, this.hologramHeight, this.hologramCone, this.hologramSprinkles, this.plate, this.plateSize, this.plateSpeed, this.plateOpacity, this.plateLayers, this.plateSpacing, this.crystals, this.crystalSize, this.arcs, this.yLevel, this.height, this.sideColor, this.lineColor}
       );
       DonutBaseStore.onNewBase(base -> {
          if (this.isEnabled()) {
@@ -126,6 +149,29 @@ public class SusChunkFinderV2 extends Module {
       s.effectOpacity = this.effectOpacity.getValue();
       s.anchor = this.anchor.getCurrentOption();
       s.throughWalls = this.throughWalls.isEnabled();
+      s.icons = this.iconsSetting.getCurrentOption();
+      s.iconCount = this.iconCount.getValue();
+      s.iconSize = this.iconSize.getValue();
+      s.iconRadius = this.iconRadius.getValue();
+      s.iconSpeed = this.iconSpeed.getValue();
+      s.iconMotion = this.iconMotion.getCurrentOption();
+      s.iconFacing = this.iconFacing.getCurrentOption();
+      s.iconTrail = this.iconTrail.isEnabled();
+      s.iconGlow = this.iconGlow.isEnabled();
+      s.hologram = this.hologram.getCurrentOption();
+      s.hologramSize = this.hologramSize.getValue();
+      s.hologramHeight = this.hologramHeight.getValue();
+      s.hologramCone = this.hologramCone.isEnabled();
+      s.hologramSprinkles = this.hologramSprinkles.isEnabled();
+      s.plate = this.plate.getCurrentOption();
+      s.plateSize = this.plateSize.getValue();
+      s.plateSpeed = this.plateSpeed.getValue();
+      s.plateOpacity = this.plateOpacity.getValue();
+      s.plateLayers = this.plateLayers.getValue();
+      s.plateSpacing = this.plateSpacing.getValue();
+      s.crystals = this.crystals.getValue();
+      s.crystalSize = this.crystalSize.getValue();
+      s.arcs = this.arcs.isEnabled();
       return s;
    }
 
