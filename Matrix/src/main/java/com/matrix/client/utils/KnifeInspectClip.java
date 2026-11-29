@@ -92,7 +92,11 @@ public final class KnifeInspectClip {
    }
 
    public static boolean canBayonetStiletto(String bayonetStilettoText) {
-      return "M9 Bayonet".equals(bayonetStilettoText) || "Stiletto".equals(bayonetStilettoText) || "Butterfly".equals(bayonetStilettoText);
+      return "M9 Bayonet".equals(bayonetStilettoText)
+         || "Stiletto".equals(bayonetStilettoText)
+         || "Butterfly".equals(bayonetStilettoText)
+         || "Karambit".equals(bayonetStilettoText)
+         || "Katana".equals(bayonetStilettoText);
    }
 
    private KnifeInspectClip() {

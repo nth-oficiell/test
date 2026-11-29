@@ -128,7 +128,7 @@ public final class KnifeMesh {
    }
 
    public static void updateInstanceModel() {
-      for (KnifeRig knifeRig : new KnifeRig[]{KnifeRig.M9_BAYONET_TP, KnifeRig.STILETTO_TP, KnifeRig.BUTTERFLY_TP, KnifeRig.INSTANCE}) {
+      for (KnifeRig knifeRig : new KnifeRig[]{KnifeRig.M9_BAYONET_TP, KnifeRig.STILETTO_TP, KnifeRig.BUTTERFLY_TP, KnifeRig.KARAMBIT_TP, KnifeRig.KATANA_TP, KnifeRig.INSTANCE}) {
          for (int i = 0; i < knifeRig.getParentParts(); i++) {
             handle(knifeRig.getParentParts(i).model());
          }

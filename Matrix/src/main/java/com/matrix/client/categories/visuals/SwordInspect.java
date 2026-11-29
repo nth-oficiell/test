@@ -654,7 +654,7 @@ public class SwordInspect extends Module {
    }
 
    private static String[] getArray() {
-      var arrayList = new ArrayList<>(List.of("Off", "Auto", "M9 Bayonet", "Stiletto", "Butterfly"));
+      var arrayList = new ArrayList<>(List.of("Off", "Auto", "M9 Bayonet", "Stiletto", "Butterfly", "Karambit", "Katana"));
       arrayList.addAll(C2Knife.getUnmodifiable());
       return arrayList.toArray(String[]::new);
    }
@@ -930,7 +930,7 @@ public class SwordInspect extends Module {
    }
 
    private static List<String> getCopyOf() {
-      var arrayList = new ArrayList<>(List.of("Butterfly", "M9 Bayonet", "Stiletto"));
+      var arrayList = new ArrayList<>(List.of("Butterfly", "M9 Bayonet", "Stiletto", "Karambit", "Katana"));
       arrayList.addAll(C2Knife.getUnmodifiable());
       arrayList.addAll(List.of("Random", "Spin", "Flip", "Barrel Roll", "Twirl", "Toss"));
       return List.copyOf(arrayList);

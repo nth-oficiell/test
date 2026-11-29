@@ -155,6 +155,11 @@ public final class AutoYourUtils {
       YOUR_YOU_MAP.put("NoFlame", "Hides the fire overlay on entities.");
       YOUR_YOU_MAP.put("NoFarmLag", "Reduces lag around farms.");
       YOUR_YOU_MAP.put("ChunkFinder", "Finds player bases, stashes, spawners, farms and redstone in the chunks around you.");
+      YOUR_YOU_MAP.put("SusChunkFinder", "Marks the rough sus area around every base the server reports (DonutLarp data).");
+      YOUR_YOU_MAP.put("SusChunkFinderV2", "Marks a golden chunk above every base the server reports (DonutLarp data).");
+      YOUR_YOU_MAP.put(
+         "SusChunkESP", "Draws a clean square over chunks with signs of player activity: grown amethyst, kelp, vines, bamboo, cocoa and bee nests (Anubis style)."
+      );
       YOUR_YOU_MAP.put(
          "Bloodhound",
          "Finds intact player bases hidden below deepslate level: double chests, shulker boxes, furnished rooms, spawner farms and trading halls. Skips griefed and flooded bases. Follow the pins, or let it hunt with /rtp or elytra."
@@ -285,7 +290,7 @@ public final class AutoYourUtils {
       YOUR_YOU_MAP.put("AtmosphericParticles", "Soft snow or rose petals drifting down through the open sky around you.");
       YOUR_YOU_MAP.put(
          "SwordInspect",
-         "CS:GO-style weapon inspect: press the key and your held sword spins, flips or twirls first-person, including M9 Bayonet, Stiletto and Butterfly knife inspects."
+         "CS:GO-style weapon inspect: press the key and your held sword spins, flips or twirls first-person, including M9 Bayonet, Stiletto, Butterfly, Karambit and Katana knife inspects."
       );
       YOUR_YOU_MAP.put(
          "VillagerTradeBot",

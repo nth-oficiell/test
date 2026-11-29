@@ -4,6 +4,8 @@ import java.util.function.IntToDoubleFunction;
 
 public final class KnifeRig {
    public static final KnifeRig M9_BAYONET_TP = new KnifeRig("m9_bayonet_tp", new KnifeRig.Part("m9_bayonet", -1, 0.0F, 0.0F, -1));
+   public static final KnifeRig KARAMBIT_TP = new KnifeRig("karambit_tp", new KnifeRig.Part("karambit", -1, 0.0F, 0.0F, -1));
+   public static final KnifeRig KATANA_TP = new KnifeRig("katana_tp", new KnifeRig.Part("katana", -1, 0.0F, 0.0F, -1));
    public static final KnifeRig STILETTO_TP = new KnifeRig(
       "stiletto_tp", new KnifeRig.Part("stiletto_handle", -1, 0.0F, 0.0F, -1), new KnifeRig.Part("stiletto_blade", 0, 8.0F, 6.3F, 14)
    );
@@ -92,6 +94,8 @@ public final class KnifeRig {
             case "M9 Bayonet" -> M9_BAYONET_TP;
             case "Stiletto" -> STILETTO_TP;
             case "Butterfly" -> BUTTERFLY_TP;
+            case "Karambit" -> KARAMBIT_TP;
+            case "Katana" -> KATANA_TP;
             default -> null;
          };
       }
