@@ -228,6 +228,7 @@ public final class AutoYourUtils {
       YOUR_YOU_MAP.put("StaffList", "Lists online DonutSMP staff, detected live from the star badges in the tab list.");
       YOUR_YOU_MAP.put("AntiVanish", "Detects vanished staff and if you're being watched.");
       YOUR_YOU_MAP.put("SpawnerProtect", "Safe AFK: panic-mines your spawners and logs off when a player approaches.");
+      YOUR_YOU_MAP.put("TrapAlert", "Warns before you walk into a trap: lava above, TNT, pistons aimed at you and falling blocks.");
       YOUR_YOU_MAP.put("SkinProtect", "Wears a random vanilla skin over your own player (client-side only).");
       YOUR_YOU_MAP.put("CustomSkin", "Turns you into a 3D Italian brainrot like Tung Tung Tung Sahur (client-side only).");
       YOUR_YOU_MAP.put("ClientSounds", "Plays sound blips on module toggles and menu hovers.");

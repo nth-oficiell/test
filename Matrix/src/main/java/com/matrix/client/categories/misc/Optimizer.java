@@ -6,11 +6,13 @@ import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.IntegerSetting;
 import com.matrix.client.utils.IconsPngType;
 import java.util.Locale;
+import net.minecraft.client.render.Camera;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
+import org.joml.Vector3fc;
 
 /**
  * Client performance module. Every setting here is consumed by a hot path:
@@ -36,10 +38,14 @@ public class Optimizer extends Module {
 
    private static int particleTick = Integer.MIN_VALUE;
    private static int particleCount;
+   private static int viewAngleCache = -1;
+   private static double viewCosCache = 0.0D;
 
    private final BooleanSetting entityCull;
    private final IntegerSetting entityCullDistance;
    private final BooleanSetting cullPlayers;
+   private final BooleanSetting viewCull;
+   private final IntegerSetting viewAngle;
    private final BooleanSetting blockEntityCull;
    private final IntegerSetting blockEntityCullDistance;
    private final BooleanSetting scanBudgetEnabled;
@@ -55,6 +61,12 @@ public class Optimizer extends Module {
       );
       this.entityCullDistance = new IntegerSetting("Entity Distance", "Entities further than this are not rendered, in blocks.", 64, 16, 160, 8);
       this.cullPlayers = new BooleanSetting("Cull Players", "Also culls distant players. Off keeps every player visible.", false);
+      this.viewCull = new BooleanSetting(
+         "View Cull", "Only renders what you actually see: everything behind or outside your view cone is not drawn.", true
+      );
+      this.viewAngle = new IntegerSetting(
+         "View Angle", "Half angle of the view cone, in degrees. Lower culls more but may pop at screen edges.", 60, 30, 150, 5
+      );
       this.blockEntityCull = new BooleanSetting(
          "Block Entity Cull", "Stops drawing distant chests, signs, banners and skulls.", true
       );
@@ -77,6 +89,8 @@ public class Optimizer extends Module {
             this.entityCull,
             this.entityCullDistance,
             this.cullPlayers,
+            this.viewCull,
+            this.viewAngle,
             this.blockEntityCull,
             this.blockEntityCullDistance,
             this.scanBudgetEnabled,
@@ -108,14 +122,22 @@ public class Optimizer extends Module {
     */
    public static boolean shouldCullEntity(Entity entity, double offsetX, double offsetY, double offsetZ) {
       Optimizer optimizer = instance;
-      if (optimizer == null || !optimizer.isEnabled() || !optimizer.entityCull.isEnabled()) {
+      if (optimizer == null || !optimizer.isEnabled()) {
+         return false;
+      }
+      double distSq = offsetX * offsetX + offsetY * offsetY + offsetZ * offsetZ;
+      if (optimizer.isOutsideView(offsetX, offsetY, offsetZ, distSq, 16.0D)) {
+         culledEntities++;
+         return true;
+      }
+      if (!optimizer.entityCull.isEnabled()) {
          return false;
       }
       if (entity instanceof PlayerEntity && !optimizer.cullPlayers.isEnabled()) {
          return false;
       }
       double limit = optimizer.entityCullDistance.getValue();
-      if (offsetX * offsetX + offsetY * offsetY + offsetZ * offsetZ <= limit * limit) {
+      if (distSq <= limit * limit) {
          return false;
       }
       culledEntities++;
@@ -125,18 +147,52 @@ public class Optimizer extends Module {
    /** Called from {@code BlockEntityRenderManager.render} for every block entity of the frame. */
    public static boolean shouldCullBlockEntity(BlockPos pos, Vec3d cameraPos) {
       Optimizer optimizer = instance;
-      if (optimizer == null || !optimizer.isEnabled() || !optimizer.blockEntityCull.isEnabled()) {
+      if (optimizer == null || !optimizer.isEnabled()) {
          return false;
       }
       if (pos == null || cameraPos == null) {
          return false;
       }
+      double dx = pos.getX() + 0.5D - cameraPos.x;
+      double dy = pos.getY() + 0.5D - cameraPos.y;
+      double dz = pos.getZ() + 0.5D - cameraPos.z;
+      double distSq = dx * dx + dy * dy + dz * dz;
+      if (optimizer.isOutsideView(dx, dy, dz, distSq, 25.0D)) {
+         culledBlockEntities++;
+         return true;
+      }
+      if (!optimizer.blockEntityCull.isEnabled()) {
+         return false;
+      }
       double limit = optimizer.blockEntityCullDistance.getValue();
-      if (pos.getSquaredDistance(cameraPos) <= limit * limit) {
+      if (distSq <= limit * limit) {
          return false;
       }
       culledBlockEntities++;
       return true;
+   }
+
+   private boolean isOutsideView(double dx, double dy, double dz, double distSq, double nearSq) {
+      if (!this.viewCull.isEnabled() || distSq <= nearSq) {
+         return false;
+      }
+      if (mc == null || mc.gameRenderer == null) {
+         return false;
+      }
+      Vector3fc look = mc.gameRenderer.getCamera().getDiagonalPlane();
+      if (look == null) {
+         return false;
+      }
+      double dot = (dx * (double)look.x() + dy * (double)look.y() + dz * (double)look.z()) / Math.sqrt(distSq);
+      return dot < viewCos(this.viewAngle.getValue());
+   }
+
+   private static double viewCos(int angle) {
+      if (angle != viewAngleCache) {
+         viewAngleCache = angle;
+         viewCosCache = Math.cos(Math.toRadians(angle));
+      }
+      return viewCosCache;
    }
 
    public static boolean shouldDropParticle() {

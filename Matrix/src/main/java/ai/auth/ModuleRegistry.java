@@ -18,6 +18,7 @@ import com.matrix.client.categories.bots.AutoTpaHere;
 import com.matrix.client.categories.bots.CrystalPvpBot;
 import com.matrix.client.utils.PlayerInputOverride;
 import com.matrix.client.categories.bots.SwordPvpBot;
+import com.matrix.client.categories.bots.TrapAlert;
 import com.matrix.client.categories.combat.AimAssist;
 import com.matrix.client.categories.combat.AnchorMacro;
 import com.matrix.client.categories.combat.AutoAggroPearl;
@@ -338,6 +339,7 @@ public class ModuleRegistry {
         registerModule(new RegionMap());
         registerModule(new Relog());
         registerModule(new RtpBaseAlert());
+        registerModule(new TrapAlert());
         registerModule(new SafeAnchor());
         registerModule(new Scaffold());
         registerModule(new SeedAnalyzer());
