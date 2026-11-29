@@ -114,6 +114,7 @@
     "MixinKeyboardFakeCoords",
     "MixinTextRendererNameProtect",
     "MixinScreenPanoramaBackground",
-    "MixinSplashOverlay"
+    "MixinSplashOverlay",
+    "MixinClientLoginNetworkHandler"
   ]
 }

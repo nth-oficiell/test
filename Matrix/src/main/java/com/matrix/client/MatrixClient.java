@@ -122,7 +122,6 @@ public class MatrixClient implements ClientModInitializer {
    public void onInitializeClient() {
       LicenseRuntime.initialize();
       DonutPayloads.register();
-      DetectorPayloads.register();
       ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> DetectorPayloads.sendDetection());
       fontManager = new ClientFonts();
       ModuleRegistry.registerAllModules();
