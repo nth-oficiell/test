@@ -87,9 +87,10 @@ public final class AutoYourUtils {
    }
 
    static {
+      YOUR_YOU_MAP.put("AnchorAura", "Places, charges and detonates respawn anchors on nearby enemies, all by itself.");
       YOUR_YOU_MAP.put("AnchorMacro", "Respawn-anchor macro: charges with glowstone and detonates.");
       YOUR_YOU_MAP.put("SafeAnchor", "Anchor combo that walls you off before detonating.");
-      YOUR_YOU_MAP.put("CrystalAura", "Places and breaks end crystals for you: hold right-click with a crystal (Manual) or let it pick nearby players (Auto).");
+      YOUR_YOU_MAP.put("CrystalAura", "Full auto crystal PvP: places, breaks, builds obsidian and throws a pearl when a blast would kill you.");
       YOUR_YOU_MAP.put("CrystalOptimizer", "Tunes crystal placement and target selection.");
       YOUR_YOU_MAP.put("AutoTotem", "Swaps a totem into your off-hand when it pops.");
       YOUR_YOU_MAP.put("AutoTrap", "Traps a target by placing blocks around them.");

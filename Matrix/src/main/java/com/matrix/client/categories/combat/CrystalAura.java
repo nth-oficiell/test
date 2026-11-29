@@ -41,6 +41,7 @@ import net.minecraft.client.util.InputUtil.Key;
 import net.minecraft.client.util.InputUtil.Type;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.component.DataComponentTypes;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.decoration.EndCrystalEntity;
@@ -81,6 +82,8 @@ import com.matrix.client.categories.combat.AutoInventoryTotem;
 import com.matrix.client.categories.combat.SafeAnchor;
 import com.matrix.client.utils.CrystalSelectedApi;
 import com.matrix.client.utils.HandleTime;
+import com.matrix.client.utils.CrystalDamage;
+import com.matrix.client.utils.MillisCooldownTimer;
 import com.matrix.client.utils.IconsPngType;
 import com.matrix.client.utils.WeaknessGodApi;
 
@@ -129,6 +132,9 @@ public class CrystalAura extends Module implements WeaknessGodApi {
    private float lastSamplePitch;
    private static final double[] TOP_FACE_SAMPLE_OFFSETS = new double[]{0.25, 0.5, 0.75};
    private final BooleanSetting autoObsidian;
+   private BooleanSetting autoPearl;
+   private DoubleSetting pearlHealth;
+   private final MillisCooldownTimer pearlTimer = new MillisCooldownTimer();
    private double lastYawChange;
    private boolean hasRotationSample;
    private float lastAimPitch;
@@ -230,6 +236,10 @@ public class CrystalAura extends Module implements WeaknessGodApi {
          if (this.weakness == null && this.stopOnLoot.isEnabled() && this.isRelevantLootNearby(time)) {
             this.setIdleReason(weaknessPausedValue, "loot");
          } else {
+            if (this.autoPearl.isEnabled()) {
+               this.tryAutoPearl(weaknessPausedValue);
+            }
+
             boolean weaknessPausedFlag = SelectedInventoryUtils.getValue(Items.END_CRYSTAL) >= 0;
             if (!weaknessPausedFlag && this.weakness == null) {
                this.setIdleReason(weaknessPausedValue, "no crystals");
@@ -295,6 +305,45 @@ public class CrystalAura extends Module implements WeaknessGodApi {
          this.paused = "paused";
          this.idleTickCount++;
       }
+   }
+
+   private void tryAutoPearl(long tick) {
+      if (mc.currentScreen != null || mc.player == null || mc.interactionManager == null || mc.world == null) {
+         return;
+      }
+
+      if (!this.pearlTimer.hasElapsed(3000L) || SelectedInventoryUtils.getValue(Items.ENDER_PEARL) == -1) {
+         return;
+      }
+
+      boolean inDanger = CrystalDamage.health(mc.player) <= (float)this.pearlHealth.getValue();
+      if (!inDanger) {
+         for (Entity entity : mc.world.getEntities()) {
+            if (entity instanceof EndCrystalEntity crystal
+               && crystal.isAlive()
+               && mc.player.squaredDistanceTo(crystal) <= 144.0D
+               && CrystalDamage.estimate(crystal.getEntityPos(), mc.player) >= CrystalDamage.health(mc.player)) {
+               inDanger = true;
+               break;
+            }
+         }
+      }
+
+      if (!inDanger) {
+         return;
+      }
+
+      int pearlSlot = SelectedInventoryUtils.getValue(Items.ENDER_PEARL);
+      if (pearlSlot == -1) {
+         return;
+      }
+
+      int selectedSlot = mc.player.getInventory().getSelectedSlot();
+      mc.player.getInventory().setSelectedSlot(pearlSlot);
+      mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
+      mc.player.swingHand(Hand.MAIN_HAND);
+      mc.player.getInventory().setSelectedSlot(selectedSlot);
+      this.pearlTimer.restart();
    }
 
    private static boolean isRotationOutOfSync(ClientPlayerEntity clientPlayerEntity) {
@@ -1147,13 +1196,17 @@ public class CrystalAura extends Module implements WeaknessGodApi {
    }
 
    public CrystalAura() {
-      super("Auto Crystal", IconsPngType.COMBAT);
+      super("Crystal Aura", IconsPngType.COMBAT);
       this.minEfficiencySetting = new IntegerSetting(
          "Min Efficiency", "Auto only uses spots that hit the target for at least this % of a crystal's max damage. Lower uses more spots.", 50, 0, 100, 5
       );
       this.antiSuicide = new BooleanSetting("Anti Suicide", "Never place or break a crystal that would kill you.", true);
       this.maxSelfDamage = new IntegerSetting("Max Self Damage", "Most health a crystal may take from you (2 = one heart). Lower is safer.", 16, 0, 20, 1);
       this.autoObsidian = new BooleanSetting("Auto Obsidian", "Places obsidian from your hotbar first when there is no spot to use.", false);
+      this.autoPearl = new BooleanSetting(
+         "Auto Pearl", "Throws an ender pearl when a nearby blast would kill you or your health drops under Pearl Health.", true
+      );
+      this.pearlHealth = new DoubleSetting("Pearl Health", "Health threshold for Auto Pearl.", 8.0, 2.0, 16.0, 0.5);
       this.stopOnLoot = new BooleanSetting(
          "Stop On Loot", "Pauses while an enemy's dropped totems, crystals, armor or tools lie within 8 blocks. Your own death drops are ignored.", false
       );
@@ -1184,6 +1237,8 @@ public class CrystalAura extends Module implements WeaknessGodApi {
             this.antiSuicide,
             this.maxSelfDamage,
             this.autoObsidian,
+            this.autoPearl,
+            this.pearlHealth,
             this.stopOnLoot,
             this.showTarget,
             this.centerScreen

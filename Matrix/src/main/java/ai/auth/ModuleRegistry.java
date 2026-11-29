@@ -20,6 +20,7 @@ import com.matrix.client.utils.PlayerInputOverride;
 import com.matrix.client.categories.bots.SwordPvpBot;
 import com.matrix.client.categories.bots.TrapAlert;
 import com.matrix.client.categories.combat.AimAssist;
+import com.matrix.client.categories.combat.AnchorAura;
 import com.matrix.client.categories.combat.AnchorMacro;
 import com.matrix.client.categories.combat.AutoAggroPearl;
 import com.matrix.client.categories.combat.AutoCart;
@@ -229,6 +230,7 @@ public class ModuleRegistry {
         registerModule(new ACAlert());
         registerModule(new AimAssist());
         registerModule(new AnchorHunter());
+        registerModule(new AnchorAura());
         registerModule(new AnchorMacro());
         registerModule(new AntiVanish());
         registerModule(new AtmosphericParticles());

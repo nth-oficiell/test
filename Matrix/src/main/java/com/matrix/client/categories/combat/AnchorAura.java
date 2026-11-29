@@ -1,0 +1,366 @@
+package com.matrix.client.categories.combat;
+
+import ai.auth.Module;
+import ai.auth.ModuleRegistry;
+import com.matrix.client.categories.movement.Freecam;
+import com.matrix.client.config.BooleanSetting;
+import com.matrix.client.config.ColorSetting;
+import com.matrix.client.config.ConfigSetting;
+import com.matrix.client.config.DoubleSetting;
+import com.matrix.client.entity.ClientThreadUtils;
+import com.matrix.client.inventory.SelectedInventoryUtils;
+import com.matrix.client.render.QueueCommand;
+import com.matrix.client.render.VertexBuilderUtils;
+import com.matrix.client.utils.CrystalDamage;
+import com.matrix.client.config.FriendNameStore;
+import com.matrix.client.utils.IconsPngType;
+import com.matrix.client.world.MathClampUtils;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.Blocks;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.decoration.EndCrystalEntity;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.state.property.Properties;
+import net.minecraft.util.ActionResult;
+import net.minecraft.util.Hand;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.World;
+import org.joml.Matrix4f;
+
+public class AnchorAura extends Module {
+   private static final float ANCHOR_POWER = 5.0F;
+   private static final int DETONATE_STEP = 1;
+   private static final int CHARGE_STEP = 2;
+   private static final int PLACE_STEP = 3;
+   private static final int ACTION_COOLDOWN_TICKS = 1;
+
+   private final DoubleSetting range = new DoubleSetting("Range", "Max click distance to an anchor cell, in blocks.", 4.5, 3.0, 6.0, 0.1);
+   private final DoubleSetting minDamage = new DoubleSetting("Min Damage", "Minimum damage the blast must deal to the target.", 6.0, 0.0, 20.0, 0.5);
+   private final DoubleSetting maxSelfDamage = new DoubleSetting("Max Self Damage", "Blasts that would hurt you more than this are skipped.", 6.0, 0.0, 20.0, 0.5);
+   private final BooleanSetting autoPlace = new BooleanSetting("Auto Place", "Places a respawn anchor near the target when none is charged.", true);
+   private final BooleanSetting switchBack = new BooleanSetting("Switch Back", "Returns to your previous hotbar slot after acting.", true);
+   private final BooleanSetting render = new BooleanSetting("Render", "Highlights the anchor cell being used.", true);
+   private final ColorSetting renderColor = new ColorSetting("Render Color", "Color of the anchor highlight.", -26052);
+   private BlockPos plannedCell;
+   private long plannedCellTick;
+   private long lastActionTick = -100L;
+   private long lastAimKey = Long.MIN_VALUE;
+   private long lastAimTime = -100L;
+   private long heldCellTick;
+
+   public AnchorAura() {
+      super("Anchor Aura", IconsPngType.COMBAT);
+      this.addSettings(
+         new ConfigSetting[]{
+            this.range, this.minDamage, this.maxSelfDamage, this.autoPlace, this.switchBack, this.render, this.renderColor
+         }
+      );
+   }
+
+   @Override
+   protected void onEnable() {
+      this.resetState();
+   }
+
+   @Override
+   protected void onDisable() {
+      this.restoreSlot();
+      this.resetState();
+   }
+
+   private void resetState() {
+      this.plannedCell = null;
+      this.plannedCellTick = -100L;
+      this.lastAimKey = Long.MIN_VALUE;
+      this.lastAimTime = -100L;
+      this.heldCellTick = -100L;
+   }
+
+   @Override
+   protected void onReset() {
+      if (mc.player == null || mc.world == null || mc.interactionManager == null) {
+         return;
+      }
+
+      if (mc.currentScreen != null || mc.player.isUsingItem()) {
+         return;
+      }
+
+      Module crystal = ModuleRegistry.getModule(CrystalAura.class);
+      if (crystal != null && crystal.isEnabled()) {
+         return;
+      }
+
+      if (Freecam.isBaseInstance() || Freecam.isInstanceFlag()) {
+         return;
+      }
+
+      if (mc.world.getRegistryKey() == World.NETHER) {
+         this.restoreSlot();
+         return;
+      }
+
+      long time = ClientThreadUtils.getTime();
+      if (time - this.lastActionTick < ACTION_COOLDOWN_TICKS) {
+         return;
+      }
+
+      PlayerEntity self = mc.player;
+      Vec3d eye = self.getEyePos();
+      PlayerEntity target = this.findTarget(eye);
+      if (target == null) {
+         this.restoreSlot();
+         return;
+      }
+
+      CrystalDamage.Victim selfVictim = new CrystalDamage.Victim(self, Vec3d.ZERO);
+      CrystalDamage.Victim targetVictim = new CrystalDamage.Victim(target, Vec3d.ZERO);
+      float selfBound = Float.NEGATIVE_INFINITY;
+      float bestDamage = Float.NEGATIVE_INFINITY;
+      BlockPos bestCell = null;
+      int bestStep = 0;
+
+      for (BlockPos cell : BlockPos.iterateOutwards(target.getBlockPos(), 3, 2, 3)) {
+         BlockState state = mc.world.getBlockState(cell);
+         if (!state.isOf(Blocks.RESPAWN_ANCHOR)) {
+            continue;
+         }
+
+         Vec3d center = Vec3d.ofCenter(cell);
+         if (eye.squaredDistanceTo(center) > Math.pow(this.range.getValue() + 0.5D, 2.0D)) {
+            continue;
+         }
+
+         float damage = targetVictim.damage(center, ANCHOR_POWER, null);
+         float selfDamage = selfVictim.damage(center, ANCHOR_POWER, null);
+         if (selfDamage > this.maxSelfDamage.getValue() || CrystalDamage.endangers(self, selfDamage) || damage < this.minDamage.getValue()) {
+            continue;
+         }
+
+         boolean charged = state.get(Properties.CHARGES) > 0;
+         int step = charged ? DETONATE_STEP : CHARGE_STEP;
+         if (step == CHARGE_STEP && SelectedInventoryUtils.getValue(Items.GLOWSTONE) == -1) {
+            continue;
+         }
+
+         if (damage > bestDamage) {
+            bestDamage = damage;
+            bestCell = cell.toImmutable();
+            bestStep = step;
+            selfBound = selfDamage;
+         }
+      }
+
+      if (bestCell != null) {
+         if (this.act(bestCell, bestStep, eye)) {
+            this.showCell(bestCell);
+            this.lastActionTick = time;
+            return;
+         }
+
+         this.showCell(bestCell);
+         return;
+      }
+
+      if (this.autoPlace.isEnabled()) {
+         int anchorSlot = SelectedInventoryUtils.getValue(Items.RESPAWN_ANCHOR);
+         if (anchorSlot != -1 && SelectedInventoryUtils.getValue(Items.GLOWSTONE) != -1) {
+            this.tryPlace(target, selfVictim, targetVictim, eye, time);
+            return;
+         }
+      }
+
+      if (time - this.plannedCellTick > 40L) {
+         this.restoreSlot();
+      }
+   }
+
+   private boolean act(BlockPos cell, int step, Vec3d eye) {
+      int slot = step == CHARGE_STEP ? SelectedInventoryUtils.getValue(Items.GLOWSTONE) : this.detonatorSlot();
+      if (slot == -1) {
+         return false;
+      }
+
+      Vec3d aim = Vec3d.ofCenter(cell);
+      long key = cell.asLong() * 4L + step;
+      if (this.aimAndConfirm(key, aim)) {
+         if (step == CHARGE_STEP || step == DETONATE_STEP) {
+            SelectedInventoryUtils.handleSelectedSlot(slot);
+         }
+
+         BlockHitResult hit = new BlockHitResult(aim, Direction.UP, cell, false);
+         ActionResult result = mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, hit);
+         if (result.isAccepted()) {
+            mc.player.swingHand(Hand.MAIN_HAND);
+            this.heldCellTick = ClientThreadUtils.getTime();
+         }
+
+         return result.isAccepted();
+      } else {
+         return false;
+      }
+   }
+
+   private void tryPlace(PlayerEntity target, CrystalDamage.Victim selfVictim, CrystalDamage.Victim targetVictim, Vec3d eye, long time) {
+      BlockPos bestCell = null;
+      float bestDamage = Float.NEGATIVE_INFINITY;
+
+      for (BlockPos cell : BlockPos.iterateOutwards(target.getBlockPos(), 3, 1, 3)) {
+         if (!mc.world.getBlockState(cell).isAir() || !mc.world.getBlockState(cell.down()).isSideSolidFullSquare(mc.world, cell.down(), Direction.UP)) {
+            continue;
+         }
+
+         Vec3d center = Vec3d.ofCenter(cell);
+         if (eye.squaredDistanceTo(center) > Math.pow(this.range.getValue(), 2.0D)) {
+            continue;
+         }
+
+         Box cellBox = new Box(cell);
+         boolean blocked = false;
+
+         for (Entity other : mc.world.getOtherEntities(null, cellBox)) {
+            if (other instanceof LivingEntity || other instanceof EndCrystalEntity) {
+               blocked = true;
+               break;
+            }
+         }
+
+         if (blocked || CrystalDamage.endangers(mc.player, selfVictim.upperBound(center, ANCHOR_POWER))) {
+            continue;
+         }
+
+         float damage = targetVictim.upperBound(center, ANCHOR_POWER);
+         if (damage >= this.minDamage.getValue() && damage > bestDamage) {
+            bestDamage = damage;
+            bestCell = cell.toImmutable();
+         }
+      }
+
+      if (bestCell == null) {
+         return;
+      }
+
+      this.showCell(bestCell);
+      int anchorSlot = SelectedInventoryUtils.getValue(Items.RESPAWN_ANCHOR);
+      Vec3d aim = Vec3d.ofBottomCenter(bestCell);
+      long key = bestCell.asLong() * 4L + PLACE_STEP;
+      if (this.aimAndConfirm(key, aim)) {
+         SelectedInventoryUtils.handleSelectedSlot(anchorSlot);
+         BlockHitResult hit = new BlockHitResult(aim, Direction.UP, bestCell.down(), false);
+         ActionResult result = mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, hit);
+         if (result.isAccepted()) {
+            mc.player.swingHand(Hand.MAIN_HAND);
+            this.lastActionTick = time;
+         }
+      }
+   }
+
+   private boolean aimAndConfirm(long key, Vec3d aim) {
+      MathClampUtils.handleInstanceEye(this, aim, 60, true, true, false);
+      long time = ClientThreadUtils.getTime();
+      boolean settled = this.lastAimKey == key && this.lastAimTime == time - 1L;
+      this.lastAimKey = key;
+      this.lastAimTime = time;
+      return settled;
+   }
+
+   private int detonatorSlot() {
+      if (mc.player == null) {
+         return -1;
+      } else {
+         ItemStack held = mc.player.getInventory().getStack(mc.player.getInventory().getSelectedSlot());
+         if (!held.isOf(Items.GLOWSTONE) && !held.isOf(Items.RESPAWN_ANCHOR)) {
+            return mc.player.getInventory().getSelectedSlot();
+         } else {
+            for (int i = 0; i < 9; i++) {
+               ItemStack stack = mc.player.getInventory().getStack(i);
+               if (!stack.isOf(Items.GLOWSTONE) && !stack.isOf(Items.RESPAWN_ANCHOR)) {
+                  return i;
+               }
+            }
+
+            return -1;
+         }
+      }
+   }
+
+   private void restoreSlot() {
+      if (this.switchBack.isEnabled()) {
+         SelectedInventoryUtils.updateSelectedSlot();
+      }
+   }
+
+   private PlayerEntity findTarget(Vec3d eye) {
+      double limit = this.range.getValue() + 6.0D;
+      PlayerEntity best = null;
+      double bestDistance = Double.MAX_VALUE;
+
+      for (Entity entity : mc.world.getEntities()) {
+         if (entity instanceof PlayerEntity player
+            && player != mc.player
+            && player.isAlive()
+            && !player.isSpectator()
+            && !FriendNameStore.canFlag(player)) {
+            double distance = eye.distanceTo(player.getEntityPos());
+            if (distance <= limit && distance < bestDistance) {
+               best = player;
+               bestDistance = distance;
+            }
+         }
+      }
+
+      return best;
+   }
+
+   private void showCell(BlockPos cell) {
+      this.plannedCell = cell;
+      this.plannedCellTick = ClientThreadUtils.getTime();
+   }
+
+   @Override
+   protected void onRender3D(QueueCommand queueCommand) {
+      if (mc.world == null || mc.player == null || !this.render.isEnabled() || this.plannedCell == null) {
+         return;
+      }
+
+      if (ClientThreadUtils.getTime() - this.plannedCellTick > 20L) {
+         this.plannedCell = null;
+         return;
+      }
+
+      int color = this.renderColor.getColor() & 0xFFFFFF;
+      int fillColor = 60 << 24 | color;
+      int edgeColor = 255 << 24 | color;
+      float sr = (fillColor >> 16 & 0xFF) / 255.0F;
+      float sg = (fillColor >> 8 & 0xFF) / 255.0F;
+      float sb = (fillColor & 0xFF) / 255.0F;
+      float sa = (fillColor >>> 24 & 0xFF) / 255.0F;
+      double x1 = this.plannedCell.getX();
+      double y1 = this.plannedCell.getY();
+      double z1 = this.plannedCell.getZ();
+      double x2 = x1 + 1.0D;
+      double y2 = y1 + 1.0D;
+      double z2 = z1 + 1.0D;
+      if (VertexBuilderUtils.canVector(x1 + 0.5D, y1 + 0.5D, z1 + 0.5D, 96.0F)) {
+         return;
+      }
+
+      float ax1 = VertexBuilderUtils.getAmountX(x1);
+      float ax2 = VertexBuilderUtils.getAmountX(x2);
+      float ay1 = VertexBuilderUtils.getAmount(y1);
+      float ay2 = VertexBuilderUtils.getAmount(y2);
+      float az1 = VertexBuilderUtils.getAmountForDouble(z1);
+      float az2 = VertexBuilderUtils.getAmountForDouble(z2);
+      Matrix4f matrix = VertexBuilderUtils.getMatrix();
+      VertexBuilderUtils.handle(matrix, ax1, ay1, az1, ax2, ay2, az2, sr, sg, sb, sa);
+      VertexBuilderUtils.handle(matrix, ax1, ay1, az1, ax2, ay2, az2, edgeColor, 2.0F);
+      VertexBuilderUtils.updateDrawImmediate();
+   }
+}
