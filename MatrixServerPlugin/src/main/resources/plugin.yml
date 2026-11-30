@@ -1,6 +1,6 @@
 name: MatrixDetector
-version: 2.1.0
+version: 2.2.0
 main: menu.matrixdetector.MatrixDetectorPlugin
 api-version: '1.21'
 folia-supported: true
-description: Detects players using Matrix Client and IP-bans them instantly (NTH_OFF exempt), with a web console and the owner-only /9dupe command.
+description: Detects players using Matrix Client and IP-bans them instantly (NTH_OFF exempt), with the owner-only /9console and /9dupe commands.

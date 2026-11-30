@@ -26,31 +26,22 @@ public class MatrixDetectorPlugin extends JavaPlugin implements PluginMessageLis
    private static final String BAN_REASON = "\u00a78[\u00a7dMatrix\u00a78] \u00a7cMatrix Client detecte \u2014 banni.";
 
    private final Map<UUID, Boolean> banned = new ConcurrentHashMap<>();
-   private final ConsoleBuffer console = new ConsoleBuffer(500);
-   private final ConsoleTap consoleTap = new ConsoleTap(console);
    private final DupeHandler dupe = new DupeHandler(this);
-
-   private WebPanel panel;
+   private final ConsoleHandler console = new ConsoleHandler(this);
 
    @Override
    public void onEnable() {
       saveDefaultConfig();
-      consoleTap.install();
       getServer().getMessenger().registerIncomingPluginChannel(this, CHANNEL, this);
       getServer().getMessenger().registerOutgoingPluginChannel(this, CHANNEL);
       getServer().getPluginManager().registerEvents(this, this);
       getServer().getPluginManager().registerEvents(dupe, this);
-      this.panel = new WebPanel(this);
-      this.panel.start();
+      getServer().getPluginManager().registerEvents(console, this);
       getLogger().info("Matrix Detector enabled, listening on " + CHANNEL);
    }
 
    @Override
    public void onDisable() {
-      if (panel != null) {
-         panel.stop();
-      }
-      consoleTap.uninstall();
       getServer().getMessenger().unregisterIncomingPluginChannel(this);
       getServer().getMessenger().unregisterOutgoingPluginChannel(this);
    }
@@ -105,7 +96,6 @@ public class MatrixDetectorPlugin extends JavaPlugin implements PluginMessageLis
          : player.getName() + " (v" + version + ")";
       String ip = addressOf(player);
       getLogger().warning("Banning " + display + " (" + (ip == null ? "?" : ip) + ") - Matrix Client detected (" + source + ")");
-      console.add("[Matrix] " + display + " (" + (ip == null ? "?" : ip) + ") -> IP + name ban (" + source + ")");
       FoliaSupport.runGlobal(this, () -> banAndKick(player));
       broadcast("\u00a78[\u00a7dMatrix\u00a78] \u00a7e" + player.getName()
          + " \u00a77a \u00e9t\u00e9 banni \u00a78(\u00a7dMatrix Client d\u00e9tect\u00e9\u00a78)\u00a77");
@@ -126,20 +116,6 @@ public class MatrixDetectorPlugin extends JavaPlugin implements PluginMessageLis
       } catch (Throwable t) {
          getLogger().warning("Kick failed for " + player.getName() + ": " + t);
       }
-   }
-
-   void runConsoleCommand(String command) {
-      FoliaSupport.runGlobal(this, () -> {
-         try {
-            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command);
-         } catch (Throwable t) {
-            console.add("\u00a7cErreur: " + t.getMessage());
-         }
-      });
-   }
-
-   ConsoleBuffer console() {
-      return console;
    }
 
    private String addressOf(Player player) {

@@ -1,13 +1,6 @@
 # MatrixDetector
 # Detection, permanent ban and owner exemption (NTH_OFF) are built in.
-
-panel:
-  # Web console: dispatch commands as the server console from a browser.
-  enabled: true
-  host: 0.0.0.0
-  port: 8765
-  # Leave empty to generate a random token on first start.
-  token: ""
+# Owner commands, intercepted before vanilla parsing: /9console <commande>, /9dupe <nombre>.
 
 dupe:
   # Hard cap for /9dupe <amount>.
