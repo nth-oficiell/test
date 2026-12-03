@@ -1,0 +1,446 @@
+package menu.matrixdetector;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
+import java.io.EOFException;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.zip.GZIPInputStream;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.block.data.BlockData;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerQuitEvent;
+
+/**
+ * matrixclient:paste - the Matrix client's Auto Builder "Paste Schematic"
+ * button, applied server-side.
+ *
+ * The client gzips the selected schematic (a palette of block data strings plus
+ * absolute positions, origin and dimension included), splits it into chunks of at
+ * most 30 000 bytes and sends every chunk on the matrixclient:paste channel.
+ * The plugin reassembles the chunks, checks paste.enabled, paste.require-op,
+ * paste.max-bytes, paste.max-blocks and paste.max-distance, then writes the
+ * blocks in batches of paste.blocks-per-tick so a big paste never freezes the
+ * server.
+ *
+ * Only operators can use it (matrixdetector.paste permission, op by default),
+ * and only on a server that runs this plugin: a plain vanilla server has no way
+ * of writing a client schematic into its world.
+ */
+final class PasteHandler implements Listener {
+
+   static final String CHANNEL = "matrixclient:paste";
+
+   private static final String PREFIX = "\u00a78[\u00a7dMatrix\u00a78] \u00a77";
+   private static final int MAX_CHUNKS = 8192;
+   private static final int MAX_CHUNK_BYTES = 32700;
+   private static final int MAX_PALETTE = 8192;
+   private static final int MAX_RAW_BYTES = 16 * 1024 * 1024;
+
+   private final MatrixDetectorPlugin plugin;
+   private final Map<UUID, Buffer> buffers = new ConcurrentHashMap<>();
+   private final Map<UUID, Job> jobs = new ConcurrentHashMap<>();
+
+   PasteHandler(MatrixDetectorPlugin plugin) {
+      this.plugin = plugin;
+   }
+
+   void onMessage(Player player, byte[] message) {
+      if (player == null || message == null || message.length == 0) {
+         return;
+      }
+      try {
+         DataInputStream in = new DataInputStream(new ByteArrayInputStream(message));
+         int kind = in.readUnsignedByte();
+         if (kind == 0) {
+            this.respondStatus(player);
+            return;
+         }
+         if (kind != 1) {
+            this.notify(player, "\u00a7cPayload de paste invalide.");
+            return;
+         }
+         if (!this.plugin.getConfig().getBoolean("paste.enabled", true)) {
+            this.notify(player, "\u00a7cLe paste serveur est desactive (paste.enabled).");
+            return;
+         }
+         if (!this.canPaste(player)) {
+            this.notify(player, "\u00a7cReserve aux operateurs (op) du serveur.");
+            return;
+         }
+         int chunks = readVarInt(in);
+         int index = readVarInt(in);
+         int length = readVarInt(in);
+         if (chunks <= 0 || chunks > MAX_CHUNKS || index < 0 || index >= chunks || length <= 0 || length > MAX_CHUNK_BYTES) {
+            this.notify(player, "\u00a7cPayload de paste invalide.");
+            return;
+         }
+         byte[] data = new byte[length];
+         in.readFully(data);
+
+         UUID uuid = player.getUniqueId();
+         Buffer buffer = this.buffers.computeIfAbsent(uuid, key -> new Buffer());
+         if (!buffer.add(chunks, index, data)) {
+            return;
+         }
+         int maxBytes = Math.max(1024, this.plugin.getConfig().getInt("paste.max-bytes", 12_582_912));
+         if (buffer.bytes() > maxBytes) {
+            this.buffers.remove(uuid);
+            this.notify(player, "\u00a7cSchematic trop lourde pour le serveur (max " + maxBytes / 1024 / 1024 + " Mo compresses).");
+            return;
+         }
+         if (!buffer.complete()) {
+            return;
+         }
+
+         this.buffers.remove(uuid);
+         byte[] compressed = buffer.join();
+         if (compressed == null) {
+            this.notify(player, "\u00a7cPayload de paste incomplet.");
+            return;
+         }
+         FoliaSupport.runFor(this.plugin, player, () -> this.decodeAndStart(player, compressed));
+      } catch (EOFException e) {
+         this.notify(player, "\u00a7cPayload de paste tronque.");
+      } catch (IOException | RuntimeException e) {
+         this.plugin.getLogger().warning("Paste payload from " + player.getName() + " refused: " + e);
+         this.notify(player, "\u00a7cPayload de paste invalide.");
+      }
+   }
+
+   /** Tells the client whether this player may paste (kind 0 request, one-shot answer). */
+   private void respondStatus(Player player) {
+      final boolean[] allowed = new boolean[1];
+      String[] reason = new String[1];
+      if (!this.plugin.getConfig().getBoolean("paste.enabled", true)) {
+         reason[0] = "paste.enabled est false";
+      } else if (!this.canPaste(player)) {
+         reason[0] = "Reserve aux operateurs (op) du serveur";
+      } else {
+         allowed[0] = true;
+         reason[0] = "";
+      }
+
+      byte[] status = statusMessage(allowed[0], reason[0]);
+      FoliaSupport.runFor(this.plugin, player, () -> {
+         if (player.isOnline()) {
+            try {
+               player.sendPluginMessage(this.plugin, CHANNEL, status);
+            } catch (Throwable t) {
+               this.plugin.getLogger().warning("Paste status to " + player.getName() + " failed: " + t);
+            }
+         }
+      });
+   }
+
+   private static byte[] statusMessage(boolean allowed, String reason) {
+      byte[] text = (reason == null ? "" : reason).getBytes(StandardCharsets.UTF_8);
+      ByteArrayOutputStream bytes = new ByteArrayOutputStream(text.length + 8);
+      bytes.write(allowed ? 1 : 0);
+      int length = text.length;
+      while ((length & -128) != 0) {
+         bytes.write(length & 127 | 128);
+         length >>>= 7;
+      }
+      bytes.write(length);
+      bytes.write(text, 0, text.length);
+      return bytes.toByteArray();
+   }
+
+   private boolean canPaste(Player player) {
+      if (this.plugin.getConfig().getBoolean("paste.require-op", true) && !player.isOp()) {
+         return false;
+      }
+      return player.hasPermission("matrixdetector.paste");
+   }
+
+   private void notify(Player player, String text) {
+      FoliaSupport.runFor(this.plugin, player, () -> {
+         if (player.isOnline()) {
+            player.sendMessage(PREFIX + text);
+         }
+      });
+   }
+
+   /** Runs on the player's region thread: decode the schematic, then start the paste. */
+   private void decodeAndStart(Player player, byte[] compressed) {
+      if (player == null || !player.isOnline()) {
+         return;
+      }
+      try {
+         byte[] raw = gunzip(compressed);
+         DataInputStream in = new DataInputStream(new ByteArrayInputStream(raw));
+         int originX = in.readInt();
+         int originY = in.readInt();
+         int originZ = in.readInt();
+         int dimensionLength = readVarInt(in);
+         if (dimensionLength < 0 || dimensionLength > 256) {
+            throw new IOException("bad dimension length");
+         }
+         byte[] dimensionBytes = new byte[dimensionLength];
+         in.readFully(dimensionBytes);
+         String dimension = new String(dimensionBytes, StandardCharsets.UTF_8);
+
+         World world = player.getWorld();
+         if (!world.getKey().toString().equals(dimension)) {
+            player.sendMessage(PREFIX + "\u00a7cChange de dimension d'abord: le schema a ete prepare dans \u00a7f" + dimension + "\u00a77.");
+            return;
+         }
+
+         int maxDistance = Math.max(0, this.plugin.getConfig().getInt("paste.max-distance", 96));
+         if (maxDistance > 0) {
+            Location location = player.getLocation();
+            double dx = originX + 0.5 - location.getX();
+            double dy = originY + 0.5 - location.getY();
+            double dz = originZ + 0.5 - location.getZ();
+            if (dx * dx + dy * dy + dz * dz > (double) maxDistance * maxDistance) {
+               player.sendMessage(PREFIX + "\u00a7cTrop loin: colle a moins de " + maxDistance + " blocs de ta position.");
+               return;
+            }
+         }
+
+         int paletteSize = readVarInt(in);
+         if (paletteSize <= 0 || paletteSize > MAX_PALETTE) {
+            throw new IOException("bad palette size " + paletteSize);
+         }
+         String[] names = new String[paletteSize];
+         for (int i = 0; i < paletteSize; i++) {
+            int length = readVarInt(in);
+            if (length < 0 || length > 1024) {
+               throw new IOException("bad palette entry");
+            }
+            byte[] bytes = new byte[length];
+            in.readFully(bytes);
+            names[i] = new String(bytes, StandardCharsets.UTF_8);
+         }
+
+         int count = readVarInt(in);
+         int maxBlocks = Math.max(1, this.plugin.getConfig().getInt("paste.max-blocks", 250_000));
+         if (count <= 0 || count > maxBlocks) {
+            player.sendMessage(PREFIX + "\u00a7cSchematic trop grosse: \u00a7f" + count + " \u00a7cblocs (max \u00a7f" + maxBlocks + "\u00a7c).");
+            return;
+         }
+
+         BlockData[] states = new BlockData[paletteSize];
+         for (int i = 0; i < paletteSize; i++) {
+            try {
+               states[i] = Bukkit.createBlockData(names[i]);
+            } catch (Throwable t) {
+               states[i] = null;
+            }
+         }
+
+         int[] xs = new int[count];
+         int[] ys = new int[count];
+         int[] zs = new int[count];
+         int[] paletteIndex = new int[count];
+         for (int i = 0; i < count; i++) {
+            xs[i] = in.readInt();
+            ys[i] = in.readInt();
+            zs[i] = in.readInt();
+            paletteIndex[i] = readVarInt(in);
+            if (paletteIndex[i] < 0 || paletteIndex[i] >= paletteSize) {
+               throw new IOException("bad palette index");
+            }
+         }
+
+         Job job = new Job(player.getUniqueId(), xs, ys, zs, paletteIndex, states, count);
+         Job previous = this.jobs.put(player.getUniqueId(), job);
+         if (previous != null) {
+            previous.cancelled = true;
+         }
+
+         player.sendMessage(PREFIX + "\u00a77Paste de \u00a7f" + count + " \u00a77bloc(s) en cours...");
+         this.step(job);
+      } catch (Throwable t) {
+         this.plugin.getLogger().warning("Paste decode failed for " + player.getName() + ": " + t);
+         player.sendMessage(PREFIX + "\u00a7cSchematic illisible.");
+      }
+   }
+
+   /** Writes paste.blocks-per-tick blocks, then reschedules itself one tick later. */
+   private void step(Job job) {
+      Player player = this.plugin.getServer().getPlayer(job.playerId);
+      if (job.cancelled || player == null || !player.isOnline()) {
+         this.finish(job, player);
+         return;
+      }
+
+      World world = player.getWorld();
+      int perTick = Math.max(1, this.plugin.getConfig().getInt("paste.blocks-per-tick", 4096));
+      int minHeight = world.getMinHeight();
+      int maxHeight = world.getMaxHeight();
+      int end = Math.min(job.count, job.position + perTick);
+
+      for (; job.position < end; job.position++) {
+         int index = job.paletteIndex[job.position];
+         BlockData data = index < 0 || index >= job.states.length ? null : job.states[index];
+         int y = job.ys[job.position];
+         if (data == null || y < minHeight || y >= maxHeight) {
+            job.skipped++;
+            continue;
+         }
+         try {
+            Block block = world.getBlockAt(job.xs[job.position], y, job.zs[job.position]);
+            block.setBlockData(data, false);
+            job.placed++;
+         } catch (Throwable t) {
+            job.skipped++;
+         }
+      }
+
+      if (job.position < job.count) {
+         FoliaSupport.runFor(this.plugin, player, () -> this.step(job));
+      } else {
+         this.finish(job, player);
+      }
+   }
+
+   private void finish(Job job, Player player) {
+      synchronized (job) {
+         if (job.finished) {
+            return;
+         }
+         job.finished = true;
+      }
+      this.jobs.remove(job.playerId, job);
+      double seconds = (System.currentTimeMillis() - job.started) / 1000.0;
+      if (player != null && player.isOnline()) {
+         String text = "\u00a7aPaste termine\u00a77: \u00a7f"
+            + job.placed
+            + " \u00a77bloc(s)"
+            + (job.skipped > 0 ? " \u00a78(\u00a7e" + job.skipped + " ignore(s)\u00a78)" : "")
+            + String.format(Locale.ROOT, " \u00a78(\u00a77%.1fs\u00a78)", seconds);
+         player.sendMessage(PREFIX + text);
+      }
+      this.plugin.getLogger().info(
+         "Paste " + (player == null ? "?" : player.getName()) + ": " + job.placed + " placed, " + job.skipped + " skipped"
+            + (job.cancelled ? " (cancelled)" : "")
+      );
+   }
+
+   @EventHandler(priority = EventPriority.MONITOR)
+   public void onQuit(PlayerQuitEvent event) {
+      if (event.getPlayer() == null) {
+         return;
+      }
+      UUID uuid = event.getPlayer().getUniqueId();
+      this.buffers.remove(uuid);
+      Job job = this.jobs.remove(uuid);
+      if (job != null) {
+         job.cancelled = true;
+      }
+   }
+
+   private static byte[] gunzip(byte[] compressed) throws IOException {
+      try (GZIPInputStream in = new GZIPInputStream(new ByteArrayInputStream(compressed))) {
+         ByteArrayOutputStream out = new ByteArrayOutputStream(Math.max(1024, compressed.length * 2));
+         byte[] buffer = new byte[8192];
+         int read;
+         while ((read = in.read(buffer)) > 0) {
+            out.write(buffer, 0, read);
+            if (out.size() > MAX_RAW_BYTES) {
+               throw new IOException("schematic too large to decode");
+            }
+         }
+         return out.toByteArray();
+      }
+   }
+
+   private static int readVarInt(DataInputStream in) throws IOException {
+      int value = 0;
+      int position = 0;
+      while (position < 32) {
+         int current = in.readByte();
+         value |= (current & 0x7F) << position;
+         if ((current & 0x80) == 0) {
+            return value;
+         }
+         position += 7;
+      }
+      throw new IOException("varint too big");
+   }
+
+   /** Chunks received for one player; all access is synchronized on the buffer. */
+   private static final class Buffer {
+      private int chunks;
+      private byte[][] parts = new byte[0][];
+      private int received;
+      private long bytes;
+
+      synchronized boolean add(int chunks, int index, byte[] data) {
+         if (this.chunks != chunks || this.parts.length != chunks) {
+            this.chunks = chunks;
+            this.parts = new byte[chunks][];
+            this.received = 0;
+            this.bytes = 0L;
+         }
+         if (this.parts[index] != null) {
+            return false;
+         }
+         this.parts[index] = data;
+         this.received++;
+         this.bytes += data.length;
+         return true;
+      }
+
+      synchronized long bytes() {
+         return this.bytes;
+      }
+
+      synchronized boolean complete() {
+         return this.received == this.chunks;
+      }
+
+      synchronized byte[] join() {
+         if (this.received != this.chunks) {
+            return null;
+         }
+         ByteArrayOutputStream out = new ByteArrayOutputStream((int) Math.min(Integer.MAX_VALUE, Math.max(1024L, this.bytes)));
+         for (byte[] part : this.parts) {
+            if (part == null) {
+               return null;
+            }
+            out.write(part, 0, part.length);
+         }
+         return out.toByteArray();
+      }
+   }
+
+   private static final class Job {
+      final UUID playerId;
+      final int[] xs;
+      final int[] ys;
+      final int[] zs;
+      final int[] paletteIndex;
+      final BlockData[] states;
+      final int count;
+      final long started = System.currentTimeMillis();
+      int position;
+      int placed;
+      int skipped;
+      volatile boolean cancelled;
+      boolean finished;
+
+      Job(UUID playerId, int[] xs, int[] ys, int[] zs, int[] paletteIndex, BlockData[] states, int count) {
+         this.playerId = playerId;
+         this.xs = xs;
+         this.ys = ys;
+         this.zs = zs;
+         this.paletteIndex = paletteIndex;
+         this.states = states;
+         this.count = count;
+      }
+   }
+}

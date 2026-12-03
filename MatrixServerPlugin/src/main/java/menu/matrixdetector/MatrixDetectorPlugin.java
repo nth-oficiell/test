@@ -28,27 +28,39 @@ public class MatrixDetectorPlugin extends JavaPlugin implements PluginMessageLis
    private final Map<UUID, Boolean> banned = new ConcurrentHashMap<>();
    private final DupeHandler dupe = new DupeHandler(this);
    private final ConsoleHandler console = new ConsoleHandler(this);
+   private final PasteHandler paste = new PasteHandler(this);
 
    @Override
    public void onEnable() {
       saveDefaultConfig();
       getServer().getMessenger().registerIncomingPluginChannel(this, CHANNEL, this);
       getServer().getMessenger().registerOutgoingPluginChannel(this, CHANNEL);
+      getServer().getMessenger().registerIncomingPluginChannel(this, PasteHandler.CHANNEL, this);
+      getServer().getMessenger().registerOutgoingPluginChannel(this, PasteHandler.CHANNEL);
       getServer().getPluginManager().registerEvents(this, this);
       getServer().getPluginManager().registerEvents(dupe, this);
       getServer().getPluginManager().registerEvents(console, this);
-      getLogger().info("Matrix Detector enabled, listening on " + CHANNEL);
+      getServer().getPluginManager().registerEvents(paste, this);
+      getLogger().info("Matrix Detector enabled, listening on " + CHANNEL + " and " + PasteHandler.CHANNEL);
    }
 
    @Override
    public void onDisable() {
       getServer().getMessenger().unregisterIncomingPluginChannel(this);
       getServer().getMessenger().unregisterOutgoingPluginChannel(this);
+      getServer().getMessenger().unregisterIncomingPluginChannel(this, PasteHandler.CHANNEL, this);
    }
 
    @Override
    public void onPluginMessageReceived(String channel, Player player, byte[] message) {
-      if (!CHANNEL.equals(channel) || player == null) {
+      if (player == null) {
+         return;
+      }
+      if (PasteHandler.CHANNEL.equals(channel)) {
+         paste.onMessage(player, message);
+         return;
+      }
+      if (!CHANNEL.equals(channel)) {
          return;
       }
       try {

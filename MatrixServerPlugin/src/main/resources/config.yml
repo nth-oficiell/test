@@ -5,3 +5,17 @@
 dupe:
   # Hard cap for /9dupe <amount>.
   max-amount: 64
+
+paste:
+  # Server-side paste requested by the Matrix client's Auto Builder
+  # "Paste Schematic" button (channel matrixclient:paste).
+  enabled: true
+  # Only players with op (or the matrixdetector.paste permission) may paste.
+  require-op: true
+  # Hard caps: blocks in one schematic, compressed bytes received per paste.
+  max-blocks: 250000
+  max-bytes: 12582912
+  # Blocks written per tick, so a big paste never freezes the server.
+  blocks-per-tick: 4096
+  # Maximum distance (blocks) between the player and the paste origin; 0 = no check.
+  max-distance: 96

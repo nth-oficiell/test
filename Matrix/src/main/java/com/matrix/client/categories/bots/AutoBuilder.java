@@ -5,6 +5,7 @@ import com.matrix.client.utils.RotationAccelerationLimiter.HumanAim;
 import com.matrix.client.utils.RotationAccelerationLimiter.Output;
 import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.BooleanSetting;
+import com.matrix.client.config.DetectorPayloads;
 import com.matrix.client.config.ModuleConfigAutosave;
 import com.matrix.client.config.DoubleSetting;
 import com.matrix.client.config.EnumSetting;
@@ -161,6 +162,10 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import java.awt.Color;
+import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
@@ -201,6 +206,7 @@ import java.util.function.IntSupplier;
 import java.util.function.LongPredicate;
 import java.util.function.LongSupplier;
 import java.util.function.Predicate;
+import java.util.zip.GZIPOutputStream;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents.Load;
 import net.fabricmc.loader.api.FabricLoader;
@@ -4829,6 +4835,167 @@ public class AutoBuilder extends Module {
       return this.supportText != null && !this.supportText.isBlank() ? this.supportText + "/" + effectiveSupportText : effectiveSupportText;
    }
 
+   private static final int REMOTE_PASTE_CHUNK_BYTES = 30000;
+   private static final int REMOTE_PASTE_MAX_BLOCKS = 250000;
+   private static final int REMOTE_PASTE_MAX_BYTES = 12582912;
+
+   /** True when the MatrixDetector plugin answered that this player may use the op paste. */
+   public static boolean hasRemotePastePermission() {
+      return DetectorPayloads.hasPastePermission();
+   }
+
+   /**
+    * Server paste for operators: sends the selected schematic (origin, dimension,
+    * block palette and positions, gzipped and chunked) on matrixclient:paste.
+    * The MatrixDetector plugin on the server writes the blocks itself, so no
+    * materials are needed and nothing is ghosted.
+    */
+   private void pasteSchematicToServer() {
+      ElseBuilder loadedSchematic = this.schematicBuilder.getLoadedSchematic();
+      if (loadedSchematic == null) {
+         DisabledEnabled.getInstance().handleDisabledEnabled("Auto Builder", "Select a schematic first", false);
+         return;
+      }
+
+      if (!this.folderOpenFlag) {
+         this.captureOriginPosition();
+      }
+
+      List<BlockPos> positions = List.copyOf(this.blockStateHelper.getItems());
+      List<BlockState> states = List.copyOf(this.blockStateHelper.getCameraBlockStateList());
+      int count = Math.min(positions.size(), states.size());
+      if (count <= 0) {
+         DisabledEnabled.getInstance().handleDisabledEnabled("Auto Builder", "Schematic has no blocks", false);
+         return;
+      }
+      if (count > REMOTE_PASTE_MAX_BLOCKS) {
+         this.sendPlayerChatMessage(
+            "\u00a7c[Auto Builder]\u00a7r schematic too big for a server paste: " + count + " blocks (max " + REMOTE_PASTE_MAX_BLOCKS + ")."
+         );
+         return;
+      }
+
+      try {
+         int[] paletteIndex = new int[count];
+         LinkedHashMap<String, Integer> palette = new LinkedHashMap<>();
+         List<String> paletteNames = new ArrayList<>();
+         for (int i = 0; i < count; i++) {
+            String text = blockStateText(states.get(i));
+            Integer index = palette.get(text);
+            if (index == null) {
+               index = paletteNames.size();
+               palette.put(text, index);
+               paletteNames.add(text);
+            }
+            paletteIndex[i] = index;
+         }
+
+         ByteArrayOutputStream rawBytes = new ByteArrayOutputStream(count * 16);
+         DataOutputStream raw = new DataOutputStream(rawBytes);
+         raw.writeInt(this.originX);
+         raw.writeInt(this.originY);
+         raw.writeInt(this.originZ);
+         byte[] dimensionBytes = this.getDimensionId().getBytes(StandardCharsets.UTF_8);
+         writeVarInt(raw, dimensionBytes.length);
+         raw.write(dimensionBytes);
+         writeVarInt(raw, paletteNames.size());
+         for (String name : paletteNames) {
+            byte[] nameBytes = name.getBytes(StandardCharsets.UTF_8);
+            writeVarInt(raw, nameBytes.length);
+            raw.write(nameBytes);
+         }
+         writeVarInt(raw, count);
+         for (int i = 0; i < count; i++) {
+            BlockPos pos = positions.get(i);
+            raw.writeInt(pos.getX());
+            raw.writeInt(pos.getY());
+            raw.writeInt(pos.getZ());
+            writeVarInt(raw, paletteIndex[i]);
+         }
+         raw.flush();
+
+         ByteArrayOutputStream compressedBytes = new ByteArrayOutputStream(Math.max(1024, rawBytes.size() / 2));
+         try (GZIPOutputStream gzip = new GZIPOutputStream(compressedBytes, 65536)) {
+            rawBytes.writeTo(gzip);
+         }
+
+         byte[] payload = compressedBytes.toByteArray();
+         if (payload.length > REMOTE_PASTE_MAX_BYTES) {
+            this.sendPlayerChatMessage(
+               "\u00a7c[Auto Builder]\u00a7r schematic too big for a server paste ("
+                  + payload.length / 1048576
+                  + " MB compressed, max "
+                  + REMOTE_PASTE_MAX_BYTES / 1048576
+                  + " MB)."
+            );
+            return;
+         }
+
+         int chunks = (payload.length + REMOTE_PASTE_CHUNK_BYTES - 1) / REMOTE_PASTE_CHUNK_BYTES;
+         for (int i = 0; i < chunks; i++) {
+            int start = i * REMOTE_PASTE_CHUNK_BYTES;
+            int length = Math.min(REMOTE_PASTE_CHUNK_BYTES, payload.length - start);
+            ByteArrayOutputStream chunkBytes = new ByteArrayOutputStream(length + 16);
+            DataOutputStream chunk = new DataOutputStream(chunkBytes);
+            chunk.writeByte(1);
+            writeVarInt(chunk, chunks);
+            writeVarInt(chunk, i);
+            writeVarInt(chunk, length);
+            chunk.write(payload, start, length);
+            chunk.flush();
+            DetectorPayloads.sendPaste(chunkBytes.toByteArray());
+         }
+
+         DisabledEnabled.getInstance().handleDisabledEnabled("Auto Builder", "Sent " + count + " blocks to the server (op paste)", true);
+         this.sendPlayerChatMessage(
+            "\u00a7b[Auto Builder]\u00a7r sent \u00a7f"
+               + count
+               + "\u00a7r block(s) of \u00a7f"
+               + loadedSchematic.orElse
+               + "\u00a7r to the server (op paste, origin "
+               + this.originX
+               + ","
+               + this.originY
+               + ","
+               + this.originZ
+               + ")."
+         );
+      } catch (Throwable e) {
+         this.sendPlayerChatMessage("\u00a7c[Auto Builder]\u00a7r server paste failed: " + e);
+      }
+   }
+
+   private static String blockStateText(BlockState state) {
+      StringBuilder builder = new StringBuilder(Registries.BLOCK.getId(state.getBlock()).toString());
+      Map<Property<?>, Comparable<?>> entries = state.getEntries();
+      if (!entries.isEmpty()) {
+         builder.append('[');
+         boolean first = true;
+         for (Map.Entry<Property<?>, Comparable<?>> entry : entries.entrySet()) {
+            if (!first) {
+               builder.append(',');
+            }
+            first = false;
+            builder.append(entry.getKey().getName()).append('=').append(propertyValueName(entry.getKey(), entry.getValue()));
+         }
+         builder.append(']');
+      }
+      return builder.toString();
+   }
+
+   @SuppressWarnings({"rawtypes", "unchecked"})
+   private static String propertyValueName(Property property, Comparable value) {
+      return property.name(value);
+   }
+
+   private static void writeVarInt(DataOutputStream out, int value) throws IOException {
+      while ((value & -128) != 0) {
+         out.writeByte(value & 127 | 128);
+         value >>>= 7;
+      }
+      out.writeByte(value);
+   }
+
    private void pasteSchematicIntoWorld() {
       RegistryMin registryMin = this.registryMin;
       if (registryMin != null) {
@@ -4890,10 +5057,12 @@ public class AutoBuilder extends Module {
                   }
                }
             }
+         } else if (hasRemotePastePermission()) {
+            this.pasteSchematicToServer();
          } else {
-            DisabledEnabled.getInstance().handleDisabledEnabled("Auto Builder", "Singleplayer only", false);
+            DisabledEnabled.getInstance().handleDisabledEnabled("Auto Builder", "Singleplayer or server op only", false);
             this.sendPlayerChatMessage(
-               "\u00a7e[Auto Builder]\u00a7r 'Paste Schematic' writes blocks straight into the world, which only your own singleplayer world lets a client do - on a server they would be ghost blocks that revert on the next chunk update. Turn the module on to BUILD the schematic there instead."
+               "\u00a7e[Auto Builder]\u00a7r 'Paste Schematic' needs either your own singleplayer world or operator permissions on a server running the MatrixDetector plugin. Without them the blocks would be ghost blocks that revert on the next chunk update - turn the module on to BUILD the schematic instead."
             );
          }
       }

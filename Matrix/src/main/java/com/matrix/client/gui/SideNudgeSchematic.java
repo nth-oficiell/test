@@ -137,6 +137,11 @@ public final class SideNudgeSchematic extends PreviewSchematic {
    public static void handleScreenInstance(AutoBuilder autoBuilder) {
       if (autoBuilder != null) {
          try {
+            com.matrix.client.config.DetectorPayloads.requestPasteStatus();
+         } catch (Throwable e) {
+         }
+
+         try {
             autoBuilder.schematicBuilder.refreshFolderList();
          } catch (Throwable e) {
          }
@@ -202,7 +207,9 @@ public final class SideNudgeSchematic extends PreviewSchematic {
                previewText.getClassPreviewText("cancel", "Cancel preview", this.cancel);
             }
 
-            if (this.buildState == SideNudgeSchematic.State.READY && isInSingleplayer() && this.autoBuilderFolderDone != null) {
+            if (this.buildState == SideNudgeSchematic.State.READY
+               && (isInSingleplayer() || AutoBuilder.hasRemotePastePermission())
+               && this.autoBuilderFolderDone != null) {
                previewText.getClassPreviewText("paste", "Paste", this.paste);
             }
 

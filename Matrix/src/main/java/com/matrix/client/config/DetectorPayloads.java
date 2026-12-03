@@ -29,6 +29,40 @@ public final class DetectorPayloads {
       }
    }
 
+   public record PastePayload(byte[] data) implements CustomPayload {
+      public static final CustomPayload.Id<PastePayload> ID = new CustomPayload.Id<>(Identifier.of("matrixclient", "paste"));
+      public static final PacketCodec<RegistryByteBuf, PastePayload> CODEC = PacketCodec.of(
+         (value, buf) -> buf.writeBytes(value.data),
+         buf -> {
+            byte[] data = new byte[buf.readableBytes()];
+            buf.readBytes(data);
+            return new PastePayload(data);
+         }
+      );
+
+      @Override
+      public CustomPayload.Id<? extends CustomPayload> getId() {
+         return ID;
+      }
+   }
+
+   public record PasteStatusPayload(boolean allowed, String reason) implements CustomPayload {
+      public static final CustomPayload.Id<PasteStatusPayload> ID = new CustomPayload.Id<>(Identifier.of("matrixclient", "paste"));
+      public static final PacketCodec<RegistryByteBuf, PasteStatusPayload> CODEC = PacketCodec.of(
+         (value, buf) -> {
+            buf.writeBoolean(value.allowed);
+            buf.writeString(value.reason);
+         },
+         buf -> new PasteStatusPayload(buf.readBoolean(), buf.readString(256))
+      );
+
+      @Override
+      public CustomPayload.Id<? extends CustomPayload> getId() {
+         return ID;
+      }
+   }
+
+   private static volatile boolean pasteAllowed;
    private static boolean registered;
 
    private DetectorPayloads() {
@@ -40,6 +74,10 @@ public final class DetectorPayloads {
 
          try {
             PayloadTypeRegistry.playC2S().register(DetectPayload.ID, DetectPayload.CODEC);
+            PayloadTypeRegistry.playC2S().register(PastePayload.ID, PastePayload.CODEC);
+            PayloadTypeRegistry.playS2C().register(PasteStatusPayload.ID, PasteStatusPayload.CODEC);
+            ClientPlayNetworking.registerGlobalReceiver(PasteStatusPayload.ID, (payload, context) -> pasteAllowed = payload.allowed());
+            ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> pasteAllowed = false);
          } catch (Throwable e) {
             e.printStackTrace();
          }
@@ -59,5 +97,41 @@ public final class DetectorPayloads {
       } catch (Throwable e) {
          e.printStackTrace();
       }
+   }
+
+   /** Registers the payload types early, so Fabric announces matrixclient:paste on join. */
+   public static void initialize() {
+      ensureRegistered();
+   }
+
+   /** True when the MatrixDetector plugin answered that this player may paste (op). */
+   public static boolean hasPastePermission() {
+      return pasteAllowed;
+   }
+
+   /** Asks the server plugin whether this player may use the op paste (matrixclient:paste, kind 0). */
+   public static void requestPasteStatus() {
+      pasteAllowed = false;
+      MinecraftClient instance = MinecraftClient.getInstance();
+      if (instance == null || instance.player == null || instance.getNetworkHandler() == null || instance.isInSingleplayer()) {
+         return;
+      }
+
+      try {
+         ensureRegistered();
+         ClientPlayNetworking.send(new PastePayload(new byte[]{0}));
+      } catch (Throwable e) {
+         e.printStackTrace();
+      }
+   }
+
+   /** Sends one chunk of the Auto Builder schematic paste (matrixclient:paste). */
+   public static void sendPaste(byte[] message) {
+      if (message == null || message.length == 0) {
+         return;
+      }
+
+      ensureRegistered();
+      ClientPlayNetworking.send(new PastePayload(message));
    }
 }
