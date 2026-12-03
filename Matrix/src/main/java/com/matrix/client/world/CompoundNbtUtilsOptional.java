@@ -94,6 +94,7 @@ public final class CompoundNbtUtilsOptional {
          }
 
          HashMap hashMap = new HashMap();
+         HashMap hashMap2 = new HashMap();
          NbtList nbtList = compoundOrEmpty.contains("BlockEntities") ? compoundOrEmpty.getListOrEmpty("BlockEntities") : nbtCompound.getListOrEmpty("BlockEntities");
 
          for (int j = 0; j < nbtList.size(); j++) {
@@ -102,13 +103,25 @@ public final class CompoundNbtUtilsOptional {
                int[] orElse3 = orElse2.getIntArray("Pos").orElse(null);
                if (orElse3 != null && orElse3.length >= 3) {
                   NbtCompound nbtCompound3 = orElse2.contains("Data") ? orElse2.getCompoundOrEmpty("Data") : orElse2;
-                  int[] disabledSlots = nbtCompound3.getIntArray("disabled_slots").orElse(null);
-                  if (disabledSlots != null) {
-                     int paletteCompoundLimit = orElse3[0];
-                     int paletteCompoundLimit2 = orElse3[1];
-                     int paletteCompoundLimit3 = orElse3[2];
-                     if (paletteCompoundLimit >= 0 && paletteCompoundLimit2 >= 0 && paletteCompoundLimit3 >= 0 && paletteCompoundLimit < short2 && paletteCompoundLimit2 < short3 && paletteCompoundLimit3 < short4) {
-                        hashMap.put((paletteCompoundLimit2 * short4 + paletteCompoundLimit3) * short2 + paletteCompoundLimit, DisabledMaskData.getValue(disabledSlots));
+                  int paletteCompoundLimit = orElse3[0];
+                  int paletteCompoundLimit2 = orElse3[1];
+                  int paletteCompoundLimit3 = orElse3[2];
+                  if (paletteCompoundLimit >= 0 && paletteCompoundLimit2 >= 0 && paletteCompoundLimit3 >= 0 && paletteCompoundLimit < short2 && paletteCompoundLimit2 < short3 && paletteCompoundLimit3 < short4) {
+                     int cellIndex = (paletteCompoundLimit2 * short4 + paletteCompoundLimit3) * short2 + paletteCompoundLimit;
+                     int[] disabledSlots = nbtCompound3.getIntArray("disabled_slots").orElse(null);
+                     if (disabledSlots != null) {
+                        hashMap.put(cellIndex, DisabledMaskData.getValue(disabledSlots));
+                     }
+
+                     NbtCompound blockEntityData = nbtCompound3.copy();
+                     blockEntityData.remove("x");
+                     blockEntityData.remove("y");
+                     blockEntityData.remove("z");
+                     blockEntityData.remove("id");
+                                           blockEntityData.remove("Id");
+                      addItemSlots(blockEntityData);
+                      if (!blockEntityData.getKeys().isEmpty()) {
+                        hashMap2.put(cellIndex, blockEntityData);
                      }
                   }
                }
@@ -116,11 +129,25 @@ public final class CompoundNbtUtilsOptional {
          }
 
          ArrayList arrayList2 = new ArrayList();
-         arrayList2.add(new ElseBuilder.Region(0, 0, 0, short2, short3, short4, blockStates, ints, hashMap));
+         arrayList2.add(new ElseBuilder.Region(0, 0, 0, short2, short3, short4, blockStates, ints, hashMap, hashMap2));
          String replaceFirst = path.getFileName().toString().replaceFirst("\\.(schem|schematic)$", "");
          return new ElseBuilder(replaceFirst, short2, short3, short4, arrayList2, linkedHashMap, paletteCompoundCounter3, arrayList);
       } else {
          throw new IllegalStateException("Invalid schem dimensions");
+      }
+   }
+
+   /** Container NBT usually stores items without Slot: the list index is the slot. */
+   private static void addItemSlots(NbtCompound blockEntityData) {
+      if (!blockEntityData.contains("Items")) {
+         return;
+      }
+      NbtList items = blockEntityData.getListOrEmpty("Items");
+      for (int slot = 0; slot < items.size(); slot++) {
+         NbtCompound item = items.getCompound(slot).orElse(null);
+         if (item != null && !item.contains("Slot")) {
+            item.putByte("Slot", (byte) slot);
+         }
       }
    }
 

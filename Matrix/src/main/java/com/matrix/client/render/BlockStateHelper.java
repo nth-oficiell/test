@@ -7,6 +7,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
 import net.minecraft.block.BlockState;
@@ -16,6 +17,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.item.Items;
+import net.minecraft.nbt.NbtCompound;
 import net.minecraft.util.BlockMirror;
 import net.minecraft.util.BlockRotation;
 import net.minecraft.util.math.BlockPos;
@@ -45,6 +47,7 @@ public final class BlockStateHelper {
    private int boxMaxZ;
    private final HashOpenSchem hashOpen;
    private final HashMap<Long, Integer> elseIntegerMap = new HashMap<>();
+   private final HashMap<Long, NbtCompound> elseBlockEntityMap = new HashMap<>();
    private int boxMinX;
 
    public void handleHashOpen(BlockPos pos2) {
@@ -231,6 +234,11 @@ public final class BlockStateHelper {
       return this.cameraBlockStateList;
    }
 
+   /** Block entity NBT (chest/crafter contents...) by absolute cell position. */
+   public Map<Long, NbtCompound> getBlockEntities() {
+      return this.elseBlockEntityMap;
+   }
+
    public int getElseBlockPosList() {
       return this.elseBlockPosList.size();
    }
@@ -258,6 +266,7 @@ public final class BlockStateHelper {
          this.elseBlockPosList.clear();
          this.cameraBlockStateList.clear();
          this.elseIntegerMap.clear();
+         this.elseBlockEntityMap.clear();
          this.blockActive = false;
          this.elseIntArrayList.clear();
          this.boxMinX = this.boxMinY = this.blockValue = Integer.MAX_VALUE;
@@ -316,6 +325,11 @@ public final class BlockStateHelper {
                            int z = value3 + elseValue7;
                            if (hashSet.add(BlockPos.asLong(x, y, z))) {
                               this.elseBlockPosList.add(new BlockPos(x, y, z));
+                              NbtCompound blockEntityData = region.getBlockEntity(k, i, j);
+                              if (blockEntityData != null) {
+                                 this.elseBlockEntityMap.put(BlockPos.asLong(x, y, z), blockEntityData);
+                              }
+
                               BlockState rotateMirror = getRotateMirror(statesBlock, n5, n4);
                               this.cameraBlockStateList.add(rotateMirror);
                               if (!region.elseIntegerMap.isEmpty()) {

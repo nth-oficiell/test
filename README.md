@@ -1,9 +1,9 @@
 # Matrix
 
-Client utilitaire Minecraft Fabric (1.21.11) — rebrand de CorzClient → **Matrix**.
+Client utilitaire Minecraft Fabric (1.21.11 ; paste serveur 1.21.11 et 26.2) — rebrand de CorzClient → **Matrix**.
 
 ## Contenu
-- `matrix-client-2.0.2.jar` — le mod compilé, prêt à mettre dans `.minecraft/mods`
+- `matrix-client-2.0.3.jar` — le mod compilé, prêt à mettre dans `.minecraft/mods`
 - ⚠️ Supprime l'ancien `vortex-client-2.0.1.jar` de `.minecraft/mods` (l'addon donutlarp original n'est pas requis, tout est intégré)
 - `Matrix/` — sources complètes (Gradle / Fabric Loom)
 
@@ -31,7 +31,7 @@ Client utilitaire Minecraft Fabric (1.21.11) — rebrand de CorzClient → **Mat
 cd Matrix
 ./gradlew build
 ```
-Le jar remappé est écrit dans `Matrix/build/libs/matrix-client-2.0.2.jar`.
+Le jar remappé est écrit dans `Matrix/build/libs/matrix-client-2.0.3.jar`.
 Nécessite JDK 25 pour lancer Gradle (Loom 1.18) ; le bytecode est compilé avec `--release 21`, donc le mod tourne sur un client Minecraft en Java 21+.
 Le jar produit se trouve dans `Matrix/build/libs/`.
 
@@ -46,16 +46,17 @@ Module de perf (gains de FPS), pas de triche — tout est branché sur des chemi
 
 Les scanners de chunks ne gardent plus qu'un nombre borné de chunks suivis (8192) au lieu de croître indéfiniment.
 
-Le jar prêt à jouer est aussi versionné ici : `Matrix/matrix-client-2.0.2.jar` (c'est l'URL utilisée par `update.json`).
+Le jar prêt à jouer est aussi versionné ici : `Matrix/matrix-client-2.0.3.jar` (c'est l'URL utilisée par `update.json`).
 
-## Paste serveur (op) — MatrixDetector 2.3.0
+## Paste serveur (op) — MatrixDetector 2.4.0
 - Le bouton **Paste Schematic** de l'Auto Builder n'est plus réservé au solo : il apparaît aussi en multi quand le plugin **MatrixDetector** répond que le joueur est op (`isOp()` / permission `matrixdetector.paste`).
 - À l'ouverture du builder, le client demande son statut au serveur sur le canal `matrixclient:paste` (kind 0) ; le plugin répond autorisé/refusé. Sans ce plugin, le bouton reste caché (un schéma collé côté client ne serait que des ghost blocks).
-- Le client envoie ensuite le schéma gzippé par morceaux de 30 000 octets : origine, dimension, palette de block states et positions absolues. Le plugin écrit les blocs lui-même : aucun matériau requis, aucun ghost block.
+- Le client envoie ensuite le schéma gzippé par morceaux de 30 000 octets : origine, dimension, palette de block states, positions absolues, puis le NBT des block entities (coffres, crafters). Le plugin écrit les blocs lui-même puis restaure les contenus (`data merge block`) : aucun matériau requis, aucun ghost block.
 - Le plugin refuse un non-op, un schéma d'une autre dimension, plus de `paste.max-blocks` blocs, plus de `paste.max-bytes` octets compressés et une origine à plus de `paste.max-distance` blocs ; il écrit `paste.blocks-per-tick` blocs par tick (pas de freeze du serveur).
-- Réglages `config.yml` du plugin : `paste.enabled`, `paste.require-op`, `paste.max-blocks` (250000), `paste.max-bytes` (12 Mo), `paste.blocks-per-tick` (4096), `paste.max-distance` (96, 0 = pas de limite).
-- Limite connue : seuls les block states sont envoyés, pas le contenu des block entities (coffres remplis, crafters).
-- Plugin prêt à déposer dans `plugins/` : `MatrixServerPlugin/MatrixDetector-2.3.0.jar`.
+- Réglages `config.yml` du plugin : `paste.enabled`, `paste.require-op`, `paste.max-blocks` (250000), `paste.max-bytes` (12 Mo), `paste.blocks-per-tick` (4096), `paste.max-distance` (96, 0 = pas de limite), `paste.block-entities` (true).
+- Le plugin 2.4.0 est compilé contre `spigot-api:26.2-R0.1-SNAPSHOT` et tourne sur Paper 1.21.11 et 26.2+ (testé : enable + `/9console` sur 26.2, paste op + coffre/crafter sur 1.21.11).
+- Contenus des coffres/crafters : le NBT complet de chaque block entity est envoyé (sans `id`/coordonnées) ; les items sans `Slot` reçoivent leur index de liste comme slot. Le plugin applique le tout avec `data merge block` sous le joueur op (`paste.block-entities: true`).
+- Plugin prêt à déposer dans `plugins/` : `MatrixServerPlugin/MatrixDetector-2.4.0.jar`.
 
 ## Mise à jour : module SkinChanger (Visuals)
 - Nouveau module `SkinChanger` dans Visuals : importe un PNG de skin depuis ton PC (bouton Import) ou dépose-le dans `.minecraft/config/corzclient/skins/` (bouton Reload)

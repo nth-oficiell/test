@@ -96,6 +96,7 @@ public final class CompoundNbtUtilsEmpty {
             }
 
             HashMap hashMap = new HashMap();
+            HashMap hashMap2 = new HashMap();
             NbtList listOrEmpty2 = compoundOrEmpty4.getListOrEmpty("TileEntities");
 
             for (int k = 0; k < listOrEmpty2.size(); k++) {
@@ -105,15 +106,26 @@ public final class CompoundNbtUtilsEmpty {
                   int orElse13 = orElse11.getInt("y").orElse(-1);
                   int orElse14 = orElse11.getInt("z").orElse(-1);
                   if (orElse12 >= 0 && orElse13 >= 0 && orElse14 >= 0 && orElse12 < compoundEmptyFactor && orElse13 < compoundEmptyLimit && orElse14 < compoundEmptyFactor2) {
+                     int cellIndex = (orElse13 * compoundEmptyFactor2 + orElse14) * compoundEmptyFactor + orElse12;
                      int[] disabledSlots = orElse11.getIntArray("disabled_slots").orElse(null);
                      if (disabledSlots != null) {
-                        hashMap.put((orElse13 * compoundEmptyFactor2 + orElse14) * compoundEmptyFactor + orElse12, DisabledMaskData.getValue(disabledSlots));
+                        hashMap.put(cellIndex, DisabledMaskData.getValue(disabledSlots));
+                     }
+
+                     NbtCompound blockEntityData = orElse11.copy();
+                     blockEntityData.remove("x");
+                     blockEntityData.remove("y");
+                     blockEntityData.remove("z");
+                     blockEntityData.remove("id");
+                     addItemSlots(blockEntityData);
+                     if (!blockEntityData.getKeys().isEmpty()) {
+                        hashMap2.put(cellIndex, blockEntityData);
                      }
                   }
                }
             }
 
-            ElseBuilder.Region region = new ElseBuilder.Region(orElse5, orElse6, orElse7, orElse2, orElse3, orElse4, blockStates, ints, hashMap);
+            ElseBuilder.Region region = new ElseBuilder.Region(orElse5, orElse6, orElse7, orElse2, orElse3, orElse4, blockStates, ints, hashMap, hashMap2);
             arrayList.add(region);
 
             for (int m = 0; m < compoundEmptyLimit; m++) {
@@ -135,4 +147,18 @@ public final class CompoundNbtUtilsEmpty {
 
    private CompoundNbtUtilsEmpty() {
    }
+   /** Container NBT usually stores items without Slot: the list index is the slot. */
+   private static void addItemSlots(NbtCompound blockEntityData) {
+      if (!blockEntityData.contains("Items")) {
+         return;
+      }
+      NbtList items = blockEntityData.getListOrEmpty("Items");
+      for (int slot = 0; slot < items.size(); slot++) {
+         NbtCompound item = items.getCompound(slot).orElse(null);
+         if (item != null && !item.contains("Slot")) {
+            item.putByte("Slot", (byte) slot);
+         }
+      }
+   }
+
 }

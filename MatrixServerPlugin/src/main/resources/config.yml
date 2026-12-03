@@ -17,5 +17,7 @@ paste:
   max-bytes: 12582912
   # Blocks written per tick, so a big paste never freezes the server.
   blocks-per-tick: 4096
+  # Restore chest/crafter contents and other block entity NBT (data merge block).
+  block-entities: true
   # Maximum distance (blocks) between the player and the paste origin; 0 = no check.
   max-distance: 96

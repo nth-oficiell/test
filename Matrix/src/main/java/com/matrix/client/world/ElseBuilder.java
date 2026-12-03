@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
+import net.minecraft.nbt.NbtCompound;
 
 public final class ElseBuilder {
    public final List<ElseBuilder.Region> elseRegionList;
@@ -48,9 +49,25 @@ public final class ElseBuilder {
       public final int elseValue;
       public final int regionValue;
       public final Map<Integer, Integer> elseIntegerMap;
+      public final Map<Integer, NbtCompound> blockEntityMap;
       public final int regionEnd;
 
       public Region(int orElse, int orElse2, int orElse3, int j, int orElse5, int orElse6, BlockState[] blockStates, int[] values, Map<Integer, Integer> map) {
+         this(orElse, orElse2, orElse3, j, orElse5, orElse6, blockStates, values, map, Map.of());
+      }
+
+      public Region(
+         int orElse,
+         int orElse2,
+         int orElse3,
+         int j,
+         int orElse5,
+         int orElse6,
+         BlockState[] blockStates,
+         int[] values,
+         Map<Integer, Integer> map,
+         Map<Integer, NbtCompound> blockEntityMap
+      ) {
          this.regionEnd = orElse;
          this.orElse2Else = orElse2;
          this.orElse = orElse3;
@@ -63,6 +80,11 @@ public final class ElseBuilder {
          this.blockStates = blockStates;
          this.elseTable = values;
          this.elseIntegerMap = map == null ? Map.of() : map;
+         this.blockEntityMap = blockEntityMap == null ? Map.of() : blockEntityMap;
+      }
+
+      public NbtCompound getBlockEntity(int blockEntityX, int blockEntityY, int blockEntityZ) {
+         return this.blockEntityMap.get(this.getElseForInt(blockEntityX, blockEntityY, blockEntityZ));
       }
 
       public int getElse(int elseValue, int elseFactor, int k) {

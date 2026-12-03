@@ -255,7 +255,30 @@ final class PasteHandler implements Listener {
             }
          }
 
-         Job job = new Job(player.getUniqueId(), xs, ys, zs, paletteIndex, states, count);
+         int entityCount = readVarInt(in);
+         if (entityCount < 0 || entityCount > count) {
+            throw new IOException("bad block entity count " + entityCount);
+         }
+         int[] entityX = new int[entityCount];
+         int[] entityY = new int[entityCount];
+         int[] entityZ = new int[entityCount];
+         String[] entitySnbt = new String[entityCount];
+         for (int i = 0; i < entityCount; i++) {
+            entityX[i] = in.readInt();
+            entityY[i] = in.readInt();
+            entityZ[i] = in.readInt();
+            int length = readVarInt(in);
+            if (length < 0 || length > 32767) {
+               throw new IOException("bad block entity data");
+            }
+            byte[] bytes = new byte[length];
+            in.readFully(bytes);
+            entitySnbt[i] = new String(bytes, StandardCharsets.UTF_8);
+         }
+
+         Job job = new Job(
+            player.getUniqueId(), xs, ys, zs, paletteIndex, states, count, entityX, entityY, entityZ, entitySnbt, entityCount
+         );
          Job previous = this.jobs.put(player.getUniqueId(), job);
          if (previous != null) {
             previous.cancelled = true;
@@ -303,7 +326,35 @@ final class PasteHandler implements Listener {
       if (job.position < job.count) {
          FoliaSupport.runFor(this.plugin, player, () -> this.step(job));
       } else {
+         this.applyBlockEntities(job, player);
          this.finish(job, player);
+      }
+   }
+
+   /** Restores chest/crafter contents with data merge block, as the op player. */
+   private void applyBlockEntities(Job job, Player player) {
+      if (job.entityCount == 0 || !this.plugin.getConfig().getBoolean("paste.block-entities", true)) {
+         return;
+      }
+      for (int i = 0; i < job.entityCount; i++) {
+         String snbt = job.entitySnbt[i];
+         if (snbt == null || snbt.isEmpty()) {
+            continue;
+         }
+         String command = "data merge block " + job.entityX[i] + " " + job.entityY[i] + " " + job.entityZ[i] + " " + snbt;
+         if (command.length() > 30000) {
+            job.skippedEntities++;
+            continue;
+         }
+         try {
+            if (Bukkit.dispatchCommand(player, command)) {
+               job.appliedEntities++;
+            } else {
+               job.skippedEntities++;
+            }
+         } catch (Throwable t) {
+            job.skippedEntities++;
+         }
       }
    }
 
@@ -320,12 +371,14 @@ final class PasteHandler implements Listener {
          String text = "\u00a7aPaste termine\u00a77: \u00a7f"
             + job.placed
             + " \u00a77bloc(s)"
-            + (job.skipped > 0 ? " \u00a78(\u00a7e" + job.skipped + " ignore(s)\u00a78)" : "")
+            + (job.appliedEntities > 0 ? "\u00a77, \u00a7f" + job.appliedEntities + " \u00a77conteneur(s)" : "")
+            + (job.skipped + job.skippedEntities > 0 ? " \u00a78(\u00a7e" + (job.skipped + job.skippedEntities) + " ignore(s)\u00a78)" : "")
             + String.format(Locale.ROOT, " \u00a78(\u00a77%.1fs\u00a78)", seconds);
          player.sendMessage(PREFIX + text);
       }
       this.plugin.getLogger().info(
-         "Paste " + (player == null ? "?" : player.getName()) + ": " + job.placed + " placed, " + job.skipped + " skipped"
+         "Paste " + (player == null ? "?" : player.getName()) + ": " + job.placed + " placed, " + job.skipped + " skipped, "
+            + job.appliedEntities + " container(s) applied, " + job.skippedEntities + " container(s) skipped"
             + (job.cancelled ? " (cancelled)" : "")
       );
    }
@@ -426,14 +479,34 @@ final class PasteHandler implements Listener {
       final int[] paletteIndex;
       final BlockData[] states;
       final int count;
+      final int[] entityX;
+      final int[] entityY;
+      final int[] entityZ;
+      final String[] entitySnbt;
+      final int entityCount;
       final long started = System.currentTimeMillis();
       int position;
       int placed;
       int skipped;
+      int appliedEntities;
+      int skippedEntities;
       volatile boolean cancelled;
       boolean finished;
 
-      Job(UUID playerId, int[] xs, int[] ys, int[] zs, int[] paletteIndex, BlockData[] states, int count) {
+      Job(
+         UUID playerId,
+         int[] xs,
+         int[] ys,
+         int[] zs,
+         int[] paletteIndex,
+         BlockData[] states,
+         int count,
+         int[] entityX,
+         int[] entityY,
+         int[] entityZ,
+         String[] entitySnbt,
+         int entityCount
+      ) {
          this.playerId = playerId;
          this.xs = xs;
          this.ys = ys;
@@ -441,6 +514,11 @@ final class PasteHandler implements Listener {
          this.paletteIndex = paletteIndex;
          this.states = states;
          this.count = count;
+         this.entityX = entityX;
+         this.entityY = entityY;
+         this.entityZ = entityZ;
+         this.entitySnbt = entitySnbt;
+         this.entityCount = entityCount;
       }
    }
 }
