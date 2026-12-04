@@ -20912,6 +20912,12 @@ public class AutoBuilder extends Module {
    }
 
    public void handleStateEnum(QueueCommand queueCommand) {
+      // With the module off and no screen open the blueprint must not repaint the whole loaded
+      // schematic over the world every frame: with a big schematic that alone cost most of the
+      // frame. The preview still shows in the builder screens and while the module is on.
+      if (!this.isEnabled() && mc.currentScreen == null) {
+         return;
+      }
       if (this.showPreview.isEnabled()) {
          if (!this.hidePreviewWhileBuilding.isEnabled()
             || !this.isEnabled()

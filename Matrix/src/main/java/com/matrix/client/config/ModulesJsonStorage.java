@@ -15,8 +15,11 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 import net.fabricmc.loader.api.FabricLoader;
@@ -24,7 +27,7 @@ import ai.auth.Module;
 
 public final class ModulesJsonStorage {
    public static final String MODULES_JSON = "modules.json";
-   public static final int SCHEMA_VERSION = 2;
+   public static final int SCHEMA_VERSION = 3;
    private static final String MAC_CONTEXT = "corz-live-state-v1";
    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
    private static final Map<String, String> LEGACY_MODULE_NAMES = Map.of("Auto Crystal", "Crystal Aura", "Custom Sky", "ShaderFog");
@@ -259,9 +262,11 @@ public final class ModulesJsonStorage {
          if (schemaVersion > SCHEMA_VERSION) {
             System.err.println("[Matrix] modules.json uses schema " + schemaVersion + ", this build understands " + SCHEMA_VERSION + "; unknown fields are ignored");
          }
+         Set<Module> saved = Collections.newSetFromMap(new IdentityHashMap<>());
          for (Module Module : list) {
             JsonElement fogCrystal = findModuleJson(json, Module);
             if (fogCrystal != null) {
+               saved.add(Module);
                JsonObject asJsonObject = fogCrystal.getAsJsonObject();
                if (asJsonObject.has("bindKey")) {
                   Module.setBindKey(asJsonObject.get("bindKey").getAsInt());
@@ -289,6 +294,23 @@ public final class ModulesJsonStorage {
                   }
                }
             }
+         }
+
+         for (Module Module : list) {
+            if (!saved.contains(Module) && Module.isEnabledByDefault()) {
+               Module.setEnabled(true);
+            }
+         }
+
+         // Schema 3: configs written before the Optimizer defaults existed still store every
+         // cull turned off, so apply the new performance defaults once, then save schema 3.
+         if (schemaVersion < SCHEMA_VERSION) {
+            for (Module Module : list) {
+               Module.applyPerformanceDefaults();
+            }
+            // The migration must write schema 3 even when every value already matched, or it
+            // would run again on the next launch and could revert a later manual change.
+            ModuleConfigAutosave.updateFlag2();
          }
       } catch (Exception e) {
          System.err.println("[C" + e.getMessage());

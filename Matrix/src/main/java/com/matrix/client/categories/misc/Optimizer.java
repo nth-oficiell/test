@@ -8,14 +8,13 @@ import com.matrix.client.config.IntegerSetting;
 import com.matrix.client.utils.IconsPngType;
 import java.util.Locale;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.option.InactivityFpsLimiter;
 import net.minecraft.client.render.Camera;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
-import org.joml.Quaternionf;
-import org.joml.Vector3f;
 
 /**
  * Client performance module. Every setting here is consumed by a hot path:
@@ -47,8 +46,7 @@ public class Optimizer extends Module {
    private static long lowFpsSinceMs;
    private static long lastLowFpsReportMs;
    private static int lowFpsReports;
-   /** Camera space forward is (0, 0, -1); reused so culling never allocates per entity. */
-   private static final Vector3f VIEW_FORWARD = new Vector3f();
+   private static float peakFrameRate;
 
    private final BooleanSetting entityCull;
    private final IntegerSetting entityCullDistance;
@@ -125,9 +123,15 @@ public class Optimizer extends Module {
       return optimizer != null && optimizer.isEnabled() && optimizer.profiler.isEnabled();
    }
 
+   /** True when the Profiler setting is on, even if the module itself is disabled. */
+   public static boolean isDiagnostics() {
+      Optimizer optimizer = instance;
+      return optimizer != null && optimizer.profiler.isEnabled();
+   }
+
    /**
-    * Called from {@code EntityRenderManager.shouldRender} with the entity already translated into
-    * camera space, so this stays allocation free on a path that runs for every entity every frame.
+    * Called from {@code EntityRenderManager.shouldRender} with the entity offset from the camera
+    * in world axes, so this stays allocation free on a path that runs for every entity every frame.
     */
    public static boolean shouldCullEntity(Entity entity, double offsetX, double offsetY, double offsetZ) {
       Optimizer optimizer = instance;
@@ -135,14 +139,13 @@ public class Optimizer extends Module {
          return false;
       }
       double distSq = offsetX * offsetX + offsetY * offsetY + offsetZ * offsetZ;
-      if (optimizer.isOutsideView(offsetX, offsetY, offsetZ, distSq, 16.0D)) {
+      // With Cull Players off a player is never skipped, not even outside the view cone.
+      boolean playerKept = entity instanceof PlayerEntity && !optimizer.cullPlayers.isEnabled();
+      if (!playerKept && optimizer.isOutsideView(offsetX, offsetY, offsetZ, distSq, 16.0D)) {
          culledEntities++;
          return true;
       }
-      if (!optimizer.entityCull.isEnabled()) {
-         return false;
-      }
-      if (entity instanceof PlayerEntity && !optimizer.cullPlayers.isEnabled()) {
+      if (playerKept || !optimizer.entityCull.isEnabled()) {
          return false;
       }
       double limit = optimizer.entityCullDistance.getValue();
@@ -188,14 +191,12 @@ public class Optimizer extends Module {
       if (mc == null || mc.gameRenderer == null) {
          return false;
       }
-      Quaternionf rotation = mc.gameRenderer.getCamera().getRotation();
-      if (rotation == null) {
+      // The camera caches its own forward vector: (0, 0, -1) rotated by the camera rotation.
+      var look = mc.gameRenderer.getCamera().getHorizontalPlane();
+      if (look == null) {
          return false;
       }
-      // Rotating the camera space forward by the camera rotation gives the world space look
-      // direction, so the dot product is the real angle between the entity and the view axis.
-      VIEW_FORWARD.set(0.0F, 0.0F, -1.0F).rotate(rotation);
-      double dot = (dx * (double)VIEW_FORWARD.x + dy * (double)VIEW_FORWARD.y + dz * (double)VIEW_FORWARD.z) / Math.sqrt(distSq);
+      double dot = (dx * (double)look.x() + dy * (double)look.y() + dz * (double)look.z()) / Math.sqrt(distSq);
       return dot < viewCos(this.viewAngle.getValue());
    }
 
@@ -268,6 +269,7 @@ public class Optimizer extends Module {
       lowFpsSinceMs = 0L;
       lastLowFpsReportMs = 0L;
       lowFpsReports = 0;
+      peakFrameRate = 0.0F;
       tickAverageMs = 0.0D;
       render3DAverageMs = 0.0D;
       render2DAverageMs = 0.0D;
@@ -283,8 +285,27 @@ public class Optimizer extends Module {
 
    /** Performance culling is the whole point of the client: it is on out of the box. */
    @Override
-   protected boolean isEnabledByDefault() {
+   public boolean isEnabledByDefault() {
       return true;
+   }
+
+   /**
+    * Schema 3 migration: existing configs were saved with Optimizer disabled and every cull
+    * off, so the new defaults would never reach the players who need them. Applied once, then
+    * the file is written as schema 3 and the config is the only source of truth again.
+    */
+   @Override
+   public void applyPerformanceDefaults() {
+      this.setEnabled(true);
+      this.entityCull.handle(true);
+      this.entityCullDistance.handleMax(64);
+      this.cullPlayers.handle(false);
+      this.viewCull.handle(true);
+      this.viewAngle.handleMax(60);
+      this.blockEntityCull.handle(true);
+      this.blockEntityCullDistance.handleMax(48);
+      this.scanBudgetEnabled.handle(true);
+      this.scanBudgetPercent.handleMax(100);
    }
 
    @Override
@@ -294,13 +315,25 @@ public class Optimizer extends Module {
 
    @Override
    protected void onDisable() {
-      if (mc == null || mc.player == null) {
-         return;
+      // Turning the module off prints what was measured, so the report can be asked again
+      // after the three automatic ones; onEnable resets the counters.
+      if (isDiagnostics()) {
+         report(summary());
+         reportTopModules();
       }
-      mc.player.sendMessage(Text.literal("\u00a7b[Optimizer]\u00a7r " + summary()), false);
+   }
+
+   private static void report(String line) {
+      MinecraftClient client = mc;
+      if (client != null && client.player != null) {
+         client.player.sendMessage(Text.literal("\u00a7b[Optimizer]\u00a7r " + line), false);
+      }
+   }
+
+   private static void reportTopModules() {
       String top = ModuleRegistry.profileTopSummary();
       if (!top.isEmpty()) {
-         mc.player.sendMessage(Text.literal("\u00a7b[Optimizer]\u00a7r modules les plus lourds : " + top), false);
+         report("modules les plus lourds : " + top);
       }
    }
 
@@ -310,17 +343,37 @@ public class Optimizer extends Module {
     * averages alone tell you a phase is slow, never which module is responsible.
     *
     * <p>The report is capped (3 per session, one per 90 s) and turns off with the Profiler
-    * setting, so it cannot become chat spam.
+    * setting, so it cannot become chat spam. Disabling and re-enabling the module resets the
+    * cap and prints the current summary, which is how to ask for it again later.
     */
    public static void watchFrameRate(float fps) {
-      Optimizer optimizer = instance;
-      if (optimizer == null || !optimizer.profiler.isEnabled()) {
+      if (!isDiagnostics() || !(fps > 0.0F)) {
          return;
       }
-      if (lowFpsReports >= 3 || !(fps > 0.0F) || fps >= 35.0F) {
+      MinecraftClient client = mc;
+      if (client == null || client.world == null || client.player == null || !client.isWindowFocused()) {
          lowFpsSinceMs = 0L;
          return;
       }
+      // The game throttles itself when minimised, AFK or out of the level: those frames say
+      // nothing about what the modules cost and must never spend a report.
+      InactivityFpsLimiter limiter = client.getInactivityFpsLimiter();
+      if (limiter != null && limiter.getLimitReason() != InactivityFpsLimiter.LimitReason.NONE) {
+         lowFpsSinceMs = 0L;
+         return;
+      }
+      if (fps > peakFrameRate) {
+         peakFrameRate = fps;
+      }
+      // The absolute floor catches a dead client; the peak ratio catches "it used to run
+      // fine" and only fires below 60 FPS, so a 240 Hz session does not call 120 FPS broken.
+      boolean low = fps < 35.0F || peakFrameRate >= 90.0F && fps < Math.min(60.0F, peakFrameRate * 0.6F);
+      if (lowFpsReports >= 3 || !low) {
+         lowFpsSinceMs = 0L;
+         return;
+      }
+      // Blame the modules only when one of them really costs a millisecond or more.
+      boolean costly = ModuleRegistry.profileTopCost() >= 1.0D;
       long now = System.currentTimeMillis();
       // Startup loads terrain, packs and shaders well under 35 FPS: never report that noise.
       if (now - SESSION_START_MS < 60000L) {
@@ -336,16 +389,16 @@ public class Optimizer extends Module {
       }
       lowFpsSinceMs = now;
       lastLowFpsReportMs = now;
-      MinecraftClient client = mc;
-      if (client == null || client.player == null) {
-         return;
-      }
       lowFpsReports++;
-      String top = ModuleRegistry.profileTopSummary();
-      String message = "\u00a7b[Optimizer]\u00a7r FPS " + Math.round(fps) + (top.isEmpty() ? "" : " - modules les plus lourds : " + top);
-      client.player.sendMessage(Text.literal(message), false);
-      if (optimizer.tickSamples > 0L) {
-         client.player.sendMessage(Text.literal("\u00a7b[Optimizer]\u00a7r " + summary()), false);
+      report("FPS " + Math.round(fps) + " (pic " + Math.round(peakFrameRate) + ")");
+      if (costly) {
+         reportTopModules();
+      } else {
+         // Silence here would read as "nothing is wrong", so say where the drop actually is.
+         report("aucun module au-dessus de 1 ms : la chute est ailleurs (GPU, shaders, serveur, FPS limiter)");
+      }
+      if (tickSamples > 0L) {
+         report(summary());
       }
    }
 }

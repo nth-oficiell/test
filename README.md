@@ -43,8 +43,8 @@ Module de perf (gains de FPS), pas de triche — tout est branché sur des chemi
 - **Particle Cap** (désactivé) / **Particles / Tick** : jette les particules au-delà du quota par tick (`MixinParticleManager`) pour lisser les explosions de particules.
 - **Chunk Scan Budget** / **Scan Budget** (25–200 %) : multiplie le budget de temps par tick partagé par les scanners de chunks (`ChunkScanScheduler`). Baisser = moins de travail par tick, donc moins de pics.
 - **Profiler** : mesure `onGameTick`, `dispatchRender3D` et `dispatchRender2D` dans `ModuleRegistry` (EMA + pic), nomme les **3 modules les plus coûteux** (`profileTopSummary`) et compte les entités cull, résumé envoyé en chat à la désactivation du module.
-- **Activé par défaut** (`isEnabledByDefault`) : un nouveau profil profite du cull sans rien régler. Ta config sauvegardée garde la main : si `modules.json` contient une entrée `Optimizer`, c'est elle qui s'applique.
-- **View Cull corrigé** : la direction de visée est calculée depuis `Camera.getRotation()` (forward caméra `(0, 0, -1)` tourné dans le monde) au lieu d'un plan de frustum — les entités devant toi ne disparaissent plus. Le vecteur est réutilisé, zéro allocation par entité.
+- **Activé par défaut** (`isEnabledByDefault`) : un nouveau profil profite du cull sans rien régler. Une config existante garde la main, sauf la migration schema 3 (voir la section FPS) qui réactive le module une seule fois.
+- **View Cull corrigé** : la direction de visée est le forward que la caméra calcule déjà (`Camera.getHorizontalPlane()`, `(0, 0, -1)` tourné dans le monde) au lieu de `Camera.getDiagonalPlane()`, qui renvoyait l'axe gauche/droite — les entités devant toi ne disparaissent plus. Aucune allocation par entité.
 
 Les scanners de chunks ne gardent plus qu'un nombre borné de chunks suivis (8192) au lieu de croître indéfiniment.
 
@@ -75,10 +75,13 @@ Le jar prêt à jouer est aussi versionné ici : `Matrix/matrix-client-2.1.2.jar
 - **Calendrier de l'avent** (Theme Customizer → bouton `Open`, en décembre) : 24 portes, une par jour, un cadeau derrière chacune ; l'état est sauvegardé par année dans `config/corzclient/advent.txt`.
 
 ## FPS : diagnostic intégré et cull par défaut (2.1.2)
-- **L'Optimizer est actif sans configuration** : entités au-delà de 64 blocs, block entities au-delà de 48, cône de vue 60° — les joueurs restent toujours rendus (`Cull Players` désactivé).
-- **Chaque frame est profilée par module** (`ModuleRegistry`, EMA sur 5 %) : quand les FPS restent sous 35 pendant 12 s, le client écrit une seule fois en chat les **3 modules les plus lourds** en ms, puis les moyennes `tick / render3D / render2D` et les compteurs de cull. Maximum 3 rapports par session, un par 90 s ; réglage `Profiler` de l'Optimizer pour couper.
-- **Culling de vue réparé** : la direction de visée venait d'un plan de frustum, elle est maintenant calculée depuis la rotation de la caméra — plus d'entités visibles supprimées à tort.
-- Coût du profilage : deux `System.nanoTime()` par module actif et par phase (~5 µs/frame), aucun objet alloué dans la boucle.
+- **L'Optimizer est actif sans configuration** sur un nouveau profil ; avec `Cull Players` désactivé, un joueur n'est jamais masqué, ni par la distance ni par le cône de vue (voir ses réglages plus haut).
+- **Migration une seule fois pour les configs existantes** (`schemaVersion` 3) : un `modules.json` plus ancien enregistrait `Optimizer` désactivé et tous les culls à `false` ; à la première ouverture, ces réglages reprennent les valeurs par défaut, puis le fichier est réécrit en schema 3 (même si rien n'a changé). Ensuite, seule ta config décide.
+- **Profil par module** (`ModuleRegistry`, EMA sur 5 %, réglage `Profiler`) : quand les FPS restent sous 35 **ou** tombent sous 60 % du pic de la session pendant 12 s, et qu'un module coûte **au moins 1 ms**, le client écrit en chat les **3 modules les plus lourds**, puis les moyennes `tick / render3D / render2D` et les compteurs de cull. Fenêtre non focalisée, FPS limiter AFK, ou 60 premières secondes (chargement du monde/packs) : aucun rapport. Maximum 3 par session, un par 90 s.
+- **Culling de vue réparé** : `Camera.getDiagonalPlane()` renvoyait l'axe gauche/droite, pas la direction de visée — avec `View Cull`, le client masquait donc presque tout ce qui était devant. La visée utilise maintenant le forward déjà calculé par la caméra (`Camera.getHorizontalPlane()`).
+- Coût : avec `Profiler` activé, deux `System.nanoTime()` par module actif et par phase (~5 µs/frame), aucun objet alloué ; désactivé, les boucles de dispatch ne mesurent rien et le rapport est muet.
+- Le rapport nomme ce que le client mesure : quand aucun module n'atteint 1 ms, il écrit « aucun module au-dessus de 1 ms : la chute est ailleurs (GPU, shaders, serveur, FPS limiter) » au lieu de se taire.
+- **Aperçu du schéma** : `Show Preview` ne dessine plus le schéma chargé par-dessus le monde à chaque frame quand l'Auto Builder est désactivé et qu'aucun écran n'est ouvert — à cause de ça, un gros schéma chargé coûtait une partie de la frame en jeu. L'aperçu reste visible dans les écrans du builder et tant que le module est activé.
 
 ## Fix resource pack / C2 knives et Anchor Aura (2.1.1)
 - **Erreur de chargement des resources C2** : deux JSON de display (`knives/operative/display/melee/baseball_bat.json` et `dagger.json`) contenaient des commentaires `//` qui rendaient le JSON invalide et faisaient échouer `Field Bat` / `Field Dagger`. Ils sont maintenant du JSON valide (sans perdre les sections du fichier d'origine), et `C2Model` retire en plus les commentaires `//` (ligne entière ou en fin de ligne) et le BOM UTF-8 avant de parser.

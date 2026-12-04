@@ -87,8 +87,15 @@ public class Module implements PanicDestructUtils.Target, HudShowUtils.View {
      * Modules that must be enabled out of the box. A saved config still wins: when it has an
      * entry for this module, startup applies the stored value instead of this default.
      */
-    protected boolean isEnabledByDefault() {
+    public boolean isEnabledByDefault() {
         return false;
+    }
+
+    /**
+     * One-time config migration (schema 3) for modules whose defaults changed. Applied after the
+     * saved values, only when the file predates the migration; it must not run on every launch.
+     */
+    public void applyPerformanceDefaults() {
     }
 
     protected void onEnable() {

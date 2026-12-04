@@ -2,6 +2,7 @@ package com.matrix.client.config;
 
 import java.nio.file.Path;
 import net.fabricmc.loader.api.FabricLoader;
+import ai.auth.Module;
 import ai.auth.ModuleRegistry;
 import com.matrix.client.utils.DirExtractionUtils;
 
@@ -42,7 +43,18 @@ public class ModuleConfigAutosave {
    }
 
    public static void loadModuleConfig() {
-      ModulesJsonStorage.loadModulesForEnvironment(getConfigDir(), ModuleRegistry.getModules(), ModuleConfigAutosave::updateFlag);
+      ModulesJsonStorage.Loaded loaded = ModulesJsonStorage.loadModulesForEnvironment(
+         getConfigDir(), ModuleRegistry.getModules(), ModuleConfigAutosave::updateFlag
+      );
+      // No usable config (first launch): apply the out-of-the-box modules once so a fresh
+      // install gets the performance defaults without opening the GUI.
+      if (loaded == ModulesJsonStorage.Loaded.NOTHING) {
+         for (Module module : ModuleRegistry.getModules()) {
+            if (module.isEnabledByDefault()) {
+               module.setEnabled(true);
+            }
+         }
+      }
    }
 
    public static void updateFlag2() {
