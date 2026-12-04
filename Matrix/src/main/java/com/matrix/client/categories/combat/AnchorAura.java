@@ -22,6 +22,7 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.decoration.EndCrystalEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.BlockItem;
+import net.minecraft.item.BucketItem;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.state.property.Properties;
@@ -132,9 +133,9 @@ public class AnchorAura extends Module {
       float bestChargeDamage = Float.NEGATIVE_INFINITY;
       BlockPos bestPlace = null;
       float bestPlaceDamage = Float.NEGATIVE_INFINITY;
-      boolean canPlace = this.autoPlace.isEnabled()
-         && SelectedInventoryUtils.getValue(Items.RESPAWN_ANCHOR) != -1
-         && SelectedInventoryUtils.getValue(Items.GLOWSTONE) != -1;
+      boolean hasGlowstone = SelectedInventoryUtils.getValue(Items.GLOWSTONE) != -1;
+      boolean canPlace = this.autoPlace.isEnabled() && hasGlowstone
+         && SelectedInventoryUtils.getValue(Items.RESPAWN_ANCHOR) != -1;
 
       for (BlockPos cell : BlockPos.iterateOutwards(target.getBlockPos(), radius, verticalRadius, radius)) {
          BlockState state = mc.world.getBlockState(cell);
@@ -169,7 +170,7 @@ public class AnchorAura extends Module {
                   bestDetonateDamage = damage;
                   bestDetonate = cell.toImmutable();
                }
-            } else if (SelectedInventoryUtils.getValue(Items.GLOWSTONE) != -1 && damage > bestChargeDamage) {
+            } else if (hasGlowstone && damage > bestChargeDamage) {
                bestChargeDamage = damage;
                bestCharge = cell.toImmutable();
             }
@@ -272,6 +273,13 @@ public class AnchorAura extends Module {
          return selected;
       }
 
+      // An empty hand is the safest detonation: no item can place a block on the anchor.
+      for (int i = 0; i < 9; i++) {
+         if (mc.player.getInventory().getStack(i).isEmpty()) {
+            return i;
+         }
+      }
+
       for (int i = 0; i < 9; i++) {
          if (canDetonateWith(mc.player.getInventory().getStack(i))) {
             return i;
@@ -281,13 +289,16 @@ public class AnchorAura extends Module {
       return -1;
    }
 
-   /** Detonating needs a hand that won't place a block on the anchor (empty, sword, tool...). */
+   /** Detonating needs a hand that won't use on the anchor (empty, sword, tool...). */
    private static boolean canDetonateWith(ItemStack stack) {
       if (stack.isEmpty()) {
          return true;
       }
 
-      return !stack.isOf(Items.GLOWSTONE) && !stack.isOf(Items.RESPAWN_ANCHOR) && !(stack.getItem() instanceof BlockItem);
+      return !stack.isOf(Items.GLOWSTONE)
+         && !stack.isOf(Items.RESPAWN_ANCHOR)
+         && !(stack.getItem() instanceof BlockItem)
+         && !(stack.getItem() instanceof BucketItem);
    }
 
    private void restoreSlot() {

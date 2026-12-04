@@ -80,15 +80,21 @@ public final class C2PackAudio {
       return statusText;
    }
 
-   /** Surfaces a knife pack failure in the log and in the chat, instead of only on stderr. */
+   /** Records a knife pack failure once (it is surfaced in the chat by the scan/decode callers). */
    private static void reportLoadError(String text) {
       synchronized (C2PackAudio.class) {
-         if (loadErrors.size() < 16) {
-            loadErrors.add(text);
+         if (loadErrors.size() >= 16 || loadErrors.contains(text)) {
+            return;
          }
+
+         loadErrors.add(text);
       }
 
       System.err.println("[C" + text);
+   }
+
+   private static void toastInChat(String text, boolean success) {
+      MinecraftClient.getInstance().execute(() -> DisabledEnabled.getInstance().handleDisabledEnabled("Knife Pack", text, success));
    }
 
    public static String formatCompile(String compileText) {
@@ -160,6 +166,7 @@ public final class C2PackAudio {
                }
             }
          } catch (IOException | RuntimeException e) {
+            reportLoadError("dossier " + path + ": " + e);
             return new ArrayList<>();
          }
 
@@ -289,6 +296,7 @@ public final class C2PackAudio {
                asyncRunTotal += pack.entries().size();
             }
 
+            statusText = "Knife packs: " + unmodifiableMap2.size() + " pack(s), " + asyncRunTotal + " son(s)";
             String firstError;
             int errorCount;
             synchronized (C2PackAudio.class) {
@@ -297,8 +305,8 @@ public final class C2PackAudio {
             }
 
             if (firstError != null) {
-               String summary = statusText + " - " + firstError + (errorCount > 1 ? " (+" + (errorCount - 1) + ")" : "");
-               MinecraftClient.getInstance().execute(() -> DisabledEnabled.getInstance().handleDisabledEnabled("Knife Pack", summary, false));
+               String summary = getStatusText() + " - " + firstError + (errorCount > 1 ? " (+" + (errorCount - 1) + ")" : "");
+               toastInChat(summary, false);
             }
          }, threadExecutor);
       }
@@ -326,7 +334,9 @@ public final class C2PackAudio {
                return new StaticSound(packKnife.data(), packKnife.format());
             }
          } catch (IOException | RuntimeException e) {
-            System.err.println("[C" + packKnifeText + ": " + e);
+            String text = packKnifeText == null ? String.valueOf(id) : packKnifeText;
+            reportLoadError("son " + text + ": " + e);
+            toastInChat("Knife pack " + text + ": " + e.getMessage(), false);
             throw new CompletionException(e);
          }
       }, threadExecutor);
@@ -563,12 +573,6 @@ public final class C2PackAudio {
          } catch (RuntimeException | IOException e) {
             reportLoadError(path2.getFileName() + ": " + e);
          }
-      }
-
-      if (links.isEmpty()) {
-         statusText = "Knife packs: aucun c2visuals-knives-*.zip dans " + path;
-      } else {
-         statusText = "Knife packs: " + linkedHashMap.size() + "/" + links.size() + " charge(s)";
       }
 
       return Collections.unmodifiableMap(linkedHashMap);
