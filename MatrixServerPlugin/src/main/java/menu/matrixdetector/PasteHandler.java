@@ -43,10 +43,10 @@ final class PasteHandler implements Listener {
    static final String CHANNEL = "matrixclient:paste";
 
    private static final String PREFIX = "\u00a78[\u00a7dMatrix\u00a78] \u00a77";
-   private static final int MAX_CHUNKS = 8192;
+   private static final int MAX_CHUNKS = 32768;
    private static final int MAX_CHUNK_BYTES = 32700;
    private static final int MAX_PALETTE = 8192;
-   private static final int MAX_RAW_BYTES = 16 * 1024 * 1024;
+   private static final int MAX_RAW_BYTES = 192 * 1024 * 1024;
 
    private final MatrixDetectorPlugin plugin;
    private final Map<UUID, Buffer> buffers = new ConcurrentHashMap<>();
@@ -94,7 +94,7 @@ final class PasteHandler implements Listener {
          if (!buffer.add(chunks, index, data)) {
             return;
          }
-         int maxBytes = Math.max(1024, this.plugin.getConfig().getInt("paste.max-bytes", 12_582_912));
+         int maxBytes = Math.max(1024, this.plugin.getConfig().getInt("paste.max-bytes", 134_217_728));
          if (buffer.bytes() > maxBytes) {
             this.buffers.remove(uuid);
             this.notify(player, "\u00a7cSchematic trop lourde pour le serveur (max " + maxBytes / 1024 / 1024 + " Mo compresses).");
@@ -226,7 +226,7 @@ final class PasteHandler implements Listener {
          }
 
          int count = readVarInt(in);
-         int maxBlocks = Math.max(1, this.plugin.getConfig().getInt("paste.max-blocks", 250_000));
+         int maxBlocks = Math.max(1, this.plugin.getConfig().getInt("paste.max-blocks", 1_000_000));
          if (count <= 0 || count > maxBlocks) {
             player.sendMessage(PREFIX + "\u00a7cSchematic trop grosse: \u00a7f" + count + " \u00a7cblocs (max \u00a7f" + maxBlocks + "\u00a7c).");
             return;

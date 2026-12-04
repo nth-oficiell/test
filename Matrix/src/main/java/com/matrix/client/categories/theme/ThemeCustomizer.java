@@ -4,7 +4,10 @@ import com.matrix.client.config.BooleanSetting;
 import com.matrix.client.config.ColorSetting;
 import com.matrix.client.config.DoubleSetting;
 import com.matrix.client.config.EnumSetting;
+import com.matrix.client.gui.AdventCalendarScreen;
+import com.matrix.client.gui.ButtonBase;
 import com.matrix.client.render.HalloweenMatrixUtils;
+import net.minecraft.client.MinecraftClient;
 import com.matrix.client.render.MatrixEspUtils;
 import com.matrix.client.render.SnowVertexUtils;
 import ai.auth.Module;
@@ -37,6 +40,7 @@ public class ThemeCustomizer extends Module {
    public final EnumSetting toggleStyle;
    public final DoubleSetting speed;
    public final EnumSetting ambientColorMode;
+   public final ButtonBase adventCalendar;
 
    @Override
    public void onConfigLoaded() {
@@ -73,6 +77,12 @@ public class ThemeCustomizer extends Module {
       );
       this.seasonToastYear = new DoubleSetting("Season Toast Year", "Year the seasonal theme was last announced", 0.0, 0.0, 9999.0, 1.0);
       this.christmasGifts = new DoubleSetting("Christmas Gifts", "Presents Santa has left under the tree this season", 0.0, 0.0, 999999.0, 1.0);
+      this.adventCalendar = new ButtonBase(
+         "Advent Calendar",
+         "Open the Christmas advent calendar: one door a day in December, a small gift behind each one (saved per year)",
+         "Open",
+         () -> MinecraftClient.getInstance().setScreen(new AdventCalendarScreen())
+      );
       singleton = this;
       this.addSetting(this.paletteBase);
       this.addSetting(this.main);
@@ -97,6 +107,7 @@ public class ThemeCustomizer extends Module {
       this.addSetting(this.seasonToastYear);
       this.christmasGifts.hideFromList();
       this.addSetting(this.christmasGifts);
+      this.addSetting(this.adventCalendar);
       this.setEnabled(true);
       equals = this.toggleStyle.getCurrentOption().equals("Modern");
       modernFlag = this.seeThroughGui.isEnabled();

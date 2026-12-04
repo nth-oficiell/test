@@ -48,7 +48,17 @@ public final class BlockStateHelper {
    private final HashOpenSchem hashOpen;
    private final HashMap<Long, Integer> elseIntegerMap = new HashMap<>();
    private final HashMap<Long, NbtCompound> elseBlockEntityMap = new HashMap<>();
+   private static volatile boolean includeAir = true;
    private int boxMinX;
+
+   /** True when air cells are part of the placement list (the paste then clears the whole box). */
+   public static boolean isIncludeAir() {
+      return includeAir;
+   }
+
+   public static void setIncludeAir(boolean includeAirValue) {
+      includeAir = includeAirValue;
+   }
 
    public void handleHashOpen(BlockPos pos2) {
       if (pos2 == null) {
@@ -288,8 +298,12 @@ public final class BlockStateHelper {
                   for (int j = 0; j < region.regionValue; j++) {
                      for (int k = 0; k < region.elseValue; k++) {
                         BlockState statesBlock = region.getStatesBlock(k, i, j);
-                        if (statesBlock != null && !statesBlock.isAir()) {
-                           if (statesBlock.getBlock() == Blocks.BUBBLE_COLUMN) {
+                        if (statesBlock != null) {
+                           if (statesBlock.isAir()) {
+                              if (!includeAir) {
+                                 continue;
+                              }
+                           } else if (statesBlock.getBlock() == Blocks.BUBBLE_COLUMN) {
                               statesBlock = Blocks.WATER.getDefaultState();
                            } else if (!(statesBlock.getBlock() instanceof FluidBlock) && BlockStateUtilsBucket.getAir(statesBlock) == Items.AIR) {
                               continue;
@@ -345,7 +359,7 @@ public final class BlockStateHelper {
                               this.boxMaxX = Math.max(this.boxMaxX, x);
                               this.boxMaxY = Math.max(this.boxMaxY, y);
                               this.boxMaxZ = Math.max(this.boxMaxZ, z);
-                              if (this.elseBlockPosList.size() >= 300000) {
+                              if (this.elseBlockPosList.size() >= 1000000) {
                                  this.blockActive = true;
                                  return;
                               }

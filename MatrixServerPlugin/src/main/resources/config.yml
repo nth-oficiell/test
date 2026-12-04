@@ -13,8 +13,8 @@ paste:
   # Only players with op (or the matrixdetector.paste permission) may paste.
   require-op: true
   # Hard caps: blocks in one schematic, compressed bytes received per paste.
-  max-blocks: 250000
-  max-bytes: 12582912
+  max-blocks: 1000000
+  max-bytes: 134217728
   # Blocks written per tick, so a big paste never freezes the server.
   blocks-per-tick: 4096
   # Restore chest/crafter contents and other block entity NBT (data merge block).

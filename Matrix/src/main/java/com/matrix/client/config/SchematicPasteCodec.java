@@ -26,9 +26,9 @@ import net.minecraft.util.math.BlockPos;
  */
 public final class SchematicPasteCodec {
    public static final int CHUNK_BYTES = 30000;
-   public static final int MAX_BLOCKS = 250000;
-   public static final int MAX_BYTES = 12 * 1024 * 1024;
-   public static final int KEEP_PALETTE_MAX = 256;
+   public static final int MAX_BLOCKS = 1000000;
+   public static final int MAX_BYTES = 128 * 1024 * 1024;
+   public static final int KEEP_PALETTE_MAX = 8192;
 
    private SchematicPasteCodec() {
    }

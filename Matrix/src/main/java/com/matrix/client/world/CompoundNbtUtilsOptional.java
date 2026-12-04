@@ -19,8 +19,25 @@ public final class CompoundNbtUtilsOptional {
    private CompoundNbtUtilsOptional() {
    }
 
+   /** Reads a gzipped .schem, or a plain (uncompressed) NBT file when it is not gzipped. */
+   private static NbtCompound readSchematicNbt(Path path)  throws java.io.IOException {
+      byte[] bytes = java.nio.file.Files.readAllBytes(path);
+      boolean gzipped = bytes.length >= 2 && (bytes[0] & 255) == 0x1F && (bytes[1] & 255) == 0x8B;
+      try {
+         net.minecraft.nbt.NbtElement root = gzipped
+            ? NbtIo.readCompressed(path, NbtSizeTracker.ofUnlimitedBytes())
+            : NbtIo.read(new java.io.DataInputStream(new java.io.ByteArrayInputStream(bytes)), NbtSizeTracker.ofUnlimitedBytes());
+         if (!(root instanceof NbtCompound compound)) {
+            throw new java.io.IOException("racine NBT inattendue (ce n'est pas un schema)");
+         }
+         return compound;
+      } catch (java.io.IOException failure) {
+         throw new java.io.IOException("NBT illisible (fichier corrompu ou pas un schema): " + failure.getMessage(), failure);
+      }
+   }
+
    public static ElseBuilder getPaletteCompound(Path path)  throws java.io.IOException {
-      NbtCompound compressed = NbtIo.readCompressed(path, NbtSizeTracker.ofUnlimitedBytes());
+      NbtCompound compressed = readSchematicNbt(path);
       NbtCompound nbtCompound = compressed.contains("Schematic") ? compressed.getCompoundOrEmpty("Schematic") : compressed;
       int short2 = getShort(nbtCompound, "Width");
       int short3 = getShort(nbtCompound, "Height");
@@ -29,6 +46,16 @@ public final class CompoundNbtUtilsOptional {
          NbtCompound compoundOrEmpty = nbtCompound.getCompoundOrEmpty("Blocks");
          NbtCompound nbtCompound2 = compoundOrEmpty.contains("Palette") ? compoundOrEmpty.getCompoundOrEmpty("Palette") : nbtCompound.getCompoundOrEmpty("Palette");
          byte[] paletteCompoundBytes = compoundOrEmpty.contains("Data") ? compoundOrEmpty.getByteArray("Data").orElse(new byte[0]) : nbtCompound.getByteArray("BlockData").orElse(new byte[0]);
+         if (paletteCompoundBytes.length == 0) {
+            boolean legacyMcedit = compressed.getByteArray("Blocks").isPresent()
+               || nbtCompound.getByteArray("Blocks").isPresent()
+               || compoundOrEmpty.getByteArray("Blocks").isPresent();
+            throw new java.io.IOException(
+               legacyMcedit
+                  ? "format MCEdit .schematic (ids numeriques) non supporte - re-enregistre en .schem (WorldEdit 7) ou .litematic"
+                  : "aucune donnee de blocs (Data) - fichier vide ou corrompu"
+            );
+         }
          ArrayList arrayList = new ArrayList();
          int paletteCompoundBound = -1;
 
@@ -95,7 +122,13 @@ public final class CompoundNbtUtilsOptional {
 
          HashMap hashMap = new HashMap();
          HashMap hashMap2 = new HashMap();
-         NbtList nbtList = compoundOrEmpty.contains("BlockEntities") ? compoundOrEmpty.getListOrEmpty("BlockEntities") : nbtCompound.getListOrEmpty("BlockEntities");
+         NbtList nbtList = compoundOrEmpty.contains("BlockEntities")
+            ? compoundOrEmpty.getListOrEmpty("BlockEntities")
+            : nbtCompound.contains("BlockEntities")
+               ? nbtCompound.getListOrEmpty("BlockEntities")
+               : nbtCompound.contains("TileEntities")
+                  ? nbtCompound.getListOrEmpty("TileEntities")
+                  : compoundOrEmpty.getListOrEmpty("TileEntities");
 
          for (int j = 0; j < nbtList.size(); j++) {
             NbtCompound orElse2 = nbtList.getCompound(j).orElse(null);

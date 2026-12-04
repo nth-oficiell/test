@@ -19,6 +19,8 @@ public final class SchematicLoader {
    private volatile int loadGeneration;
    private volatile String loadedFileName;
    private static final Path SCHEMATICS_DIR = FabricLoader.getInstance().getGameDir().resolve("corzclient").resolve("schematics");
+   /** Older docs said matrixclient/schematics: files left there are moved into the real folder. */
+   private static final Path LEGACY_SCHEMATICS_DIR = FabricLoader.getInstance().getGameDir().resolve("matrixclient").resolve("schematics");
    private volatile boolean loading;
    private volatile ElseBuilder loadedSchematic;
    private final List<String> folderFileNames = new ArrayList<>();
@@ -31,8 +33,8 @@ public final class SchematicLoader {
       if (loadedSchematicText != null && !loadedSchematicText.isBlank()) {
          Path resolve = SCHEMATICS_DIR.resolve(loadedSchematicText);
          if (!Files.exists(resolve)) {
-            this.statusText = "File missing: " + loadedSchematicText;
-            DisabledEnabled.getInstance().handleDisabledEnabled("Auto Builder", "Schematic not found", false);
+            this.statusText = "File missing: " + loadedSchematicText + " (folder: " + SCHEMATICS_DIR + ")";
+            DisabledEnabled.getInstance().handleDisabledEnabled("Auto Builder", "Schematic not found in " + SCHEMATICS_DIR, false);
             this.refreshFolderList();
          } else {
             this.loading = true;
@@ -61,8 +63,9 @@ public final class SchematicLoader {
                      return;
                   } catch (Exception e) {
                      if (schematicBuilderCount == this.loadGeneration) {
-                        this.statusText = "Failed to load " + loadedSchematicText;
-                        DisabledEnabled.getInstance().handleDisabledEnabled("Auto Builder", "Failed to parse schematic", false);
+                        String reason = e.getMessage() == null || e.getMessage().isBlank() ? e.getClass().getSimpleName() : e.getMessage();
+                        this.statusText = "Failed to load " + loadedSchematicText + ": " + reason;
+                        DisabledEnabled.getInstance().handleDisabledEnabled("Auto Builder", "Failed to parse " + loadedSchematicText + ": " + reason, false);
                         return;
                      }
                   } finally {
@@ -95,6 +98,7 @@ public final class SchematicLoader {
 
    public synchronized void refreshFolderList() {
       ensureSchematicsDir();
+      migrateLegacyFolder();
       this.folderFileNames.clear();
 
       try (Stream<java.nio.file.Path> stream = Files.list(SCHEMATICS_DIR)) {
@@ -131,6 +135,26 @@ public final class SchematicLoader {
    private static void ensureSchematicsDir() {
       try {
          Files.createDirectories(SCHEMATICS_DIR);
+      } catch (IOException e) {
+      }
+   }
+
+   private static void migrateLegacyFolder() {
+      if (!Files.isDirectory(LEGACY_SCHEMATICS_DIR)) {
+         return;
+      }
+
+      try (Stream<java.nio.file.Path> stream = Files.list(LEGACY_SCHEMATICS_DIR)) {
+         stream.filter(path -> {
+            String text = path.getFileName().toString().toLowerCase();
+            return text.endsWith(".litematic") || text.endsWith(".schem") || text.endsWith(".schematic");
+         }).forEach(path -> {
+            try {
+               Files.copy(path, SCHEMATICS_DIR.resolve(path.getFileName()), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+               Files.delete(path);
+            } catch (IOException e) {
+            }
+         });
       } catch (IOException e) {
       }
    }

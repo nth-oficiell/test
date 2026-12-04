@@ -1750,6 +1750,7 @@ public class AutoBuilder extends Module {
    private boolean inventoryFull;
    private int completionMissionRepeatCount;
    private final BooleanSetting visibleInventoryGui;
+   private final BooleanSetting replaceAir;
    private long lastNanoTimeUnstableRecenter;
    private boolean folderOpenFlag;
    private BlockPos blockPos3PlanContinuation;
@@ -4837,6 +4838,11 @@ public class AutoBuilder extends Module {
    }
 
    private void pasteSchematicToServer() {
+      if (BlockStateHelper.isIncludeAir() != this.replaceAir.isEnabled()) {
+         BlockStateHelper.setIncludeAir(this.replaceAir.isEnabled());
+         this.blockStateHelper.updateHashOpenElseActive();
+      }
+
       ElseBuilder loadedSchematic = this.schematicBuilder.getLoadedSchematic();
       if (loadedSchematic == null) {
          DisabledEnabled.getInstance().handleDisabledEnabled("Auto Builder", "Select a schematic first", false);
@@ -10262,6 +10268,11 @@ public class AutoBuilder extends Module {
       );
       this.swing = new BooleanSetting("Swing", "Swing the hand on placement", true);
       this.visibleInventoryGui = new BooleanSetting("Visible Inventory GUI", "Open the inventory screen for material swaps (visible, not silent)", true);
+      this.replaceAir = new BooleanSetting(
+         "Replace Air",
+         "Also send the schematic's air cells, so an op paste clears the whole box instead of only the solid blocks - needed to paste inside the ground, a wall or an existing build. The whole bounding box is sent, so the payload is bigger",
+         true
+      );
       this.buildCompletionSound = new BooleanSetting("Build Completion Sound", "Play a sound once when the build reaches 100%", true);
       this.completionSoundVolume = new DoubleSetting("Completion Sound Volume", "Volume of the build-finished sound", 1.0, 0.0, 1.0, 0.05);
       this.pauseInGui = new BooleanSetting("Pause In GUI", "Don't build while a screen is open", true);
@@ -11722,6 +11733,7 @@ public class AutoBuilder extends Module {
             this.crouchMicroPose,
             this.swing,
             this.visibleInventoryGui,
+            this.replaceAir,
             this.buildCompletionSound,
             this.completionSoundVolume,
             this.pauseInGui,
@@ -24884,6 +24896,7 @@ public class AutoBuilder extends Module {
    protected void onEnable() {
       this.unbindToggleIfSharedWithRestockMark();
       needSneakFlag = this.silentPistonPlace.isEnabled();
+      BlockStateHelper.setIncludeAir(this.replaceAir.isEnabled());
       iIiActive = !this.isIntegratedServerActive();
       WalkRouteFinder.setEdgeVeto((blockPos, pos2, kind) -> this.isEdgeBanned(blockPos, pos2, kind, false));
       this.registerChunkLoadListener();
