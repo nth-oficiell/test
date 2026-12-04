@@ -70,17 +70,41 @@ public final class C2Model {
       }
    }
 
-   /** JSON5-style // comments and a UTF-8 BOM are stripped so hand-edited assets still load. */
+   /** JSON5-style // comments (whole line or trailing) and a UTF-8 BOM are stripped so hand-edited assets still load. */
    private static String sanitizeJson(String text) {
-      StringBuilder builder = new StringBuilder(text.length());
-      for (String line : text.split("\\R")) {
-         if (!line.trim().startsWith("//")) {
-            builder.append(line).append('\n');
+      String clean = text.startsWith("\uFEFF") ? text.substring(1) : text;
+      StringBuilder builder = new StringBuilder(clean.length());
+      boolean inString = false;
+      boolean escaped = false;
+
+      for (int i = 0; i < clean.length(); i++) {
+         char c = clean.charAt(i);
+         if (inString) {
+            builder.append(c);
+            if (escaped) {
+               escaped = false;
+            } else if (c == '\\') {
+               escaped = true;
+            } else if (c == '"') {
+               inString = false;
+            }
+         } else if (c == '"') {
+            inString = true;
+            builder.append(c);
+         } else if (c == '/' && i + 1 < clean.length() && clean.charAt(i + 1) == '/') {
+            while (i < clean.length() && clean.charAt(i) != '\n') {
+               i++;
+            }
+
+            if (i < clean.length()) {
+               builder.append('\n');
+            }
+         } else {
+            builder.append(c);
          }
       }
 
-      String clean = builder.toString();
-      return clean.startsWith("\uFEFF") ? clean.substring(1) : clean;
+      return builder.toString();
    }
 
    static JsonObject getJsonParse(String jsonParseText, int jsonParseValue)  throws java.io.IOException {

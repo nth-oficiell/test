@@ -32,8 +32,10 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import javax.sound.sampled.AudioFormat;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.sound.StaticSound;
 import net.minecraft.util.Identifier;
+import com.matrix.client.gui.DisabledEnabled;
 import org.lwjgl.stb.STBVorbis;
 import org.lwjgl.stb.STBVorbisInfo;
 import org.lwjgl.system.MemoryStack;
@@ -50,8 +52,10 @@ public final class C2PackAudio {
    private static volatile Map<String, C2PackAudio.Pack> packBadMap;
    private static long decoded;
    public static final String KNIFE_PACKS = "knife_packs";
-   static final Pattern compile = Pattern.compile("c2visuals-knives-([a-z0-9_-]{1,32})\\.zip");
-   static final Pattern c2PackPattern = Pattern.compile("assets/([a-z0-9_]+)/(knife_sounds|sounds)/([a-z0-9_./-]+)\\.ogg");
+   static final Pattern compile = Pattern.compile("c2visuals-knives-([a-z0-9_-]{1,32})\\.zip", Pattern.CASE_INSENSITIVE);
+   static final Pattern c2PackPattern = Pattern.compile(
+      "(?:.*/)?assets/([a-z0-9_]+)/(knife_sounds|sounds)/([a-z0-9_./-]+)\\.ogg", Pattern.CASE_INSENSITIVE
+   );
    private static long played;
    private static CompletableFuture<Void> runAsync;
    static final Pattern pattern = Pattern.compile("sounds/c2pack/(\\d{1,5})\\.ogg");
@@ -65,15 +69,37 @@ public final class C2PackAudio {
    private static final List<String> CORZCLIENT_OGG_ITEMS = new ArrayList<>();
    private static final Map<String, Integer> CORZCLIENT_OGG_MAP = new HashMap<>();
    public static final String PACK = "c2pack|";
+   private static volatile String statusText = "Knife packs: not loaded";
+   private static final List<String> loadErrors = new ArrayList<>();
 
    public static synchronized void updateMuchPack() {
       packMuchTime = 0L;
    }
 
+   public static synchronized String getStatusText() {
+      return statusText;
+   }
+
+   public static synchronized String getLoadErrors() {
+      return String.join(" | ", loadErrors);
+   }
+
+   /** Surfaces a knife pack failure in the log and in the chat, instead of only on stderr. */
+   private static void reportLoadError(String text) {
+      synchronized (C2PackAudio.class) {
+         if (loadErrors.size() < 16) {
+            loadErrors.add(text);
+         }
+      }
+
+      System.err.println("[C" + text);
+      MinecraftClient.getInstance().execute(() -> DisabledEnabled.getInstance().handleDisabledEnabled("Knife Pack", text, false));
+   }
+
    public static String formatCompile(String compileText) {
       if (compileText != null && !compileText.contains("..") && !compileText.contains("//")) {
          Matcher matcher = c2PackPattern.matcher(compileText);
-         return matcher.matches() ? matcher.group(1) + ":" + matcher.group(3) : null;
+         return matcher.matches() ? matcher.group(1).toLowerCase() + ":" + matcher.group(3).toLowerCase() : null;
       } else {
          return null;
       }
@@ -102,6 +128,18 @@ public final class C2PackAudio {
    }
 
    public static List<Path> getLinksNofollow(Path path) {
+      List<Path> paths = listKnifePacks(path);
+      if (paths.isEmpty() && path != null && path.getParent() != null) {
+         Path legacy = path.getParent().resolve("matrixclient").resolve(KNIFE_PACKS);
+         if (!legacy.equals(path)) {
+            paths = listKnifePacks(legacy);
+         }
+      }
+
+      return paths;
+   }
+
+   private static List<Path> listKnifePacks(Path path) {
       var arrayList = new ArrayList();
       if (path != null && Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)) {
          try (DirectoryStream directoryStream = Files.newDirectoryStream(path)) {
@@ -195,7 +233,7 @@ public final class C2PackAudio {
       for (String unmodifiableText : list) {
          String l = formatCompile(unmodifiableText);
          if (l != null) {
-            var linkedHashMap3 = unmodifiableText.contains("/knife_sounds/") ? linkedHashMap : linkedHashMap2;
+            var linkedHashMap3 = unmodifiableText.toLowerCase().contains("/knife_sounds/") ? linkedHashMap : linkedHashMap2;
             if (linkedHashMap3.size() < 2048) {
                linkedHashMap3.putIfAbsent(l, unmodifiableText);
             }
@@ -223,12 +261,13 @@ public final class C2PackAudio {
 
    public static synchronized void updateAsyncRun() {
       if (runAsync == null) {
+         statusText = "Knife packs: chargement...";
          runAsync = CompletableFuture.runAsync(() -> {
             Map unmodifiableMap2;
             try {
                unmodifiableMap2 = getUnmodifiableMap(getResolve());
             } catch (RuntimeException e) {
-               System.err.println("[C" + e);
+               reportLoadError("dossier " + getResolve() + ": " + e);
                unmodifiableMap2 = Map.of();
             }
 
@@ -445,7 +484,7 @@ public final class C2PackAudio {
          return null;
       } else {
          Matcher matcher = compile.matcher(compileText);
-         return matcher.matches() ? matcher.group(1) : null;
+         return matcher.matches() ? matcher.group(1).toLowerCase() : null;
       }
    }
 
@@ -485,18 +524,27 @@ public final class C2PackAudio {
 
    public static Map<String, C2PackAudio.Pack> getUnmodifiableMap(Path path) {
       var linkedHashMap = new LinkedHashMap();
+      List<Path> links = getLinksNofollow(path);
 
-      for (Path path2 : getLinksNofollow(path)) {
+      for (Path path2 : links) {
          String formatCompile = formatCompileForString(path2.getFileName().toString());
 
          try (ZipFile zipFile = new ZipFile(path2.toFile())) {
             var map = getMap(zipFile);
             if (!map.isEmpty()) {
                linkedHashMap.put(formatCompile, new C2PackAudio.Pack(formatCompile, path2, map));
+            } else {
+               reportLoadError(path2.getFileName() + ": aucun son (assets/<ns>/knife_sounds|sounds/*.ogg) dans le zip");
             }
          } catch (RuntimeException | IOException e) {
-            System.err.println("[C" + path2.getFileName() + ": " + e);
+            reportLoadError(path2.getFileName() + ": " + e);
          }
+      }
+
+      if (links.isEmpty()) {
+         statusText = "Knife packs: aucun c2visuals-knives-*.zip dans " + path;
+      } else {
+         statusText = "Knife packs: " + linkedHashMap.size() + "/" + links.size() + " charge(s)";
       }
 
       return Collections.unmodifiableMap(linkedHashMap);

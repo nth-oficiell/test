@@ -73,9 +73,13 @@ Le jar prêt à jouer est aussi versionné ici : `Matrix/matrix-client-2.1.1.jar
 - **Calendrier de l'avent** (Theme Customizer → bouton `Open`, en décembre) : 24 portes, une par jour, un cadeau derrière chacune ; l'état est sauvegardé par année dans `config/corzclient/advent.txt`.
 
 ## Fix resource pack / C2 knives et Anchor Aura (2.1.1)
-- **Erreur de chargement des resources C2** : deux JSON de display (`knives/operative/display/melee/baseball_bat.json` et `dagger.json`) contenaient des commentaires `//` qui rendaient le JSON invalide et faisaient échouer `Field Bat` / `Field Dagger`. Ils sont maintenant du JSON valide, et `C2Model` retire en plus les lignes `//` et le BOM UTF-8 avant de parser, donc un asset commenté ne casse plus le chargement.
+- **Erreur de chargement des resources C2** : deux JSON de display (`knives/operative/display/melee/baseball_bat.json` et `dagger.json`) contenaient des commentaires `//` qui rendaient le JSON invalide et faisaient échouer `Field Bat` / `Field Dagger`. Ils sont maintenant du JSON valide (sans perdre les sections du fichier d'origine), et `C2Model` retire en plus les commentaires `//` (ligne entière ou en fin de ligne) et le BOM UTF-8 avant de parser.
+- **Kits de sons de couteau** (`config/corzclient/knife_packs/c2visuals-knives-*.zip`) : noms de fichiers acceptés sans tenir compte de la casse, entrées `.ogg` acceptées même dans un dossier racine du zip, ancien dossier `config/matrixclient/knife_packs` repris si le nouveau est vide, et chaque pack refusé s'affiche maintenant en chat (`[Knife Pack] <fichier>: <raison>`) au lieu d'un simple stderr. État disponible via `C2PackAudio.getStatusText()`.
+- **Police** : `assets/matrixclient/font/default.json` pointe maintenant vers le fichier réellement livré (`matrixclient:font/font.ttf`).
 - **Anchor Aura** :
   - l'aura agit maintenant dans les dimensions où l'ancre explose (attribut `RESPAWN_ANCHOR_WORKS_GAMEPLAY`), au lieu de s'arrêter dans le Nether ;
   - un anchor **chargé** est détoné en priorité avant de recharger/poser ailleurs (le score de dégâts ne mélange plus charge et détonation) ;
   - la pose passe par le même chemin `act` (slot ancre, aim, clic sur la face du support) au lieu d'un `tryPlace` séparé, avec vérification que la cellule est libre (aucune entité) ;
-  - les auto-dégâts sont vérifiés aussi pour la pose, rayon de recherche horizontal/vertical borné par `Range`, et la recherche de cible utilise les distances au carré.
+  - les auto-dégâts sont vérifiés aussi pour la pose, rayon de recherche horizontal/vertical borné par `Range`, et la recherche de cible utilise les distances au carré ;
+  - la détonation choisit un slot dont l'item ne peut pas poser de bloc (`BlockItem` interdit, glowstone/ancre exclus), donc le clic détoné au lieu de poser un bloc sur l'ancre ;
+  - la pose auto exige encore glowstone + ancre dans la hotbar.

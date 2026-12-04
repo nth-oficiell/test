@@ -21,6 +21,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.decoration.EndCrystalEntity;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.BlockItem;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.state.property.Properties;
@@ -54,7 +55,6 @@ public class AnchorAura extends Module {
    private long lastActionTick = -100L;
    private long lastAimKey = Long.MIN_VALUE;
    private long lastAimTime = -100L;
-   private long heldCellTick;
 
    public AnchorAura() {
       super("Anchor Aura", IconsPngType.COMBAT);
@@ -81,7 +81,6 @@ public class AnchorAura extends Module {
       this.plannedCellTick = -100L;
       this.lastAimKey = Long.MIN_VALUE;
       this.lastAimTime = -100L;
-      this.heldCellTick = -100L;
    }
 
    @Override
@@ -133,11 +132,14 @@ public class AnchorAura extends Module {
       float bestChargeDamage = Float.NEGATIVE_INFINITY;
       BlockPos bestPlace = null;
       float bestPlaceDamage = Float.NEGATIVE_INFINITY;
+      boolean canPlace = this.autoPlace.isEnabled()
+         && SelectedInventoryUtils.getValue(Items.RESPAWN_ANCHOR) != -1
+         && SelectedInventoryUtils.getValue(Items.GLOWSTONE) != -1;
 
       for (BlockPos cell : BlockPos.iterateOutwards(target.getBlockPos(), radius, verticalRadius, radius)) {
          BlockState state = mc.world.getBlockState(cell);
          boolean anchor = state.isOf(Blocks.RESPAWN_ANCHOR);
-         if (!anchor && (!this.autoPlace.isEnabled() || !state.isAir())) {
+         if (!anchor && (!canPlace || !state.isAir())) {
             continue;
          }
 
@@ -225,7 +227,6 @@ public class AnchorAura extends Module {
       ActionResult result = mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, hit);
       if (result.isAccepted()) {
          mc.player.swingHand(Hand.MAIN_HAND);
-         this.heldCellTick = ClientThreadUtils.getTime();
       }
 
       return result.isAccepted();
@@ -257,19 +258,26 @@ public class AnchorAura extends Module {
       }
 
       int selected = mc.player.getInventory().getSelectedSlot();
-      ItemStack held = mc.player.getInventory().getStack(selected);
-      if (!held.isOf(Items.GLOWSTONE) && !held.isOf(Items.RESPAWN_ANCHOR)) {
+      if (canDetonateWith(mc.player.getInventory().getStack(selected))) {
          return selected;
       }
 
       for (int i = 0; i < 9; i++) {
-         ItemStack stack = mc.player.getInventory().getStack(i);
-         if (!stack.isOf(Items.GLOWSTONE) && !stack.isOf(Items.RESPAWN_ANCHOR)) {
+         if (canDetonateWith(mc.player.getInventory().getStack(i))) {
             return i;
          }
       }
 
       return -1;
+   }
+
+   /** Detonating needs a hand that won't place a block on the anchor (empty, sword, tool...). */
+   private static boolean canDetonateWith(ItemStack stack) {
+      if (stack.isEmpty()) {
+         return true;
+      }
+
+      return !stack.isOf(Items.GLOWSTONE) && !stack.isOf(Items.RESPAWN_ANCHOR) && !(stack.getItem() instanceof BlockItem);
    }
 
    private void restoreSlot() {

@@ -2,7 +2,7 @@
   "providers": [
     {
       "type":       "ttf",
-      "file":       "matrixclient:font.ttf",
+      "file":       "matrixclient:font/font.ttf",
       "size":       16,
       "shift":      [0, 0],
       "oversample": 4.0
