@@ -1,18 +1,21 @@
 package com.matrix.client.categories.misc;
 
 import ai.auth.Module;
+import ai.auth.ModuleRegistry;
 import com.matrix.client.config.BooleanSetting;
 import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.IntegerSetting;
 import com.matrix.client.utils.IconsPngType;
 import java.util.Locale;
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.Camera;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
-import org.joml.Vector3fc;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 /**
  * Client performance module. Every setting here is consumed by a hot path:
@@ -40,6 +43,12 @@ public class Optimizer extends Module {
    private static int particleCount;
    private static int viewAngleCache = -1;
    private static double viewCosCache = 0.0D;
+   private static final long SESSION_START_MS = System.currentTimeMillis();
+   private static long lowFpsSinceMs;
+   private static long lastLowFpsReportMs;
+   private static int lowFpsReports;
+   /** Camera space forward is (0, 0, -1); reused so culling never allocates per entity. */
+   private static final Vector3f VIEW_FORWARD = new Vector3f();
 
    private final BooleanSetting entityCull;
    private final IntegerSetting entityCullDistance;
@@ -179,11 +188,14 @@ public class Optimizer extends Module {
       if (mc == null || mc.gameRenderer == null) {
          return false;
       }
-      Vector3fc look = mc.gameRenderer.getCamera().getDiagonalPlane();
-      if (look == null) {
+      Quaternionf rotation = mc.gameRenderer.getCamera().getRotation();
+      if (rotation == null) {
          return false;
       }
-      double dot = (dx * (double)look.x() + dy * (double)look.y() + dz * (double)look.z()) / Math.sqrt(distSq);
+      // Rotating the camera space forward by the camera rotation gives the world space look
+      // direction, so the dot product is the real angle between the entity and the view axis.
+      VIEW_FORWARD.set(0.0F, 0.0F, -1.0F).rotate(rotation);
+      double dot = (dx * (double)VIEW_FORWARD.x + dy * (double)VIEW_FORWARD.y + dz * (double)VIEW_FORWARD.z) / Math.sqrt(distSq);
       return dot < viewCos(this.viewAngle.getValue());
    }
 
@@ -253,6 +265,9 @@ public class Optimizer extends Module {
    }
 
    private static void resetStats() {
+      lowFpsSinceMs = 0L;
+      lastLowFpsReportMs = 0L;
+      lowFpsReports = 0;
       tickAverageMs = 0.0D;
       render3DAverageMs = 0.0D;
       render2DAverageMs = 0.0D;
@@ -266,6 +281,12 @@ public class Optimizer extends Module {
       culledBlockEntities = 0;
    }
 
+   /** Performance culling is the whole point of the client: it is on out of the box. */
+   @Override
+   protected boolean isEnabledByDefault() {
+      return true;
+   }
+
    @Override
    protected void onEnable() {
       resetStats();
@@ -277,5 +298,54 @@ public class Optimizer extends Module {
          return;
       }
       mc.player.sendMessage(Text.literal("\u00a7b[Optimizer]\u00a7r " + summary()), false);
+      String top = ModuleRegistry.profileTopSummary();
+      if (!top.isEmpty()) {
+         mc.player.sendMessage(Text.literal("\u00a7b[Optimizer]\u00a7r modules les plus lourds : " + top), false);
+      }
+   }
+
+   /**
+    * Watches the frame rate and, when it stays low, says in chat which modules cost the most
+    * milliseconds. That is the only way to answer "my FPS died and I don't know why": the
+    * averages alone tell you a phase is slow, never which module is responsible.
+    *
+    * <p>The report is capped (3 per session, one per 90 s) and turns off with the Profiler
+    * setting, so it cannot become chat spam.
+    */
+   public static void watchFrameRate(float fps) {
+      Optimizer optimizer = instance;
+      if (optimizer == null || !optimizer.profiler.isEnabled()) {
+         return;
+      }
+      if (lowFpsReports >= 3 || !(fps > 0.0F) || fps >= 35.0F) {
+         lowFpsSinceMs = 0L;
+         return;
+      }
+      long now = System.currentTimeMillis();
+      // Startup loads terrain, packs and shaders well under 35 FPS: never report that noise.
+      if (now - SESSION_START_MS < 60000L) {
+         lowFpsSinceMs = 0L;
+         return;
+      }
+      if (lowFpsSinceMs == 0L) {
+         lowFpsSinceMs = now;
+         return;
+      }
+      if (now - lowFpsSinceMs < 12000L || now - lastLowFpsReportMs < 90000L) {
+         return;
+      }
+      lowFpsSinceMs = now;
+      lastLowFpsReportMs = now;
+      MinecraftClient client = mc;
+      if (client == null || client.player == null) {
+         return;
+      }
+      lowFpsReports++;
+      String top = ModuleRegistry.profileTopSummary();
+      String message = "\u00a7b[Optimizer]\u00a7r FPS " + Math.round(fps) + (top.isEmpty() ? "" : " - modules les plus lourds : " + top);
+      client.player.sendMessage(Text.literal(message), false);
+      if (optimizer.tickSamples > 0L) {
+         client.player.sendMessage(Text.literal("\u00a7b[Optimizer]\u00a7r " + summary()), false);
+      }
    }
 }

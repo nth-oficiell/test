@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import net.minecraft.client.util.math.MatrixStack;
 import com.matrix.client.categories.bots.AutoElytraPilot;
@@ -195,6 +196,10 @@ public class ModuleRegistry {
     private static VillagerTradeBot villagerTradeBotCache;
     private static AutoAreaMiner autoAreaMinerCache;
     private static final Map<IconsPngType, List<Module>> modulesByCategory;
+    /** Per-module dispatch cost in milliseconds. Filled on every frame, read by the report. */
+    private static double[] profileTickMs;
+    private static double[] profileRender3DMs;
+    private static double[] profileRender2DMs;
 
     static {
         modules = new ArrayList<>();
@@ -206,6 +211,9 @@ public class ModuleRegistry {
         modules.add(module);
         modulesByClass.putIfAbsent(module.getClass(), module);
         modulesByCategory.get(module.getPageType()).add(module);
+        if (module.isEnabledByDefault()) {
+            module.setEnabled(true);
+        }
         if (module instanceof AutoBuilder autoBuilder) {
             autoBuilderCache = autoBuilder;
         } else if (module instanceof VillagerTradeBot villagerTradeBot) {
@@ -225,6 +233,82 @@ public class ModuleRegistry {
 
     public static List<Module> getModulesByCategory(IconsPngType category) {
         return modulesByCategory.getOrDefault(category, new ArrayList<>());
+    }
+
+    private static void ensureProfileSize(int size) {
+        if (profileTickMs == null || profileTickMs.length < size) {
+            profileTickMs = new double[size];
+            profileRender3DMs = new double[size];
+            profileRender2DMs = new double[size];
+        }
+    }
+
+    private static void recordProfile(double[] averages, int index, long nanos) {
+        if (averages == null || index < 0 || index >= averages.length) {
+            return;
+        }
+        double millis = nanos / 1_000_000.0D;
+        double previous = averages[index];
+        averages[index] = previous == 0.0D ? millis : previous + (millis - previous) * 0.05D;
+    }
+
+    /**
+     * The three costliest enabled modules since startup as "Name 1.2 ms". Without this the
+     * Optimizer report could only say "render3D is slow", never which module is responsible.
+     */
+    public static String profileTopSummary() {
+        double[] tick = profileTickMs;
+        double[] render3D = profileRender3DMs;
+        double[] render2D = profileRender2DMs;
+        if (tick == null || render3D == null || render2D == null) {
+            return "";
+        }
+        int count = Math.min(modules.size(), tick.length);
+        int first = -1;
+        int second = -1;
+        int third = -1;
+        double firstValue = 0.0D;
+        double secondValue = 0.0D;
+        double thirdValue = 0.0D;
+        for (int i = 0; i < count; i++) {
+            if (!modules.get(i).isEnabled()) continue;
+            double value = Math.max(tick[i], Math.max(render3D[i], render2D[i]));
+            if (value < 0.05D) continue;
+            if (value > firstValue) {
+                third = second;
+                thirdValue = secondValue;
+                second = first;
+                secondValue = firstValue;
+                first = i;
+                firstValue = value;
+            } else if (value > secondValue) {
+                third = second;
+                thirdValue = secondValue;
+                second = i;
+                secondValue = value;
+            } else if (value > thirdValue) {
+                third = i;
+                thirdValue = value;
+            }
+        }
+        if (first < 0) {
+            return "";
+        }
+        StringBuilder builder = new StringBuilder();
+        appendProfile(builder, first, firstValue);
+        appendProfile(builder, second, secondValue);
+        appendProfile(builder, third, thirdValue);
+        return builder.toString();
+    }
+
+    private static void appendProfile(StringBuilder builder, int index, double value) {
+        if (index < 0 || index >= modules.size()) {
+            return;
+        }
+        if (builder.length() > 0) {
+            builder.append(", ");
+        }
+        builder.append(modules.get(index).getName()).append(' ').append(String.format(Locale.ROOT, "%.1f", value)).append(" ms");
     }
 
     public static void registerAllModules() {
@@ -404,9 +488,13 @@ public class ModuleRegistry {
         if (autoBuilder != null) {
             autoBuilder.updateTeamLeaving();
         }
-        for (Module module : modules) {
+        ensureProfileSize(modules.size());
+        for (int i = 0; i < modules.size(); i++) {
+            Module module = modules.get(i);
             if (!module.isEnabled()) continue;
+            long moduleStart = System.nanoTime();
             module.onReset();
+            recordProfile(profileTickMs, i, System.nanoTime() - moduleStart);
         }
         if (autoBuilder != null) {
             autoBuilder.updateRestockDestroyed();
@@ -449,9 +537,13 @@ public class ModuleRegistry {
         }
         long profilerStart = Optimizer.isProfiling() ? System.nanoTime() : 0L;
         VertexBuilderUtils.handleCameraMatrix((MatrixStack) render3DEvent.matrices);
-        for (Module module : modules) {
+        ensureProfileSize(modules.size());
+        for (int i = 0; i < modules.size(); i++) {
+            Module module = modules.get(i);
             if (!module.isEnabled()) continue;
+            long moduleStart = System.nanoTime();
             module.onRender3D(render3DEvent);
+            recordProfile(profileRender3DMs, i, System.nanoTime() - moduleStart);
         }
         AutoBuilder autoBuilder = autoBuilderCache;
         if (autoBuilder != null) {
@@ -477,9 +569,13 @@ public class ModuleRegistry {
             return;
         }
         long profilerStart = Optimizer.isProfiling() ? System.nanoTime() : 0L;
-        for (Module module : modules) {
+        ensureProfileSize(modules.size());
+        for (int i = 0; i < modules.size(); i++) {
+            Module module = modules.get(i);
             if (!module.isEnabled()) continue;
+            long moduleStart = System.nanoTime();
             module.onRender2D(render2DEvent);
+            recordProfile(profileRender2DMs, i, System.nanoTime() - moduleStart);
         }
         AutoBuilder autoBuilder = autoBuilderCache;
         if (autoBuilder != null) {

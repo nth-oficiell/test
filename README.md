@@ -3,7 +3,7 @@
 Client utilitaire Minecraft Fabric (1.21.11 ; paste serveur 1.21.11 et 26.2) — rebrand de CorzClient → **Matrix**.
 
 ## Contenu
-- `matrix-client-2.1.1.jar` — le mod compilé, prêt à mettre dans `.minecraft/mods`
+- `matrix-client-2.1.2.jar` — le mod compilé, prêt à mettre dans `.minecraft/mods`
 - ⚠️ Supprime l'ancien `vortex-client-2.0.1.jar` de `.minecraft/mods` (l'addon donutlarp original n'est pas requis, tout est intégré)
 - `Matrix/` — sources complètes (Gradle / Fabric Loom)
 
@@ -31,7 +31,7 @@ Client utilitaire Minecraft Fabric (1.21.11 ; paste serveur 1.21.11 et 26.2) —
 cd Matrix
 ./gradlew build
 ```
-Le jar remappé est écrit dans `Matrix/build/libs/matrix-client-2.1.1.jar`.
+Le jar remappé est écrit dans `Matrix/build/libs/matrix-client-2.1.2.jar`.
 Nécessite JDK 25 pour lancer Gradle (Loom 1.18) ; le bytecode est compilé avec `--release 21`, donc le mod tourne sur un client Minecraft en Java 21+.
 Le jar produit se trouve dans `Matrix/build/libs/`.
 
@@ -42,11 +42,13 @@ Module de perf (gains de FPS), pas de triche — tout est branché sur des chemi
 - **Block Entity Cull** (activé) / **Block Entity Distance** (48 blocs, 8–96) : coffres, panneaux, bannières, têtes et lits lointains ne sont plus rendus (`MixinBlockEntityRenderManagerOptimizer`).
 - **Particle Cap** (désactivé) / **Particles / Tick** : jette les particules au-delà du quota par tick (`MixinParticleManager`) pour lisser les explosions de particules.
 - **Chunk Scan Budget** / **Scan Budget** (25–200 %) : multiplie le budget de temps par tick partagé par les scanners de chunks (`ChunkScanScheduler`). Baisser = moins de travail par tick, donc moins de pics.
-- **Profiler** : mesure `onGameTick`, `dispatchRender3D` et `dispatchRender2D` dans `ModuleRegistry` (EMA + pic) et compte les entités cull, résumé envoyé en chat à la désactivation du module.
+- **Profiler** : mesure `onGameTick`, `dispatchRender3D` et `dispatchRender2D` dans `ModuleRegistry` (EMA + pic), nomme les **3 modules les plus coûteux** (`profileTopSummary`) et compte les entités cull, résumé envoyé en chat à la désactivation du module.
+- **Activé par défaut** (`isEnabledByDefault`) : un nouveau profil profite du cull sans rien régler. Ta config sauvegardée garde la main : si `modules.json` contient une entrée `Optimizer`, c'est elle qui s'applique.
+- **View Cull corrigé** : la direction de visée est calculée depuis `Camera.getRotation()` (forward caméra `(0, 0, -1)` tourné dans le monde) au lieu d'un plan de frustum — les entités devant toi ne disparaissent plus. Le vecteur est réutilisé, zéro allocation par entité.
 
 Les scanners de chunks ne gardent plus qu'un nombre borné de chunks suivis (8192) au lieu de croître indéfiniment.
 
-Le jar prêt à jouer est aussi versionné ici : `Matrix/matrix-client-2.1.1.jar` (c'est l'URL utilisée par `update.json`).
+Le jar prêt à jouer est aussi versionné ici : `Matrix/matrix-client-2.1.2.jar` (c'est l'URL utilisée par `update.json`).
 
 ## Paste serveur (op) — MatrixDetector 2.5.0
 - Le bouton **Paste Schematic** de l'Auto Builder n'est plus réservé au solo : il apparaît aussi en multi quand le plugin **MatrixDetector** répond que le joueur est op (`isOp()` / permission `matrixdetector.paste`).
@@ -71,6 +73,12 @@ Le jar prêt à jouer est aussi versionné ici : `Matrix/matrix-client-2.1.1.jar
 - **Dossier des schemas** : `<instance>/corzclient/schematics/`. Les fichiers déposés dans l'ancien `matrixclient/schematics/` sont déplacés automatiquement.
 - **Chargement** : les `.schem` gzippés ou non compressés sont acceptés, `BlockEntities` et `TileEntities` sont lus, et un échec affiche maintenant la raison exacte en chat (`Failed to parse <fichier>: <raison>`). Un `.schematic` MCEdit (ids numériques) est refusé avec un message clair : ré-enregistre-le en `.schem` (WorldEdit 7+) ou `.litematic`.
 - **Calendrier de l'avent** (Theme Customizer → bouton `Open`, en décembre) : 24 portes, une par jour, un cadeau derrière chacune ; l'état est sauvegardé par année dans `config/corzclient/advent.txt`.
+
+## FPS : diagnostic intégré et cull par défaut (2.1.2)
+- **L'Optimizer est actif sans configuration** : entités au-delà de 64 blocs, block entities au-delà de 48, cône de vue 60° — les joueurs restent toujours rendus (`Cull Players` désactivé).
+- **Chaque frame est profilée par module** (`ModuleRegistry`, EMA sur 5 %) : quand les FPS restent sous 35 pendant 12 s, le client écrit une seule fois en chat les **3 modules les plus lourds** en ms, puis les moyennes `tick / render3D / render2D` et les compteurs de cull. Maximum 3 rapports par session, un par 90 s ; réglage `Profiler` de l'Optimizer pour couper.
+- **Culling de vue réparé** : la direction de visée venait d'un plan de frustum, elle est maintenant calculée depuis la rotation de la caméra — plus d'entités visibles supprimées à tort.
+- Coût du profilage : deux `System.nanoTime()` par module actif et par phase (~5 µs/frame), aucun objet alloué dans la boucle.
 
 ## Fix resource pack / C2 knives et Anchor Aura (2.1.1)
 - **Erreur de chargement des resources C2** : deux JSON de display (`knives/operative/display/melee/baseball_bat.json` et `dagger.json`) contenaient des commentaires `//` qui rendaient le JSON invalide et faisaient échouer `Field Bat` / `Field Dagger`. Ils sont maintenant du JSON valide (sans perdre les sections du fichier d'origine), et `C2Model` retire en plus les commentaires `//` (ligne entière ou en fin de ligne) et le BOM UTF-8 avant de parser.

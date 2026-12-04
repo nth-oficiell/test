@@ -83,6 +83,14 @@ public class Module implements PanicDestructUtils.Target, HudShowUtils.View {
     protected void onPlayerScaffold(PlayerScaffold event) {
     }
 
+    /**
+     * Modules that must be enabled out of the box. A saved config still wins: when it has an
+     * entry for this module, startup applies the stored value instead of this default.
+     */
+    protected boolean isEnabledByDefault() {
+        return false;
+    }
+
     protected void onEnable() {
     }
 

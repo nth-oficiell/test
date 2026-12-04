@@ -1,5 +1,7 @@
 package com.matrix.client.utils;
 
+import com.matrix.client.categories.misc.Optimizer;
+
 public final class FpsHistory {
    private static float lastFps;
    private static int sampleCount;
@@ -31,6 +33,8 @@ public final class FpsHistory {
    }
 
    public static void updateTimeAmount() {
+      // Feeds the Optimizer watchdog so a dying frame rate names its own cause in chat.
+      Optimizer.watchFrameRate(getTimeAmount());
       long nanoTime = System.nanoTime();
       if (lastFrameNanoTime == 0L) {
          lastFrameNanoTime = nanoTime;
