@@ -123,6 +123,7 @@ public class MatrixClient implements ClientModInitializer {
       LicenseRuntime.initialize();
       DonutPayloads.register();
       DetectorPayloads.initialize();
+      com.matrix.client.utils.C2PackAudio.updateAsyncRun();
       ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> DetectorPayloads.sendDetection());
       fontManager = new ClientFonts();
       ModuleRegistry.registerAllModules();

@@ -74,7 +74,7 @@ Le jar prêt à jouer est aussi versionné ici : `Matrix/matrix-client-2.1.1.jar
 
 ## Fix resource pack / C2 knives et Anchor Aura (2.1.1)
 - **Erreur de chargement des resources C2** : deux JSON de display (`knives/operative/display/melee/baseball_bat.json` et `dagger.json`) contenaient des commentaires `//` qui rendaient le JSON invalide et faisaient échouer `Field Bat` / `Field Dagger`. Ils sont maintenant du JSON valide (sans perdre les sections du fichier d'origine), et `C2Model` retire en plus les commentaires `//` (ligne entière ou en fin de ligne) et le BOM UTF-8 avant de parser.
-- **Kits de sons de couteau** (`config/corzclient/knife_packs/c2visuals-knives-*.zip`) : noms de fichiers acceptés sans tenir compte de la casse, entrées `.ogg` acceptées même dans un dossier racine du zip, ancien dossier `config/matrixclient/knife_packs` repris si le nouveau est vide, et chaque pack refusé s'affiche maintenant en chat (`[Knife Pack] <fichier>: <raison>`) au lieu d'un simple stderr. État disponible via `C2PackAudio.getStatusText()`.
+- **Kits de sons de couteau** (`config/corzclient/knife_packs/c2visuals-knives-*.zip`) : noms de fichiers acceptés sans tenir compte de la casse, entrées `.ogg` acceptées même dans un dossier racine du zip, ancien dossier `config/matrixclient/knife_packs` repris si le nouveau est vide, scan lancé au démarrage du client (plus seulement au premier couteau), et un résumé unique en chat si un zip est ignoré (`nom invalide`, `taille > 64 Mo`, `aucun son`, zip illisible) avec `C2PackAudio.getStatusText()` pour l'état. Les clés de sons sont comparées sans tenir compte de la casse.
 - **Police** : `assets/matrixclient/font/default.json` pointe maintenant vers le fichier réellement livré (`matrixclient:font/font.ttf`).
 - **Anchor Aura** :
   - l'aura agit maintenant dans les dimensions où l'ancre explose (attribut `RESPAWN_ANCHOR_WORKS_GAMEPLAY`), au lieu de s'arrêter dans le Nether ;
@@ -82,4 +82,5 @@ Le jar prêt à jouer est aussi versionné ici : `Matrix/matrix-client-2.1.1.jar
   - la pose passe par le même chemin `act` (slot ancre, aim, clic sur la face du support) au lieu d'un `tryPlace` séparé, avec vérification que la cellule est libre (aucune entité) ;
   - les auto-dégâts sont vérifiés aussi pour la pose, rayon de recherche horizontal/vertical borné par `Range`, et la recherche de cible utilise les distances au carré ;
   - la détonation choisit un slot dont l'item ne peut pas poser de bloc (`BlockItem` interdit, glowstone/ancre exclus), donc le clic détoné au lieu de poser un bloc sur l'ancre ;
-  - la pose auto exige encore glowstone + ancre dans la hotbar.
+  - la pose auto exige encore glowstone + ancre dans la hotbar ;
+  - si aucun slot ne permet de détoner (tout est `BlockItem`), l'aura retombe sur le chargement/la pose au lieu de rester bloquée sur un ancre chargé.

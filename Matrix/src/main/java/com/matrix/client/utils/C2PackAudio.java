@@ -80,10 +80,6 @@ public final class C2PackAudio {
       return statusText;
    }
 
-   public static synchronized String getLoadErrors() {
-      return String.join(" | ", loadErrors);
-   }
-
    /** Surfaces a knife pack failure in the log and in the chat, instead of only on stderr. */
    private static void reportLoadError(String text) {
       synchronized (C2PackAudio.class) {
@@ -93,7 +89,6 @@ public final class C2PackAudio {
       }
 
       System.err.println("[C" + text);
-      MinecraftClient.getInstance().execute(() -> DisabledEnabled.getInstance().handleDisabledEnabled("Knife Pack", text, false));
    }
 
    public static String formatCompile(String compileText) {
@@ -129,11 +124,12 @@ public final class C2PackAudio {
 
    public static List<Path> getLinksNofollow(Path path) {
       List<Path> paths = listKnifePacks(path);
-      if (paths.isEmpty() && path != null && path.getParent() != null) {
-         Path legacy = path.getParent().resolve("matrixclient").resolve(KNIFE_PACKS);
-         if (!legacy.equals(path)) {
-            paths = listKnifePacks(legacy);
-         }
+      Path parent = path == null ? null : path.getParent();
+      Path legacy = parent == null || parent.getParent() == null
+         ? null
+         : parent.getParent().resolve("matrixclient").resolve(KNIFE_PACKS);
+      if (paths.isEmpty() && legacy != null && !legacy.equals(path)) {
+         paths = listKnifePacks(legacy);
       }
 
       return paths;
@@ -144,11 +140,23 @@ public final class C2PackAudio {
       if (path != null && Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)) {
          try (DirectoryStream directoryStream = Files.newDirectoryStream(path)) {
             for (Path resolve : (Iterable<java.nio.file.Path>) (directoryStream)) {
-               if (formatCompileForString(resolve.getFileName().toString()) != null && Files.isRegularFile(resolve, LinkOption.NOFOLLOW_LINKS)) {
-                  long filesSize = Files.size(resolve);
-                  if (filesSize > 0L && filesSize <= 67108864L) {
-                     arrayList.add(resolve);
+               String fileName = resolve.getFileName().toString();
+               if (!Files.isRegularFile(resolve, LinkOption.NOFOLLOW_LINKS)) {
+                  continue;
+               }
+
+               if (formatCompileForString(fileName) == null) {
+                  if (fileName.toLowerCase().endsWith(".zip")) {
+                     reportLoadError(fileName + ": nom invalide (attendu c2visuals-knives-<id>.zip)");
                   }
+                  continue;
+               }
+
+               long filesSize = Files.size(resolve);
+               if (filesSize <= 0L || filesSize > 67108864L) {
+                  reportLoadError(fileName + ": taille " + filesSize + " octets (max 64 Mo)");
+               } else {
+                  arrayList.add(resolve);
                }
             }
          } catch (IOException | RuntimeException e) {
@@ -262,6 +270,9 @@ public final class C2PackAudio {
    public static synchronized void updateAsyncRun() {
       if (runAsync == null) {
          statusText = "Knife packs: chargement...";
+         synchronized (C2PackAudio.class) {
+            loadErrors.clear();
+         }
          runAsync = CompletableFuture.runAsync(() -> {
             Map unmodifiableMap2;
             try {
@@ -276,6 +287,18 @@ public final class C2PackAudio {
 
             for (C2PackAudio.Pack pack : (Iterable<com.matrix.client.utils.C2PackAudio.Pack>) (unmodifiableMap2.values())) {
                asyncRunTotal += pack.entries().size();
+            }
+
+            String firstError;
+            int errorCount;
+            synchronized (C2PackAudio.class) {
+               errorCount = loadErrors.size();
+               firstError = loadErrors.isEmpty() ? null : loadErrors.get(0);
+            }
+
+            if (firstError != null) {
+               String summary = statusText + " - " + firstError + (errorCount > 1 ? " (+" + (errorCount - 1) + ")" : "");
+               MinecraftClient.getInstance().execute(() -> DisabledEnabled.getInstance().handleDisabledEnabled("Knife Pack", summary, false));
             }
          }, threadExecutor);
       }
@@ -311,13 +334,14 @@ public final class C2PackAudio {
 
    static String formatText(Map<String, C2PackAudio.Pack> map, String c2PackText, String c2PackText2) {
       if (map != null && c2PackText2 != null) {
+         String key = c2PackText2.toLowerCase();
          C2PackAudio.Pack pack2 = c2PackText == null ? null : (C2PackAudio.Pack)map.get(c2PackText);
-         if (pack2 != null && pack2.entries().containsKey(c2PackText2)) {
-            return formatText(pack2.name(), c2PackText2);
+         if (pack2 != null && pack2.entries().containsKey(key)) {
+            return formatText(pack2.name(), key);
          } else {
             for (C2PackAudio.Pack pack3 : map.values()) {
-               if (pack3.entries().containsKey(c2PackText2)) {
-                  return formatText(pack3.name(), c2PackText2);
+               if (pack3.entries().containsKey(key)) {
+                  return formatText(pack3.name(), key);
                }
             }
 
@@ -336,7 +360,7 @@ public final class C2PackAudio {
       } else {
          var packBadMap2 = packBadMap;
          C2PackAudio.Pack pack = packBadMap2 == null ? null : (C2PackAudio.Pack)packBadMap2.get(substring.substring(0, indexOf));
-         String packKnifeText2 = pack == null ? null : pack.entries().get(substring.substring(indexOf + 1));
+         String packKnifeText2 = pack == null ? null : pack.entries().get(substring.substring(indexOf + 1).toLowerCase());
          if (packKnifeText2 == null) {
             throw new IOException("Knife pack sound missing");
          } else {

@@ -191,8 +191,18 @@ public class AnchorAura extends Module {
       }
 
       // A charged anchor is free damage: detonate it before spending glowstone on another cell.
-      BlockPos planned = bestDetonate != null ? bestDetonate : bestCharge != null ? bestCharge : bestPlace;
-      int step = bestDetonate != null ? DETONATE_STEP : bestCharge != null ? CHARGE_STEP : PLACE_STEP;
+      BlockPos planned;
+      int step;
+      if (bestDetonate != null && this.detonatorSlot() != -1) {
+         planned = bestDetonate;
+         step = DETONATE_STEP;
+      } else if (bestCharge != null) {
+         planned = bestCharge;
+         step = CHARGE_STEP;
+      } else {
+         planned = bestPlace;
+         step = PLACE_STEP;
+      }
       if (planned != null) {
          if (this.act(planned, step, eye)) {
             this.lastActionTick = time;
