@@ -31,7 +31,7 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import net.minecraft.world.attribute.EnvironmentAttributes;
 import org.joml.Matrix4f;
 
 public class AnchorAura extends Module {
@@ -40,6 +40,7 @@ public class AnchorAura extends Module {
    private static final int CHARGE_STEP = 2;
    private static final int PLACE_STEP = 3;
    private static final int ACTION_COOLDOWN_TICKS = 1;
+   private static final int PREVIEW_TICKS = 40;
 
    private final DoubleSetting range = new DoubleSetting("Range", "Max click distance to an anchor cell, in blocks.", 4.5, 3.0, 6.0, 0.1);
    private final DoubleSetting minDamage = new DoubleSetting("Min Damage", "Minimum damage the blast must deal to the target.", 6.0, 0.0, 20.0, 0.5);
@@ -102,7 +103,8 @@ public class AnchorAura extends Module {
          return;
       }
 
-      if (mc.world.getRegistryKey() == World.NETHER) {
+      // A respawn anchor only detonates when it cannot set the spawn: skip those dimensions.
+      if (mc.world.getEnvironmentAttributes().getAttributeValue(EnvironmentAttributes.RESPAWN_ANCHOR_WORKS_GAMEPLAY, mc.player.getBlockPos())) {
          this.restoreSlot();
          return;
       }
@@ -120,146 +122,124 @@ public class AnchorAura extends Module {
          return;
       }
 
+      int radius = Math.max(1, Math.round((float)this.range.getValue()));
+      int verticalRadius = Math.max(1, Math.min(radius, 3));
+      double maxDistanceSquared = Math.pow(this.range.getValue() + 0.5D, 2.0D);
       CrystalDamage.Victim selfVictim = new CrystalDamage.Victim(self, Vec3d.ZERO);
       CrystalDamage.Victim targetVictim = new CrystalDamage.Victim(target, Vec3d.ZERO);
-      float selfBound = Float.NEGATIVE_INFINITY;
-      float bestDamage = Float.NEGATIVE_INFINITY;
-      BlockPos bestCell = null;
-      int bestStep = 0;
+      BlockPos bestDetonate = null;
+      float bestDetonateDamage = Float.NEGATIVE_INFINITY;
+      BlockPos bestCharge = null;
+      float bestChargeDamage = Float.NEGATIVE_INFINITY;
+      BlockPos bestPlace = null;
+      float bestPlaceDamage = Float.NEGATIVE_INFINITY;
 
-      for (BlockPos cell : BlockPos.iterateOutwards(target.getBlockPos(), 3, 2, 3)) {
+      for (BlockPos cell : BlockPos.iterateOutwards(target.getBlockPos(), radius, verticalRadius, radius)) {
          BlockState state = mc.world.getBlockState(cell);
-         if (!state.isOf(Blocks.RESPAWN_ANCHOR)) {
+         boolean anchor = state.isOf(Blocks.RESPAWN_ANCHOR);
+         if (!anchor && (!this.autoPlace.isEnabled() || !state.isAir())) {
+            continue;
+         }
+
+         if (!anchor
+            && (!mc.world.getBlockState(cell.down()).isSideSolidFullSquare(mc.world, cell.down(), Direction.UP) || !this.isCellFree(cell))) {
             continue;
          }
 
          Vec3d center = Vec3d.ofCenter(cell);
-         if (eye.squaredDistanceTo(center) > Math.pow(this.range.getValue() + 0.5D, 2.0D)) {
+         if (eye.squaredDistanceTo(center) > maxDistanceSquared) {
             continue;
          }
 
-         float damage = targetVictim.damage(center, ANCHOR_POWER, null);
-         float selfDamage = selfVictim.damage(center, ANCHOR_POWER, null);
-         if (selfDamage > this.maxSelfDamage.getValue() || CrystalDamage.endangers(self, selfDamage) || damage < this.minDamage.getValue()) {
-            continue;
-         }
+         if (anchor) {
+            float damage = targetVictim.damage(center, ANCHOR_POWER, null);
+            float selfDamage = selfVictim.damage(center, ANCHOR_POWER, null);
+            if (selfDamage > this.maxSelfDamage.getValue() || CrystalDamage.endangers(self, selfDamage)) {
+               continue;
+            }
 
-         boolean charged = state.get(Properties.CHARGES) > 0;
-         int step = charged ? DETONATE_STEP : CHARGE_STEP;
-         if (step == CHARGE_STEP && SelectedInventoryUtils.getValue(Items.GLOWSTONE) == -1) {
-            continue;
-         }
+            if (damage < this.minDamage.getValue()) {
+               continue;
+            }
 
-         if (damage > bestDamage) {
-            bestDamage = damage;
-            bestCell = cell.toImmutable();
-            bestStep = step;
-            selfBound = selfDamage;
+            if (state.get(Properties.CHARGES) > 0) {
+               if (damage > bestDetonateDamage) {
+                  bestDetonateDamage = damage;
+                  bestDetonate = cell.toImmutable();
+               }
+            } else if (SelectedInventoryUtils.getValue(Items.GLOWSTONE) != -1 && damage > bestChargeDamage) {
+               bestChargeDamage = damage;
+               bestCharge = cell.toImmutable();
+            }
+         } else {
+            float damage = targetVictim.upperBound(center, ANCHOR_POWER);
+            if (damage < this.minDamage.getValue() || damage <= bestPlaceDamage) {
+               continue;
+            }
+
+            Vec3d placementAim = Vec3d.ofBottomCenter(cell);
+            float selfDamage = selfVictim.upperBound(placementAim, ANCHOR_POWER);
+            if (selfDamage > this.maxSelfDamage.getValue() || CrystalDamage.endangers(self, selfDamage)) {
+               continue;
+            }
+
+            bestPlace = cell.toImmutable();
+            bestPlaceDamage = damage;
          }
       }
 
-      if (bestCell != null) {
-         if (this.act(bestCell, bestStep, eye)) {
-            this.showCell(bestCell);
+      // A charged anchor is free damage: detonate it before spending glowstone on another cell.
+      BlockPos planned = bestDetonate != null ? bestDetonate : bestCharge != null ? bestCharge : bestPlace;
+      int step = bestDetonate != null ? DETONATE_STEP : bestCharge != null ? CHARGE_STEP : PLACE_STEP;
+      if (planned != null) {
+         if (this.act(planned, step, eye)) {
             this.lastActionTick = time;
-            return;
          }
 
-         this.showCell(bestCell);
+         this.showCell(planned);
          return;
       }
 
-      if (this.autoPlace.isEnabled()) {
-         int anchorSlot = SelectedInventoryUtils.getValue(Items.RESPAWN_ANCHOR);
-         if (anchorSlot != -1 && SelectedInventoryUtils.getValue(Items.GLOWSTONE) != -1) {
-            this.tryPlace(target, selfVictim, targetVictim, eye, time);
-            return;
-         }
-      }
-
-      if (time - this.plannedCellTick > 40L) {
+      if (time - this.plannedCellTick > PREVIEW_TICKS) {
          this.restoreSlot();
       }
    }
 
    private boolean act(BlockPos cell, int step, Vec3d eye) {
-      int slot = step == CHARGE_STEP ? SelectedInventoryUtils.getValue(Items.GLOWSTONE) : this.detonatorSlot();
+      int slot = step == PLACE_STEP
+         ? SelectedInventoryUtils.getValue(Items.RESPAWN_ANCHOR)
+         : (step == CHARGE_STEP ? SelectedInventoryUtils.getValue(Items.GLOWSTONE) : this.detonatorSlot());
       if (slot == -1) {
          return false;
       }
 
-      Vec3d aim = Vec3d.ofCenter(cell);
+      Vec3d aim = step == PLACE_STEP ? Vec3d.ofBottomCenter(cell) : Vec3d.ofCenter(cell);
       long key = cell.asLong() * 4L + step;
-      if (this.aimAndConfirm(key, aim)) {
-         if (step == CHARGE_STEP || step == DETONATE_STEP) {
-            SelectedInventoryUtils.handleSelectedSlot(slot);
-         }
-
-         BlockHitResult hit = new BlockHitResult(aim, Direction.UP, cell, false);
-         ActionResult result = mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, hit);
-         if (result.isAccepted()) {
-            mc.player.swingHand(Hand.MAIN_HAND);
-            this.heldCellTick = ClientThreadUtils.getTime();
-         }
-
-         return result.isAccepted();
-      } else {
+      if (!this.aimAndConfirm(key, aim)) {
          return false;
       }
+
+      SelectedInventoryUtils.handleSelectedSlot(slot);
+      BlockPos hitPos = step == PLACE_STEP ? cell.down() : cell;
+      BlockHitResult hit = new BlockHitResult(aim, Direction.UP, hitPos, false);
+      ActionResult result = mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, hit);
+      if (result.isAccepted()) {
+         mc.player.swingHand(Hand.MAIN_HAND);
+         this.heldCellTick = ClientThreadUtils.getTime();
+      }
+
+      return result.isAccepted();
    }
 
-   private void tryPlace(PlayerEntity target, CrystalDamage.Victim selfVictim, CrystalDamage.Victim targetVictim, Vec3d eye, long time) {
-      BlockPos bestCell = null;
-      float bestDamage = Float.NEGATIVE_INFINITY;
-
-      for (BlockPos cell : BlockPos.iterateOutwards(target.getBlockPos(), 3, 1, 3)) {
-         if (!mc.world.getBlockState(cell).isAir() || !mc.world.getBlockState(cell.down()).isSideSolidFullSquare(mc.world, cell.down(), Direction.UP)) {
-            continue;
-         }
-
-         Vec3d center = Vec3d.ofCenter(cell);
-         if (eye.squaredDistanceTo(center) > Math.pow(this.range.getValue(), 2.0D)) {
-            continue;
-         }
-
-         Box cellBox = new Box(cell);
-         boolean blocked = false;
-
-         for (Entity other : mc.world.getOtherEntities(null, cellBox)) {
-            if (other instanceof LivingEntity || other instanceof EndCrystalEntity) {
-               blocked = true;
-               break;
-            }
-         }
-
-         if (blocked || CrystalDamage.endangers(mc.player, selfVictim.upperBound(center, ANCHOR_POWER))) {
-            continue;
-         }
-
-         float damage = targetVictim.upperBound(center, ANCHOR_POWER);
-         if (damage >= this.minDamage.getValue() && damage > bestDamage) {
-            bestDamage = damage;
-            bestCell = cell.toImmutable();
+   /** True when no living entity or crystal sits in the cell (never place an anchor under a player). */
+   private boolean isCellFree(BlockPos cell) {
+      for (Entity entity : mc.world.getOtherEntities(null, new Box(cell))) {
+         if (entity instanceof LivingEntity || entity instanceof EndCrystalEntity) {
+            return false;
          }
       }
 
-      if (bestCell == null) {
-         return;
-      }
-
-      this.showCell(bestCell);
-      int anchorSlot = SelectedInventoryUtils.getValue(Items.RESPAWN_ANCHOR);
-      Vec3d aim = Vec3d.ofBottomCenter(bestCell);
-      long key = bestCell.asLong() * 4L + PLACE_STEP;
-      if (this.aimAndConfirm(key, aim)) {
-         SelectedInventoryUtils.handleSelectedSlot(anchorSlot);
-         BlockHitResult hit = new BlockHitResult(aim, Direction.UP, bestCell.down(), false);
-         ActionResult result = mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, hit);
-         if (result.isAccepted()) {
-            mc.player.swingHand(Hand.MAIN_HAND);
-            this.lastActionTick = time;
-         }
-      }
+      return true;
    }
 
    private boolean aimAndConfirm(long key, Vec3d aim) {
@@ -274,21 +254,22 @@ public class AnchorAura extends Module {
    private int detonatorSlot() {
       if (mc.player == null) {
          return -1;
-      } else {
-         ItemStack held = mc.player.getInventory().getStack(mc.player.getInventory().getSelectedSlot());
-         if (!held.isOf(Items.GLOWSTONE) && !held.isOf(Items.RESPAWN_ANCHOR)) {
-            return mc.player.getInventory().getSelectedSlot();
-         } else {
-            for (int i = 0; i < 9; i++) {
-               ItemStack stack = mc.player.getInventory().getStack(i);
-               if (!stack.isOf(Items.GLOWSTONE) && !stack.isOf(Items.RESPAWN_ANCHOR)) {
-                  return i;
-               }
-            }
+      }
 
-            return -1;
+      int selected = mc.player.getInventory().getSelectedSlot();
+      ItemStack held = mc.player.getInventory().getStack(selected);
+      if (!held.isOf(Items.GLOWSTONE) && !held.isOf(Items.RESPAWN_ANCHOR)) {
+         return selected;
+      }
+
+      for (int i = 0; i < 9; i++) {
+         ItemStack stack = mc.player.getInventory().getStack(i);
+         if (!stack.isOf(Items.GLOWSTONE) && !stack.isOf(Items.RESPAWN_ANCHOR)) {
+            return i;
          }
       }
+
+      return -1;
    }
 
    private void restoreSlot() {
@@ -299,6 +280,7 @@ public class AnchorAura extends Module {
 
    private PlayerEntity findTarget(Vec3d eye) {
       double limit = this.range.getValue() + 6.0D;
+      double limitSquared = limit * limit;
       PlayerEntity best = null;
       double bestDistance = Double.MAX_VALUE;
 
@@ -308,8 +290,8 @@ public class AnchorAura extends Module {
             && player.isAlive()
             && !player.isSpectator()
             && !FriendNameStore.canFlag(player)) {
-            double distance = eye.distanceTo(player.getEntityPos());
-            if (distance <= limit && distance < bestDistance) {
+            double distance = eye.squaredDistanceTo(player.getEntityPos());
+            if (distance <= limitSquared && distance < bestDistance) {
                best = player;
                bestDistance = distance;
             }

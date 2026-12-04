@@ -3,7 +3,7 @@
 Client utilitaire Minecraft Fabric (1.21.11 ; paste serveur 1.21.11 et 26.2) — rebrand de CorzClient → **Matrix**.
 
 ## Contenu
-- `matrix-client-2.1.0.jar` — le mod compilé, prêt à mettre dans `.minecraft/mods`
+- `matrix-client-2.1.1.jar` — le mod compilé, prêt à mettre dans `.minecraft/mods`
 - ⚠️ Supprime l'ancien `vortex-client-2.0.1.jar` de `.minecraft/mods` (l'addon donutlarp original n'est pas requis, tout est intégré)
 - `Matrix/` — sources complètes (Gradle / Fabric Loom)
 
@@ -31,7 +31,7 @@ Client utilitaire Minecraft Fabric (1.21.11 ; paste serveur 1.21.11 et 26.2) —
 cd Matrix
 ./gradlew build
 ```
-Le jar remappé est écrit dans `Matrix/build/libs/matrix-client-2.1.0.jar`.
+Le jar remappé est écrit dans `Matrix/build/libs/matrix-client-2.1.1.jar`.
 Nécessite JDK 25 pour lancer Gradle (Loom 1.18) ; le bytecode est compilé avec `--release 21`, donc le mod tourne sur un client Minecraft en Java 21+.
 Le jar produit se trouve dans `Matrix/build/libs/`.
 
@@ -46,7 +46,7 @@ Module de perf (gains de FPS), pas de triche — tout est branché sur des chemi
 
 Les scanners de chunks ne gardent plus qu'un nombre borné de chunks suivis (8192) au lieu de croître indéfiniment.
 
-Le jar prêt à jouer est aussi versionné ici : `Matrix/matrix-client-2.1.0.jar` (c'est l'URL utilisée par `update.json`).
+Le jar prêt à jouer est aussi versionné ici : `Matrix/matrix-client-2.1.1.jar` (c'est l'URL utilisée par `update.json`).
 
 ## Paste serveur (op) — MatrixDetector 2.5.0
 - Le bouton **Paste Schematic** de l'Auto Builder n'est plus réservé au solo : il apparaît aussi en multi quand le plugin **MatrixDetector** répond que le joueur est op (`isOp()` / permission `matrixdetector.paste`).
@@ -71,3 +71,11 @@ Le jar prêt à jouer est aussi versionné ici : `Matrix/matrix-client-2.1.0.jar
 - **Dossier des schemas** : `<instance>/corzclient/schematics/`. Les fichiers déposés dans l'ancien `matrixclient/schematics/` sont déplacés automatiquement.
 - **Chargement** : les `.schem` gzippés ou non compressés sont acceptés, `BlockEntities` et `TileEntities` sont lus, et un échec affiche maintenant la raison exacte en chat (`Failed to parse <fichier>: <raison>`). Un `.schematic` MCEdit (ids numériques) est refusé avec un message clair : ré-enregistre-le en `.schem` (WorldEdit 7+) ou `.litematic`.
 - **Calendrier de l'avent** (Theme Customizer → bouton `Open`, en décembre) : 24 portes, une par jour, un cadeau derrière chacune ; l'état est sauvegardé par année dans `config/corzclient/advent.txt`.
+
+## Fix resource pack / C2 knives et Anchor Aura (2.1.1)
+- **Erreur de chargement des resources C2** : deux JSON de display (`knives/operative/display/melee/baseball_bat.json` et `dagger.json`) contenaient des commentaires `//` qui rendaient le JSON invalide et faisaient échouer `Field Bat` / `Field Dagger`. Ils sont maintenant du JSON valide, et `C2Model` retire en plus les lignes `//` et le BOM UTF-8 avant de parser, donc un asset commenté ne casse plus le chargement.
+- **Anchor Aura** :
+  - l'aura agit maintenant dans les dimensions où l'ancre explose (attribut `RESPAWN_ANCHOR_WORKS_GAMEPLAY`), au lieu de s'arrêter dans le Nether ;
+  - un anchor **chargé** est détoné en priorité avant de recharger/poser ailleurs (le score de dégâts ne mélange plus charge et détonation) ;
+  - la pose passe par le même chemin `act` (slot ancre, aim, clic sur la face du support) au lieu d'un `tryPlace` séparé, avec vérification que la cellule est libre (aucune entité) ;
+  - les auto-dégâts sont vérifiés aussi pour la pose, rayon de recherche horizontal/vertical borné par `Range`, et la recherche de cible utilise les distances au carré.

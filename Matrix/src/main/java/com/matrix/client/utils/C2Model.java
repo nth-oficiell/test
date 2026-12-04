@@ -70,6 +70,19 @@ public final class C2Model {
       }
    }
 
+   /** JSON5-style // comments and a UTF-8 BOM are stripped so hand-edited assets still load. */
+   private static String sanitizeJson(String text) {
+      StringBuilder builder = new StringBuilder(text.length());
+      for (String line : text.split("\\R")) {
+         if (!line.trim().startsWith("//")) {
+            builder.append(line).append('\n');
+         }
+      }
+
+      String clean = builder.toString();
+      return clean.startsWith("\uFEFF") ? clean.substring(1) : clean;
+   }
+
    static JsonObject getJsonParse(String jsonParseText, int jsonParseValue)  throws java.io.IOException {
       try {
          JsonObject jsonParse;
@@ -83,7 +96,7 @@ public final class C2Model {
                throw new IOException("Resource too large: " + jsonParseText);
             }
 
-            JsonElement jsonElement = JsonParser.parseString(new String(nBytes, StandardCharsets.UTF_8));
+            JsonElement jsonElement = JsonParser.parseString(sanitizeJson(new String(nBytes, StandardCharsets.UTF_8)));
             if (!jsonElement.isJsonObject()) {
                throw new IOException("Not a JSON object: " + jsonParseText);
             }

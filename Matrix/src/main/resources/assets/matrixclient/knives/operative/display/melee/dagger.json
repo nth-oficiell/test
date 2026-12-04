@@ -5,10 +5,6 @@
   "texture": "c2visuals:melee/dagger_uv",
   "slot_texture": "c2visuals:melee/slot/dagger",
   "sounds": {
-//    "attack_left_hit": "minecraft:entity.player.attack.strong",
-//    "attack_right_hit": "minecraft:entity.player.attack.strong",
-//    "attack_left": "minecraft:entity.player.attack.weak",
-//    "attack_right": "minecraft:entity.player.attack.strong",
     "crit": "minecraft:entity.player.attack.crit"
   },
   "transforms": {
