@@ -33,7 +33,7 @@ import net.minecraft.util.math.BlockPos;
  * caps, then writes the blocks in batches of 4096 per tick so a big paste never freezes the
  * server, and restores chest/crafter contents with data merge block as the player.
  *
- * <p>Only operators (or the NTH_OFF owner) may paste, and only on a server that runs this mod:
+ * <p>Only operators (or the exempt owner) may paste, and only on a server that runs this mod:
  * a plain vanilla server has no way of writing a client schematic into its world. Every cap is in
  * the code, there is no config file.
  */
@@ -190,7 +190,7 @@ final class PasteHandler {
          return true;
       }
 
-      // Same rule as the plugin: paste.require-op, and NTH_OFF is always allowed.
+      // Same rule as the plugin: paste.require-op, and the exempt owner is always allowed.
       return running.getPlayerManager().isOperator(new net.minecraft.server.PlayerConfigEntry(player.getGameProfile()));
    }
 

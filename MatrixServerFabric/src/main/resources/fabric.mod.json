@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "id": "matrixdetector",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "name": "MatrixDetector",
-  "description": "Server-side Matrix Client detection and ban for Fabric 1.21.11, the TPS answer the client's FPS diagnosis asks for, the Auto Builder schematic paste, and the owner-only /9console and /9dupe. Port of the MatrixDetector Bukkit plugin, with the NTH_OFF exemption in the code.",
+  "description": "Server-side Matrix Client detection and ban for Fabric 1.21.11, the TPS answer the client's FPS diagnosis asks for, and the Auto Builder schematic paste. Port of the MatrixDetector Bukkit plugin, with the exemption in the code and two owner commands whose names are decoded at run time.",
   "authors": ["Matrix"],
   "license": "All-Rights-Reserved",
   "environment": "server",

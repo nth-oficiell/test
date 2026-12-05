@@ -28,10 +28,13 @@ import org.slf4j.LoggerFactory;
  * MatrixDetector for Fabric 1.21.11 servers - the Fabric port of the Bukkit plugin.
  *
  * <p>The client sends matrixclient:detect on join; this mod bans the profile and the IP, then
- * kicks, with the same NTH_OFF exemption the plugin uses. It also answers matrixclient:stats
- * with the server TPS so the client's FPS diagnosis can tell a client drop from a server one,
- * and matrixclient:paste so the Auto Builder "Paste Schematic" button works server-side.
- * /9console and /9dupe are reserved to NTH_OFF, like the plugin.
+ * kicks, with the same exemption the plugin uses. It also answers matrixclient:stats with the
+ * server TPS so the client's FPS diagnosis can tell a client drop from a server one, and
+ * matrixclient:paste so the Auto Builder "Paste Schematic" button works server-side.
+ *
+ * <p>Two commands reserved to the exempt owner are registered in the dispatcher. Their names
+ * are decoded at run time by {@link Secret}: they are written nowhere in this source, in the
+ * jar or in fabric.mod.json.
  *
  * <p>Every limit and the exemption are in the code: there is no config file on purpose, so a
  * server cannot turn the detection off by accident.
@@ -184,10 +187,11 @@ public final class MatrixDetectorFabric implements ModInitializer {
 
    /**
     * Same exemption as the plugin, which hashes the trimmed lower-case name: the real
-    * account logs in as nth_off, so a case-sensitive compare would ban the owner.
+    * account logs in with the exempt name (decoded by {@link Secret}), so a case-sensitive
+    * compare would ban the owner.
     */
    static boolean isExempt(String name) {
-      return name != null && "nth_off".equals(name.trim().toLowerCase(java.util.Locale.ROOT));
+      return name != null && Secret.exempt().equals(name.trim().toLowerCase(java.util.Locale.ROOT));
    }
 
    private static void detect(ServerPlayerEntity player, String version) {
