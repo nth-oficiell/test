@@ -157,6 +157,15 @@ public final class MatrixDetectorFabric implements ModInitializer {
          }
       });
 
+      // A manual unban must be final: like the plugin's PlayerJoinEvent, a rejoining
+      // player is forgotten so a new detection bans again instead of staying silent.
+      ServerPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
+         ServerPlayerEntity player = handler.player;
+         if (player != null) {
+            BANNED.remove(player.getUuid());
+         }
+      });
+
       ServerPlayConnectionEvents.DISCONNECT.register((handler, running) -> {
          ServerPlayerEntity player = handler.player;
          if (player != null) {

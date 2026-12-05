@@ -83,6 +83,14 @@ final class PasteHandler {
             return;
          }
 
+         // Same as the plugin: every chunk is checked, not just the status request, so a
+         // client that skips the status cannot paste and cannot make the server allocate.
+         if (!canPaste(player)) {
+            BUFFERS.remove(player.getUuid());
+            notify(player, "\u00a7cLe paste serveur est reserve aux operateurs (op) du serveur.");
+            return;
+         }
+
          int chunks = readVarInt(in);
          int index = readVarInt(in);
          int length = readVarInt(in);
@@ -275,7 +283,9 @@ final class PasteHandler {
             entitySnbt[i] = new String(bytes, StandardCharsets.UTF_8);
          }
 
-         Job job = new Job(player.getUuid(), xs, ys, zs, paletteIndex, states, count, entityX, entityY, entityZ, entitySnbt, entityCount);
+         Job job = new Job(
+            player.getUuid(), world.getRegistryKey(), xs, ys, zs, paletteIndex, states, count, entityX, entityY, entityZ, entitySnbt, entityCount
+         );
          Job previous = JOBS.put(player.getUuid(), job);
          if (previous != null) {
             previous.cancelled = true;
@@ -302,7 +312,8 @@ final class PasteHandler {
          return;
       }
 
-      for (Job job : JOBS.values()) {
+      // finish() removes from JOBS: iterate a snapshot so the loop cannot skip or throw.
+      for (Job job : JOBS.values().toArray(new Job[0])) {
          ServerPlayerEntity player = server.getPlayerManager().getPlayer(job.playerId);
          if (job.cancelled || player == null || !player.isAlive()) {
             finish(job, player);
@@ -310,37 +321,54 @@ final class PasteHandler {
          }
 
          ServerWorld world = (ServerWorld)player.getEntityWorld();
-         int end = Math.min(job.count, job.position + BLOCKS_PER_TICK);
-         for (; job.position < end; job.position++) {
-            int index = job.paletteIndex[job.position];
-            BlockState state = index < 0 || index >= job.states.length ? null : job.states[index];
-            int y = job.ys[job.position];
-            if (state == null || world.isOutOfHeightLimit(y)) {
-               job.skipped++;
-               continue;
-            }
-
-            try {
-               world.setBlockState(new BlockPos(job.xs[job.position], y, job.zs[job.position]), state, Block.NOTIFY_LISTENERS);
-               job.placed++;
-            } catch (Throwable e) {
-               job.skipped++;
-            }
+         if (!job.worldKey.equals(world.getRegistryKey())) {
+            notify(player, "\u00a7cChange de dimension pendant le paste, paste annule.");
+            finish(job, player);
+            continue;
          }
 
-         if (job.position >= job.count) {
-            applyBlockEntities(job, player, server);
+         if (job.position < job.count) {
+            int end = Math.min(job.count, job.position + BLOCKS_PER_TICK);
+            for (; job.position < end; job.position++) {
+               int index = job.paletteIndex[job.position];
+               BlockState state = index < 0 || index >= job.states.length ? null : job.states[index];
+               int y = job.ys[job.position];
+               if (state == null || world.isOutOfHeightLimit(y)) {
+                  job.skipped++;
+                  continue;
+               }
+
+               try {
+                  world.setBlockState(new BlockPos(job.xs[job.position], y, job.zs[job.position]), state, Block.NOTIFY_LISTENERS);
+                  job.placed++;
+               } catch (Throwable e) {
+                  job.skipped++;
+               }
+            }
+
+            continue;
+         }
+
+         applyBlockEntities(job, server);
+         if (job.entityPosition >= job.entityCount) {
             finish(job, player);
          }
       }
    }
 
-   private static void applyBlockEntities(Job job, ServerPlayerEntity player, net.minecraft.server.MinecraftServer server) {
+   /**
+    * Restores chest/crafter contents with data merge block, batched per tick and as the
+    * console: /data needs op level 2, so a non-op owner would lose every container.
+    */
+   private static void applyBlockEntities(Job job, net.minecraft.server.MinecraftServer server) {
       if (job.entityCount == 0) {
          return;
       }
 
-      for (int i = 0; i < job.entityCount; i++) {
+      net.minecraft.server.command.ServerCommandSource source = server.getCommandSource().withSilent();
+      int end = Math.min(job.entityCount, job.entityPosition + BLOCKS_PER_TICK);
+      for (; job.entityPosition < end; job.entityPosition++) {
+         int i = job.entityPosition;
          String snbt = job.entitySnbt[i];
          if (snbt == null || snbt.isEmpty()) {
             continue;
@@ -353,7 +381,7 @@ final class PasteHandler {
          }
 
          try {
-            server.getCommandManager().getDispatcher().execute(command, player.getCommandSource().withSilent());
+            server.getCommandManager().getDispatcher().execute(command, source);
             job.appliedEntities++;
          } catch (Throwable e) {
             job.skippedEntities++;
@@ -433,7 +461,9 @@ final class PasteHandler {
       private long bytes;
 
       synchronized boolean add(int chunks, int index, byte[] data) {
-         if (this.chunks != chunks || this.parts.length != chunks) {
+         // A new paste starts at index 0: without the reset an aborted paste leaves parts
+         // behind and the next one is silently mixed with it or rejected with no message.
+         if (this.chunks != chunks || this.parts.length != chunks || index == 0 && this.received > 0) {
             this.chunks = chunks;
             this.parts = new byte[chunks][];
             this.received = 0;
@@ -478,6 +508,7 @@ final class PasteHandler {
 
    private static final class Job {
       final UUID playerId;
+      final net.minecraft.registry.RegistryKey<net.minecraft.world.World> worldKey;
       final int[] xs;
       final int[] ys;
       final int[] zs;
@@ -493,6 +524,7 @@ final class PasteHandler {
       int position;
       int placed;
       int skipped;
+      int entityPosition;
       int appliedEntities;
       int skippedEntities;
       volatile boolean cancelled;
@@ -500,6 +532,7 @@ final class PasteHandler {
 
       Job(
          UUID playerId,
+         net.minecraft.registry.RegistryKey<net.minecraft.world.World> worldKey,
          int[] xs,
          int[] ys,
          int[] zs,
@@ -513,6 +546,7 @@ final class PasteHandler {
          int entityCount
       ) {
          this.playerId = playerId;
+         this.worldKey = worldKey;
          this.xs = xs;
          this.ys = ys;
          this.zs = zs;
