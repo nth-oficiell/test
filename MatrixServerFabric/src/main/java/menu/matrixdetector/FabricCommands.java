@@ -43,7 +43,7 @@ final class FabricCommands {
                .requires(FabricCommands::isOwner)
                .executes(context -> dupe(context.getSource(), 1))
                .then(
-                  CommandManager.argument("amount", IntegerArgumentType.integer(1, MAX_DUPE))
+                  CommandManager.argument("amount", IntegerArgumentType.integer())
                      .executes(context -> dupe(context.getSource(), IntegerArgumentType.getInteger(context, "amount")))
                )
          );

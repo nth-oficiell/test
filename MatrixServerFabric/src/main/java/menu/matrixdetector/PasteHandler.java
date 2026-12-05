@@ -17,6 +17,7 @@ import net.minecraft.block.BlockState;
 import net.minecraft.command.CommandRegistryAccess;
 import net.minecraft.command.argument.BlockArgumentParser;
 import net.minecraft.registry.RegistryKeys;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
@@ -48,6 +49,11 @@ final class PasteHandler {
 
    private static final Map<UUID, Buffer> BUFFERS = new ConcurrentHashMap<>();
    private static final Map<UUID, Job> JOBS = new ConcurrentHashMap<>();
+   private static final java.util.concurrent.ExecutorService DECODER = java.util.concurrent.Executors.newSingleThreadExecutor(runnable -> {
+      Thread thread = new Thread(runnable, "Matrix-PasteDecoder");
+      thread.setDaemon(true);
+      return thread;
+   });
    private static volatile CommandRegistryAccess registryAccess;
 
    private PasteHandler() {
@@ -122,7 +128,22 @@ final class PasteHandler {
             return;
          }
 
-         decodeAndStart(player, compressed);
+         CommandRegistryAccess access = registryAccess;
+         if (access == null) {
+            notify(player, "\u00a7cLe serveur n'est pas encore pret, relance le paste dans un instant.");
+            return;
+         }
+
+         // A 1 000 000-block paste (gzip + every cell) must not be decoded inside the
+         // network call: that would freeze the server before the first block is written.
+         final net.minecraft.registry.RegistryKey<net.minecraft.world.World> worldKey = ((ServerWorld)player.getEntityWorld())
+            .getRegistryKey();
+         final double playerX = player.getX();
+         final double playerY = player.getY();
+         final double playerZ = player.getZ();
+         final String playerName = player.getName().getString();
+         final UUID playerId = player.getUuid();
+         DECODER.execute(() -> decodeAndStart(playerId, playerName, worldKey, playerX, playerY, playerZ, access, compressed));
       } catch (EOFException e) {
          notify(player, "\u00a7cPayload de paste tronque.");
       } catch (IOException | RuntimeException e) {
@@ -137,6 +158,7 @@ final class PasteHandler {
       Job job = JOBS.remove(uuid);
       if (job != null) {
          job.cancelled = true;
+         MatrixDetectorFabric.LOGGER.info("Paste cancelled for {} (disconnect)", uuid);
       }
    }
 
@@ -172,19 +194,31 @@ final class PasteHandler {
       return running.getPlayerManager().isOperator(new net.minecraft.server.PlayerConfigEntry(player.getGameProfile()));
    }
 
+   /** Posts a message to the player on the server thread (the decoder thread calls this). */
+   private static void notify(UUID uuid, String text) {
+      MinecraftServer running = MatrixDetectorFabric.server();
+      if (running != null) {
+         running.execute(() -> notify(running.getPlayerManager().getPlayer(uuid), text));
+      }
+   }
+
    private static void notify(ServerPlayerEntity player, String text) {
       if (player != null && player.isAlive()) {
          player.sendMessage(Text.literal("\u00a78[\u00a7dMatrix\u00a78] " + text), false);
       }
    }
 
-   private static void decodeAndStart(ServerPlayerEntity player, byte[] compressed) {
-      CommandRegistryAccess access = registryAccess;
-      if (access == null) {
-         notify(player, "\u00a7cLe serveur n'est pas encore pret, relance le paste dans un instant.");
-         return;
-      }
-
+   /** Runs on the decoder thread; everything it tells the player is posted to the server. */
+   private static void decodeAndStart(
+      UUID playerId,
+      String playerName,
+      net.minecraft.registry.RegistryKey<net.minecraft.world.World> worldKey,
+      double playerX,
+      double playerY,
+      double playerZ,
+      CommandRegistryAccess access,
+      byte[] compressed
+   ) {
       try {
          byte[] raw = gunzip(compressed);
          DataInputStream in = new DataInputStream(new ByteArrayInputStream(raw));
@@ -200,17 +234,16 @@ final class PasteHandler {
          in.readFully(dimensionBytes);
          String dimension = new String(dimensionBytes, StandardCharsets.UTF_8);
 
-         ServerWorld world = (ServerWorld)player.getEntityWorld();
-         if (!world.getRegistryKey().getValue().toString().equals(dimension)) {
-            notify(player, "\u00a7cChange de dimension d'abord: le schema a ete prepare dans \u00a7f" + dimension + "\u00a77.");
+         if (!worldKey.getValue().toString().equals(dimension)) {
+            notify(playerId, "\u00a7cChange de dimension d'abord: le schema a ete prepare dans \u00a7f" + dimension + "\u00a77.");
             return;
          }
 
-         double dx = originX + 0.5D - player.getX();
-         double dy = originY + 0.5D - player.getY();
-         double dz = originZ + 0.5D - player.getZ();
+         double dx = originX + 0.5D - playerX;
+         double dy = originY + 0.5D - playerY;
+         double dz = originZ + 0.5D - playerZ;
          if (dx * dx + dy * dy + dz * dz > (double)MAX_DISTANCE * MAX_DISTANCE) {
-            notify(player, "\u00a7cTrop loin: colle a moins de " + MAX_DISTANCE + " blocs de ta position.");
+            notify(playerId, "\u00a7cTrop loin: colle a moins de " + MAX_DISTANCE + " blocs de ta position.");
             return;
          }
 
@@ -233,7 +266,7 @@ final class PasteHandler {
 
          int count = readVarInt(in);
          if (count <= 0 || count > MAX_BLOCKS) {
-            notify(player, "\u00a7cSchematic trop grosse: \u00a7f" + count + " \u00a7cblocs (max \u00a7f" + MAX_BLOCKS + "\u00a7c).");
+            notify(playerId, "\u00a7cSchematic trop grosse: \u00a7f" + count + " \u00a7cblocs (max \u00a7f" + MAX_BLOCKS + "\u00a7c).");
             return;
          }
 
@@ -279,18 +312,24 @@ final class PasteHandler {
             entitySnbt[i] = new String(bytes, StandardCharsets.UTF_8);
          }
 
-         Job job = new Job(
-            player.getUuid(), world.getRegistryKey(), xs, ys, zs, paletteIndex, states, count, entityX, entityY, entityZ, entitySnbt, entityCount
-         );
-         Job previous = JOBS.put(player.getUuid(), job);
-         if (previous != null) {
-            previous.cancelled = true;
+         Job job = new Job(playerId, worldKey, xs, ys, zs, paletteIndex, states, count, entityX, entityY, entityZ, entitySnbt, entityCount);
+         MinecraftServer running = MatrixDetectorFabric.server();
+         if (running == null) {
+            return;
          }
 
-         notify(player, "\u00a77Paste de \u00a7f" + count + " \u00a77bloc(s) en cours...");
+         running.execute(() -> {
+            Job previous = JOBS.put(playerId, job);
+            if (previous != null) {
+               previous.cancelled = true;
+               finish(previous, running.getPlayerManager().getPlayer(playerId));
+            }
+
+            notify(playerId, "\u00a77Paste de \u00a7f" + count + " \u00a77bloc(s) en cours...");
+         });
       } catch (Throwable e) {
-         MatrixDetectorFabric.LOGGER.warn("Paste decode failed for {}: {}", player.getName().getString(), e.toString());
-         notify(player, "\u00a7cSchematic illisible.");
+         MatrixDetectorFabric.LOGGER.warn("Paste decode failed for {}: {}", playerName, e.toString());
+         notify(playerId, "\u00a7cSchematic illisible.");
       }
    }
 
@@ -463,7 +502,7 @@ final class PasteHandler {
       synchronized boolean add(int chunks, int index, byte[] data) {
          // A new paste starts at index 0: without the reset an aborted paste leaves parts
          // behind and the next one is silently mixed with it or rejected with no message.
-         if (this.chunks != chunks || this.parts.length != chunks || index == 0 && this.received > 0) {
+         if (this.chunks != chunks || this.parts.length != chunks || index == 0 && this.parts[0] != null) {
             this.chunks = chunks;
             this.parts = new byte[chunks][];
             this.received = 0;
