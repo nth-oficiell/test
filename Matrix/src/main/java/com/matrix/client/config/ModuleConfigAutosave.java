@@ -38,6 +38,10 @@ public class ModuleConfigAutosave {
    }
 
    public static void saveNow() {
+      if (suspended) {
+         return;
+      }
+
       saveModuleConfig();
       savePending = false;
    }

@@ -64,9 +64,10 @@ Le jar prêt à jouer est aussi versionné ici : `Matrix/matrix-client-2.1.3.jar
 - Le plugin refuse un non-op, un schéma d'une autre dimension, plus de `paste.max-blocks` blocs, plus de `paste.max-bytes` octets compressés et une origine à plus de `paste.max-distance` blocs ; il écrit `paste.blocks-per-tick` blocs par tick (pas de freeze du serveur).
 - Réglages `config.yml` du plugin : `paste.enabled`, `paste.require-op`, `paste.max-blocks` (1000000), `paste.max-bytes` (128 Mo), `paste.blocks-per-tick` (4096), `paste.max-distance` (96, 0 = pas de limite), `paste.block-entities` (true).
 - **Schemas plus grands** : jusqu'à 1 000 000 de blocs et 128 Mo compressés (client et plugin).
-- Le plugin 2.5.0 est compilé contre `spigot-api:26.2-R0.1-SNAPSHOT` et tourne sur Paper 1.21.11 et 26.2+ (testé : enable + `/9console` sur 26.2, paste op + coffre/crafter sur 1.21.11).
+- Le plugin 2.6.0 est compilé contre `spigot-api:26.2-R0.1-SNAPSHOT` et tourne sur Paper 1.21.11 et 26.2+ (testé : enable + `/9console` sur 26.2, paste op + coffre/crafter sur 1.21.11 ; la réponse TPS utilise `getTPS()`/`getAverageTickTime()` de Paper en réflexion).
 - Contenus des coffres/crafters : le NBT complet de chaque block entity est envoyé (sans `id`/coordonnées) ; les items sans `Slot` reçoivent leur index de liste comme slot. Le plugin applique le tout avec `data merge block` sous le joueur op (`paste.block-entities: true`).
-- Plugin prêt à déposer dans `plugins/` : `MatrixServerPlugin/MatrixDetector-2.5.0.jar`.
+- Plugin prêt à déposer dans `plugins/` : `MatrixServerPlugin/MatrixDetector-2.6.0.jar`.
+- Mod serveur Fabric prêt à déposer dans `mods/` : `MatrixServerFabric/MatrixDetectorFabric-1.0.0.jar`.
 
 ## Mise à jour : module SkinChanger (Visuals)
 - Nouveau module `SkinChanger` dans Visuals : importe un PNG de skin depuis ton PC (bouton Import) ou dépose-le dans `.minecraft/config/corzclient/skins/` (bouton Reload)
@@ -74,7 +75,7 @@ Le jar prêt à jouer est aussi versionné ici : `Matrix/matrix-client-2.1.3.jar
 - Détection auto du modèle (Wide/Slim) ou forçage possible
 - Le fichier importé est conservé dans la config (`Skin File`) → rechargé automatiquement à l'activation
 
-## Schemas : plus grands, remplissage d'air, chargement (2.1.0 / 2.5.0)
+## Schemas : plus grands, remplissage d'air, chargement (2.1.0 / 2.6.0)
 - **Schemas plus grands** : 1 000 000 de blocs et 128 Mo compressés côté client comme côté plugin (`paste.max-blocks` / `paste.max-bytes`). Le cache de paste/preview monte aussi à 1 000 000 de cellules.
 - **Replace Air** (Auto Builder, activé) : le paste envoie aussi les cellules d'air du schema, donc la zone entière est remplacée — c'est ce qu'il faut pour coller dans le sol, une paroi ou un build existant. Désactive-le pour n'envoyer que les blocs (payload plus léger).
 - **Dossier des schemas** : `<instance>/corzclient/schematics/`. Les fichiers déposés dans l'ancien `matrixclient/schematics/` sont déplacés automatiquement.
@@ -91,6 +92,10 @@ Le jar prêt à jouer est aussi versionné ici : `Matrix/matrix-client-2.1.3.jar
 - Coût : avec `Profiler` activé, deux `System.nanoTime()` par module actif et par phase (~5 µs/frame), aucun objet alloué ; désactivé, les boucles de dispatch ne mesurent rien et le rapport est muet.
 - Le rapport nomme ce que le client mesure : quand aucun module n'atteint 1 ms, il écrit « aucun module au-dessus de 1 ms : la chute est ailleurs (GPU, shaders, serveur, FPS limiter) » au lieu de se taire.
 - **Aperçu du schéma** : `Show Preview` ne dessine plus le schéma chargé par-dessus le monde à chaque frame quand l'Auto Builder est désactivé et qu'aucun écran n'est ouvert — à cause de ça, un gros schéma chargé coûtait une partie de la frame en jeu. L'aperçu reste visible dans les écrans du builder et tant que le module est activé.
+
+## Pack de ressources du serveur en échec
+- Si le client affiche « échec du téléchargement du pack de ressources du serveur » depuis l'installation du mod : la cause exacte (URL, code HTTP, délai dépassé, pack rejeté) est écrite dans le log, pas dans le chat. Envoie la ligne du log qui commence par `Failed to download` ou `Couldn't download` avec le message du pack — je n'ai pas pu reproduire ce cas ici, et je ne veux pas blâmer les modules sans cette preuve.
+- Ce que le mod ne fait pas : il ne touche ni à `ServerResourcePackLoader`, ni aux options de packs, ni à la liste des packs acceptés. Il ne peut pas changer l'URL ni le hash envoyés par le serveur.
 
 ## Fix resource pack / C2 knives et Anchor Aura (2.1.1)
 - **Erreur de chargement des resources C2** : deux JSON de display (`knives/operative/display/melee/baseball_bat.json` et `dagger.json`) contenaient des commentaires `//` qui rendaient le JSON invalide et faisaient échouer `Field Bat` / `Field Dagger`. Ils sont maintenant du JSON valide (sans perdre les sections du fichier d'origine), et `C2Model` retire en plus les commentaires `//` (ligne entière ou en fin de ligne) et le BOM UTF-8 avant de parser.

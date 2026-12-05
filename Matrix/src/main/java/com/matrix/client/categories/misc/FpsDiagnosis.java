@@ -5,6 +5,7 @@ import ai.auth.ModuleRegistry;
 import com.matrix.client.config.DetectorPayloads;
 import com.matrix.client.config.KeybindSetting;
 import com.matrix.client.config.ModuleConfigAutosave;
+import com.matrix.client.utils.FpsHistory;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -26,12 +27,13 @@ import net.minecraft.text.Text;
  *
  * <p>Started from the Optimizer settings ("Run FPS Diagnostic") or with its keybind. It closes
  * the menu so both phases measure the game, refuses to measure frames the game throttles itself
- * (AFK limiter, window not focused), never lets the autosave write the modules turned off, and
- * restores every module it changed.
+ * (AFK limiter, window not focused), resets the short window at each phase so one phase cannot
+ * leak into the other, never lets the config be saved with the modules turned off, and restores
+ * every module it changed even if the test is interrupted.
  */
 public final class FpsDiagnosis {
    private static final long PHASE_MS = 4000L;
-   private static final String[] NO_SIDE_EFFECTS = {"AutoBuilder", "UpdateChecker", "DiscordRichPresence"};
+   private static final String[] NO_SIDE_EFFECTS = {"Auto Builder", "UpdateChecker"};
 
    private static boolean running;
    private static boolean modulesOff;
@@ -50,11 +52,6 @@ public final class FpsDiagnosis {
       return new KeybindSetting("FPS Diagnostic Key", "Runs the client-vs-server FPS test (see Run FPS Diagnostic).");
    }
 
-   /** True while the A/B test runs. */
-   public static boolean isRunning() {
-      return running;
-   }
-
    /**
     * Starts the A/B test: every enabled module is turned off, then back on, and both phases are
     * timed. Pressing the keybind again or calling this while it runs stops it and restores.
@@ -69,10 +66,6 @@ public final class FpsDiagnosis {
       if (client.player == null || client.world == null || client.getNetworkHandler() == null) {
          say("le diagnostic a besoin d'etre en jeu (solo ou multi)");
          return;
-      }
-
-      if (client.currentScreen != null) {
-         client.setScreen(null);
       }
 
       if (!client.isWindowFocused()) {
@@ -98,23 +91,28 @@ public final class FpsDiagnosis {
          return;
       }
 
+      // Save the real state first: everything after this must never reach modules.json.
+      ModuleConfigAutosave.saveNow();
       ModuleConfigAutosave.setSuspended(true);
-      for (Module module : disabledModules) {
-         module.setEnabled(false);
+      try {
+         for (Module module : disabledModules) {
+            module.setEnabled(false);
+         }
+
+         client.setScreen(null);
+      } catch (Throwable e) {
+         restore();
+         say("le diagnostic n'a pas pu couper les modules : " + e);
+         return;
       }
 
       DetectorPayloads.requestStats();
+      FpsHistory.resetShort();
       running = true;
       modulesOff = true;
       phaseStartMs = System.currentTimeMillis();
       phaseFpsSum = 0.0F;
       phaseFrames = 0;
-      try {
-         client.setScreen(null);
-      } catch (Throwable e) {
-         // A screen that refuses to close must not stop the test: the gate below aborts it.
-      }
-
       say("diagnostic FPS : " + disabledModules.size() + " module(s) coupés 4 s, puis rallumés 4 s");
    }
 
@@ -158,11 +156,18 @@ public final class FpsDiagnosis {
       float average = phaseFrames > 0 ? phaseFpsSum / phaseFrames : 0.0F;
       if (modulesOff) {
          fpsOff = average;
-         for (Module module : disabledModules) {
-            module.setEnabled(true);
+         try {
+            for (Module module : disabledModules) {
+               module.setEnabled(true);
+            }
+         } catch (Throwable e) {
+            restore();
+            say("le diagnostic n'a pas pu rallumer un module, modules restaures : " + e);
+            return;
          }
 
          DetectorPayloads.requestStats();
+         FpsHistory.resetShort();
          modulesOff = false;
          phaseStartMs = System.currentTimeMillis();
          phaseFpsSum = 0.0F;
@@ -170,8 +175,11 @@ public final class FpsDiagnosis {
          say("diagnostic FPS : modules rallumés, seconde mesure");
       } else {
          fpsOn = average;
-         report();
-         restore();
+         try {
+            report();
+         } finally {
+            restore();
+         }
       }
    }
 
@@ -194,13 +202,18 @@ public final class FpsDiagnosis {
    private static void restore() {
       running = false;
       for (Module module : disabledModules) {
-         if (!module.isEnabled()) {
-            module.setEnabled(true);
+         try {
+            if (!module.isEnabled()) {
+               module.setEnabled(true);
+            }
+         } catch (Throwable e) {
+            // One module that refuses to come back must not leave the others off.
          }
       }
 
       disabledModules.clear();
       ModuleConfigAutosave.setSuspended(false);
+      ModuleConfigAutosave.updateFlag2();
    }
 
    private static void report() {
