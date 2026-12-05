@@ -57,7 +57,21 @@ public class ModuleConfigAutosave {
       }
    }
 
+   private static volatile boolean suspended;
+
+   /**
+    * The FPS diagnosis turns every module off and on for a few seconds; without this it would
+    * write all of them disabled to modules.json and a crash inside the test would keep them off.
+    */
+   public static void setSuspended(boolean value) {
+      suspended = value;
+   }
+
    public static void updateFlag2() {
+      if (suspended) {
+         return;
+      }
+
       savePending = true;
    }
 

@@ -35,7 +35,6 @@ public final class FpsHistory {
 
    public static void updateTimeAmount() {
       // Feeds the Optimizer watchdog so a dying frame rate names its own cause in chat.
-      FpsDiagnosis.onFrame(getTimeAmount());
       Optimizer.watchFrameRate(getTimeAmount());
       long nanoTime = System.nanoTime();
       if (lastFrameNanoTime == 0L) {
@@ -65,6 +64,25 @@ public final class FpsHistory {
             nextSampleDeadlineNanos = nanoTime + 100000000L;
          }
       }
+      FpsDiagnosis.onFrame(getShortFps());
+   }
+
+   /**
+    * Average of the last 800 ms. The A/B phases last four seconds, so the six-second rolling
+    * average would smear both phases into one number; this short window keeps them apart.
+    */
+   public static float getShortFps() {
+      int count = Math.min(sampleCount, 8);
+      if (count <= 0) {
+         return lastFps;
+      }
+
+      float sum = 0.0F;
+      for (int i = 0; i < count; i++) {
+         sum += fpsHistoryTable[(headIndex - i + 64) % 64];
+      }
+
+      return sum / count;
    }
 
    public static float getAmounts(int fpsHistoryBound) {

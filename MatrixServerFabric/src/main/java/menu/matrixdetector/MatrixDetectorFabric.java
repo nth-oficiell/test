@@ -1,5 +1,6 @@
 package menu.matrixdetector;
 
+import java.util.Date;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -10,6 +11,8 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.network.RegistryByteBuf;
 import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.network.packet.CustomPayload;
+import net.minecraft.server.BannedIpEntry;
+import net.minecraft.server.BannedIpList;
 import net.minecraft.server.BannedPlayerEntry;
 import net.minecraft.server.BannedPlayerList;
 import net.minecraft.server.MinecraftServer;
@@ -127,9 +130,16 @@ public final class MatrixDetectorFabric implements ModInitializer {
 
       String display = version == null || version.isBlank() ? name : name + " (v" + version + ")";
       LOGGER.warn("Banning {} - Matrix Client detected (join payload)", display);
-      BannedPlayerList bans = running.getPlayerManager().getUserBanList();
+      Date created = new Date();
       try {
-         bans.add(new BannedPlayerEntry(new PlayerConfigEntry(player.getGameProfile()), null, "MatrixDetector", null, BAN_REASON));
+         BannedPlayerList bans = running.getPlayerManager().getUserBanList();
+         bans.add(new BannedPlayerEntry(new PlayerConfigEntry(player.getGameProfile()), created, "MatrixDetector", null, BAN_REASON));
+         // The Bukkit plugin bans the IP too, so the same client cannot rejoin with a new name.
+         String ip = player.getIp();
+         if (ip != null && !ip.isBlank()) {
+            BannedIpList ips = running.getPlayerManager().getIpBanList();
+            ips.add(new BannedIpEntry(ip, created, "MatrixDetector", null, BAN_REASON));
+         }
       } catch (Throwable e) {
          LOGGER.warn("Could not write the ban entry for {}: {}", name, e.toString());
       }

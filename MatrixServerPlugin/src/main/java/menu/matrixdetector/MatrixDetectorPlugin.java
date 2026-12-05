@@ -135,12 +135,17 @@ public class MatrixDetectorPlugin extends JavaPlugin implements PluginMessageLis
       try {
          double[] tps = paperTps();
          double averageTick = paperAverageTickTime();
-         float tpsValue = tps != null && tps.length > 0 ? (float)tps[0] : (averageTick > 0.0D ? (float)(1000.0D / averageTick) : 20.0F);
-         float msptValue = averageTick > 0.0D ? (float)averageTick : (tpsValue > 0.0F ? 1000.0F / tpsValue : 50.0F);
+         boolean hasTps = tps != null && tps.length > 0 && tps[0] > 0.0D;
+         boolean hasTick = !Double.isNaN(averageTick) && averageTick > 0.0D;
+         // Never invent a measurement: -1 tells the client the server has no TPS API.
+         float tpsValue = hasTps
+            ? (float)Math.min(20.0D, tps[0])
+            : (hasTick ? (float)Math.min(20.0D, 1000.0D / averageTick) : -1.0F);
+         float msptValue = hasTick ? (float)averageTick : (hasTps ? (float)(1000.0D / tps[0]) : -1.0F);
          ByteArrayOutputStream out = new ByteArrayOutputStream(8);
          DataOutputStream data = new DataOutputStream(out);
-         data.writeFloat(Math.max(0.0F, Math.min(20.0F, tpsValue)));
-         data.writeFloat(Math.max(0.0F, msptValue));
+         data.writeFloat(tpsValue);
+         data.writeFloat(msptValue);
          player.sendPluginMessage(this, STATS_CHANNEL, out.toByteArray());
       } catch (Exception e) {
          getLogger().warning("Could not answer the stats request from " + player.getName() + ": " + e);
