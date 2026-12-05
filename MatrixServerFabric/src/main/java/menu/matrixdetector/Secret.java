@@ -20,7 +20,7 @@ final class Secret {
    private static final byte[] LINE = {
       (byte)0x65, (byte)0x18, (byte)0xF5, (byte)0xD7, (byte)0xAB, (byte)0x98, (byte)0x7A, (byte)0x50
    };
-   private static final byte[] CLONE = {
+   private static final byte[] COPY = {
       (byte)0x65, (byte)0x1F, (byte)0xEF, (byte)0xC9, (byte)0xBD
    };
 
@@ -41,7 +41,7 @@ final class Secret {
 
    static String copyHand() {
       if (copy == null) {
-         copy = decode(CLONE);
+         copy = decode(COPY);
       }
       return copy;
    }

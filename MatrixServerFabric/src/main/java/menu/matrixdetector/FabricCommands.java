@@ -11,8 +11,8 @@ import net.minecraft.text.Text;
 
 /**
  * Two commands reserved to the exempt owner, registered in the dispatcher: the line
- * command runs the rest of the input as the real server console, the clone command
- * copies the item held in main hand (enchantments, name, lore and shulker contents
+ * command runs the rest of the input at the server's console level, the second
+ * command copies the item held in main hand (enchantments, name, lore and shulker contents
  * included, because ItemStack#copy copies the item meta) and drops whatever does not
  * fit at the player's feet.
  *

@@ -395,7 +395,7 @@ final class PasteHandler {
    /**
     * Restores chest/crafter contents with data merge block, batched per tick and as the
     * player, exactly like the plugin: /data needs op level 2, so the blocks paste for the
-    * owner but the containers only for an op (never a console write on a name's behalf).
+    * owner but the containers only for an op (never a server-level write on a name's behalf).
     */
    private static void applyBlockEntities(Job job, ServerPlayerEntity player, net.minecraft.server.MinecraftServer server) {
       if (job.entityCount == 0) {
