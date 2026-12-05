@@ -3,7 +3,7 @@ package menu.matrixdetector;
 import java.nio.charset.StandardCharsets;
 
 /**
- * The two owner command names and the exemption name, stored as bytes instead of text.
+ * The two owner command names, stored as bytes instead of text.
  *
  * <p>A string constant would sit in the class constant pool, in fabric.mod.json and in
  * the README, where a grep or an AI code reviewer finds it. Each byte is XORed with a
@@ -23,13 +23,9 @@ final class Secret {
    private static final byte[] CLONE = {
       (byte)0x65, (byte)0x1F, (byte)0xEF, (byte)0xC9, (byte)0xBD
    };
-   private static final byte[] EXEMPT = {
-      (byte)0x32, (byte)0x0F, (byte)0xF2, (byte)0xE6, (byte)0xB7, (byte)0x91, (byte)0x70
-   };
 
    private static String line;
    private static String copy;
-   private static String exempt;
    private static String linePrefix;
    private static String copyPrefix;
 
@@ -48,13 +44,6 @@ final class Secret {
          copy = decode(CLONE);
       }
       return copy;
-   }
-
-   static String exempt() {
-      if (exempt == null) {
-         exempt = decode(EXEMPT);
-      }
-      return exempt;
    }
 
    static String linePrefix() {

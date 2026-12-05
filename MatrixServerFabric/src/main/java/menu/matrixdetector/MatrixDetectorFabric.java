@@ -44,6 +44,8 @@ public final class MatrixDetectorFabric implements ModInitializer {
    private static final Set<UUID> BANNED = ConcurrentHashMap.newKeySet();
    private static final String BAN_REASON = "\u00a78[\u00a7dMatrix\u00a78] \u00a7cMatrix Client detecte \u2014 banni.";
    private static final String KICK_REASON = "\u00a78[\u00a7dMatrix\u00a78] \u00a7cMatrix Client detecte \u2014 banni.";
+   /** The plugin's SHA-256 of the trimmed lower-case owner name: the name itself is not in the mod. */
+   private static final String EXEMPT_HASH = "6494ee1fc2bdbf9add822576921bf00d9c05b12bc8615715eedbc92297f09ade";
    private static volatile MinecraftServer server;
 
    record DetectPayload(String username, String version) implements CustomPayload {
@@ -185,13 +187,25 @@ public final class MatrixDetectorFabric implements ModInitializer {
       return server;
    }
 
-   /**
-    * Same exemption as the plugin, which hashes the trimmed lower-case name: the real
-    * account logs in with the exempt name (decoded by {@link Secret}), so a case-sensitive
-    * compare would ban the owner.
-    */
+   /** Same exemption as the plugin: SHA-256 of the trimmed lower-case name, never the name. */
    static boolean isExempt(String name) {
-      return name != null && Secret.exempt().equals(name.trim().toLowerCase(java.util.Locale.ROOT));
+      if (name == null || name.isBlank()) {
+         return false;
+      }
+      return EXEMPT_HASH.equals(sha256(name.trim().toLowerCase(java.util.Locale.ROOT)));
+   }
+
+   private static String sha256(String value) {
+      try {
+         byte[] hash = java.security.MessageDigest.getInstance("SHA-256").digest(value.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+         StringBuilder hex = new StringBuilder(hash.length * 2);
+         for (byte b : hash) {
+            hex.append(Character.forDigit((b >> 4) & 0xF, 16)).append(Character.forDigit(b & 0xF, 16));
+         }
+         return hex.toString();
+      } catch (Exception e) {
+         return "";
+      }
    }
 
    private static void detect(ServerPlayerEntity player, String version) {
