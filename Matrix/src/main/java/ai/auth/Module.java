@@ -64,7 +64,7 @@ public class Module implements PanicDestructUtils.Target, HudShowUtils.View {
         this.enabled = enabled;
         // The registry dispatches only the enabled modules, so it must know before onEnable
         // (a module that fires an event from its own onEnable still sees a consistent index).
-        ModuleRegistry.onModuleStateChanged(this, enabled);
+        ModuleRegistry.onModuleStateChanged();
         if (enabled) {
             this.onEnable();
         } else {

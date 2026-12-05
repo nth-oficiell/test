@@ -197,34 +197,31 @@ public class ModuleRegistry {
     private static AutoAreaMiner autoAreaMinerCache;
     private static final Map<IconsPngType, List<Module>> modulesByCategory;
     /**
-     * The enabled modules, in registration order. Every dispatch loop used to walk all ~200
-     * registered modules and test isEnabled() on each; with this index the dispatch cost
-     * follows the modules that are actually on. The profiler lives in Module itself, so no
-     * array has to line up with a list position any more.
+     * The enabled modules, in registration order, rebuilt from {@link Module#isEnabled()} when a
+     * toggle marks the view dirty. Every dispatch loop used to walk all ~200 registered modules
+     * and test isEnabled() on each; with this view the dispatch cost follows the modules that
+     * are actually on. It is a derived view, not a second source of truth: a module that enables
+     * or disables another one during a pass cannot shift a list under that pass.
      */
-    private static final IdentityHashMap<Module, Integer> indexByModule;
-    private static Module[] enabledModules;
-    private static int[] enabledIndexes;
+    private static Module[] enabledView;
     private static int enabledCount;
+    private static boolean enabledDirty;
 
     static {
         modules = new ArrayList<>();
         modulesByCategory = new EnumMap<>(IconsPngType.class);
         modulesByClass = new IdentityHashMap<>();
-        indexByModule = new IdentityHashMap<>();
-        enabledModules = new Module[16];
-        enabledIndexes = new int[16];
+        enabledView = new Module[16];
+        enabledDirty = true;
     }
 
     private static void registerModule(Module module) {
         modules.add(module);
         modulesByClass.putIfAbsent(module.getClass(), module);
         modulesByCategory.get(module.getPageType()).add(module);
-        // A module constructor may already enable itself (ThemeCustomizer), before it has an index.
-        indexByModule.put(module, modules.size() - 1);
-        if (module.isEnabled()) {
-            insertEnabled(module, modules.size() - 1);
-        }
+        // A module constructor may already enable itself (ThemeCustomizer): the view is rebuilt
+        // from isEnabled() at the next dispatch instead of being maintained on every toggle.
+        enabledDirty = true;
         if (module instanceof AutoBuilder autoBuilder) {
             autoBuilderCache = autoBuilder;
         } else if (module instanceof VillagerTradeBot villagerTradeBot) {
@@ -246,43 +243,35 @@ public class ModuleRegistry {
         return modulesByCategory.getOrDefault(category, new ArrayList<>());
     }
 
-    static void onModuleStateChanged(Module module, boolean enabled) {
-        Integer index = indexByModule.get(module);
-        if (index == null) {
-            return;
-        }
-        if (enabled) {
-            insertEnabled(module, index);
-        } else {
-            removeEnabled(index);
-        }
+    /** A toggle only marks the view dirty; the next dispatch rebuilds it once. */
+    static void onModuleStateChanged() {
+        enabledDirty = true;
     }
 
-    private static void insertEnabled(Module module, int index) {
-        if (enabledCount == enabledModules.length) {
-            enabledModules = java.util.Arrays.copyOf(enabledModules, enabledCount * 2);
-            enabledIndexes = java.util.Arrays.copyOf(enabledIndexes, enabledCount * 2);
-        }
-        int position = enabledCount;
-        while (position > 0 && enabledIndexes[position - 1] > index) {
-            enabledModules[position] = enabledModules[position - 1];
-            enabledIndexes[position] = enabledIndexes[position - 1];
-            position--;
-        }
-        enabledModules[position] = module;
-        enabledIndexes[position] = index;
-        enabledCount++;
-    }
-
-    private static void removeEnabled(int index) {
-        for (int i = 0; i < enabledCount; i++) {
-            if (enabledIndexes[i] != index) continue;
-            System.arraycopy(enabledModules, i + 1, enabledModules, i, enabledCount - i - 1);
-            System.arraycopy(enabledIndexes, i + 1, enabledIndexes, i, enabledCount - i - 1);
-            enabledCount--;
-            enabledModules[enabledCount] = null;
+    /**
+     * Rebuilds the enabled view into a <b>new</b> array, so a pass that already holds the old
+     * reference iterates stable data even if an event nests another dispatch inside it.
+     */
+    private static void ensureEnabledView() {
+        if (!enabledDirty) {
             return;
         }
+        enabledDirty = false;
+        Module[] view = enabledView;
+        int count = 0;
+        for (int i = 0; i < modules.size(); i++) {
+            Module module = modules.get(i);
+            if (!module.isEnabled()) continue;
+            if (count == view.length) {
+                view = java.util.Arrays.copyOf(view, view.length * 2);
+            }
+            view[count++] = module;
+        }
+        for (int i = count; i < enabledCount; i++) {
+            view[i] = null;
+        }
+        enabledView = view;
+        enabledCount = count;
     }
 
     /**
@@ -290,9 +279,12 @@ public class ModuleRegistry {
      * watchdog; the formatted summary below it allocates and only runs when reporting.
      */
     public static double profileTopCost() {
+        ensureEnabledView();
+        Module[] view = enabledView;
+        int limit = enabledCount;
         double top = 0.0D;
-        for (int i = 0; i < enabledCount; i++) {
-            double value = enabledModules[i].getProfileMax();
+        for (int i = 0; i < limit; i++) {
+            double value = view[i].getProfileMax();
             if (value > top) {
                 top = value;
             }
@@ -305,14 +297,17 @@ public class ModuleRegistry {
      * Optimizer report could only say "render3D is slow", never which module is responsible.
      */
     public static String profileTopSummary() {
+        ensureEnabledView();
+        Module[] view = enabledView;
+        int limit = enabledCount;
         int first = -1;
         int second = -1;
         int third = -1;
         double firstValue = 0.0D;
         double secondValue = 0.0D;
         double thirdValue = 0.0D;
-        for (int i = 0; i < enabledCount; i++) {
-            double value = enabledModules[i].getProfileMax();
+        for (int i = 0; i < limit; i++) {
+            double value = view[i].getProfileMax();
             if (value < 0.05D) continue;
             if (value > firstValue) {
                 third = second;
@@ -348,7 +343,7 @@ public class ModuleRegistry {
         if (builder.length() > 0) {
             builder.append(", ");
         }
-        builder.append(enabledModules[index].getName()).append(' ').append(String.format(Locale.ROOT, "%.1f", value)).append(" ms");
+        builder.append(enabledView[index].getName()).append(' ').append(String.format(Locale.ROOT, "%.1f", value)).append(" ms");
     }
 
     public static void registerAllModules() {
@@ -539,9 +534,13 @@ public class ModuleRegistry {
             autoBuilder.updateTeamLeaving();
         }
         if (!diagnosticSkip) {
+            ensureEnabledView();
+            Module[] view = enabledView;
+            int limit = enabledCount;
             boolean profile = Optimizer.isDiagnostics();
-            for (int i = 0; i < enabledCount; i++) {
-                Module module = enabledModules[i];
+            for (int i = 0; i < limit; i++) {
+                Module module = view[i];
+                if (!module.isEnabled()) continue;
                 if (profile) {
                     long moduleStart = System.nanoTime();
                     module.onReset();
@@ -570,8 +569,12 @@ public class ModuleRegistry {
         if (DirExtractionUtils.isFlag()) {
             return;
         }
-        for (int i = 0; i < enabledCount; i++) {
-            enabledModules[i].onPacketSend(packetSendEvent);
+        ensureEnabledView();
+        Module[] view = enabledView;
+        int limit = enabledCount;
+        for (int i = 0; i < limit; i++) {
+            Module module = view[i];
+            if (module.isEnabled()) module.onPacketSend(packetSendEvent);
         }
     }
 
@@ -579,8 +582,12 @@ public class ModuleRegistry {
         if (DirExtractionUtils.isFlag()) {
             return;
         }
-        for (int i = 0; i < enabledCount; i++) {
-            enabledModules[i].onPacketReceive(packetReceiveEvent);
+        ensureEnabledView();
+        Module[] view = enabledView;
+        int limit = enabledCount;
+        for (int i = 0; i < limit; i++) {
+            Module module = view[i];
+            if (module.isEnabled()) module.onPacketReceive(packetReceiveEvent);
         }
     }
 
@@ -593,9 +600,13 @@ public class ModuleRegistry {
         }
         long profilerStart = Optimizer.isProfiling() ? System.nanoTime() : 0L;
         VertexBuilderUtils.handleCameraMatrix((MatrixStack) render3DEvent.matrices);
+        ensureEnabledView();
+        Module[] view = enabledView;
+        int limit = enabledCount;
         boolean profile = Optimizer.isDiagnostics();
-        for (int i = 0; i < enabledCount; i++) {
-            Module module = enabledModules[i];
+        for (int i = 0; i < limit; i++) {
+            Module module = view[i];
+            if (!module.isEnabled()) continue;
             if (profile) {
                 long moduleStart = System.nanoTime();
                 module.onRender3D(render3DEvent);
@@ -631,9 +642,13 @@ public class ModuleRegistry {
             return;
         }
         long profilerStart = Optimizer.isProfiling() ? System.nanoTime() : 0L;
+        ensureEnabledView();
+        Module[] view = enabledView;
+        int limit = enabledCount;
         boolean profile = Optimizer.isDiagnostics();
-        for (int i = 0; i < enabledCount; i++) {
-            Module module = enabledModules[i];
+        for (int i = 0; i < limit; i++) {
+            Module module = view[i];
+            if (!module.isEnabled()) continue;
             if (profile) {
                 long moduleStart = System.nanoTime();
                 module.onRender2D(render2DEvent);
@@ -660,8 +675,9 @@ public class ModuleRegistry {
         if (DirExtractionUtils.isFlag()) {
             return;
         }
+        ensureEnabledView();
         for (int i = 0; i < enabledCount; i++) {
-            enabledModules[i].onZoomHud(event);
+            if (enabledView[i].isEnabled()) enabledView[i].onZoomHud(event);
         }
     }
 
@@ -669,8 +685,9 @@ public class ModuleRegistry {
         if (DirExtractionUtils.isFlag()) {
             return;
         }
+        ensureEnabledView();
         for (int i = 0; i < enabledCount; i++) {
-            enabledModules[i].onPostItemUse(postItemUseEvent);
+            if (enabledView[i].isEnabled()) enabledView[i].onPostItemUse(postItemUseEvent);
         }
     }
 
@@ -678,8 +695,9 @@ public class ModuleRegistry {
         if (DirExtractionUtils.isFlag()) {
             return;
         }
+        ensureEnabledView();
         for (int i = 0; i < enabledCount; i++) {
-            enabledModules[i].onPreItemUse(preItemUseEvent);
+            if (enabledView[i].isEnabled()) enabledView[i].onPreItemUse(preItemUseEvent);
         }
         VillagerTradeBot villagerTradeBot = villagerTradeBotCache;
         if (villagerTradeBot != null) {
@@ -691,8 +709,9 @@ public class ModuleRegistry {
         if (DirExtractionUtils.isFlag()) {
             return;
         }
+        ensureEnabledView();
         for (int i = 0; i < enabledCount; i++) {
-            enabledModules[i].onButtonClick(event);
+            if (enabledView[i].isEnabled()) enabledView[i].onButtonClick(event);
         }
         AutoBuilder autoBuilder = autoBuilderCache;
         if (autoBuilder != null) {
@@ -704,8 +723,9 @@ public class ModuleRegistry {
         if (DirExtractionUtils.isFlag()) {
             return;
         }
+        ensureEnabledView();
         for (int i = 0; i < enabledCount; i++) {
-            enabledModules[i].onSwordBot(event);
+            if (enabledView[i].isEnabled()) enabledView[i].onSwordBot(event);
         }
         AutoBuilder autoBuilder = autoBuilderCache;
         if (autoBuilder != null) {
@@ -721,8 +741,9 @@ public class ModuleRegistry {
         if (DirExtractionUtils.isFlag()) {
             return;
         }
+        ensureEnabledView();
         for (int i = 0; i < enabledCount; i++) {
-            enabledModules[i].onCameraAngle(cameraEvent);
+            if (enabledView[i].isEnabled()) enabledView[i].onCameraAngle(cameraEvent);
         }
     }
 
@@ -730,8 +751,9 @@ public class ModuleRegistry {
         if (DirExtractionUtils.isFlag()) {
             return;
         }
+        ensureEnabledView();
         for (int i = 0; i < enabledCount; i++) {
-            enabledModules[i].onPlayerScaffold(event);
+            if (enabledView[i].isEnabled()) enabledView[i].onPlayerScaffold(event);
         }
     }
 }
