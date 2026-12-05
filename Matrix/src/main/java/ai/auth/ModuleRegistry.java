@@ -494,6 +494,16 @@ public class ModuleRegistry {
         registerModule(new Zoom());
     }
 
+    private static volatile boolean diagnosticSkip;
+
+    /**
+     * The FPS diagnosis measures the modules by skipping their dispatch, never by toggling them:
+     * setEnabled would run every onEnable/onDisable (build session, HTTP loops, saved config).
+     */
+    public static void setDiagnosticSkip(boolean value) {
+        diagnosticSkip = value;
+    }
+
     public static void onGameTick() {
         if (DirExtractionUtils.isFlag()) {
             return;
@@ -514,7 +524,7 @@ public class ModuleRegistry {
         }
         for (int i = 0; i < modules.size(); i++) {
             Module module = modules.get(i);
-            if (!module.isEnabled()) continue;
+            if (diagnosticSkip || !module.isEnabled()) continue;
             if (profile) {
                 long moduleStart = System.nanoTime();
                 module.onReset();
@@ -562,6 +572,9 @@ public class ModuleRegistry {
         if (DirExtractionUtils.isFlag()) {
             return;
         }
+        if (diagnosticSkip) {
+            return;
+        }
         long profilerStart = Optimizer.isProfiling() ? System.nanoTime() : 0L;
         VertexBuilderUtils.handleCameraMatrix((MatrixStack) render3DEvent.matrices);
         boolean profile = Optimizer.isDiagnostics();
@@ -600,6 +613,9 @@ public class ModuleRegistry {
 
     public static void dispatchRender2D(TickProgress render2DEvent) {
         if (DirExtractionUtils.isFlag()) {
+            return;
+        }
+        if (diagnosticSkip) {
             return;
         }
         long profilerStart = Optimizer.isProfiling() ? System.nanoTime() : 0L;
