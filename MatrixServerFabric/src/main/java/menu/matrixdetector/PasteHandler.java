@@ -21,7 +21,6 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
 
 /**
  * matrixclient:paste - the Matrix client's Auto Builder "Paste Schematic" button, applied
@@ -38,8 +37,6 @@ import net.minecraft.world.World;
  * the code, there is no config file.
  */
 final class PasteHandler {
-   static final String CHANNEL = "matrixclient:paste";
-
    private static final int MAX_CHUNKS = 32768;
    private static final int MAX_CHUNK_BYTES = 32700;
    private static final int MAX_PALETTE = 8192;
