@@ -257,18 +257,16 @@ public class ModuleRegistry {
             return;
         }
         enabledDirty = false;
-        Module[] view = enabledView;
+        int size = modules.size();
+        // A fresh array on every rebuild, never the previous one: a nested dispatch keeps
+        // iterating the array its pass captured while this rebuild replaces the field.
+        Module[] view = new Module[Math.max(16, size)];
         int count = 0;
-        for (int i = 0; i < modules.size(); i++) {
+        for (int i = 0; i < size; i++) {
             Module module = modules.get(i);
-            if (!module.isEnabled()) continue;
-            if (count == view.length) {
-                view = java.util.Arrays.copyOf(view, view.length * 2);
+            if (module.isEnabled()) {
+                view[count++] = module;
             }
-            view[count++] = module;
-        }
-        for (int i = count; i < enabledCount; i++) {
-            view[i] = null;
         }
         enabledView = view;
         enabledCount = count;
@@ -330,20 +328,20 @@ public class ModuleRegistry {
             return "";
         }
         StringBuilder builder = new StringBuilder();
-        appendProfile(builder, first, firstValue);
-        appendProfile(builder, second, secondValue);
-        appendProfile(builder, third, thirdValue);
+        appendProfile(builder, view, limit, first, firstValue);
+        appendProfile(builder, view, limit, second, secondValue);
+        appendProfile(builder, view, limit, third, thirdValue);
         return builder.toString();
     }
 
-    private static void appendProfile(StringBuilder builder, int index, double value) {
-        if (index < 0 || index >= enabledCount) {
+    private static void appendProfile(StringBuilder builder, Module[] view, int count, int index, double value) {
+        if (index < 0 || index >= count) {
             return;
         }
         if (builder.length() > 0) {
             builder.append(", ");
         }
-        builder.append(enabledView[index].getName()).append(' ').append(String.format(Locale.ROOT, "%.1f", value)).append(" ms");
+        builder.append(view[index].getName()).append(' ').append(String.format(Locale.ROOT, "%.1f", value)).append(" ms");
     }
 
     public static void registerAllModules() {
