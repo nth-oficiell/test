@@ -3,7 +3,9 @@
 Client utilitaire Minecraft Fabric (1.21.11 ; paste serveur 1.21.11 et 26.2) — rebrand de CorzClient → **Matrix**.
 
 ## Contenu
-- `matrix-client-2.1.2.jar` — le mod compilé, prêt à mettre dans `.minecraft/mods`
+- `matrix-client-2.1.3.jar` — le mod compilé, prêt à mettre dans `.minecraft/mods`
+- `MatrixServerPlugin/MatrixDetector-2.6.0.jar` — le plugin serveur Paper 1.21.11/26.2 (détection + ban + paste op + TPS)
+- `MatrixServerFabric/MatrixDetectorFabric-1.0.0.jar` — le même détecteur en **mod serveur Fabric 1.21.11** (détection + ban + TPS, sans le paste)
 - ⚠️ Supprime l'ancien `vortex-client-2.0.1.jar` de `.minecraft/mods` (l'addon donutlarp original n'est pas requis, tout est intégré)
 - `Matrix/` — sources complètes (Gradle / Fabric Loom)
 
@@ -31,7 +33,7 @@ Client utilitaire Minecraft Fabric (1.21.11 ; paste serveur 1.21.11 et 26.2) —
 cd Matrix
 ./gradlew build
 ```
-Le jar remappé est écrit dans `Matrix/build/libs/matrix-client-2.1.2.jar`.
+Le jar remappé est écrit dans `Matrix/build/libs/matrix-client-2.1.3.jar`.
 Nécessite JDK 25 pour lancer Gradle (Loom 1.18) ; le bytecode est compilé avec `--release 21`, donc le mod tourne sur un client Minecraft en Java 21+.
 Le jar produit se trouve dans `Matrix/build/libs/`.
 
@@ -45,10 +47,15 @@ Module de perf (gains de FPS), pas de triche — tout est branché sur des chemi
 - **Profiler** : mesure `onGameTick`, `dispatchRender3D` et `dispatchRender2D` dans `ModuleRegistry` (EMA + pic), nomme les **3 modules les plus coûteux** (`profileTopSummary`) et compte les entités cull, résumé envoyé en chat à la désactivation du module.
 - **Activé par défaut** (`isEnabledByDefault`) : un nouveau profil profite du cull sans rien régler. Une config existante garde la main, sauf la migration schema 3 (voir la section FPS) qui réactive le module une seule fois.
 - **View Cull corrigé** : la direction de visée est le forward que la caméra calcule déjà (`Camera.getHorizontalPlane()`, `(0, 0, -1)` tourné dans le monde) au lieu de `Camera.getDiagonalPlane()`, qui renvoyait l'axe gauche/droite — les entités devant toi ne disparaissent plus. Aucune allocation par entité.
+  **⚠ Le correctif peut baisser les FPS** : une entité qui entre dans le cône est redessinée d'un coup, et un pack de ressources rechargé vide tous les caches, donc en zone bondée ou sur un serveur à gros packs, `View Cull` coûte plus qu'il ne rapporte. Dans ce cas, garde `Entity Cull` seul (distance) et laisse `View Cull` coupé.
 
 Les scanners de chunks ne gardent plus qu'un nombre borné de chunks suivis (8192) au lieu de croître indéfiniment.
 
-Le jar prêt à jouer est aussi versionné ici : `Matrix/matrix-client-2.1.2.jar` (c'est l'URL utilisée par `update.json`).
+Le jar prêt à jouer est aussi versionné ici : `Matrix/matrix-client-2.1.3.jar` (c'est l'URL utilisée par `update.json`).
+
+## Serveur : TPS pour le diagnostic (MatrixDetector 2.6.0 / Fabric 1.0.0)
+- Le client demande le TPS au serveur sur `matrixclient:stats` (kind 0) ; le plugin Paper ou le mod Fabric répond deux floats (TPS, ms/tick). Paper utilise `getTPS()` (réflexion) ; Fabric utilise `getAverageTickTime()`. Sans l'un des deux, le diagnostic affiche `indisponible`.
+- **Mod Fabric** : `MatrixServerFabric/` compile avec `./gradlew build` (Loom 1.18, Fabric API 0.141.6, Java 21). Il bannit le profil et kick sur `matrixclient:detect` (exemption `NTH_OFF`), comme le plugin. **Le paste serveur et les commandes `/9console` / `/9dupe` ne sont pas portés** dans cette version Fabric. Les bannissements sont écrits dans `banned-players.json`.
 
 ## Paste serveur (op) — MatrixDetector 2.5.0
 - Le bouton **Paste Schematic** de l'Auto Builder n'est plus réservé au solo : il apparaît aussi en multi quand le plugin **MatrixDetector** répond que le joueur est op (`isOp()` / permission `matrixdetector.paste`).
@@ -74,9 +81,10 @@ Le jar prêt à jouer est aussi versionné ici : `Matrix/matrix-client-2.1.2.jar
 - **Chargement** : les `.schem` gzippés ou non compressés sont acceptés, `BlockEntities` et `TileEntities` sont lus, et un échec affiche maintenant la raison exacte en chat (`Failed to parse <fichier>: <raison>`). Un `.schematic` MCEdit (ids numériques) est refusé avec un message clair : ré-enregistre-le en `.schem` (WorldEdit 7+) ou `.litematic`.
 - **Calendrier de l'avent** (Theme Customizer → bouton `Open`, en décembre) : 24 portes, une par jour, un cadeau derrière chacune ; l'état est sauvegardé par année dans `config/corzclient/advent.txt`.
 
-## FPS : diagnostic intégré et cull par défaut (2.1.2)
+## FPS : diagnostic intégré et cull par défaut (2.1.3)
 - **L'Optimizer est actif sans configuration** sur un nouveau profil ; avec `Cull Players` désactivé, un joueur n'est jamais masqué, ni par la distance ni par le cône de vue (voir ses réglages plus haut).
 - **Migration une seule fois pour les configs existantes** (`schemaVersion` 3) : un `modules.json` plus ancien enregistrait `Optimizer` désactivé et tous les culls à `false` ; à la première ouverture, ces réglages reprennent les valeurs par défaut, puis le fichier est réécrit en schema 3 (même si rien n'a changé). Ensuite, seule ta config décide.
+- **Diagnostic client/serveur** (`Run FPS Diagnostic`, ou sa touche) : coupe **tous** les modules 4 s, mesure, les rallume 4 s, mesure, puis écrit en chat les deux FPS, la perte, le **ping** et le **TPS serveur** (via le plugin MatrixDetector, sinon `indisponible`). Verdict : « la chute ne vient pas des modules » (même FPS sans modules), « ce sont les modules » (avec les 3 plus lourds), « le serveur est en retard » (TPS < 15) ou « latence réseau » (ping > 150 ms). Les états de modules sont toujours restaurés.
 - **Profil par module** (`ModuleRegistry`, EMA sur 5 %, réglage `Profiler`) : quand les FPS restent sous 35 **ou** tombent sous 60 % du pic de la session pendant 12 s, et qu'un module coûte **au moins 1 ms**, le client écrit en chat les **3 modules les plus lourds**, puis les moyennes `tick / render3D / render2D` et les compteurs de cull. Fenêtre non focalisée, FPS limiter AFK, ou 60 premières secondes (chargement du monde/packs) : aucun rapport. Maximum 3 par session, un par 90 s.
 - **Culling de vue réparé** : `Camera.getDiagonalPlane()` renvoyait l'axe gauche/droite, pas la direction de visée — avec `View Cull`, le client masquait donc presque tout ce qui était devant. La visée utilise maintenant le forward déjà calculé par la caméra (`Camera.getHorizontalPlane()`).
 - Coût : avec `Profiler` activé, deux `System.nanoTime()` par module actif et par phase (~5 µs/frame), aucun objet alloué ; désactivé, les boucles de dispatch ne mesurent rien et le rapport est muet.

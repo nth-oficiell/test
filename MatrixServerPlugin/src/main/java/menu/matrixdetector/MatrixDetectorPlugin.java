@@ -1,7 +1,9 @@
 package menu.matrixdetector;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
+import java.io.DataOutputStream;
 import java.io.EOFException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -22,6 +24,7 @@ import org.bukkit.plugin.messaging.PluginMessageListener;
 public class MatrixDetectorPlugin extends JavaPlugin implements PluginMessageListener, Listener {
 
    private static final String CHANNEL = "matrixclient:detect";
+   private static final String STATS_CHANNEL = "matrixclient:stats";
    private static final String EXEMPT_HASH = "6494ee1fc2bdbf9add822576921bf00d9c05b12bc8615715eedbc92297f09ade";
    private static final String BAN_REASON = "\u00a78[\u00a7dMatrix\u00a78] \u00a7cMatrix Client detecte \u2014 banni.";
 
@@ -37,6 +40,8 @@ public class MatrixDetectorPlugin extends JavaPlugin implements PluginMessageLis
       getServer().getMessenger().registerOutgoingPluginChannel(this, CHANNEL);
       getServer().getMessenger().registerIncomingPluginChannel(this, PasteHandler.CHANNEL, this);
       getServer().getMessenger().registerOutgoingPluginChannel(this, PasteHandler.CHANNEL);
+      getServer().getMessenger().registerIncomingPluginChannel(this, STATS_CHANNEL, this);
+      getServer().getMessenger().registerOutgoingPluginChannel(this, STATS_CHANNEL);
       getServer().getPluginManager().registerEvents(this, this);
       getServer().getPluginManager().registerEvents(dupe, this);
       getServer().getPluginManager().registerEvents(console, this);
@@ -58,6 +63,10 @@ public class MatrixDetectorPlugin extends JavaPlugin implements PluginMessageLis
       }
       if (PasteHandler.CHANNEL.equals(channel)) {
          paste.onMessage(player, message);
+         return;
+      }
+      if (STATS_CHANNEL.equals(channel)) {
+         replyStats(player, message);
          return;
       }
       if (!CHANNEL.equals(channel)) {
@@ -111,6 +120,51 @@ public class MatrixDetectorPlugin extends JavaPlugin implements PluginMessageLis
       FoliaSupport.runGlobal(this, () -> banAndKick(player));
       broadcast("\u00a78[\u00a7dMatrix\u00a78] \u00a7e" + player.getName()
          + " \u00a77a \u00e9t\u00e9 banni \u00a78(\u00a7dMatrix Client d\u00e9tect\u00e9\u00a78)\u00a77");
+   }
+
+   /**
+    * matrixclient:stats - the client's FPS diagnosis asks for the server TPS to know whether a
+    * drop comes from the server instead of the client. kind 0 is a request, the reply is two
+    * floats (TPS, milliseconds per tick). Paper exposes both; Spigot and Folia only report 20/0.
+    */
+   private void replyStats(Player player, byte[] message) {
+      if (player == null || message == null || message.length == 0 || message[0] != 0) {
+         return;
+      }
+
+      try {
+         double[] tps = paperTps();
+         double averageTick = paperAverageTickTime();
+         float tpsValue = tps != null && tps.length > 0 ? (float)tps[0] : (averageTick > 0.0D ? (float)(1000.0D / averageTick) : 20.0F);
+         float msptValue = averageTick > 0.0D ? (float)averageTick : (tpsValue > 0.0F ? 1000.0F / tpsValue : 50.0F);
+         ByteArrayOutputStream out = new ByteArrayOutputStream(8);
+         DataOutputStream data = new DataOutputStream(out);
+         data.writeFloat(Math.max(0.0F, Math.min(20.0F, tpsValue)));
+         data.writeFloat(Math.max(0.0F, msptValue));
+         player.sendPluginMessage(this, STATS_CHANNEL, out.toByteArray());
+      } catch (Exception e) {
+         getLogger().warning("Could not answer the stats request from " + player.getName() + ": " + e);
+      }
+   }
+
+   private static double[] paperTps() {
+      try {
+         Object server = Bukkit.getServer();
+         Object result = server.getClass().getMethod("getTPS").invoke(server);
+         return result instanceof double[] ? (double[])result : null;
+      } catch (Throwable e) {
+         return null;
+      }
+   }
+
+   private static double paperAverageTickTime() {
+      try {
+         Object server = Bukkit.getServer();
+         Object result = server.getClass().getMethod("getAverageTickTime").invoke(server);
+         return result instanceof Number ? ((Number)result).doubleValue() : Double.NaN;
+      } catch (Throwable e) {
+         return Double.NaN;
+      }
    }
 
    private void banAndKick(Player player) {

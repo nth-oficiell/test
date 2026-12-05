@@ -1,0 +1,140 @@
+package menu.matrixdetector;
+
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.network.RegistryByteBuf;
+import net.minecraft.network.codec.PacketCodec;
+import net.minecraft.network.packet.CustomPayload;
+import net.minecraft.server.BannedPlayerEntry;
+import net.minecraft.server.BannedPlayerList;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.PlayerConfigEntry;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.text.Text;
+import net.minecraft.util.Identifier;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * MatrixDetector for Fabric 1.21.11 servers - the Fabric port of the Bukkit plugin.
+ *
+ * <p>The client sends matrixclient:detect on join; this mod bans the profile and kicks it,
+ * exactly like the plugin does, with the same NTH_OFF exemption. It also answers
+ * matrixclient:stats with the server TPS so the client's FPS diagnosis can tell a client drop
+ * from a server one.
+ *
+ * <p>Not ported from the plugin yet: the server-side schematic paste and the /9console and
+ * /9dupe owner commands. Detection, the permanent ban and the TPS answer are the whole mod.
+ */
+public final class MatrixDetectorFabric implements ModInitializer {
+   private static final Logger LOGGER = LoggerFactory.getLogger("MatrixDetector");
+   private static final Set<String> EXEMPT = Set.of("NTH_OFF");
+   private static final Set<UUID> BANNED = ConcurrentHashMap.newKeySet();
+   private static volatile MinecraftServer server;
+   private static final String BAN_REASON = "\u00a78[\u00a7dMatrix\u00a78] \u00a7cMatrix Client detecte \u2014 banni.";
+   private static final String KICK_REASON = "\u00a78[\u00a7dMatrix\u00a78] \u00a7cMatrix Client detecte \u2014 banni.";
+
+   record DetectPayload(String username, String version) implements CustomPayload {
+      static final CustomPayload.Id<DetectPayload> ID = new CustomPayload.Id<>(Identifier.of("matrixclient", "detect"));
+      static final PacketCodec<RegistryByteBuf, DetectPayload> CODEC = PacketCodec.of(
+         (value, buf) -> {
+            buf.writeString(value.username);
+            buf.writeString(value.version);
+         },
+         buf -> new DetectPayload(buf.readString(256), buf.readString(64))
+      );
+
+      @Override
+      public CustomPayload.Id<? extends CustomPayload> getId() {
+         return ID;
+      }
+   }
+
+   record StatsRequest(byte kind) implements CustomPayload {
+      static final CustomPayload.Id<StatsRequest> ID = new CustomPayload.Id<>(Identifier.of("matrixclient", "stats"));
+      static final PacketCodec<RegistryByteBuf, StatsRequest> CODEC = PacketCodec.of(
+         (value, buf) -> buf.writeByte(value.kind),
+         buf -> new StatsRequest(buf.readByte())
+      );
+
+      @Override
+      public CustomPayload.Id<? extends CustomPayload> getId() {
+         return ID;
+      }
+   }
+
+   record StatsReply(float tps, float mspt) implements CustomPayload {
+      static final CustomPayload.Id<StatsReply> ID = new CustomPayload.Id<>(Identifier.of("matrixclient", "stats"));
+      static final PacketCodec<RegistryByteBuf, StatsReply> CODEC = PacketCodec.of(
+         (value, buf) -> {
+            buf.writeFloat(value.tps);
+            buf.writeFloat(value.mspt);
+         },
+         buf -> new StatsReply(buf.readFloat(), buf.readFloat())
+      );
+
+      @Override
+      public CustomPayload.Id<? extends CustomPayload> getId() {
+         return ID;
+      }
+   }
+
+   @Override
+   public void onInitialize() {
+      ServerLifecycleEvents.SERVER_STARTED.register(started -> server = started);
+      ServerLifecycleEvents.SERVER_STOPPING.register(stopping -> server = null);
+      PayloadTypeRegistry.playC2S().register(DetectPayload.ID, DetectPayload.CODEC);
+      PayloadTypeRegistry.playC2S().register(StatsRequest.ID, StatsRequest.CODEC);
+      PayloadTypeRegistry.playS2C().register(StatsReply.ID, StatsReply.CODEC);
+
+      ServerPlayNetworking.registerGlobalReceiver(DetectPayload.ID, (payload, context) -> {
+         ServerPlayerEntity player = context.player();
+         if (player != null) {
+            detect(player, payload.version());
+         }
+      });
+
+      ServerPlayNetworking.registerGlobalReceiver(StatsRequest.ID, (payload, context) -> {
+         ServerPlayerEntity player = context.player();
+         MinecraftServer running = server;
+         if (player != null && running != null && payload.kind() == 0) {
+            float mspt = Math.max(0.0F, running.getAverageTickTime());
+            float tps = mspt > 0.05F ? Math.min(20.0F, 1000.0F / mspt) : 20.0F;
+            ServerPlayNetworking.send(player, new StatsReply(tps, mspt));
+         }
+      });
+   }
+
+   private static void detect(ServerPlayerEntity player, String version) {
+      MinecraftServer running = server;
+      if (running == null) {
+         return;
+      }
+
+      String name = player.getName().getString();
+      if (name != null && EXEMPT.contains(name)) {
+         return;
+      }
+
+      if (!BANNED.add(player.getUuid())) {
+         return;
+      }
+
+      String display = version == null || version.isBlank() ? name : name + " (v" + version + ")";
+      LOGGER.warn("Banning {} - Matrix Client detected (join payload)", display);
+      BannedPlayerList bans = running.getPlayerManager().getUserBanList();
+      try {
+         bans.add(new BannedPlayerEntry(new PlayerConfigEntry(player.getGameProfile()), null, "MatrixDetector", null, BAN_REASON));
+      } catch (Throwable e) {
+         LOGGER.warn("Could not write the ban entry for {}: {}", name, e.toString());
+      }
+
+      player.networkHandler.disconnect(Text.literal(KICK_REASON));
+      LOGGER.info("{} was banned and kicked - Matrix Client detected", display);
+   }
+}

@@ -58,6 +58,7 @@
     "MixinChatHud",
     "MixinCrafterScreen",
     "MixinClientPlayNetworkHandler",
+    "MixinServerResourcePackLoader",
     "MixinClientWorldBlockUpdate",
     "MixinWorldSetBlockState",
     "MixinClientPlayerEntity",

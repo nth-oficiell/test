@@ -5,6 +5,8 @@ import ai.auth.ModuleRegistry;
 import com.matrix.client.config.BooleanSetting;
 import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.IntegerSetting;
+import com.matrix.client.config.KeybindSetting;
+import com.matrix.client.gui.ButtonBase;
 import com.matrix.client.utils.IconsPngType;
 import java.util.Locale;
 import net.minecraft.client.MinecraftClient;
@@ -60,6 +62,8 @@ public class Optimizer extends Module {
    private final BooleanSetting particleCapEnabled;
    private final IntegerSetting particleCap;
    private final BooleanSetting profiler;
+   private final KeybindSetting diagnosisKeybind;
+   private final ButtonBase diagnosisButton;
 
    public Optimizer() {
       super("Optimizer", IconsPngType.MISC);
@@ -91,6 +95,13 @@ public class Optimizer extends Module {
       this.profiler = new BooleanSetting(
          "Profiler", "Measures tick and render dispatch times. The summary is printed in chat when the module is disabled.", true
       );
+      this.diagnosisKeybind = FpsDiagnosis.createKeybind();
+      this.diagnosisButton = new ButtonBase(
+         "Run FPS Diagnostic",
+         "Turns every module off for 4 s, then back on, and prints both frame rates, the ping and the server TPS - that tells whether the drop is your client or the server.",
+         "Run",
+         FpsDiagnosis::start
+      );
       this.addSettings(
          new ConfigSetting[]{
             this.entityCull,
@@ -104,10 +115,18 @@ public class Optimizer extends Module {
             this.scanBudgetPercent,
             this.particleCapEnabled,
             this.particleCap,
-            this.profiler
+            this.profiler,
+            this.diagnosisKeybind,
+            this.diagnosisButton
          }
       );
       instance = this;
+   }
+
+   /** The keybind that starts the client-vs-server FPS test, read by FpsDiagnosis each frame. */
+   public static KeybindSetting getDiagnosisKeybind() {
+      Optimizer optimizer = instance;
+      return optimizer != null ? optimizer.diagnosisKeybind : null;
    }
 
    public static int getScanBudgetPercent() {

@@ -124,7 +124,10 @@ public class MatrixClient implements ClientModInitializer {
       DonutPayloads.register();
       DetectorPayloads.initialize();
       com.matrix.client.utils.C2PackAudio.updateAsyncRun();
-      ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> DetectorPayloads.sendDetection());
+      ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
+         DetectorPayloads.sendDetection();
+         DetectorPayloads.requestStats();
+      });
       fontManager = new ClientFonts();
       ModuleRegistry.registerAllModules();
       ModuleConfigAutosave.loadModuleConfig();

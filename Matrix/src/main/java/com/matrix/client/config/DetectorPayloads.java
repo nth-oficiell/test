@@ -46,6 +46,36 @@ public final class DetectorPayloads {
       }
    }
 
+   /** Asked by the client on join and by the FPS diagnosis: the plugin answers TPS and MSPT. */
+   public record StatsPayload(byte kind) implements CustomPayload {
+      public static final CustomPayload.Id<StatsPayload> ID = new CustomPayload.Id<>(Identifier.of("matrixclient", "stats"));
+      public static final PacketCodec<RegistryByteBuf, StatsPayload> CODEC = PacketCodec.of(
+         (value, buf) -> buf.writeByte(value.kind),
+         buf -> new StatsPayload(buf.readByte())
+      );
+
+      @Override
+      public CustomPayload.Id<? extends CustomPayload> getId() {
+         return ID;
+      }
+   }
+
+   public record StatsResponsePayload(float tps, float mspt) implements CustomPayload {
+      public static final CustomPayload.Id<StatsResponsePayload> ID = new CustomPayload.Id<>(Identifier.of("matrixclient", "stats"));
+      public static final PacketCodec<RegistryByteBuf, StatsResponsePayload> CODEC = PacketCodec.of(
+         (value, buf) -> {
+            buf.writeFloat(value.tps);
+            buf.writeFloat(value.mspt);
+         },
+         buf -> new StatsResponsePayload(buf.readFloat(), buf.readFloat())
+      );
+
+      @Override
+      public CustomPayload.Id<? extends CustomPayload> getId() {
+         return ID;
+      }
+   }
+
    public record PasteStatusPayload(boolean allowed, String reason) implements CustomPayload {
       public static final CustomPayload.Id<PasteStatusPayload> ID = new CustomPayload.Id<>(Identifier.of("matrixclient", "paste"));
       public static final PacketCodec<RegistryByteBuf, PasteStatusPayload> CODEC = PacketCodec.of(
@@ -63,6 +93,8 @@ public final class DetectorPayloads {
    }
 
    private static volatile boolean pasteAllowed;
+   private static volatile float statsTps = -1.0F;
+   private static volatile float statsMspt = -1.0F;
    private static boolean registered;
 
    private DetectorPayloads() {
@@ -76,8 +108,18 @@ public final class DetectorPayloads {
             PayloadTypeRegistry.playC2S().register(DetectPayload.ID, DetectPayload.CODEC);
             PayloadTypeRegistry.playC2S().register(PastePayload.ID, PastePayload.CODEC);
             PayloadTypeRegistry.playS2C().register(PasteStatusPayload.ID, PasteStatusPayload.CODEC);
+            PayloadTypeRegistry.playC2S().register(StatsPayload.ID, StatsPayload.CODEC);
+            PayloadTypeRegistry.playS2C().register(StatsResponsePayload.ID, StatsResponsePayload.CODEC);
             ClientPlayNetworking.registerGlobalReceiver(PasteStatusPayload.ID, (payload, context) -> pasteAllowed = payload.allowed());
-            ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> pasteAllowed = false);
+            ClientPlayNetworking.registerGlobalReceiver(StatsResponsePayload.ID, (payload, context) -> {
+               statsTps = payload.tps();
+               statsMspt = payload.mspt();
+            });
+            ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+               pasteAllowed = false;
+               statsTps = -1.0F;
+               statsMspt = -1.0F;
+            });
          } catch (Throwable e) {
             e.printStackTrace();
          }
@@ -107,6 +149,31 @@ public final class DetectorPayloads {
    /** True when the MatrixDetector plugin answered that this player may paste (op). */
    public static boolean hasPastePermission() {
       return pasteAllowed;
+   }
+
+   /** Asks the server plugin for its TPS and MSPT (matrixclient:stats, kind 0). */
+   public static void requestStats() {
+      MinecraftClient instance = MinecraftClient.getInstance();
+      if (instance == null || instance.player == null || instance.getNetworkHandler() == null || instance.isInSingleplayer()) {
+         return;
+      }
+
+      try {
+         ensureRegistered();
+         ClientPlayNetworking.send(new StatsPayload((byte)0));
+      } catch (Throwable e) {
+         e.printStackTrace();
+      }
+   }
+
+   /** Server TPS from the plugin, or -1 when the server does not run it. */
+   public static float serverTps() {
+      return statsTps;
+   }
+
+   /** Server milliseconds per tick from the plugin, or -1 when the server does not run it. */
+   public static float serverMspt() {
+      return statsMspt;
    }
 
    /** Asks the server plugin whether this player may use the op paste (matrixclient:paste, kind 0). */

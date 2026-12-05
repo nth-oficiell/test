@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "matrixdetector",
+  "version": "1.0.0",
+  "name": "MatrixDetector",
+  "description": "Server-side Matrix Client detection and ban for Fabric 1.21.11, and the TPS answer the client's FPS diagnosis asks for. Kick-and-ban port of the MatrixDetector Bukkit plugin.",
+  "authors": ["Matrix"],
+  "license": "All-Rights-Reserved",
+  "environment": "server",
+  "entrypoints": {
+    "main": ["menu.matrixdetector.MatrixDetectorFabric"]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
