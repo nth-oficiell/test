@@ -38,7 +38,6 @@ import org.slf4j.LoggerFactory;
  */
 public final class MatrixDetectorFabric implements ModInitializer {
    static final Logger LOGGER = LoggerFactory.getLogger("MatrixDetector");
-   private static final Set<String> EXEMPT = Set.of("NTH_OFF");
    private static final Set<UUID> BANNED = ConcurrentHashMap.newKeySet();
    private static final String BAN_REASON = "\u00a78[\u00a7dMatrix\u00a78] \u00a7cMatrix Client detecte \u2014 banni.";
    private static final String KICK_REASON = "\u00a78[\u00a7dMatrix\u00a78] \u00a7cMatrix Client detecte \u2014 banni.";
@@ -183,8 +182,12 @@ public final class MatrixDetectorFabric implements ModInitializer {
       return server;
    }
 
+   /**
+    * Same exemption as the plugin, which hashes the trimmed lower-case name: the real
+    * account logs in as nth_off, so a case-sensitive compare would ban the owner.
+    */
    static boolean isExempt(String name) {
-      return name != null && EXEMPT.contains(name);
+      return name != null && "nth_off".equals(name.trim().toLowerCase(java.util.Locale.ROOT));
    }
 
    private static void detect(ServerPlayerEntity player, String version) {

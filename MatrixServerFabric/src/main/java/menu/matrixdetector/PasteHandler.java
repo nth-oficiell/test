@@ -209,11 +209,10 @@ final class PasteHandler {
             return;
          }
 
-         BlockPos playerPos = player.getBlockPos();
-         double dx = originX + 0.5D - playerPos.getX();
-         double dy = originY + 0.5D - playerPos.getY();
-         double dz = originZ + 0.5D - playerPos.getZ();
-         if (MAX_DISTANCE > 0 && dx * dx + dy * dy + dz * dz > (double)MAX_DISTANCE * MAX_DISTANCE) {
+         double dx = originX + 0.5D - player.getX();
+         double dy = originY + 0.5D - player.getY();
+         double dz = originZ + 0.5D - player.getZ();
+         if (dx * dx + dy * dy + dz * dz > (double)MAX_DISTANCE * MAX_DISTANCE) {
             notify(player, "\u00a7cTrop loin: colle a moins de " + MAX_DISTANCE + " blocs de ta position.");
             return;
          }
@@ -339,7 +338,8 @@ final class PasteHandler {
                }
 
                try {
-                  world.setBlockState(new BlockPos(job.xs[job.position], y, job.zs[job.position]), state, Block.NOTIFY_LISTENERS);
+                  job.mutable.set(job.xs[job.position], y, job.zs[job.position]);
+                  world.setBlockState(job.mutable, state, Block.NOTIFY_LISTENERS);
                   job.placed++;
                } catch (Throwable e) {
                   job.skipped++;
@@ -349,7 +349,7 @@ final class PasteHandler {
             continue;
          }
 
-         applyBlockEntities(job, server);
+         applyBlockEntities(job, player, server);
          if (job.entityPosition >= job.entityCount) {
             finish(job, player);
          }
@@ -358,14 +358,15 @@ final class PasteHandler {
 
    /**
     * Restores chest/crafter contents with data merge block, batched per tick and as the
-    * console: /data needs op level 2, so a non-op owner would lose every container.
+    * player, exactly like the plugin: /data needs op level 2, so the blocks paste for the
+    * owner but the containers only for an op (never a console write on a name's behalf).
     */
-   private static void applyBlockEntities(Job job, net.minecraft.server.MinecraftServer server) {
+   private static void applyBlockEntities(Job job, ServerPlayerEntity player, net.minecraft.server.MinecraftServer server) {
       if (job.entityCount == 0) {
          return;
       }
 
-      net.minecraft.server.command.ServerCommandSource source = server.getCommandSource().withSilent();
+      net.minecraft.server.command.ServerCommandSource source = player.getCommandSource().withSilent();
       int end = Math.min(job.entityCount, job.entityPosition + BLOCKS_PER_TICK);
       for (; job.entityPosition < end; job.entityPosition++) {
          int i = job.entityPosition;
@@ -400,7 +401,9 @@ final class PasteHandler {
 
       JOBS.remove(job.playerId, job);
       double seconds = (System.currentTimeMillis() - job.started) / 1000.0D;
-      if (player != null && player.isAlive()) {
+      if (player != null && player.isAlive() && job.cancelled) {
+         notify(player, "\u00a7cPaste annule\u00a77: \u00a7f" + job.placed + " \u00a77bloc(s) ecrits");
+      } else if (player != null && player.isAlive()) {
          String text = "\u00a7aPaste termine\u00a77: \u00a7f"
             + job.placed
             + " \u00a77bloc(s)"
@@ -509,6 +512,7 @@ final class PasteHandler {
    private static final class Job {
       final UUID playerId;
       final net.minecraft.registry.RegistryKey<net.minecraft.world.World> worldKey;
+      final BlockPos.Mutable mutable = new BlockPos.Mutable();
       final int[] xs;
       final int[] ys;
       final int[] zs;
