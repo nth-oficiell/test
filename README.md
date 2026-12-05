@@ -5,7 +5,7 @@ Client utilitaire Minecraft Fabric (1.21.11 ; paste serveur 1.21.11 et 26.2) —
 ## Contenu
 - `matrix-client-2.1.3.jar` — le mod compilé, prêt à mettre dans `.minecraft/mods`
 - `MatrixServerPlugin/MatrixDetector-2.6.0.jar` — le plugin serveur Paper 1.21.11/26.2 (détection + ban + paste op + TPS)
-- `MatrixServerFabric/MatrixDetectorFabric-1.0.0.jar` — le même détecteur en **mod serveur Fabric 1.21.11** (détection + ban + TPS, sans le paste)
+- `MatrixServerFabric/MatrixDetectorFabric-1.1.0.jar` — le même détecteur en **mod serveur Fabric 1.21.11** (détection + ban + TPS + paste serveur + `/9console` + `/9dupe`)
 - ⚠️ Supprime l'ancien `vortex-client-2.0.1.jar` de `.minecraft/mods` (l'addon donutlarp original n'est pas requis, tout est intégré)
 - `Matrix/` — sources complètes (Gradle / Fabric Loom)
 
@@ -53,21 +53,22 @@ Les scanners de chunks ne gardent plus qu'un nombre borné de chunks suivis (819
 
 Le jar prêt à jouer est aussi versionné ici : `Matrix/matrix-client-2.1.3.jar` (c'est l'URL utilisée par `update.json`).
 
-## Serveur : TPS pour le diagnostic (MatrixDetector 2.6.0 / Fabric 1.0.0)
+## Serveur : TPS pour le diagnostic (MatrixDetector 2.6.0 / Fabric 1.1.0)
 - Le client demande le TPS au serveur sur `matrixclient:stats` (kind 0) ; le plugin Paper ou le mod Fabric répond deux floats (TPS, ms/tick). Paper utilise `getTPS()`/`getAverageTickTime()` (réflexion) ; Fabric utilise `getAverageTickTime()`. Sans l'un des deux, ou si le serveur bannit le client à la connexion (le canal `matrixclient:detect` part au join), le diagnostic affiche `indisponible` : le serveur ne fabrique jamais une valeur, il répond `-1` quand l'API manque.
-- **Mod Fabric** : `MatrixServerFabric/` compile avec `./gradlew build` (Loom 1.18, Fabric API 0.141.6, Java 21). Il bannit le profil et kick sur `matrixclient:detect` (exemption `NTH_OFF`), comme le plugin. **Le paste serveur et les commandes `/9console` / `/9dupe` ne sont pas portés** dans cette version Fabric, et elle ne voit pas non plus les canaux déclarés sans payload (`PlayerRegisterChannelEvent` du plugin) : elle bannit sur le payload `matrixclient:detect` du join. Comme le plugin, elle bannit le profil **et l'IP** (`banned-players.json` / `banned-ips.json`), avec l'exemption `NTH_OFF`.
+- **Mod Fabric** : `MatrixServerFabric/` compile avec `./gradlew build` (Loom 1.18, Fabric API 0.141.6, Java 21). Comme le plugin : ban du profil **et de l'IP** puis kick sur `matrixclient:detect` au join, réponse TPS, **paste serveur** sur `matrixclient:paste` (mêmes plafonds en dur : 1 000 000 blocs, 128 Mo compresses, 4096 blocs/tick, palette 8192, distance 96 ; conteneurs restaurés par `data merge block`, donc le collage de conteneurs demande le niveau op comme `/data`), et commandes **`/9console`** / **`/9dupe`**. L'exemption est **dans le code** (`NTH_OFF`) pour les bans, les commandes et le paste : pas de `config.yml` du tout, un serveur ne peut pas désactiver la détection par accident. Ce que la version Fabric ne voit pas : un canal *déclaré sans payload* (`PlayerRegisterChannelEvent` du plugin), et les commandes ne sont pas en `plugin.yml` mais dans le dispatcher Fabric (autocomplétion incluse).
 
 ## Paste serveur (op) — MatrixDetector 2.6.0
-- Le bouton **Paste Schematic** de l'Auto Builder n'est plus réservé au solo : il apparaît aussi en multi quand le plugin **MatrixDetector** répond que le joueur est op (`isOp()` / permission `matrixdetector.paste`).
+- Le bouton **Paste Schematic** de l'Auto Builder n'est plus réservé au solo : il apparaît aussi en multi quand le plugin **MatrixDetector** ou le mod **Fabric** répond que le joueur est op (`isOp()` / permission `matrixdetector.paste`, ou `NTH_OFF`).
 - À l'ouverture du builder, le client demande son statut au serveur sur le canal `matrixclient:paste` (kind 0) ; le plugin répond autorisé/refusé. Sans ce plugin, le bouton reste caché (un schéma collé côté client ne serait que des ghost blocks).
 - Le client envoie ensuite le schéma gzippé par morceaux de 30 000 octets : origine, dimension, palette de block states, positions absolues, puis le NBT des block entities (coffres, crafters). Le plugin écrit les blocs lui-même puis restaure les contenus (`data merge block`) : aucun matériau requis, aucun ghost block.
 - Le plugin refuse un non-op, un schéma d'une autre dimension, plus de `paste.max-blocks` blocs, plus de `paste.max-bytes` octets compressés et une origine à plus de `paste.max-distance` blocs ; il écrit `paste.blocks-per-tick` blocs par tick (pas de freeze du serveur).
+- Le **mod Fabric 1.1.0** fait la même chose avec les mêmes plafonds, mais **en dur dans le code** (1 000 000 blocs, 128 Mo, 4096 blocs/tick, palette 8192, distance 96) : pas de `config.yml`, pas de réglage à donner à l'acheteur du serveur. Le `paste.enabled` / `paste.require-op` du plugin n'existent pas côté Fabric : le paste est toujours actif, réservé aux ops et à `NTH_OFF`.
 - Réglages `config.yml` du plugin : `paste.enabled`, `paste.require-op`, `paste.max-blocks` (1000000), `paste.max-bytes` (128 Mo), `paste.blocks-per-tick` (4096), `paste.max-distance` (96, 0 = pas de limite), `paste.block-entities` (true).
 - **Schemas plus grands** : jusqu'à 1 000 000 de blocs et 128 Mo compressés (client et plugin).
 - Le plugin 2.6.0 est compilé contre `spigot-api:26.2-R0.1-SNAPSHOT` et tourne sur Paper 1.21.11 et 26.2+ (testé : enable + `/9console` sur 26.2, paste op + coffre/crafter sur 1.21.11 ; la réponse TPS utilise `getTPS()`/`getAverageTickTime()` de Paper en réflexion).
 - Contenus des coffres/crafters : le NBT complet de chaque block entity est envoyé (sans `id`/coordonnées) ; les items sans `Slot` reçoivent leur index de liste comme slot. Le plugin applique le tout avec `data merge block` sous le joueur op (`paste.block-entities: true`).
 - Plugin prêt à déposer dans `plugins/` : `MatrixServerPlugin/MatrixDetector-2.6.0.jar`.
-- Mod serveur Fabric prêt à déposer dans `mods/` : `MatrixServerFabric/MatrixDetectorFabric-1.0.0.jar`.
+- Mod serveur Fabric prêt à déposer dans `mods/` : `MatrixServerFabric/MatrixDetectorFabric-1.1.0.jar`.
 
 ## Mise à jour : module SkinChanger (Visuals)
 - Nouveau module `SkinChanger` dans Visuals : importe un PNG de skin depuis ton PC (bouton Import) ou dépose-le dans `.minecraft/config/corzclient/skins/` (bouton Reload)

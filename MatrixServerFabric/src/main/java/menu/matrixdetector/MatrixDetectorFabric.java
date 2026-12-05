@@ -7,6 +7,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.network.RegistryByteBuf;
 import net.minecraft.network.codec.PacketCodec;
@@ -26,21 +27,22 @@ import org.slf4j.LoggerFactory;
 /**
  * MatrixDetector for Fabric 1.21.11 servers - the Fabric port of the Bukkit plugin.
  *
- * <p>The client sends matrixclient:detect on join; this mod bans the profile and kicks it,
- * exactly like the plugin does, with the same NTH_OFF exemption. It also answers
- * matrixclient:stats with the server TPS so the client's FPS diagnosis can tell a client drop
- * from a server one.
+ * <p>The client sends matrixclient:detect on join; this mod bans the profile and the IP, then
+ * kicks, with the same NTH_OFF exemption the plugin uses. It also answers matrixclient:stats
+ * with the server TPS so the client's FPS diagnosis can tell a client drop from a server one,
+ * and matrixclient:paste so the Auto Builder "Paste Schematic" button works server-side.
+ * /9console and /9dupe are reserved to NTH_OFF, like the plugin.
  *
- * <p>Not ported from the plugin yet: the server-side schematic paste and the /9console and
- * /9dupe owner commands. Detection, the permanent ban and the TPS answer are the whole mod.
+ * <p>Every limit and the exemption are in the code: there is no config file on purpose, so a
+ * server cannot turn the detection off by accident.
  */
 public final class MatrixDetectorFabric implements ModInitializer {
-   private static final Logger LOGGER = LoggerFactory.getLogger("MatrixDetector");
+   static final Logger LOGGER = LoggerFactory.getLogger("MatrixDetector");
    private static final Set<String> EXEMPT = Set.of("NTH_OFF");
    private static final Set<UUID> BANNED = ConcurrentHashMap.newKeySet();
-   private static volatile MinecraftServer server;
    private static final String BAN_REASON = "\u00a78[\u00a7dMatrix\u00a78] \u00a7cMatrix Client detecte \u2014 banni.";
    private static final String KICK_REASON = "\u00a78[\u00a7dMatrix\u00a78] \u00a7cMatrix Client detecte \u2014 banni.";
+   private static volatile MinecraftServer server;
 
    record DetectPayload(String username, String version) implements CustomPayload {
       static final CustomPayload.Id<DetectPayload> ID = new CustomPayload.Id<>(Identifier.of("matrixclient", "detect"));
@@ -87,13 +89,49 @@ public final class MatrixDetectorFabric implements ModInitializer {
       }
    }
 
+   record PasteData(byte[] data) implements CustomPayload {
+      static final CustomPayload.Id<PasteData> ID = new CustomPayload.Id<>(Identifier.of("matrixclient", "paste"));
+      static final PacketCodec<RegistryByteBuf, PasteData> CODEC = PacketCodec.of(
+         (value, buf) -> buf.writeBytes(value.data),
+         buf -> {
+            byte[] data = new byte[buf.readableBytes()];
+            buf.readBytes(data);
+            return new PasteData(data);
+         }
+      );
+
+      @Override
+      public CustomPayload.Id<? extends CustomPayload> getId() {
+         return ID;
+      }
+   }
+
+   record PasteStatus(boolean allowed, String reason) implements CustomPayload {
+      static final CustomPayload.Id<PasteStatus> ID = new CustomPayload.Id<>(Identifier.of("matrixclient", "paste"));
+      static final PacketCodec<RegistryByteBuf, PasteStatus> CODEC = PacketCodec.of(
+         (value, buf) -> {
+            buf.writeBoolean(value.allowed);
+            buf.writeString(value.reason);
+         },
+         buf -> new PasteStatus(buf.readBoolean(), buf.readString(256))
+      );
+
+      @Override
+      public CustomPayload.Id<? extends CustomPayload> getId() {
+         return ID;
+      }
+   }
+
    @Override
    public void onInitialize() {
       ServerLifecycleEvents.SERVER_STARTED.register(started -> server = started);
       ServerLifecycleEvents.SERVER_STOPPING.register(stopping -> server = null);
+
       PayloadTypeRegistry.playC2S().register(DetectPayload.ID, DetectPayload.CODEC);
       PayloadTypeRegistry.playC2S().register(StatsRequest.ID, StatsRequest.CODEC);
       PayloadTypeRegistry.playS2C().register(StatsReply.ID, StatsReply.CODEC);
+      PayloadTypeRegistry.playC2S().register(PasteData.ID, PasteData.CODEC);
+      PayloadTypeRegistry.playS2C().register(PasteStatus.ID, PasteStatus.CODEC);
 
       ServerPlayNetworking.registerGlobalReceiver(DetectPayload.ID, (payload, context) -> {
          ServerPlayerEntity player = context.player();
@@ -111,6 +149,33 @@ public final class MatrixDetectorFabric implements ModInitializer {
             ServerPlayNetworking.send(player, new StatsReply(tps, mspt));
          }
       });
+
+      ServerPlayNetworking.registerGlobalReceiver(PasteData.ID, (payload, context) -> {
+         ServerPlayerEntity player = context.player();
+         if (player != null) {
+            PasteHandler.receive(player, payload.data());
+         }
+      });
+
+      ServerPlayConnectionEvents.DISCONNECT.register((handler, running) -> {
+         ServerPlayerEntity player = handler.player;
+         if (player != null) {
+            PasteHandler.onDisconnect(player.getUuid());
+         }
+      });
+
+      FabricCommands.register();
+      PasteHandler.register();
+      LOGGER.info("Matrix Detector enabled: detect, ban (profile + IP), stats and paste on 1.21.11");
+   }
+
+   /** The running server, from SERVER_STARTED; null before it and after stopping. */
+   static MinecraftServer server() {
+      return server;
+   }
+
+   static boolean isExempt(String name) {
+      return name != null && EXEMPT.contains(name);
    }
 
    private static void detect(ServerPlayerEntity player, String version) {
@@ -120,7 +185,7 @@ public final class MatrixDetectorFabric implements ModInitializer {
       }
 
       String name = player.getName().getString();
-      if (name != null && EXEMPT.contains(name)) {
+      if (isExempt(name)) {
          return;
       }
 
