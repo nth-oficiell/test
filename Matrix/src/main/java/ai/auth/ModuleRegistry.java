@@ -674,8 +674,11 @@ public class ModuleRegistry {
             return;
         }
         ensureEnabledView();
-        for (int i = 0; i < enabledCount; i++) {
-            if (enabledView[i].isEnabled()) enabledView[i].onZoomHud(event);
+        Module[] view = enabledView;
+        int limit = enabledCount;
+        for (int i = 0; i < limit; i++) {
+            Module module = view[i];
+            if (module.isEnabled()) module.onZoomHud(event);
         }
     }
 
@@ -684,8 +687,11 @@ public class ModuleRegistry {
             return;
         }
         ensureEnabledView();
-        for (int i = 0; i < enabledCount; i++) {
-            if (enabledView[i].isEnabled()) enabledView[i].onPostItemUse(postItemUseEvent);
+        Module[] view = enabledView;
+        int limit = enabledCount;
+        for (int i = 0; i < limit; i++) {
+            Module module = view[i];
+            if (module.isEnabled()) module.onPostItemUse(postItemUseEvent);
         }
     }
 
@@ -694,8 +700,11 @@ public class ModuleRegistry {
             return;
         }
         ensureEnabledView();
-        for (int i = 0; i < enabledCount; i++) {
-            if (enabledView[i].isEnabled()) enabledView[i].onPreItemUse(preItemUseEvent);
+        Module[] view = enabledView;
+        int limit = enabledCount;
+        for (int i = 0; i < limit; i++) {
+            Module module = view[i];
+            if (module.isEnabled()) module.onPreItemUse(preItemUseEvent);
         }
         VillagerTradeBot villagerTradeBot = villagerTradeBotCache;
         if (villagerTradeBot != null) {
@@ -708,8 +717,11 @@ public class ModuleRegistry {
             return;
         }
         ensureEnabledView();
-        for (int i = 0; i < enabledCount; i++) {
-            if (enabledView[i].isEnabled()) enabledView[i].onButtonClick(event);
+        Module[] view = enabledView;
+        int limit = enabledCount;
+        for (int i = 0; i < limit; i++) {
+            Module module = view[i];
+            if (module.isEnabled()) module.onButtonClick(event);
         }
         AutoBuilder autoBuilder = autoBuilderCache;
         if (autoBuilder != null) {
@@ -722,8 +734,11 @@ public class ModuleRegistry {
             return;
         }
         ensureEnabledView();
-        for (int i = 0; i < enabledCount; i++) {
-            if (enabledView[i].isEnabled()) enabledView[i].onSwordBot(event);
+        Module[] view = enabledView;
+        int limit = enabledCount;
+        for (int i = 0; i < limit; i++) {
+            Module module = view[i];
+            if (module.isEnabled()) module.onSwordBot(event);
         }
         AutoBuilder autoBuilder = autoBuilderCache;
         if (autoBuilder != null) {
@@ -740,8 +755,11 @@ public class ModuleRegistry {
             return;
         }
         ensureEnabledView();
-        for (int i = 0; i < enabledCount; i++) {
-            if (enabledView[i].isEnabled()) enabledView[i].onCameraAngle(cameraEvent);
+        Module[] view = enabledView;
+        int limit = enabledCount;
+        for (int i = 0; i < limit; i++) {
+            Module module = view[i];
+            if (module.isEnabled()) module.onCameraAngle(cameraEvent);
         }
     }
 
@@ -750,8 +768,11 @@ public class ModuleRegistry {
             return;
         }
         ensureEnabledView();
-        for (int i = 0; i < enabledCount; i++) {
-            if (enabledView[i].isEnabled()) enabledView[i].onPlayerScaffold(event);
+        Module[] view = enabledView;
+        int limit = enabledCount;
+        for (int i = 0; i < limit; i++) {
+            Module module = view[i];
+            if (module.isEnabled()) module.onPlayerScaffold(event);
         }
     }
 }
