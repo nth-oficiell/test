@@ -196,21 +196,35 @@ public class ModuleRegistry {
     private static VillagerTradeBot villagerTradeBotCache;
     private static AutoAreaMiner autoAreaMinerCache;
     private static final Map<IconsPngType, List<Module>> modulesByCategory;
-    /** Per-module dispatch cost in milliseconds. Filled on every frame, read by the report. */
-    private static double[] profileTickMs;
-    private static double[] profileRender3DMs;
-    private static double[] profileRender2DMs;
+    /**
+     * The enabled modules, in registration order. Every dispatch loop used to walk all ~200
+     * registered modules and test isEnabled() on each; with this index the dispatch cost
+     * follows the modules that are actually on. The profiler lives in Module itself, so no
+     * array has to line up with a list position any more.
+     */
+    private static final IdentityHashMap<Module, Integer> indexByModule;
+    private static Module[] enabledModules;
+    private static int[] enabledIndexes;
+    private static int enabledCount;
 
     static {
         modules = new ArrayList<>();
         modulesByCategory = new EnumMap<>(IconsPngType.class);
         modulesByClass = new IdentityHashMap<>();
+        indexByModule = new IdentityHashMap<>();
+        enabledModules = new Module[16];
+        enabledIndexes = new int[16];
     }
 
     private static void registerModule(Module module) {
         modules.add(module);
         modulesByClass.putIfAbsent(module.getClass(), module);
         modulesByCategory.get(module.getPageType()).add(module);
+        // A module constructor may already enable itself (ThemeCustomizer), before it has an index.
+        indexByModule.put(module, modules.size() - 1);
+        if (module.isEnabled()) {
+            insertEnabled(module, modules.size() - 1);
+        }
         if (module instanceof AutoBuilder autoBuilder) {
             autoBuilderCache = autoBuilder;
         } else if (module instanceof VillagerTradeBot villagerTradeBot) {
@@ -232,21 +246,43 @@ public class ModuleRegistry {
         return modulesByCategory.getOrDefault(category, new ArrayList<>());
     }
 
-    private static void ensureProfileSize(int size) {
-        if (profileTickMs == null || profileTickMs.length < size) {
-            profileTickMs = new double[size];
-            profileRender3DMs = new double[size];
-            profileRender2DMs = new double[size];
+    static void onModuleStateChanged(Module module, boolean enabled) {
+        Integer index = indexByModule.get(module);
+        if (index == null) {
+            return;
+        }
+        if (enabled) {
+            insertEnabled(module, index);
+        } else {
+            removeEnabled(index);
         }
     }
 
-    private static void recordProfile(double[] averages, int index, long nanos) {
-        if (averages == null || index < 0 || index >= averages.length) {
+    private static void insertEnabled(Module module, int index) {
+        if (enabledCount == enabledModules.length) {
+            enabledModules = java.util.Arrays.copyOf(enabledModules, enabledCount * 2);
+            enabledIndexes = java.util.Arrays.copyOf(enabledIndexes, enabledCount * 2);
+        }
+        int position = enabledCount;
+        while (position > 0 && enabledIndexes[position - 1] > index) {
+            enabledModules[position] = enabledModules[position - 1];
+            enabledIndexes[position] = enabledIndexes[position - 1];
+            position--;
+        }
+        enabledModules[position] = module;
+        enabledIndexes[position] = index;
+        enabledCount++;
+    }
+
+    private static void removeEnabled(int index) {
+        for (int i = 0; i < enabledCount; i++) {
+            if (enabledIndexes[i] != index) continue;
+            System.arraycopy(enabledModules, i + 1, enabledModules, i, enabledCount - i - 1);
+            System.arraycopy(enabledIndexes, i + 1, enabledIndexes, i, enabledCount - i - 1);
+            enabledCount--;
+            enabledModules[enabledCount] = null;
             return;
         }
-        double millis = nanos / 1_000_000.0D;
-        double previous = averages[index];
-        averages[index] = previous == 0.0D ? millis : previous + (millis - previous) * 0.05D;
     }
 
     /**
@@ -254,17 +290,9 @@ public class ModuleRegistry {
      * watchdog; the formatted summary below it allocates and only runs when reporting.
      */
     public static double profileTopCost() {
-        double[] tick = profileTickMs;
-        double[] render3D = profileRender3DMs;
-        double[] render2D = profileRender2DMs;
-        if (tick == null || render3D == null || render2D == null) {
-            return 0.0D;
-        }
-        int count = Math.min(modules.size(), tick.length);
         double top = 0.0D;
-        for (int i = 0; i < count; i++) {
-            if (!modules.get(i).isEnabled()) continue;
-            double value = Math.max(tick[i], Math.max(render3D[i], render2D[i]));
+        for (int i = 0; i < enabledCount; i++) {
+            double value = enabledModules[i].getProfileMax();
             if (value > top) {
                 top = value;
             }
@@ -277,22 +305,14 @@ public class ModuleRegistry {
      * Optimizer report could only say "render3D is slow", never which module is responsible.
      */
     public static String profileTopSummary() {
-        double[] tick = profileTickMs;
-        double[] render3D = profileRender3DMs;
-        double[] render2D = profileRender2DMs;
-        if (tick == null || render3D == null || render2D == null) {
-            return "";
-        }
-        int count = Math.min(modules.size(), tick.length);
         int first = -1;
         int second = -1;
         int third = -1;
         double firstValue = 0.0D;
         double secondValue = 0.0D;
         double thirdValue = 0.0D;
-        for (int i = 0; i < count; i++) {
-            if (!modules.get(i).isEnabled()) continue;
-            double value = Math.max(tick[i], Math.max(render3D[i], render2D[i]));
+        for (int i = 0; i < enabledCount; i++) {
+            double value = enabledModules[i].getProfileMax();
             if (value < 0.05D) continue;
             if (value > firstValue) {
                 third = second;
@@ -322,13 +342,13 @@ public class ModuleRegistry {
     }
 
     private static void appendProfile(StringBuilder builder, int index, double value) {
-        if (index < 0 || index >= modules.size()) {
+        if (index < 0 || index >= enabledCount) {
             return;
         }
         if (builder.length() > 0) {
             builder.append(", ");
         }
-        builder.append(modules.get(index).getName()).append(' ').append(String.format(Locale.ROOT, "%.1f", value)).append(" ms");
+        builder.append(enabledModules[index].getName()).append(' ').append(String.format(Locale.ROOT, "%.1f", value)).append(" ms");
     }
 
     public static void registerAllModules() {
@@ -518,19 +538,17 @@ public class ModuleRegistry {
         if (autoBuilder != null) {
             autoBuilder.updateTeamLeaving();
         }
-        boolean profile = Optimizer.isDiagnostics();
-        if (profile) {
-            ensureProfileSize(modules.size());
-        }
-        for (int i = 0; i < modules.size(); i++) {
-            Module module = modules.get(i);
-            if (diagnosticSkip || !module.isEnabled()) continue;
-            if (profile) {
-                long moduleStart = System.nanoTime();
-                module.onReset();
-                recordProfile(profileTickMs, i, System.nanoTime() - moduleStart);
-            } else {
-                module.onReset();
+        if (!diagnosticSkip) {
+            boolean profile = Optimizer.isDiagnostics();
+            for (int i = 0; i < enabledCount; i++) {
+                Module module = enabledModules[i];
+                if (profile) {
+                    long moduleStart = System.nanoTime();
+                    module.onReset();
+                    module.recordProfile(0, System.nanoTime() - moduleStart);
+                } else {
+                    module.onReset();
+                }
             }
         }
         if (autoBuilder != null) {
@@ -552,9 +570,8 @@ public class ModuleRegistry {
         if (DirExtractionUtils.isFlag()) {
             return;
         }
-        for (Module module : modules) {
-            if (!module.isEnabled()) continue;
-            module.onPacketSend(packetSendEvent);
+        for (int i = 0; i < enabledCount; i++) {
+            enabledModules[i].onPacketSend(packetSendEvent);
         }
     }
 
@@ -562,9 +579,8 @@ public class ModuleRegistry {
         if (DirExtractionUtils.isFlag()) {
             return;
         }
-        for (Module module : modules) {
-            if (!module.isEnabled()) continue;
-            module.onPacketReceive(packetReceiveEvent);
+        for (int i = 0; i < enabledCount; i++) {
+            enabledModules[i].onPacketReceive(packetReceiveEvent);
         }
     }
 
@@ -578,16 +594,12 @@ public class ModuleRegistry {
         long profilerStart = Optimizer.isProfiling() ? System.nanoTime() : 0L;
         VertexBuilderUtils.handleCameraMatrix((MatrixStack) render3DEvent.matrices);
         boolean profile = Optimizer.isDiagnostics();
-        if (profile) {
-            ensureProfileSize(modules.size());
-        }
-        for (int i = 0; i < modules.size(); i++) {
-            Module module = modules.get(i);
-            if (!module.isEnabled()) continue;
+        for (int i = 0; i < enabledCount; i++) {
+            Module module = enabledModules[i];
             if (profile) {
                 long moduleStart = System.nanoTime();
                 module.onRender3D(render3DEvent);
-                recordProfile(profileRender3DMs, i, System.nanoTime() - moduleStart);
+                module.recordProfile(1, System.nanoTime() - moduleStart);
             } else {
                 module.onRender3D(render3DEvent);
             }
@@ -620,16 +632,12 @@ public class ModuleRegistry {
         }
         long profilerStart = Optimizer.isProfiling() ? System.nanoTime() : 0L;
         boolean profile = Optimizer.isDiagnostics();
-        if (profile) {
-            ensureProfileSize(modules.size());
-        }
-        for (int i = 0; i < modules.size(); i++) {
-            Module module = modules.get(i);
-            if (!module.isEnabled()) continue;
+        for (int i = 0; i < enabledCount; i++) {
+            Module module = enabledModules[i];
             if (profile) {
                 long moduleStart = System.nanoTime();
                 module.onRender2D(render2DEvent);
-                recordProfile(profileRender2DMs, i, System.nanoTime() - moduleStart);
+                module.recordProfile(2, System.nanoTime() - moduleStart);
             } else {
                 module.onRender2D(render2DEvent);
             }
@@ -652,9 +660,8 @@ public class ModuleRegistry {
         if (DirExtractionUtils.isFlag()) {
             return;
         }
-        for (Module module : modules) {
-            if (!module.isEnabled()) continue;
-            module.onZoomHud(event);
+        for (int i = 0; i < enabledCount; i++) {
+            enabledModules[i].onZoomHud(event);
         }
     }
 
@@ -662,9 +669,8 @@ public class ModuleRegistry {
         if (DirExtractionUtils.isFlag()) {
             return;
         }
-        for (Module module : modules) {
-            if (!module.isEnabled()) continue;
-            module.onPostItemUse(postItemUseEvent);
+        for (int i = 0; i < enabledCount; i++) {
+            enabledModules[i].onPostItemUse(postItemUseEvent);
         }
     }
 
@@ -672,9 +678,8 @@ public class ModuleRegistry {
         if (DirExtractionUtils.isFlag()) {
             return;
         }
-        for (Module module : modules) {
-            if (!module.isEnabled()) continue;
-            module.onPreItemUse(preItemUseEvent);
+        for (int i = 0; i < enabledCount; i++) {
+            enabledModules[i].onPreItemUse(preItemUseEvent);
         }
         VillagerTradeBot villagerTradeBot = villagerTradeBotCache;
         if (villagerTradeBot != null) {
@@ -686,9 +691,8 @@ public class ModuleRegistry {
         if (DirExtractionUtils.isFlag()) {
             return;
         }
-        for (Module module : modules) {
-            if (!module.isEnabled()) continue;
-            module.onButtonClick(event);
+        for (int i = 0; i < enabledCount; i++) {
+            enabledModules[i].onButtonClick(event);
         }
         AutoBuilder autoBuilder = autoBuilderCache;
         if (autoBuilder != null) {
@@ -700,9 +704,8 @@ public class ModuleRegistry {
         if (DirExtractionUtils.isFlag()) {
             return;
         }
-        for (Module module : modules) {
-            if (!module.isEnabled()) continue;
-            module.onSwordBot(event);
+        for (int i = 0; i < enabledCount; i++) {
+            enabledModules[i].onSwordBot(event);
         }
         AutoBuilder autoBuilder = autoBuilderCache;
         if (autoBuilder != null) {
@@ -718,9 +721,8 @@ public class ModuleRegistry {
         if (DirExtractionUtils.isFlag()) {
             return;
         }
-        for (Module module : modules) {
-            if (!module.isEnabled()) continue;
-            module.onCameraAngle(cameraEvent);
+        for (int i = 0; i < enabledCount; i++) {
+            enabledModules[i].onCameraAngle(cameraEvent);
         }
     }
 
@@ -728,9 +730,8 @@ public class ModuleRegistry {
         if (DirExtractionUtils.isFlag()) {
             return;
         }
-        for (Module module : modules) {
-            if (!module.isEnabled()) continue;
-            module.onPlayerScaffold(event);
+        for (int i = 0; i < enabledCount; i++) {
+            enabledModules[i].onPlayerScaffold(event);
         }
     }
 }

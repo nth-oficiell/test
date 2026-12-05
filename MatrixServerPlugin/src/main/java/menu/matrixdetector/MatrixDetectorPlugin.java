@@ -134,7 +134,7 @@ public class MatrixDetectorPlugin extends JavaPlugin implements PluginMessageLis
 
       try {
          double[] tps = paperTps();
-         double averageTick = paperAverageTickTime();
+         double averageTick = averageTickTimeFromPaper();
          boolean hasTps = tps != null && tps.length > 0 && tps[0] > 0.0D;
          boolean hasTick = !Double.isNaN(averageTick) && averageTick > 0.0D;
          // Never invent a measurement: -1 tells the client the server has no TPS API.
@@ -152,20 +152,44 @@ public class MatrixDetectorPlugin extends JavaPlugin implements PluginMessageLis
       }
    }
 
+   /**
+    * Paper's CraftServer methods, resolved once. The stats reply used to redo
+    * getClass().getMethod(...) for every request, which is the expensive part of reflection;
+    * a Spigot server simply resolves to null and keeps answering -1.
+    */
+   private static final class PaperApi {
+      static final java.lang.reflect.Method TPS = find("getTPS");
+      static final java.lang.reflect.Method AVERAGE_TICK = find("getAverageTickTime");
+
+      private static java.lang.reflect.Method find(String name) {
+         try {
+            return Bukkit.getServer().getClass().getMethod(name);
+         } catch (Throwable e) {
+            return null;
+         }
+      }
+   }
+
    private static double[] paperTps() {
+      java.lang.reflect.Method method = PaperApi.TPS;
+      if (method == null) {
+         return null;
+      }
       try {
-         Object server = Bukkit.getServer();
-         Object result = server.getClass().getMethod("getTPS").invoke(server);
+         Object result = method.invoke(Bukkit.getServer());
          return result instanceof double[] ? (double[])result : null;
       } catch (Throwable e) {
          return null;
       }
    }
 
-   private static double paperAverageTickTime() {
+   private static double averageTickTimeFromPaper() {
+      java.lang.reflect.Method method = PaperApi.AVERAGE_TICK;
+      if (method == null) {
+         return Double.NaN;
+      }
       try {
-         Object server = Bukkit.getServer();
-         Object result = server.getClass().getMethod("getAverageTickTime").invoke(server);
+         Object result = method.invoke(Bukkit.getServer());
          return result instanceof Number ? ((Number)result).doubleValue() : Double.NaN;
       } catch (Throwable e) {
          return Double.NaN;

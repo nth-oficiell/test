@@ -40,6 +40,9 @@ public class Module implements PanicDestructUtils.Target, HudShowUtils.View {
     private boolean enabled = false;
     private final List<ConfigSetting> settings = new ArrayList<>();
     private int bindKey = -1;
+    private static final double PROFILE_SMOOTHING = 0.05D;
+    /** Smoothed dispatch cost per phase (0 = tick, 1 = render3D, 2 = render2D), allocated lazily. */
+    private double[] profileMs;
 
     public Module(String category, IconsPngType name) {
         this.category = category != null ? category : "Unknown";
@@ -59,12 +62,34 @@ public class Module implements PanicDestructUtils.Target, HudShowUtils.View {
             return;
         }
         this.enabled = enabled;
+        // The registry dispatches only the enabled modules, so it must know before onEnable
+        // (a module that fires an event from its own onEnable still sees a consistent index).
+        ModuleRegistry.onModuleStateChanged(this, enabled);
         if (enabled) {
             this.onEnable();
         } else {
             this.onDisable();
         }
         ModuleConfigAutosave.updateFlag2();
+    }
+
+    /** Called by ModuleRegistry around the enabled modules only, never for a disabled one. */
+    void recordProfile(int phase, long nanos) {
+        if (this.profileMs == null) {
+            this.profileMs = new double[3];
+        }
+        double millis = nanos / 1_000_000.0D;
+        double previous = this.profileMs[phase];
+        this.profileMs[phase] = previous == 0.0D ? millis : previous + (millis - previous) * PROFILE_SMOOTHING;
+    }
+
+    /** Slowest of the three phases in milliseconds, read by the FPS watchdog. */
+    public double getProfileMax() {
+        double[] values = this.profileMs;
+        if (values == null) {
+            return 0.0D;
+        }
+        return Math.max(values[0], Math.max(values[1], values[2]));
     }
 
     public void loadExtraData(JsonElement element) {
