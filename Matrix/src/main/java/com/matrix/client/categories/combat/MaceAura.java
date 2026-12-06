@@ -101,8 +101,20 @@ public class MaceAura extends Module {
 
    @Override
    protected void onReset() {
-      if (mc.player == null || mc.world == null || mc.interactionManager == null || mc.currentScreen != null) {
+      if (mc.player == null || mc.world == null || mc.interactionManager == null) {
          this.restoreSlot();
+         return;
+      }
+
+      if (mc.player.isDead()) {
+         this.restoreSlot();
+         this.reset();
+         this.state = "dead";
+         return;
+      }
+
+      if (mc.currentScreen != null) {
+         this.state = "paused";
          return;
       }
 
@@ -115,7 +127,10 @@ public class MaceAura extends Module {
          this.target = null;
          this.idle++;
          if (this.idle >= this.idleTicks.getValue()) {
-            this.restoreSlot();
+            if (this.previousSlot != -1) {
+               this.restoreSlot();
+            }
+
             this.state = "idle";
          }
 
@@ -131,6 +146,11 @@ public class MaceAura extends Module {
          return;
       }
 
+      if (!this.autoSlot.isEnabled() && !mc.player.getMainHandStack().isOf(Items.MACE)) {
+         this.state = "mace not in hand";
+         return;
+      }
+
       if (this.stun(found)) {
          return;
       }
@@ -139,21 +159,18 @@ public class MaceAura extends Module {
          this.equip(mace);
       }
 
-      if (!this.autoSlot.isEnabled() && !mc.player.getMainHandStack().isOf(Items.MACE)) {
-         this.state = "mace not in hand";
+      int charge = this.windCharge.isEnabled() ? this.stunSlot(Items.WIND_CHARGE) : -1;
+      if (charge != -1 && mc.player.isOnGround() && !this.smashReady() && this.timer == 0) {
+         this.launch(charge);
          return;
       }
 
-      if (this.windCharge.isEnabled() && mc.player.isOnGround() && !this.smashReady() && this.timer == 0) {
-         int charge = this.stunSlot(Items.WIND_CHARGE);
-
-         if (charge != -1) {
-            this.launch(charge);
-            return;
-         }
-      }
-
-      if (this.autoJump.isEnabled() && mc.player.isOnGround() && !this.smashReady() && !this.windCharge.isEnabled()) {
+      if (this.autoJump.isEnabled()
+         && this.onlySmash.isEnabled()
+         && this.timer == 0
+         && this.ready()
+         && mc.player.isOnGround()
+         && !this.smashReady()) {
          mc.player.jump();
          this.state = "jumping";
          return;
@@ -185,6 +202,11 @@ public class MaceAura extends Module {
          return;
       }
 
+      if (mc.player.isUsingItem()) {
+         this.state = "using item";
+         return;
+      }
+
       this.aim(found);
       this.attack(found);
       this.state = smash ? String.format("smash %.1fb", mc.player.fallDistance) : "hit";
@@ -192,7 +214,13 @@ public class MaceAura extends Module {
 
    /** Axe stun against a shield; returns true when the tick was spent on it. */
    private boolean stun(LivingEntity found) {
-      if (!this.stunShield.isEnabled() || !found.isBlocking() || System.currentTimeMillis() < this.stunnedUntil) {
+      if (!this.stunShield.isEnabled()
+         || !found.isBlocking()
+         || System.currentTimeMillis() < this.stunnedUntil
+         || this.timer > 0
+         || !this.ready()
+         || mc.player.isUsingItem()
+         || !this.inRange(found)) {
          return false;
       }
 
@@ -201,17 +229,15 @@ public class MaceAura extends Module {
          return false;
       }
 
-      this.equip(axe);
-      this.aim(found);
-      this.state = "shield stun";
-
-      if (this.ready() && this.inRange(found)) {
-         this.attack(found);
-         this.stunnedUntil = System.currentTimeMillis() + 5000L;
-         this.timer = this.attackDelay.getValue();
-         this.state = "shield broken";
+      if (this.onlyVisible.isEnabled() && !this.visible(found)) {
+         return false;
       }
 
+      this.equip(axe);
+      this.aim(found);
+      this.attack(found);
+      this.stunnedUntil = System.currentTimeMillis() + 5000L;
+      this.state = "shield broken";
       return true;
    }
 
