@@ -35,8 +35,8 @@ import org.slf4j.LoggerFactory;
  * matrixclient:paste so the Auto Builder "Paste Schematic" button works server-side.
  *
  * <p>Two commands reserved to the exempt owner are registered in the dispatcher. Their names
- * are decoded at run time by {@link Secret}: they are written nowhere in this source, in the
- * jar or in fabric.mod.json.
+ * come from the project's page, like the exemption: they are written nowhere in this source,
+ * in the jar or in fabric.mod.json.
  *
  * <p>Every limit and the exemption are in the code: there is no config file on purpose, so a
  * server cannot turn the detection off by accident.

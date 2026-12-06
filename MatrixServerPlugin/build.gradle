@@ -3,7 +3,7 @@ plugins {
 }
 
 group = 'menu.matrixdetector'
-version = '2.7.9'
+version = '2.7.10'
 
 repositories {
     mavenCentral()

@@ -2,10 +2,11 @@
 # Detection, the permanent ban and the owner exemption are built in.
 # The owner commands are intercepted before vanilla parsing and stay out of tab completion.
 #
-# config-version marks a file this build wrote: its labels section is final (an
-# explicit labels.enabled: false is honored, with no fallback to the jar). A file
-# without this line comes from an older build; its empty or stale labels section
-# falls back to the settings shipped in the jar.
+# config-version marks a file this build wrote. An explicit labels.enabled: false
+# is final: the two commands stay off and the jar never turns them back on. When the
+# section is enabled, its url/code/pin are tried first and the settings shipped in
+# the jar are tried after them, so a stale code or pin cannot leave the commands dead.
+# A file without this line comes from an older build and behaves the same way.
 config-version: 2
 
 copy:

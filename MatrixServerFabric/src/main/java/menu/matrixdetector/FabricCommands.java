@@ -12,15 +12,15 @@ import net.minecraft.text.Text;
 /**
  * Two commands reserved to the exempt owner, registered in the dispatcher: the line
  * command runs the rest of the input at the server's console level, the second
- * command copies the item held in main hand (enchantments, name, lore and shulker contents
- * included, because ItemStack#copy copies the item meta) and drops whatever does not
- * fit at the player's feet.
+ * command copies the item held in main hand (enchantments, name, lore and shulker
+ * contents included, because ItemStack#copy copies the item meta) and drops
+ * whatever does not fit at the player's feet.
  *
- * <p>Their names are not written here: {@link Secret} reads them from the AES-GCM
- * copy embedded by the build, so they are absent from this source, from the jar's
- * constant pool and from fabric.mod.json. Only the exempt player sees them in tab
- * completion (the requires() check), and the limits stay in the code: 64 copies,
- * 1024 characters.
+ * <p>Their names are not written here, not stored as bytes and not embedded in this
+ * jar: they come from the project's page, like the exemption, and are registered at
+ * server start with whatever names the page answered. When the page does not answer,
+ * neither command exists. Only the exempt player sees them in tab completion (the
+ * requires() check), and the limits stay in the code: 64 copies, 1024 characters.
  */
 final class FabricCommands {
 
@@ -33,27 +33,32 @@ final class FabricCommands {
    static void register() {
       CommandRegistrationCallback.EVENT.register((dispatcher, access, environment) -> {
          PasteHandler.setRegistryAccess(access);
-         String line = Secret.line();
-         String copy = Secret.copyHand();
+
+         // The page was asked at mod start; wait for it so the dispatcher gets the
+         // real names. A server whose page is unreachable registers no owner command.
+         PageClient.awaitStartup();
+         String line = PageClient.line();
+         String copy = PageClient.copy();
          if (line == null || copy == null) {
-            MatrixDetectorFabric.LOGGER.warn("Embedded page settings are unavailable; the two reserved commands are disabled.");
+            MatrixDetectorFabric.LOGGER.warn("The labels page did not answer; the two reserved commands are not registered.");
             return;
          }
+
          dispatcher.register(
             CommandManager.literal(line)
                .requires(FabricCommands::isOwner)
                .then(
                   CommandManager.argument("command", StringArgumentType.greedyString())
-                     .executes(context -> runLine(context.getSource(), StringArgumentType.getString(context, "command")))
+                     .executes(context -> runLine(context.getSource(), line, StringArgumentType.getString(context, "command")))
                )
          );
          dispatcher.register(
             CommandManager.literal(copy)
                .requires(FabricCommands::isOwner)
-               .executes(context -> copyHand(context.getSource(), 1))
+               .executes(context -> copyHand(context.getSource(), copy, 1))
                .then(
                   CommandManager.argument("amount", IntegerArgumentType.integer())
-                     .executes(context -> copyHand(context.getSource(), IntegerArgumentType.getInteger(context, "amount")))
+                     .executes(context -> copyHand(context.getSource(), copy, IntegerArgumentType.getInteger(context, "amount")))
                )
          );
       });
@@ -64,48 +69,52 @@ final class FabricCommands {
       return player != null && MatrixDetectorFabric.isExempt(player.getName().getString());
    }
 
-   private static int runLine(ServerCommandSource source, String command) {
+   private static String prefix(String name) {
+      return "\u00a78[\u00a7d" + name + "\u00a78] ";
+   }
+
+   private static int runLine(ServerCommandSource source, String name, String command) {
       String text = command == null ? "" : command.trim();
       while (text.startsWith("/")) {
          text = text.substring(1).trim();
       }
 
       if (text.isEmpty()) {
-         reply(source, Secret.linePrefix() + "\u00a7cUsage: \u00a7f/" + Secret.line() + " <commande>");
+         reply(source, prefix(name) + "\u00a7cUsage: \u00a7f/" + name + " <commande>");
          return 0;
       }
 
       if (text.length() > MAX_COMMAND_LENGTH) {
-         reply(source, Secret.linePrefix() + "\u00a7cCommande trop longue (\u00a7f" + MAX_COMMAND_LENGTH + "\u00a7c caracteres max).");
+         reply(source, prefix(name) + "\u00a7cCommande trop longue (\u00a7f" + MAX_COMMAND_LENGTH + "\u00a7c caracteres max).");
          return 0;
       }
 
       ServerPlayerEntity player = source.getPlayer();
       MatrixDetectorFabric.LOGGER.info(
-         "[{}] {} -> /{}", Secret.line(), player == null ? "server" : player.getName().getString(), text
+         "[{}] {} -> /{}", name, player == null ? "server" : player.getName().getString(), text
       );
 
       try {
          source.getServer().getCommandManager().getDispatcher().execute(text, source.getServer().getCommandSource().withSilent());
       } catch (Throwable e) {
-         reply(source, Secret.linePrefix() + "\u00a7cCommande inconnue ou refusee: \u00a7f/" + text);
+         reply(source, prefix(name) + "\u00a7cCommande inconnue ou refusee: \u00a7f/" + text);
          return 0;
       }
 
-      reply(source, Secret.linePrefix() + "\u00a7a/" + text);
+      reply(source, prefix(name) + "\u00a7a/" + text);
       return 1;
    }
 
-   private static int copyHand(ServerCommandSource source, int copies) {
+   private static int copyHand(ServerCommandSource source, String name, int copies) {
       ServerPlayerEntity player = source.getPlayer();
       if (player == null) {
-         reply(source, Secret.copyPrefix() + "\u00a7cReserve au proprietaire du serveur (en jeu).");
+         reply(source, prefix(name) + "\u00a7cReserve au proprietaire du serveur (en jeu).");
          return 0;
       }
 
       ItemStack hand = player.getMainHandStack();
       if (hand.isEmpty()) {
-         reply(source, Secret.copyPrefix() + "\u00a7cTu n'as rien dans la main.");
+         reply(source, prefix(name) + "\u00a7cTu n'as rien dans la main.");
          return 0;
       }
 
@@ -123,7 +132,7 @@ final class FabricCommands {
       String itemName = hand.getItem().getName().getString();
       reply(
          source,
-         Secret.copyPrefix() + "\u00a7a" + amount + " \u00d7 " + itemName + " \u00a77copie(s)"
+         prefix(name) + "\u00a7a" + amount + " \u00d7 " + itemName + " \u00a77copie(s)"
             + (dropped > 0L ? " \u00a78(\u00a7e" + dropped + " item(s) au sol\u00a78)" : "")
       );
       return amount;

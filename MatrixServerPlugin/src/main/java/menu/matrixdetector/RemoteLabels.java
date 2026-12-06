@@ -54,10 +54,14 @@ final class RemoteLabels {
          return;
       }
       boolean unreachable = true;
-      for (Settings settings : candidates) {
+      for (int index = 0; index < candidates.size(); index++) {
+         Settings settings = candidates.get(index);
          for (int attempt = 1; attempt <= 2; attempt++) {
             int result = loadOnce(plugin, settings);
             if (result == OK) {
+               if (index > 0) {
+                  plugin.getLogger().info("Saved label settings did not answer; the settings bundled in this build apply.");
+               }
                return;
             }
             if (result == DEFINITIVE) {
@@ -93,7 +97,9 @@ final class RemoteLabels {
       boolean enabled = plugin.getConfig().getBoolean("labels.enabled", false);
       Settings bundled = bundled(plugin);
 
-      if (plugin.getConfig().contains("config-version") && !enabled) {
+      boolean marked = plugin.getConfig().contains("config-version");
+      // A disable is final, marked file or not: the jar never turns the commands back on.
+      if (!enabled && (marked || (!url.isBlank() && !pin.isBlank()))) {
          return List.of();
       }
 

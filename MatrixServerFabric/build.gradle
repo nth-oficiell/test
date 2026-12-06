@@ -33,7 +33,4 @@ tasks.named('jar') {
 	duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }
 
-// The dispatcher registers the two command names at startup, so this jar embeds
-// them after the code in the same encrypted payload.
-ext.pageSecretWithNames = true
 apply from: new File(project.projectDir, '../gradle/page-secret.gradle')
