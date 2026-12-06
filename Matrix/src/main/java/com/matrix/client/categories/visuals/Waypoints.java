@@ -57,6 +57,7 @@ public class Waypoints extends Module {
    private static final Color DISTANCE_LABEL_COLOR = new Color(160, 166, 178, 235);
    private final ButtonBase waypointsButtonBase;
    private final ButtonBase addHere = new ButtonBase("Add Here", "Drop a waypoint at your current position", "Add", this::updateWaypointsClearedWaypointsClearedItems);
+   private static Waypoints instance;
 
    @Override
    protected void onSwordBot(SwordBot swordBot) {
@@ -198,6 +199,11 @@ public class Waypoints extends Module {
       }
    }
 
+   /** Copy of the saved waypoints, for modules that read them (route planning, chest indexes). */
+   public static List<Waypoints.Waypoint> snapshot() {
+      return instance == null ? List.<Waypoints.Waypoint>of() : new ArrayList<>(instance.waypointsClearedItems);
+   }
+
    public boolean addExternalWaypoint(String name, double x, double y, double z, int rgb) {
       if (mc.player == null || this.waypointsClearedItems.size() >= 64) {
          return false;
@@ -263,6 +269,7 @@ public class Waypoints extends Module {
       this.doubleHelper = new DoubleSetting("Icon Size", "Size of the diamond marker", 0.9, 0.3, 3.0, 0.1);
       this.beamHeight = new DoubleSetting("Beam Height", "Height of the beacon beam (blocks)", 40.0, 4.0, 128.0, 1.0);
       this.waypointsClearedItems = new ArrayList<>();
+      instance = this;
       this.addSettings(
          new ConfigSetting[]{
             this.stringBase,
