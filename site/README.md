@@ -69,10 +69,13 @@ Earlier commits still contain the previous command names in plain text. Those
 names no longer work: this build registered new ones, and the page serves the new
 ones. Nothing is rewritten in history (that would need a force-push).
 
-This is not a hardware secret: a determined reverse-engineer can recover the
-embedded values from a jar, because a jar that authenticates on its own must carry
-them. It keeps the code and the names out of a `grep`, `strings`, the repository
-source and the configuration file; it does not make the jar undecryptable.
+This is not a hardware secret: a determined reverse-engineer can recover the code
+from a committed jar, because a jar that authenticates on its own must carry it,
+and then POST it to the page to obtain the names. It keeps the code and the names
+out of `grep`, `strings`, the repository source and the configuration file (and no
+jar carries a name at all); it does not make the jar undecryptable. To close that
+last path, ship the two server jars outside the repository or have the owner
+supply the code once.
 
 ## Local secret file
 
