@@ -153,6 +153,10 @@ public class MixinClientPlayerEntity {
          self.setYaw(MathClampUtils.getYaw());
          self.setPitch(MathClampUtils.getClamp());
          this.matrixRotationSwapped = true;
+         com.matrix.client.categories.combat.RotationHumanizer humanizer = com.matrix.client.categories.combat.RotationHumanizer.get();
+         if (humanizer != null && humanizer.isEnabled()) {
+            humanizer.apply(self);
+         }
       }
    }
 
