@@ -25,6 +25,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import com.matrix.client.categories.misc.FOVSlider;
+import com.matrix.client.categories.visuals.Cinematic;
 import com.matrix.client.categories.misc.Zoom;
 import com.matrix.client.categories.movement.Freecam;
 import com.matrix.client.utils.FpsHistory;
@@ -143,6 +144,11 @@ public abstract class MixinGameRenderer {
       FOVSlider customFov = (FOVSlider)ModuleRegistry.getModule(FOVSlider.class);
       if (customFov != null && customFov.isEnabled()) {
          result = customFov.getFovTime(matrixCustomValue);
+      }
+
+      Cinematic cinematic = (Cinematic)ModuleRegistry.getModule(Cinematic.class);
+      if (cinematic != null && cinematic.isEnabled()) {
+         result = cinematic.applyFov(result);
       }
 
       Zoom zoom = (Zoom)ModuleRegistry.getModule(Zoom.class);

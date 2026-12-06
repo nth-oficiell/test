@@ -37,6 +37,8 @@ public class AdventCalendarScreen extends Screen {
    private static final int SNOW = 0xFFF2F7FA;
    private static final int BODY = 0xFFE8E4DA;
    private static final Path SAVE = FabricLoader.getInstance().getConfigDir().resolve("corzclient").resolve("advent.txt");
+   private static final Set<Integer> OPENED_CACHE = new HashSet<>();
+   private static long openedCacheStamp = Long.MIN_VALUE;
    private static final String[] GIFTS = new String[]{
       "Un bonnet de pere noel pour ton skin",
       "Une canne a sucre (bon appetit)",
@@ -186,14 +188,49 @@ public class AdventCalendarScreen extends Screen {
       return today.getMonthValue() == 12 && today.getDayOfMonth() >= day;
    }
 
+   /** December 1 to January 2, the window the client already treats as Christmas. */
+   public static boolean isAdventSeason() {
+      LocalDate today = LocalDate.now();
+      return today.getMonthValue() == 12 || today.getMonthValue() == 1 && today.getDayOfMonth() <= 2;
+   }
+
+   public static boolean isDoorUnlocked(int day) {
+      LocalDate today = LocalDate.now();
+      return today.getMonthValue() == 12 && today.getDayOfMonth() >= day;
+   }
+
+   public static boolean isDoorOpen(int day) {
+      long stamp;
+
+      try {
+         stamp = Files.exists(SAVE) ? Files.getLastModifiedTime(SAVE).toMillis() : 0L;
+      } catch (Exception e) {
+         stamp = 0L;
+      }
+
+      synchronized (OPENED_CACHE) {
+         if (stamp != openedCacheStamp) {
+            openedCacheStamp = stamp;
+            OPENED_CACHE.clear();
+            readOpened(OPENED_CACHE);
+         }
+
+         return OPENED_CACHE.contains(day);
+      }
+   }
+
    private void load() {
+      readOpened(this.opened);
+   }
+
+   private static void readOpened(Set<Integer> target) {
       try {
          if (!Files.exists(SAVE)) {
             return;
          }
 
          List<String> lines = Files.readAllLines(SAVE);
-         if (lines.isEmpty() || Integer.parseInt(lines.get(0).trim()) != this.year) {
+         if (lines.isEmpty() || Integer.parseInt(lines.get(0).trim()) != LocalDate.now().getYear()) {
             return;
          }
 
@@ -201,7 +238,7 @@ public class AdventCalendarScreen extends Screen {
             try {
                int day = Integer.parseInt(lines.get(i).trim());
                if (day >= 1 && day <= DAYS) {
-                  this.opened.add(day);
+                  target.add(day);
                }
             } catch (NumberFormatException e) {
             }
