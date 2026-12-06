@@ -1,5 +1,6 @@
 package com.matrix.client.categories.combat;
 
+import com.matrix.client.utils.FrameSnapshot;
 import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.BooleanSetting;
 import com.matrix.client.config.DoubleSetting;
@@ -44,7 +45,7 @@ public class AutoHitCrystal extends Module {
                      EndCrystalEntity endCrystalEntity = null;
                      double maxValue = Double.MAX_VALUE;
 
-                     for (Entity entity : mc.world.getEntities()) {
+                     for (Entity entity : FrameSnapshot.entities()) {
                         if (entity instanceof EndCrystalEntity endCrystalEntity2 && endCrystalEntity2.isAlive()) {
                            double squaredDistanceTo = eyePos.squaredDistanceTo(endCrystalEntity2.getEntityPos());
                            if (squaredDistanceTo <= iIiLimit && squaredDistanceTo < maxValue) {

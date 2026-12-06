@@ -1,5 +1,6 @@
 package com.matrix.client.categories.combat;
 
+import com.matrix.client.utils.FrameSnapshot;
 import com.matrix.client.utils.KnockbackMath.JumpStep;
 import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.BooleanSetting;
@@ -134,7 +135,7 @@ public class AutoJumpReset extends Module implements ThreadClientHandlerHandle {
    private boolean isFacingEnemyMutually(ClientPlayerEntity player) {
       double yawSilent = SilentAim.getYawSilent();
 
-      for (AbstractClientPlayerEntity abstractClientPlayerEntity : mc.world.getPlayers()) {
+      for (AbstractClientPlayerEntity abstractClientPlayerEntity : FrameSnapshot.players()) {
          if (abstractClientPlayerEntity != player
             && EntityPlayerUtilsLiving.canSpectatorDead(abstractClientPlayerEntity, Options.INSTANCE2)
             && !(player.distanceTo(abstractClientPlayerEntity) >= 6.0)

@@ -1,5 +1,6 @@
 package com.matrix.client.categories.misc;
 
+import com.matrix.client.utils.FrameSnapshot;
 import ai.auth.Module;
 import com.matrix.client.config.BooleanSetting;
 import com.matrix.client.config.ConfigSetting;
@@ -54,7 +55,7 @@ public class AntiTrap extends Module {
 
       int removed = 0;
 
-      for (Entity entity : mc.world.getEntities()) {
+      for (Entity entity : FrameSnapshot.entities()) {
          if (this.isTrapEntity(entity) && this.canRemove(entity) && entity.isAlive()) {
             entity.discard();
             removed++;

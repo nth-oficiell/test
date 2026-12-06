@@ -1,5 +1,6 @@
 package com.matrix.client.categories.misc;
 
+import com.matrix.client.utils.FrameSnapshot;
 import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.BooleanSetting;
 import com.matrix.client.config.EnumSetting;
@@ -89,7 +90,7 @@ public class CustomSkin extends Module implements RotateQuaternionfApi {
       if (this.brainrotEveryone.isEnabled() && mc.world != null && mc.player != null) {
          var arrayList = new ArrayList();
 
-         for (AbstractClientPlayerEntity abstractClientPlayerEntity : mc.world.getPlayers()) {
+         for (AbstractClientPlayerEntity abstractClientPlayerEntity : FrameSnapshot.players()) {
             if (abstractClientPlayerEntity != mc.player) {
                arrayList.add(abstractClientPlayerEntity);
             }

@@ -1,5 +1,6 @@
 package com.matrix.client.categories.bots;
 
+import com.matrix.client.utils.FrameSnapshot;
 import com.matrix.client.MatrixClient;
 import com.matrix.client.utils.RotationAccelerationLimiter.HumanAim;
 import com.matrix.client.utils.RotationAccelerationLimiter.Output;
@@ -53997,7 +53998,7 @@ public class AutoBuilder extends Module {
       if (mc.player != null && mc.world != null) {
          double d = this.staffDetectRange.getValue() * this.staffDetectRange.getValue();
 
-         for (AbstractClientPlayerEntity abstractClientPlayerEnti : mc.world.getPlayers()) {
+         for (AbstractClientPlayerEntity abstractClientPlayerEnti : FrameSnapshot.players()) {
             if (abstractClientPlayerEnti != mc.player
                && !(abstractClientPlayerEnti.squaredDistanceTo(mc.player) > d)
                && StaffList.isStaffPlayer(abstractClientPlayerEnti.getUuid(), abstractClientPlayerEnti.getName().getString())) {

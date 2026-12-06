@@ -1,5 +1,6 @@
 package com.matrix.client.categories.visuals;
 
+import com.matrix.client.utils.FrameSnapshot;
 import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.BooleanSetting;
 import com.matrix.client.config.DoubleSetting;
@@ -43,7 +44,7 @@ public class HeatColor extends Module {
             Matrix4f positionMatrix = queueCommand.matrices.peek().getPositionMatrix();
             boolean heatColorFlag = false;
 
-            for (Entity entity : mc.world.getEntities()) {
+            for (Entity entity : FrameSnapshot.entities()) {
                if ((entity != mc.player || ClampMatrixUtils.isInstanceScreen())
                   && entity instanceof LivingEntity livingEntity
                   && livingEntity.isAlive()

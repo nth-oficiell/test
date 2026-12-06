@@ -1,5 +1,6 @@
 package com.matrix.client.categories.bots;
 
+import com.matrix.client.utils.FrameSnapshot;
 import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.BooleanSetting;
 import com.matrix.client.config.EnumSetting;
@@ -79,7 +80,7 @@ public class RtpBaseAlert extends Module {
                double y = mc.player.getY();
                double z = mc.player.getZ();
 
-               for (Entity entity : mc.world.getEntities()) {
+               for (Entity entity : FrameSnapshot.entities()) {
                   if (entity.getType().getSpawnGroup() == SpawnGroup.MONSTER) {
                      double iIiFactor = entity.getX() - x;
                      double iIiFactor2 = entity.getY() - y;
@@ -93,7 +94,7 @@ public class RtpBaseAlert extends Module {
             }
 
             if (this.stopOnPlayer.isEnabled() && !this.paused && !this.justResumed) {
-               for (Entity getEntitiesItem : mc.world.getEntities()) {
+               for (Entity getEntitiesItem : FrameSnapshot.entities()) {
                   if (getEntitiesItem instanceof PlayerEntity && getEntitiesItem != mc.player) {
                      String iIiText = getEntitiesItem.getName().getString();
                      boolean iIiFlag = false;
@@ -121,7 +122,7 @@ public class RtpBaseAlert extends Module {
                }
 
                if (!this.resumeCountdownActive) {
-                  for (Entity entity3 : mc.world.getEntities()) {
+                  for (Entity entity3 : FrameSnapshot.entities()) {
                      if (entity3 instanceof PlayerEntity && entity3 != mc.player) {
                         String fastSmoothText = entity3.getName().getString();
 

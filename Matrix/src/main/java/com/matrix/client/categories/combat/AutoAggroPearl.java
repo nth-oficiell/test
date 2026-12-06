@@ -1,5 +1,6 @@
 package com.matrix.client.categories.combat;
 
+import com.matrix.client.utils.FrameSnapshot;
 import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.BooleanSetting;
 import com.matrix.client.config.DoubleSetting;
@@ -109,7 +110,7 @@ public class AutoAggroPearl extends Module {
    }
 
    private EnderPearlEntity findUnansweredPearl() {
-      for (Entity entity : mc.world.getEntities()) {
+      for (Entity entity : FrameSnapshot.entities()) {
          if (entity instanceof EnderPearlEntity next && !this.answeredPearlIds.contains(next.getId())) {
             Entity owner = next.getOwner();
             if (owner instanceof PlayerEntity && owner != mc.player && !FriendNameStore.canFlag(owner)) {

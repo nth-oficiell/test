@@ -1,5 +1,6 @@
 package com.matrix.client.categories.donutsmp;
 
+import com.matrix.client.utils.FrameSnapshot;
 import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.BooleanSetting;
 import com.matrix.client.config.DoubleSetting;
@@ -1266,7 +1267,7 @@ public class ChunkFinderV2 extends Module {
    private void updateEntitySignals() {
       this.entitySignalsByChunk.clear();
 
-      for (Entity entity : mc.world.getEntities()) {
+      for (Entity entity : FrameSnapshot.entities()) {
          long long2 = ChunkPos.toLong(entity.getBlockX() >> 4, entity.getBlockZ() >> 4);
          ChunkFinderV2.EntitySignals long2objectopenhashmap = (ChunkFinderV2.EntitySignals)this.entitySignalsByChunk.get(long2);
          if (long2objectopenhashmap == null) {

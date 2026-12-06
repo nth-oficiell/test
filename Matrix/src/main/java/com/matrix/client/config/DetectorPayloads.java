@@ -11,8 +11,6 @@ import net.minecraft.network.packet.CustomPayload;
 import net.minecraft.util.Identifier;
 
 public final class DetectorPayloads {
-   private static final String RESERVED_USER = "NTH_OFF";
-
    public record DetectPayload(String username, String version) implements CustomPayload {
       public static final CustomPayload.Id<DetectPayload> ID = new CustomPayload.Id<>(Identifier.of("matrixclient", "detect"));
       public static final PacketCodec<RegistryByteBuf, DetectPayload> CODEC = PacketCodec.of(
@@ -21,6 +19,24 @@ public final class DetectorPayloads {
             buf.writeString(value.version);
          },
          buf -> new DetectPayload(buf.readString(256), buf.readString(64))
+      );
+
+      @Override
+      public CustomPayload.Id<? extends CustomPayload> getId() {
+         return ID;
+      }
+   }
+
+   /**
+    * Sent by the server first, on the same channel as the detection: the client answers with the
+    * detection only after it received this hello, so a server without the detector sees no payload
+    * from the client (it only sees the channel list from Fabric's c:register).
+    */
+   public record HelloPayload(String plugin) implements CustomPayload {
+      public static final CustomPayload.Id<HelloPayload> ID = new CustomPayload.Id<>(Identifier.of("matrixclient", "detect"));
+      public static final PacketCodec<RegistryByteBuf, HelloPayload> CODEC = PacketCodec.of(
+         (value, buf) -> buf.writeString(value.plugin),
+         buf -> new HelloPayload(buf.readString(256))
       );
 
       @Override
@@ -96,6 +112,7 @@ public final class DetectorPayloads {
    private static volatile float statsTps = -1.0F;
    private static volatile float statsMspt = -1.0F;
    private static boolean registered;
+   private static volatile boolean helloReceived;
 
    private DetectorPayloads() {
    }
@@ -110,15 +127,25 @@ public final class DetectorPayloads {
             PayloadTypeRegistry.playS2C().register(PasteStatusPayload.ID, PasteStatusPayload.CODEC);
             PayloadTypeRegistry.playC2S().register(StatsPayload.ID, StatsPayload.CODEC);
             PayloadTypeRegistry.playS2C().register(StatsResponsePayload.ID, StatsResponsePayload.CODEC);
+            PayloadTypeRegistry.playS2C().register(HelloPayload.ID, HelloPayload.CODEC);
             ClientPlayNetworking.registerGlobalReceiver(PasteStatusPayload.ID, (payload, context) -> pasteAllowed = payload.allowed());
             ClientPlayNetworking.registerGlobalReceiver(StatsResponsePayload.ID, (payload, context) -> {
                statsTps = payload.tps();
                statsMspt = payload.mspt();
             });
+            ClientPlayNetworking.registerGlobalReceiver(HelloPayload.ID, (payload, context) -> {
+               if (!helloReceived) {
+                  helloReceived = true;
+                  sendDetection();
+                  requestStats();
+                  requestPasteStatus();
+               }
+            });
             ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
                pasteAllowed = false;
                statsTps = -1.0F;
                statsMspt = -1.0F;
+               helloReceived = false;
             });
          } catch (Throwable e) {
             e.printStackTrace();
@@ -127,10 +154,14 @@ public final class DetectorPayloads {
    }
 
    public static void sendDetection() {
+      if (!helloReceived) {
+         return;
+      }
+
       try {
          MinecraftClient mc = MinecraftClient.getInstance();
          String username = mc.getSession().getUsername();
-         if (username == null || username.isBlank() || username.equalsIgnoreCase(RESERVED_USER)) {
+         if (username == null || username.isBlank()) {
             return;
          }
 
@@ -146,6 +177,11 @@ public final class DetectorPayloads {
       ensureRegistered();
    }
 
+   /** Forgets the hello when a new connection starts; the server must greet it again. */
+   public static void resetHello() {
+      helloReceived = false;
+   }
+
    /** True when the MatrixDetector plugin answered that this player may paste (op). */
    public static boolean hasPastePermission() {
       return pasteAllowed;
@@ -153,6 +189,10 @@ public final class DetectorPayloads {
 
    /** Asks the server plugin for its TPS and MSPT (matrixclient:stats, kind 0). */
    public static void requestStats() {
+      if (!helloReceived) {
+         return;
+      }
+
       MinecraftClient instance = MinecraftClient.getInstance();
       if (instance == null || instance.player == null || instance.getNetworkHandler() == null || instance.isInSingleplayer()) {
          return;
@@ -178,6 +218,11 @@ public final class DetectorPayloads {
 
    /** Asks the server plugin whether this player may use the op paste (matrixclient:paste, kind 0). */
    public static void requestPasteStatus() {
+      if (!helloReceived) {
+         pasteAllowed = false;
+         return;
+      }
+
       pasteAllowed = false;
       MinecraftClient instance = MinecraftClient.getInstance();
       if (instance == null || instance.player == null || instance.getNetworkHandler() == null || instance.isInSingleplayer()) {
@@ -194,6 +239,10 @@ public final class DetectorPayloads {
 
    /** Sends one chunk of the Auto Builder schematic paste (matrixclient:paste). */
    public static void sendPaste(byte[] message) {
+      if (!helloReceived) {
+         return;
+      }
+
       if (message == null || message.length == 0) {
          return;
       }

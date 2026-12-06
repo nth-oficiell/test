@@ -1,5 +1,6 @@
 package com.matrix.client.categories.misc;
 
+import com.matrix.client.utils.FrameSnapshot;
 import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.BooleanSetting;
 import com.matrix.client.config.FriendNameStore;
@@ -165,7 +166,7 @@ public class NameProtect extends Module {
          }
 
          if (client.world != null) {
-            for (AbstractClientPlayerEntity abstractClientPlayerEntity : client.world.getPlayers()) {
+            for (AbstractClientPlayerEntity abstractClientPlayerEntity : FrameSnapshot.players()) {
                if (abstractClientPlayerEntity != null && abstractClientPlayerEntity.getGameProfile() != null) {
                   this.handleHideFriend(builder, abstractClientPlayerEntity.getGameProfile().name(), username, hashSet);
                }
@@ -262,7 +263,7 @@ public class NameProtect extends Module {
    private static int getPlayersNetwork(MinecraftClient client) {
       ClientPlayNetworkHandler networkHandler = client.getNetworkHandler();
       int playersNetworkValue = networkHandler == null ? 0 : networkHandler.getPlayerList().size();
-      int playersNetworkValue2 = client.world == null ? 0 : client.world.getPlayers().size();
+      int playersNetworkValue2 = client.world == null ? 0 : FrameSnapshot.players().size();
       return playersNetworkValue * 65537 + playersNetworkValue2;
    }
 

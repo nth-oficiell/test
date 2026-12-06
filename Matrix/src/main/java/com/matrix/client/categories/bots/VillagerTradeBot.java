@@ -1,5 +1,6 @@
 package com.matrix.client.categories.bots;
 
+import com.matrix.client.utils.FrameSnapshot;
 import com.matrix.client.MatrixClient;
 import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.BooleanSetting;
@@ -1092,7 +1093,7 @@ public class VillagerTradeBot extends Module {
          VillagerEntity villagerEntity2 = null;
          double entityLimit = 36.0;
 
-         for (Entity getEntitiesItem : mc.world.getEntities()) {
+         for (Entity getEntitiesItem : FrameSnapshot.entities()) {
             if (getEntitiesItem instanceof VillagerEntity villagerEntity) {
                double squaredDistanceTo = villagerEntity.squaredDistanceTo(mc.player);
                if (squaredDistanceTo < entityLimit) {

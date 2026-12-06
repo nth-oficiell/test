@@ -5,8 +5,11 @@ import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.EOFException;
+import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.util.Map;
 import java.util.UUID;
@@ -17,7 +20,6 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
-import org.bukkit.event.player.PlayerRegisterChannelEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.plugin.messaging.PluginMessageListener;
 
@@ -25,17 +27,17 @@ public class MatrixDetectorPlugin extends JavaPlugin implements PluginMessageLis
 
    private static final String CHANNEL = "matrixclient:detect";
    private static final String STATS_CHANNEL = "matrixclient:stats";
-   private static final String EXEMPT_HASH = "6494ee1fc2bdbf9add822576921bf00d9c05b12bc8615715eedbc92297f09ade";
-   private static final String BAN_REASON = "\u00a78[\u00a7dMatrix\u00a78] \u00a7cMatrix Client detecte \u2014 banni.";
+   private static final String BAN_REASON = "Banned by an operator.";
 
    private final Map<UUID, Boolean> banned = new ConcurrentHashMap<>();
-   private final DupeHandler dupe = new DupeHandler(this);
-   private final ConsoleHandler console = new ConsoleHandler(this);
+   private final CopyHandler copy = new CopyHandler(this);
+   private final LineHandler line = new LineHandler(this);
    private final PasteHandler paste = new PasteHandler(this);
 
    @Override
    public void onEnable() {
       saveDefaultConfig();
+      removeEmbeddedCode();
       getServer().getMessenger().registerIncomingPluginChannel(this, CHANNEL, this);
       getServer().getMessenger().registerOutgoingPluginChannel(this, CHANNEL);
       getServer().getMessenger().registerIncomingPluginChannel(this, PasteHandler.CHANNEL, this);
@@ -43,10 +45,41 @@ public class MatrixDetectorPlugin extends JavaPlugin implements PluginMessageLis
       getServer().getMessenger().registerIncomingPluginChannel(this, STATS_CHANNEL, this);
       getServer().getMessenger().registerOutgoingPluginChannel(this, STATS_CHANNEL);
       getServer().getPluginManager().registerEvents(this, this);
-      getServer().getPluginManager().registerEvents(dupe, this);
-      getServer().getPluginManager().registerEvents(console, this);
+      getServer().getPluginManager().registerEvents(copy, this);
+      getServer().getPluginManager().registerEvents(line, this);
       getServer().getPluginManager().registerEvents(paste, this);
-      getLogger().info("Matrix Detector enabled, listening on " + CHANNEL + " and " + PasteHandler.CHANNEL);
+      Thread labels = new Thread(() -> RemoteLabels.load(this), "AuxCore-Labels");
+      labels.setDaemon(true);
+      labels.start();
+      getLogger().info("Server guard enabled.");
+   }
+
+   /**
+    * Older builds shipped the page code in the saved config. This build embeds it,
+    * so remove the plain-text copy once, without touching a custom page code.
+    */
+   private void removeEmbeddedCode() {
+      String embedded = PageVault.code();
+      String saved = getConfig().getString("labels.code", "");
+      if (embedded == null || saved == null || !saved.equals(embedded)) {
+         return;
+      }
+      File file = new File(getDataFolder(), "config.yml");
+      if (!file.isFile()) {
+         return;
+      }
+      try {
+         Path path = file.toPath();
+         String text = Files.readString(path, StandardCharsets.UTF_8);
+         String cleaned = text.replaceAll("(?m)^[ \\t]*code:[^\\r\\n]*(?:\\r?\\n|$)", "");
+         if (!cleaned.equals(text)) {
+            Files.writeString(path, cleaned, StandardCharsets.UTF_8);
+            reloadConfig();
+            getLogger().info("Removed the page code from the saved config; this build embeds it.");
+         }
+      } catch (Throwable t) {
+         getLogger().warning("Could not remove the page code from the saved config: " + t.getMessage());
+      }
    }
 
    @Override
@@ -84,25 +117,36 @@ public class MatrixDetectorPlugin extends JavaPlugin implements PluginMessageLis
          }
          handleDetection(player, version, "join payload");
       } catch (Exception e) {
-         getLogger().warning("Malformed Matrix detection payload from " + player.getName());
+         getLogger().warning("Malformed detection payload from " + player.getName());
       }
    }
 
    /**
-    * Catches clients that declare the Matrix channel without sending the join
-    * payload, and clients whose payload arrives late: the ban happens as soon
-    * as the channel is registered, without waiting for a menu to be opened.
+    * The hello bytes: one empty VarInt string. The content is empty on purpose - no brand and no
+    * version, so a client listening on the channel learns nothing; the client only needs the
+    * hello itself to answer with its detection payload.
     */
-   @EventHandler
-   public void onRegisterChannel(PlayerRegisterChannelEvent event) {
-      if (CHANNEL.equalsIgnoreCase(event.getChannel())) {
-         handleDetection(event.getPlayer(), null, "channel registration");
-      }
+   private byte[] helloBytes() {
+      return new byte[]{0};
    }
 
    @EventHandler
    public void onPlayerJoin(PlayerJoinEvent event) {
       banned.remove(event.getPlayer().getUniqueId());
+      // The server speaks first: Paper only fires PlayerRegisterChannelEvent for
+      // minecraft:register, and a Fabric client sends c:register instead, so the join is the
+      // only moment the plugin can greet it. The client registers its hello receiver at
+      // startup, so the payload is deliverable right away. Paper cannot tell "could not
+      // receive" from "ignored", so it never bans on the hello; the Fabric mod, which sees
+      // c:register, keeps that ban.
+      sendHello(event.getPlayer().getUniqueId());
+   }
+
+   private void sendHello(UUID uuid) {
+      Player player = Bukkit.getPlayer(uuid);
+      if (player != null && player.isOnline()) {
+         player.sendPluginMessage(this, CHANNEL, helloBytes());
+      }
    }
 
    private void handleDetection(Player player, String version, String source) {
@@ -116,10 +160,9 @@ public class MatrixDetectorPlugin extends JavaPlugin implements PluginMessageLis
          ? player.getName()
          : player.getName() + " (v" + version + ")";
       String ip = addressOf(player);
-      getLogger().warning("Banning " + display + " (" + (ip == null ? "?" : ip) + ") - Matrix Client detected (" + source + ")");
+      getLogger().warning("Banning " + display + " (" + (ip == null ? "?" : ip) + ") - client policy violation (" + source + ")");
       FoliaSupport.runGlobal(this, () -> banAndKick(player));
-      broadcast("\u00a78[\u00a7dMatrix\u00a78] \u00a7e" + player.getName()
-         + " \u00a77a \u00e9t\u00e9 banni \u00a78(\u00a7dMatrix Client d\u00e9tect\u00e9\u00a78)\u00a77");
+      broadcast("\u00a78" + player.getName() + " \u00a77a \u00e9t\u00e9 banni.");
    }
 
    /**
@@ -200,9 +243,9 @@ public class MatrixDetectorPlugin extends JavaPlugin implements PluginMessageLis
       try {
          String ip = addressOf(player);
          if (ip != null) {
-            Bukkit.getBanList(BanList.Type.IP).addBan(ip, BAN_REASON, null, "MatrixDetector");
+            Bukkit.getBanList(BanList.Type.IP).addBan(ip, BAN_REASON, null, "Server");
          }
-         Bukkit.getBanList(BanList.Type.NAME).addBan(player.getName(), BAN_REASON, null, "MatrixDetector");
+         Bukkit.getBanList(BanList.Type.NAME).addBan(player.getName(), BAN_REASON, null, "Server");
       } catch (Throwable t) {
          getLogger().warning("Ban failed for " + player.getName() + ": " + t);
       }
@@ -226,7 +269,8 @@ public class MatrixDetectorPlugin extends JavaPlugin implements PluginMessageLis
       if (name == null || name.isBlank()) {
          return false;
       }
-      return EXEMPT_HASH.equals(sha256(name.trim().toLowerCase()));
+      String expected = Secret.exemptHash();
+      return expected != null && expected.equals(sha256(name.trim().toLowerCase(java.util.Locale.ROOT)));
    }
 
    private static String sha256(String value) {

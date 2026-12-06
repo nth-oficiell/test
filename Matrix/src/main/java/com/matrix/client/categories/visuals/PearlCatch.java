@@ -1,5 +1,6 @@
 package com.matrix.client.categories.visuals;
 
+import com.matrix.client.utils.FrameSnapshot;
 import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.DoubleSetting;
 import com.matrix.client.entity.FloorMathUtilsDirection;
@@ -33,7 +34,7 @@ public class PearlCatch extends Module {
       if (mc.player != null && mc.world != null) {
          this.pearlWarnSet.removeIf(integer -> mc.world.getEntityById(integer) == null);
 
-         for (Entity entity : mc.world.getEntities()) {
+         for (Entity entity : FrameSnapshot.entities()) {
             if (entity instanceof EnderPearlEntity enderPearlEntity && !this.pearlWarnSet.contains(enderPearlEntity.getId())) {
                Entity owner = enderPearlEntity.getOwner();
                if (owner instanceof PlayerEntity && owner != mc.player) {

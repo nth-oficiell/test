@@ -1,5 +1,6 @@
 package com.matrix.client.categories.combat;
 
+import com.matrix.client.utils.FrameSnapshot;
 import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.BooleanSetting;
 import com.matrix.client.config.DoubleSetting;
@@ -212,7 +213,7 @@ public class AutoTrap extends Module {
       PlayerEntity next = null;
       double maxValue = Double.MAX_VALUE;
 
-      for (PlayerEntity playerEntity : mc.world.getPlayers()) {
+      for (PlayerEntity playerEntity : FrameSnapshot.players()) {
          if (playerEntity != mc.player && !playerEntity.isSpectator() && !playerEntity.isDead() && !FriendNameStore.canFlag(playerEntity)) {
             double distanceTo = mc.player.distanceTo(playerEntity);
             if (distanceTo <= autoTrapLimit && distanceTo < maxValue) {

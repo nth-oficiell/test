@@ -1,5 +1,6 @@
 package com.matrix.client.categories.visuals;
 
+import com.matrix.client.utils.FrameSnapshot;
 import com.matrix.client.MatrixClient;
 import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.BooleanSetting;
@@ -557,7 +558,7 @@ public class NameTags extends Module {
             this.matrixFontTagList.clear();
             int index = 0;
 
-            for (AbstractClientPlayerEntity abstractClientPlayerEntity : mc.world.getPlayers()) {
+            for (AbstractClientPlayerEntity abstractClientPlayerEntity : FrameSnapshot.players()) {
                if ((abstractClientPlayerEntity != mc.player || this.showSelfInThirdPerson.isEnabled() && !nameTagsFlag)
                   && !abstractClientPlayerEntity.isInvisible()
                   && (!this.ignoreNpcs.isEnabled() || !canUuid(abstractClientPlayerEntity))

@@ -1,5 +1,6 @@
 package com.matrix.client.categories.visuals;
 
+import com.matrix.client.utils.FrameSnapshot;
 import com.matrix.client.MatrixClient;
 import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.BooleanSetting;
@@ -115,7 +116,7 @@ public class PearlPrediction extends Module {
 
             this.track.trackAlive = false;
 
-            for (Entity entity : mc.world.getEntities()) {
+            for (Entity entity : FrameSnapshot.entities()) {
                if (entity instanceof EnderPearlEntity enderPearlEntity && !enderPearlEntity.isRemoved()) {
                   Entity owner = enderPearlEntity.getOwner();
                   if (!this.enemyOnly.isEnabled() || owner != mc.player) {

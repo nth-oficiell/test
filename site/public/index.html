@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AuxCore — Server Overview</title>
+  <meta name="description" content="AuxCore server overview: tick rate, tick duration, players and uptime.">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="shell">
+    <header class="top">
+      <div class="brand">
+        <span class="logo">A</span>
+        <span>AuxCore<small>Server overview</small></span>
+      </div>
+      <span class="pill"><span class="dot"></span> Online · play.example.net</span>
+    </header>
+
+    <h1>Overview</h1>
+    <p class="sub">A live summary of the server, refreshed every few seconds.</p>
+
+    <section class="cards" aria-label="Server metrics">
+      <div class="card">
+        <div class="label">TPS</div>
+        <div class="value">19.97</div>
+        <div class="note good">Stable</div>
+      </div>
+      <div class="card">
+        <div class="label">MSPT</div>
+        <div class="value">50.1</div>
+        <div class="note">milliseconds per tick</div>
+      </div>
+      <div class="card">
+        <div class="label">Players</div>
+        <div class="value">24<span style="color:var(--muted);font-size:15px">/120</span></div>
+        <div class="note">4 staff online</div>
+      </div>
+      <div class="card">
+        <div class="label">Uptime</div>
+        <div class="value">6d 4h</div>
+        <div class="note">since last restart</div>
+      </div>
+    </section>
+
+    <section class="panel" aria-label="Tick rate">
+      <h2>Tick rate · last 10 minutes</h2>
+      <div class="body">
+        <svg class="spark" viewBox="0 0 600 84" preserveAspectRatio="none" role="img" aria-label="Tick rate chart">
+          <defs>
+            <linearGradient id="fill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#4f8cff" stop-opacity="0.35"></stop>
+              <stop offset="1" stop-color="#4f8cff" stop-opacity="0"></stop>
+            </linearGradient>
+          </defs>
+          <polygon fill="url(#fill)"
+            points="0,84 0,22 40,20 80,24 120,18 160,21 200,26 240,19 280,22 320,30 360,24 400,21 440,25 480,20 520,23 560,21 600,24 600,84"></polygon>
+          <polyline fill="none" stroke="#4f8cff" stroke-width="2"
+            points="0,22 40,20 80,24 120,18 160,21 200,26 240,19 280,22 320,30 360,24 400,21 440,25 480,20 520,23 560,21 600,24"></polyline>
+        </svg>
+      </div>
+    </section>
+
+    <section class="panel" aria-label="Players online">
+      <h2>Players online</h2>
+      <div class="body" style="padding: 0">
+        <table>
+          <thead>
+            <tr><th>Player</th><th>Rank</th><th class="num">Ping</th><th class="num">Session</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Alex</td><td><span class="tag green">Owner</span></td><td class="num">12 ms</td><td class="num">6d 4h</td></tr>
+            <tr><td>Skye</td><td><span class="tag">Staff</span></td><td class="num">28 ms</td><td class="num">3d 11h</td></tr>
+            <tr><td>Kai</td><td><span class="tag">Player</span></td><td class="num">34 ms</td><td class="num">2h 06m</td></tr>
+            <tr><td>Noa</td><td><span class="tag">Player</span></td><td class="num">41 ms</td><td class="num">54m</td></tr>
+            <tr><td>Rin</td><td><span class="tag">Player</span></td><td class="num">58 ms</td><td class="num">31m</td></tr>
+            <tr><td>Mira</td><td><span class="tag">Player</span></td><td class="num">63 ms</td><td class="num">12m</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="foot">
+      <span>AuxCore · server utilities</span>
+      <span>Snapshot · play.example.net</span>
+    </div>
+  </div>
+</body>
+</html>

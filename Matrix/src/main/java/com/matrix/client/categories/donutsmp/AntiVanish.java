@@ -1,5 +1,6 @@
 package com.matrix.client.categories.donutsmp;
 
+import com.matrix.client.utils.FrameSnapshot;
 import com.matrix.client.utils.EvidenceAccumulator.Decision;
 import com.matrix.client.utils.StaffPresenceTracker.Departure;
 import com.matrix.client.gui.DisabledEnabled;
@@ -98,7 +99,7 @@ public final class AntiVanish extends Module {
 
    private boolean isExplainedByNearbyEntity(Vec3d vec) {
       if (vec != null && !(vec.squaredDistanceTo(mc.player.getEntityPos()) > 4096.0)) {
-         for (Entity entity : mc.world.getEntities()) {
+         for (Entity entity : FrameSnapshot.entities()) {
             if (entity != mc.player) {
                if (entity instanceof PlayerEntity playerEntity && !playerEntity.isInvisible() && entity.getEntityPos().squaredDistanceTo(vec) <= 16.0) {
                   return true;
@@ -182,7 +183,7 @@ public final class AntiVanish extends Module {
    }
 
    private void scanInvisibleStaffNearby() {
-      for (PlayerEntity playerEntity : mc.world.getPlayers()) {
+      for (PlayerEntity playerEntity : FrameSnapshot.players()) {
          if (playerEntity != mc.player
             && playerEntity.isInvisible()
             && !(playerEntity.squaredDistanceTo(mc.player) > 4096.0)

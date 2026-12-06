@@ -1,5 +1,6 @@
 package com.matrix.client.categories.visuals;
 
+import com.matrix.client.utils.FrameSnapshot;
 import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.EnumSetting;
 import com.matrix.client.render.MatrixEspUtils;
@@ -52,7 +53,7 @@ public class MobESP extends Module {
             int currentIndex = this.mobsCornersOutline.getCurrentIndex();
             int mobEspCounter = 0;
 
-            for (Entity entity : mc.world.getEntities()) {
+            for (Entity entity : FrameSnapshot.entities()) {
                int groupSpawn = getGroupSpawn(entity);
                if (groupSpawn != 0 && canFlag(currentIndex, groupSpawn)) {
                   double mobEspValue = MathHelper.lerp((double)tickProgress, entity.lastX, entity.getX()) - entity.getX();

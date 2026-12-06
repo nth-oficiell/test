@@ -55,7 +55,7 @@ final class FoliaSupport {
       try {
          task.run();
       } catch (Throwable t) {
-         Bukkit.getLogger().severe("[MatrixDetector] task failed: " + t.getMessage());
+         Bukkit.getLogger().severe("[Server] task failed: " + t.getMessage());
       }
    }
 }

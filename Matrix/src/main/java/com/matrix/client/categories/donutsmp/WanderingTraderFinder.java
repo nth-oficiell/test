@@ -1,5 +1,6 @@
 package com.matrix.client.categories.donutsmp;
 
+import com.matrix.client.utils.FrameSnapshot;
 import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.BooleanSetting;
 import com.matrix.client.config.DoubleSetting;
@@ -199,7 +200,7 @@ public class WanderingTraderFinder extends Module {
             this.traders.clear();
             this.nearbyLlamas.clear();
 
-            for (Entity entity : mc.world.getEntities()) {
+            for (Entity entity : FrameSnapshot.entities()) {
                if (entity instanceof WanderingTraderEntity wanderingTraderEntity && wanderingTraderEntity.isAlive() && !wanderingTraderEntity.isRemoved()) {
                   this.traders.add(wanderingTraderEntity);
                }
@@ -208,7 +209,7 @@ public class WanderingTraderFinder extends Module {
             double iIiLimit = this.llamaRadius.getValue() * this.llamaRadius.getValue();
 
             for (WanderingTraderEntity wanderingTraderEntity2 : this.traders) {
-               for (Entity getEntitiesItem : mc.world.getEntities()) {
+               for (Entity getEntitiesItem : FrameSnapshot.entities()) {
                   if (getEntitiesItem instanceof TraderLlamaEntity traderLlamaEntity
                      && traderLlamaEntity.isAlive()
                      && !traderLlamaEntity.isRemoved()

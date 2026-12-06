@@ -1,5 +1,6 @@
 package com.matrix.client.categories.network;
 
+import com.matrix.client.utils.FrameSnapshot;
 import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.BooleanSetting;
 import com.matrix.client.config.IntegerSetting;
@@ -101,7 +102,7 @@ public class KnockbackDelay extends Module implements DisconnectMultiplayerHandl
    private boolean canYawPlayers(ClientPlayerEntity player) {
       double yawPlayersValue = MathClampUtils.isClampActive() ? MathClampUtils.getYaw() : player.getYaw();
 
-      for (AbstractClientPlayerEntity abstractClientPlayerEntity : mc.world.getPlayers()) {
+      for (AbstractClientPlayerEntity abstractClientPlayerEntity : FrameSnapshot.players()) {
          if (abstractClientPlayerEntity != player
             && EntityPlayerUtilsLiving.canSpectatorDead(abstractClientPlayerEntity, Options.INSTANCE2)
             && !(player.distanceTo(abstractClientPlayerEntity) >= 5.0)

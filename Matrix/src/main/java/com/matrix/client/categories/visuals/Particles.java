@@ -1,5 +1,6 @@
 package com.matrix.client.categories.visuals;
 
+import com.matrix.client.utils.FrameSnapshot;
 import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.BooleanSetting;
 import com.matrix.client.config.DoubleSetting;
@@ -89,7 +90,7 @@ public class Particles extends Module {
          if (this.hitParticles.isEnabled()) {
             double iIiLimit = 1024.0;
 
-            for (Entity getEntitiesItem : mc.world.getEntities()) {
+            for (Entity getEntitiesItem : FrameSnapshot.entities()) {
                if (getEntitiesItem instanceof LivingEntity livingEntity && getEntitiesItem != mc.player) {
                   int id = getEntitiesItem.getId();
                   hashSet.add(id);

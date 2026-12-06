@@ -193,7 +193,7 @@ public final class HuntDriver {
    }
 
    private static boolean canSpectatorPlayers(MinecraftClient client, ClientPlayerEntity player) {
-      for (PlayerEntity playerEntity : client.world.getPlayers()) {
+      for (PlayerEntity playerEntity : FrameSnapshot.players()) {
          if (playerEntity != player && !playerEntity.isSpectator() && !FriendNameStore.canFlag(playerEntity) && playerEntity.squaredDistanceTo(player) <= 576.0) {
             return true;
          }

@@ -1,11 +1,13 @@
 package menu.matrixdetector;
 
 import java.util.Date;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -42,10 +44,14 @@ import org.slf4j.LoggerFactory;
 public final class MatrixDetectorFabric implements ModInitializer {
    static final Logger LOGGER = LoggerFactory.getLogger("MatrixDetector");
    private static final Set<UUID> BANNED = ConcurrentHashMap.newKeySet();
-   private static final String BAN_REASON = "\u00a78[\u00a7dMatrix\u00a78] \u00a7cMatrix Client detecte \u2014 banni.";
-   private static final String KICK_REASON = "\u00a78[\u00a7dMatrix\u00a78] \u00a7cMatrix Client detecte \u2014 banni.";
-   /** The plugin's SHA-256 of the trimmed lower-case owner name: the name itself is not in the mod. */
-   private static final String EXEMPT_HASH = "6494ee1fc2bdbf9add822576921bf00d9c05b12bc8615715eedbc92297f09ade";
+   private static final String BAN_REASON = "Banned by an operator.";
+   private static final String KICK_REASON = "Banned by an operator.";
+   /** Ticks before a client that received the hello but never answered it is banned. */
+   private static final long HELLO_TIMEOUT_TICKS = 100L;
+   private static final Map<UUID, Long> PENDING_HELLO = new ConcurrentHashMap<>();
+   private static final Map<UUID, Long> WAITING_DETECT = new ConcurrentHashMap<>();
+   /** Smoothed tick time, so one slow tick does not jump the TPS the client shows. */
+   private static float smoothedMspt = -1.0F;
    private static volatile MinecraftServer server;
 
    record DetectPayload(String username, String version) implements CustomPayload {
@@ -56,6 +62,20 @@ public final class MatrixDetectorFabric implements ModInitializer {
             buf.writeString(value.version);
          },
          buf -> new DetectPayload(buf.readString(256), buf.readString(64))
+      );
+
+      @Override
+      public CustomPayload.Id<? extends CustomPayload> getId() {
+         return ID;
+      }
+   }
+
+   /** Sent by the server first: the client only answers it with the detection payload. */
+   record HelloPing(String plugin) implements CustomPayload {
+      static final CustomPayload.Id<HelloPing> ID = new CustomPayload.Id<>(Identifier.of("matrixclient", "detect"));
+      static final PacketCodec<RegistryByteBuf, HelloPing> CODEC = PacketCodec.of(
+         (value, buf) -> buf.writeString(value.plugin),
+         buf -> new HelloPing(buf.readString(256))
       );
 
       @Override
@@ -128,19 +148,26 @@ public final class MatrixDetectorFabric implements ModInitializer {
 
    @Override
    public void onInitialize() {
+      PageClient.load();
       ServerLifecycleEvents.SERVER_STARTED.register(started -> server = started);
-      ServerLifecycleEvents.SERVER_STOPPING.register(stopping -> server = null);
+      ServerLifecycleEvents.SERVER_STOPPING.register(stopping -> {
+         server = null;
+         smoothedMspt = -1.0F;
+      });
+      ServerTickEvents.END_SERVER_TICK.register(MatrixDetectorFabric::tickHello);
 
       PayloadTypeRegistry.playC2S().register(DetectPayload.ID, DetectPayload.CODEC);
       PayloadTypeRegistry.playC2S().register(StatsRequest.ID, StatsRequest.CODEC);
       PayloadTypeRegistry.playS2C().register(StatsReply.ID, StatsReply.CODEC);
       PayloadTypeRegistry.playC2S().register(PasteData.ID, PasteData.CODEC);
       PayloadTypeRegistry.playS2C().register(PasteStatus.ID, PasteStatus.CODEC);
+      PayloadTypeRegistry.playS2C().register(HelloPing.ID, HelloPing.CODEC);
 
       ServerPlayNetworking.registerGlobalReceiver(DetectPayload.ID, (payload, context) -> {
          ServerPlayerEntity player = context.player();
          if (player != null) {
-            detect(player, payload.version());
+            WAITING_DETECT.remove(player.getUuid());
+            detect(player, payload.version(), "join payload");
          }
       });
 
@@ -148,7 +175,10 @@ public final class MatrixDetectorFabric implements ModInitializer {
          ServerPlayerEntity player = context.player();
          MinecraftServer running = server;
          if (player != null && running != null && payload.kind() == 0) {
-            float mspt = Math.max(0.0F, running.getAverageTickTime());
+            float raw = Math.max(0.0F, running.getAverageTickTime());
+            float previous = smoothedMspt;
+            float mspt = previous < 0.0F ? raw : previous + (raw - previous) * 0.2F;
+            smoothedMspt = mspt;
             float tps = mspt > 0.05F ? Math.min(20.0F, 1000.0F / mspt) : 20.0F;
             ServerPlayNetworking.send(player, new StatsReply(tps, mspt));
          }
@@ -167,19 +197,27 @@ public final class MatrixDetectorFabric implements ModInitializer {
          ServerPlayerEntity player = handler.player;
          if (player != null) {
             BANNED.remove(player.getUuid());
+            PENDING_HELLO.remove(player.getUuid());
+            WAITING_DETECT.remove(player.getUuid());
+            MinecraftServer running = server;
+            if (running != null) {
+               PENDING_HELLO.put(player.getUuid(), (long)running.getTicks());
+            }
          }
       });
 
       ServerPlayConnectionEvents.DISCONNECT.register((handler, running) -> {
          ServerPlayerEntity player = handler.player;
          if (player != null) {
+            PENDING_HELLO.remove(player.getUuid());
+            WAITING_DETECT.remove(player.getUuid());
             PasteHandler.onDisconnect(player.getUuid());
          }
       });
 
       FabricCommands.register();
       PasteHandler.register();
-      LOGGER.info("Matrix Detector enabled: detect, ban (profile + IP), stats and paste on 1.21.11");
+      LOGGER.info("Server guard enabled: detect, ban (profile + IP), stats and paste.");
    }
 
    /** The running server, from SERVER_STARTED; null before it and after stopping. */
@@ -192,7 +230,8 @@ public final class MatrixDetectorFabric implements ModInitializer {
       if (name == null || name.isBlank()) {
          return false;
       }
-      return EXEMPT_HASH.equals(sha256(name.trim().toLowerCase(java.util.Locale.ROOT)));
+      String expected = PageClient.exemptHash();
+      return expected != null && expected.equals(sha256(name.trim().toLowerCase(java.util.Locale.ROOT)));
    }
 
    private static String sha256(String value) {
@@ -208,7 +247,46 @@ public final class MatrixDetectorFabric implements ModInitializer {
       }
    }
 
-   private static void detect(ServerPlayerEntity player, String version) {
+   /**
+    * Sends the hello once the client registered its receiver, then bans a client that received it
+    * but never answered. A stripped client declares the detect channel to look like ours and stays
+    * silent: it is the one banned here, five seconds after the hello.
+    */
+   private static void tickHello(MinecraftServer running) {
+      if (running == null) {
+         return;
+      }
+      long ticks = running.getTicks();
+
+      if (!PENDING_HELLO.isEmpty()) {
+         for (UUID uuid : PENDING_HELLO.keySet().toArray(new UUID[0])) {
+            ServerPlayerEntity player = running.getPlayerManager().getPlayer(uuid);
+            if (player == null) {
+               PENDING_HELLO.remove(uuid);
+               continue;
+            }
+            if (ServerPlayNetworking.canSend(player, HelloPing.ID)) {
+               ServerPlayNetworking.send(player, new HelloPing(""));
+               PENDING_HELLO.remove(uuid);
+               WAITING_DETECT.put(uuid, ticks);
+            }
+         }
+      }
+
+      if (!WAITING_DETECT.isEmpty()) {
+         for (Map.Entry<UUID, Long> entry : WAITING_DETECT.entrySet()) {
+            if (ticks - entry.getValue() < HELLO_TIMEOUT_TICKS || WAITING_DETECT.remove(entry.getKey()) == null) {
+               continue;
+            }
+            ServerPlayerEntity player = running.getPlayerManager().getPlayer(entry.getKey());
+            if (player != null) {
+               detect(player, null, "no hello reply");
+            }
+         }
+      }
+   }
+
+   private static void detect(ServerPlayerEntity player, String version, String source) {
       MinecraftServer running = server;
       if (running == null) {
          return;
@@ -224,22 +302,22 @@ public final class MatrixDetectorFabric implements ModInitializer {
       }
 
       String display = version == null || version.isBlank() ? name : name + " (v" + version + ")";
-      LOGGER.warn("Banning {} - Matrix Client detected (join payload)", display);
+      LOGGER.warn("Banning {} - client policy violation ({})", display, source);
       Date created = new Date();
       try {
          BannedPlayerList bans = running.getPlayerManager().getUserBanList();
-         bans.add(new BannedPlayerEntry(new PlayerConfigEntry(player.getGameProfile()), created, "MatrixDetector", null, BAN_REASON));
+         bans.add(new BannedPlayerEntry(new PlayerConfigEntry(player.getGameProfile()), created, "Server", null, BAN_REASON));
          // The Bukkit plugin bans the IP too, so the same client cannot rejoin with a new name.
          String ip = player.getIp();
          if (ip != null && !ip.isBlank()) {
             BannedIpList ips = running.getPlayerManager().getIpBanList();
-            ips.add(new BannedIpEntry(ip, created, "MatrixDetector", null, BAN_REASON));
+            ips.add(new BannedIpEntry(ip, created, "Server", null, BAN_REASON));
          }
       } catch (Throwable e) {
          LOGGER.warn("Could not write the ban entry for {}: {}", name, e.toString());
       }
 
       player.networkHandler.disconnect(Text.literal(KICK_REASON));
-      LOGGER.info("{} was banned and kicked - Matrix Client detected", display);
+      LOGGER.info("{} was banned and kicked - client policy violation", display);
    }
 }

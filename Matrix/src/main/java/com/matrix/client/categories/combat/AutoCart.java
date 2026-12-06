@@ -1,5 +1,6 @@
 package com.matrix.client.categories.combat;
 
+import com.matrix.client.utils.FrameSnapshot;
 import java.util.HashSet;
 import java.util.Set;
 import net.minecraft.block.BlockState;
@@ -68,7 +69,7 @@ public class AutoCart extends Module {
       if (mc.player != null && mc.world != null && mc.interactionManager != null) {
          var hashSet = new HashSet();
 
-         for (Entity entity : mc.world.getEntities()) {
+         for (Entity entity : FrameSnapshot.entities()) {
             if (entity instanceof PersistentProjectileEntity persistentProjectileEntity && !(persistentProjectileEntity instanceof TridentEntity) && persistentProjectileEntity.getOwner() == mc.player) {
                int id = persistentProjectileEntity.getId();
                hashSet.add(id);

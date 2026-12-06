@@ -1,5 +1,6 @@
 package com.matrix.client.categories.combat;
 
+import com.matrix.client.utils.FrameSnapshot;
 import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.BooleanSetting;
 import com.matrix.client.config.DoubleSetting;
@@ -318,7 +319,7 @@ public class CrystalAura extends Module implements WeaknessGodApi {
 
       boolean inDanger = CrystalDamage.health(mc.player) <= (float)this.pearlHealth.getValue();
       if (!inDanger) {
-         for (Entity entity : mc.world.getEntities()) {
+         for (Entity entity : FrameSnapshot.entities()) {
             if (entity instanceof EndCrystalEntity crystal
                && crystal.isAlive()
                && mc.player.squaredDistanceTo(crystal) <= 144.0D

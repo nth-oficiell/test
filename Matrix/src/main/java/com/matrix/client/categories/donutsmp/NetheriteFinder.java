@@ -1,5 +1,6 @@
 package com.matrix.client.categories.donutsmp;
 
+import com.matrix.client.utils.FrameSnapshot;
 import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.BooleanSetting;
 import com.matrix.client.config.EnumSetting;
@@ -140,7 +141,7 @@ public class NetheriteFinder extends Module {
             }
          }
 
-         for (Entity entity : mc.world.getEntities()) {
+         for (Entity entity : FrameSnapshot.entities()) {
             if (entity instanceof ItemEntity itemEntity && itemEntity.getStack().isOf(Items.ANCIENT_DEBRIS)) {
                Box boundingBox = itemEntity.getBoundingBox();
                VertexBuilderUtils.handle(

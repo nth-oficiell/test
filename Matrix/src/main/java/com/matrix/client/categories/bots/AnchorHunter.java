@@ -1,5 +1,6 @@
 package com.matrix.client.categories.bots;
 
+import com.matrix.client.utils.FrameSnapshot;
 import com.matrix.client.utils.BotRunSupervisor.Level;
 import com.matrix.client.utils.BotRunSupervisor.Probe;
 import com.matrix.client.utils.BotRunSupervisor.Verdict;
@@ -1291,7 +1292,7 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
    private List<Seen> collectOtherPlayers(ClientPlayerEntity player) {
       var arrayList = new ArrayList(4);
 
-      for (AbstractClientPlayerEntity abstractClientPlayerEntity : mc.world.getPlayers()) {
+      for (AbstractClientPlayerEntity abstractClientPlayerEntity : FrameSnapshot.players()) {
          if (abstractClientPlayerEntity != player) {
             String profileGameText = abstractClientPlayerEntity.getGameProfile() == null ? abstractClientPlayerEntity.getName().getString() : abstractClientPlayerEntity.getGameProfile().name();
             arrayList.add(new Seen(profileGameText, abstractClientPlayerEntity.getX(), abstractClientPlayerEntity.getY(), abstractClientPlayerEntity.getZ(), FriendNameStore.canFlag(abstractClientPlayerEntity), abstractClientPlayerEntity.isSpectator()));

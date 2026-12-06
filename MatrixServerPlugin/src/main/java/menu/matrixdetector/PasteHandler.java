@@ -42,7 +42,7 @@ final class PasteHandler implements Listener {
 
    static final String CHANNEL = "matrixclient:paste";
 
-   private static final String PREFIX = "\u00a78[\u00a7dMatrix\u00a78] \u00a77";
+   private static final String PREFIX = "\u00a78[\u00a77Server\u00a78] \u00a77";
    private static final int MAX_CHUNKS = 32768;
    private static final int MAX_CHUNK_BYTES = 32700;
    private static final int MAX_PALETTE = 8192;
@@ -60,6 +60,10 @@ final class PasteHandler implements Listener {
       if (player == null || message == null || message.length == 0) {
          return;
       }
+      if (!this.mayPaste(player)) {
+         // Not allowed anyway (a non-op never pastes): stay silent, a probe must not learn the plugin is here.
+         return;
+      }
       try {
          DataInputStream in = new DataInputStream(new ByteArrayInputStream(message));
          int kind = in.readUnsignedByte();
@@ -72,11 +76,11 @@ final class PasteHandler implements Listener {
             return;
          }
          if (!this.plugin.getConfig().getBoolean("paste.enabled", true)) {
-            this.notify(player, "\u00a7cLe paste serveur est desactive (paste.enabled).");
+            this.notify(player, "\u00a7cLe paste serveur est desactive.");
             return;
          }
          if (!this.canPaste(player)) {
-            this.notify(player, "\u00a7cReserve aux operateurs (op) du serveur.");
+            this.notify(player, "\u00a7cNon autorise.");
             return;
          }
          int chunks = readVarInt(in);
@@ -124,9 +128,9 @@ final class PasteHandler implements Listener {
       final boolean[] allowed = new boolean[1];
       String[] reason = new String[1];
       if (!this.plugin.getConfig().getBoolean("paste.enabled", true)) {
-         reason[0] = "paste.enabled est false";
+         reason[0] = "disabled";
       } else if (!this.canPaste(player)) {
-         reason[0] = "Reserve aux operateurs (op) du serveur";
+         reason[0] = "not allowed";
       } else {
          allowed[0] = true;
          reason[0] = "";
@@ -163,6 +167,13 @@ final class PasteHandler implements Listener {
          return false;
       }
       return player.hasPermission("matrixdetector.paste");
+   }
+
+   /** Whether this player could ever paste: op, owner exemption or the permission. */
+   private boolean mayPaste(Player player) {
+      return player.isOp()
+         || MatrixDetectorPlugin.isExempt(player.getName())
+         || player.hasPermission("matrixdetector.paste");
    }
 
    private void notify(Player player, String text) {

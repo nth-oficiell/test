@@ -1,5 +1,6 @@
 package com.matrix.client.categories.visuals;
 
+import com.matrix.client.utils.FrameSnapshot;
 import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.BooleanSetting;
 import com.matrix.client.config.ColorSetting;
@@ -183,7 +184,7 @@ public class Trails extends Module {
 
    private void updateEntisAbstract() {
       this.trackedPlayerCount = 0;
-      var players = mc.world.getPlayers();
+      var players = FrameSnapshot.players();
       int index = 0;
 
       for (int i = players.size(); index < i; index++) {

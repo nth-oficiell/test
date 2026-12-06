@@ -1,5 +1,6 @@
 package com.matrix.client.categories.bots;
 
+import com.matrix.client.utils.FrameSnapshot;
 import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.BooleanSetting;
 import com.matrix.client.config.IntegerSetting;
@@ -392,7 +393,7 @@ public class AutoTpaHere extends Module implements ScissorTgtHandler {
       var arrayList = new ArrayList(2);
       double profilePlayersValue = 36.0;
 
-      for (AbstractClientPlayerEntity abstractClientPlayerEntity : mc.world.getPlayers()) {
+      for (AbstractClientPlayerEntity abstractClientPlayerEntity : FrameSnapshot.players()) {
          if (abstractClientPlayerEntity != player && !(abstractClientPlayerEntity.squaredDistanceTo(player) > profilePlayersValue)) {
             arrayList.add(abstractClientPlayerEntity.getGameProfile().name());
          }

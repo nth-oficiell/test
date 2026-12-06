@@ -1,5 +1,6 @@
 package com.matrix.client.categories.visuals;
 
+import com.matrix.client.utils.FrameSnapshot;
 import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.BooleanSetting;
 import com.matrix.client.config.EnumSetting;
@@ -193,7 +194,7 @@ public class PlayerESP extends Module {
          Color releaseRight3 = getReleaseRight(255);
          Color color = new Color(255, 255, 255, 235);
 
-         for (PlayerEntity playerEntity : mc.world.getPlayers()) {
+         for (PlayerEntity playerEntity : FrameSnapshot.players()) {
             if ((playerEntity != mc.player || ClampMatrixUtils.isInstanceScreen()) && !FriendNameStore.canFlag(playerEntity)) {
                Camera camera = mc.gameRenderer.getCamera();
                queueCommand.matrices.push();

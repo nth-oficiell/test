@@ -1,5 +1,6 @@
 package com.matrix.client.categories.visuals;
 
+import com.matrix.client.utils.FrameSnapshot;
 import com.matrix.client.MatrixClient;
 import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.BooleanSetting;
@@ -574,7 +575,15 @@ public class ShowHUD extends Module {
    private static ShowHUD singleton;
    private static final String PERFORMANCE = "Performance";
 
+   private long cachedModulesFrame = -1L;
+
    private List<Module> getTimeEnum() {
+      long frame = FrameSnapshot.generation();
+      if (frame == this.cachedModulesFrame && this.alphabeticalCategory != null) {
+         return this.alphabeticalCategory;
+      }
+
+      this.cachedModulesFrame = frame;
       long time = (this.sortEnum.getCurrentIndex() + 1L) * -7046029254386353131L;
 
       for (Module iilliliilIIiItem : ModuleRegistry.getModules()) {
@@ -623,7 +632,7 @@ public class ShowHUD extends Module {
                ClientPlayerEntity player = mc.player;
                double lerp = MathHelper.lerp((double)tickProgress, player.lastRenderX, player.getX());
                double lerp2 = MathHelper.lerp((double)tickProgress, player.lastRenderZ, player.getZ());
-               var players = mc.world.getPlayers();
+               var players = FrameSnapshot.players();
                int varSize = players.size();
                if (this.lastNanoTimeLerpUuid == 0L || nanoTime - this.lastNanoTimeLerpUuid >= 500000000L) {
                   this.lastNanoTimeLerpUuid = nanoTime;

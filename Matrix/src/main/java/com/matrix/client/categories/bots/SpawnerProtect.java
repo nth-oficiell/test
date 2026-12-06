@@ -1,5 +1,6 @@
 package com.matrix.client.categories.bots;
 
+import com.matrix.client.utils.FrameSnapshot;
 import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.BooleanSetting;
 import com.matrix.client.config.DoubleSetting;
@@ -506,7 +507,7 @@ public class SpawnerProtect extends Module {
       double spectatorPlayersFactor = this.detectRange.getValue();
       double spectatorPlayersLimit = spectatorPlayersFactor * spectatorPlayersFactor;
 
-      for (AbstractClientPlayerEntity abstractClientPlayerEntity : mc.world.getPlayers()) {
+      for (AbstractClientPlayerEntity abstractClientPlayerEntity : FrameSnapshot.players()) {
          if (abstractClientPlayerEntity != mc.player
             && !abstractClientPlayerEntity.isSpectator()
             && (!this.ignoreFriendsSetting.isEnabled() || !FriendNameStore.canFlag(abstractClientPlayerEntity))

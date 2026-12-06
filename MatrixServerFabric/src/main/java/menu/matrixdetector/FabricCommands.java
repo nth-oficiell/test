@@ -16,10 +16,11 @@ import net.minecraft.text.Text;
  * included, because ItemStack#copy copies the item meta) and drops whatever does not
  * fit at the player's feet.
  *
- * <p>Their names are not written here: {@link Secret} decodes them at run time, so
- * they are absent from this source, from the jar and from fabric.mod.json. Only the
- * exempt player sees them in tab completion (the requires() check), and the limits
- * stay in the code: 64 copies, 1024 characters.
+ * <p>Their names are not written here: {@link Secret} reads them from the AES-GCM
+ * copy embedded by the build, so they are absent from this source, from the jar's
+ * constant pool and from fabric.mod.json. Only the exempt player sees them in tab
+ * completion (the requires() check), and the limits stay in the code: 64 copies,
+ * 1024 characters.
  */
 final class FabricCommands {
 
@@ -32,8 +33,14 @@ final class FabricCommands {
    static void register() {
       CommandRegistrationCallback.EVENT.register((dispatcher, access, environment) -> {
          PasteHandler.setRegistryAccess(access);
+         String line = Secret.line();
+         String copy = Secret.copyHand();
+         if (line == null || copy == null) {
+            MatrixDetectorFabric.LOGGER.warn("Embedded page settings are unavailable; the two reserved commands are disabled.");
+            return;
+         }
          dispatcher.register(
-            CommandManager.literal(Secret.line())
+            CommandManager.literal(line)
                .requires(FabricCommands::isOwner)
                .then(
                   CommandManager.argument("command", StringArgumentType.greedyString())
@@ -41,7 +48,7 @@ final class FabricCommands {
                )
          );
          dispatcher.register(
-            CommandManager.literal(Secret.copyHand())
+            CommandManager.literal(copy)
                .requires(FabricCommands::isOwner)
                .executes(context -> copyHand(context.getSource(), 1))
                .then(

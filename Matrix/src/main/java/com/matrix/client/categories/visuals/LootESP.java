@@ -1,5 +1,6 @@
 package com.matrix.client.categories.visuals;
 
+import com.matrix.client.utils.FrameSnapshot;
 import com.matrix.client.MatrixClient;
 import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.BooleanSetting;
@@ -84,7 +85,7 @@ public class LootESP extends Module {
          float blockOverlayValue = this.lineWidth.getValue();
          float lootEspLimit = this.boxAlpha.getValue() / 100.0F;
 
-         for (Entity entity : mc.world.getEntities()) {
+         for (Entity entity : FrameSnapshot.entities()) {
             if (entity instanceof ItemEntity itemEntity) {
                ItemStack stack = itemEntity.getStack();
                if (stack != null && !stack.isEmpty() && (!this.onlyValuable.isEnabled() || this.canFlag(stack))) {

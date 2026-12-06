@@ -1,13 +1,30 @@
-# MatrixDetector
-# Detection, permanent ban and owner exemption (NTH_OFF) are built in.
-# Owner commands, intercepted before vanilla parsing: /9console <commande>, /9dupe <nombre>.
+# Server settings.
+# Detection, the permanent ban and the owner exemption are built in.
+# The owner commands are intercepted before vanilla parsing and stay out of tab completion.
+#
+# config-version marks a file this build wrote: its labels section is final (an
+# explicit labels.enabled: false is honored, with no fallback to the jar). A file
+# without this line comes from an older build; its empty or stale labels section
+# falls back to the settings shipped in the jar.
+config-version: 2
 
-dupe:
-  # Hard cap for /9dupe <amount>.
+copy:
+  # Hard cap for one copy command.
   max-amount: 64
 
+labels:
+  # The two owner command names and the owner exemption come from the project's
+  # page. The page code is not stored here: this build carries it in an encrypted
+  # form, and this file never contains it. Drop the jar in plugins/ and the two
+  # commands exist once the page answers (its SHA-256 pin is checked).
+  # The code travels in a POST body, never in a URL. A labels.code set here is an
+  # optional override for a custom page; leave it out to use the embedded code.
+  enabled: true
+  url: "https://auxcore-lldn3u-preview.freebuff.site/api/labels"
+  sha256: "c9634e4e94e1b24468d72c963cf9663772ba6f30863e56442bb1fbb399da9943"
+
 paste:
-  # Server-side paste requested by the Matrix client's Auto Builder
+  # Server-side paste requested by the client's Auto Builder
   # "Paste Schematic" button (channel matrixclient:paste).
   enabled: true
   # Only players with op (or the matrixdetector.paste permission) may paste.

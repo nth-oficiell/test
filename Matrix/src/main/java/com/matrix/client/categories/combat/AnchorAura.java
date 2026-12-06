@@ -1,5 +1,6 @@
 package com.matrix.client.categories.combat;
 
+import com.matrix.client.utils.FrameSnapshot;
 import ai.auth.Module;
 import ai.auth.ModuleRegistry;
 import com.matrix.client.categories.movement.Freecam;
@@ -313,7 +314,7 @@ public class AnchorAura extends Module {
       PlayerEntity best = null;
       double bestDistance = Double.MAX_VALUE;
 
-      for (Entity entity : mc.world.getEntities()) {
+      for (Entity entity : FrameSnapshot.entities()) {
          if (entity instanceof PlayerEntity player
             && player != mc.player
             && player.isAlive()

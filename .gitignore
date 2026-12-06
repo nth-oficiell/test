@@ -1,3 +1,6 @@
 
 # Local toolchains (JDKs used only to run Gradle)
 .tools/
+
+# Local secrets (page code, command names, owner exemption). Never commit.
+.auxcore-local

@@ -1,5 +1,6 @@
 package com.matrix.client.categories.misc;
 
+import com.matrix.client.utils.FrameSnapshot;
 import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.BooleanSetting;
 import com.matrix.client.config.StringBase;
@@ -38,7 +39,7 @@ public class AutoPromo extends Module {
          this.iIiPositionMap.entrySet().removeIf(entry -> currentMillis - entry.getValue() > 10000L);
          if (this.booleanBase.isEnabled()) {
             for (UUID uuid : new HashSet<>(this.iIiPositionMap.keySet())) {
-               boolean anyMatch = mc.world.getPlayers().stream().anyMatch(abstractClientPlayerEntity -> abstractClientPlayerEntity.getUuid().equals(uuid) && abstractClientPlayerEntity.isAlive());
+               boolean anyMatch = FrameSnapshot.players().stream().anyMatch(abstractClientPlayerEntity -> abstractClientPlayerEntity.getUuid().equals(uuid) && abstractClientPlayerEntity.isAlive());
                if (!anyMatch) {
                   String remove = this.getRemove(uuid);
                   this.iIiPositionMap.remove(uuid);
