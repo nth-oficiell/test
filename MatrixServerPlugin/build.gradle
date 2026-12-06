@@ -27,5 +27,5 @@ jar {
     archiveBaseName = 'AuxCore'
 }
 
-// The plugin needs the page code only; the command names stay out of its jar.
-apply from: new File(project.projectDir, '../gradle/page-secret.gradle')
+// The page code is supplied at runtime by the server owner; nothing is embedded.
+sourceSets.main.java.srcDir(project.file('../shared/page'))

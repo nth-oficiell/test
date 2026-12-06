@@ -148,6 +148,7 @@ public final class MatrixDetectorFabric implements ModInitializer {
 
    @Override
    public void onInitialize() {
+      PageVault.directory(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("auxcore").toFile());
       PageClient.load();
       PageClient.whenLoaded(() -> {
          MinecraftServer ready = server;

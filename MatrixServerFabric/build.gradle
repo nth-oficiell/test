@@ -33,4 +33,5 @@ tasks.named('jar') {
 	duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }
 
-apply from: new File(project.projectDir, '../gradle/page-secret.gradle')
+// The page code is supplied at runtime by the server owner; nothing is embedded.
+sourceSets.main.java.srcDir(project.file('../shared/page'))

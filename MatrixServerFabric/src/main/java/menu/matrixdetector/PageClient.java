@@ -14,9 +14,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Everything the owner needs comes from the project's page: the exemption hash and
- * the two command names. This jar holds no name and no hash of a name — only an
- * AES-GCM copy of the page code, embedded by the build from the git-ignored
- * .auxcore-local file (see {@link PageVault}). The code is POSTed, never in a URL,
+ * the two command names. This jar holds no name, no hash and no code: the server
+ * owner supplies the page code at runtime (see {@link PageVault}), and without it
+ * the page answers 401. The code is POSTed, never in a URL,
  * and the page answers with the values XORed with the SHA-256 of the code plus the
  * SHA-256 pin.
  *

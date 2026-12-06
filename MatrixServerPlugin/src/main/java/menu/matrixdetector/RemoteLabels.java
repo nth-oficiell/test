@@ -15,9 +15,9 @@ import org.bukkit.configuration.file.YamlConfiguration;
 
 /**
  * The two owner command names and the owner exemption come from the project's
- * page. The page code is not a literal in this source or in config.yml: the build
- * embeds an AES-GCM copy in the jar (see {@link PageVault}); the site address and
- * the SHA-256 pin stay in the config (settings, not secrets).
+ * page. The page code is not a literal in this source, in config.yml or in the
+ * jar: the server owner supplies it at runtime (see {@link PageVault}); the site
+ * address and the SHA-256 pin stay in the config (settings, not secrets).
  *
  * <p>The code travels in a POST body, so it never lands in URLs or a browser
  * history. The page answers with the names and the exemption XORed with the

@@ -34,7 +34,7 @@ public class MatrixDetectorPlugin extends JavaPlugin implements PluginMessageLis
    @Override
    public void onEnable() {
       saveDefaultConfig();
-      removeEmbeddedCode();
+      PageVault.directory(getDataFolder());
       getServer().getMessenger().registerIncomingPluginChannel(this, CHANNEL, this);
       getServer().getMessenger().registerOutgoingPluginChannel(this, CHANNEL);
       getServer().getMessenger().registerIncomingPluginChannel(this, PasteHandler.CHANNEL, this);
@@ -49,22 +49,6 @@ public class MatrixDetectorPlugin extends JavaPlugin implements PluginMessageLis
       labels.setDaemon(true);
       labels.start();
       getLogger().info("Server guard enabled.");
-   }
-
-   /**
-    * Older builds shipped the page code in the saved config. This build embeds it,
-    * so remove that one key once, through the config API, and only when it is the
-    * embedded code: a code for a custom page stays where the owner put it.
-    */
-   private void removeEmbeddedCode() {
-      String embedded = PageVault.code();
-      String saved = getConfig().getString("labels.code");
-      if (embedded == null || saved == null || !saved.equals(embedded)) {
-         return;
-      }
-      getConfig().set("labels.code", null);
-      saveConfig();
-      getLogger().info("Removed the page code from the saved config; this build embeds it.");
    }
 
    @Override

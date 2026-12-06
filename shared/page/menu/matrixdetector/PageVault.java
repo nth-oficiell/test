@@ -1,101 +1,82 @@
 package menu.matrixdetector;
 
-import java.io.ByteArrayOutputStream;
-import java.io.InputStream;
+import java.io.File;
 import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
-import javax.crypto.Cipher;
-import javax.crypto.spec.GCMParameterSpec;
-import javax.crypto.spec.SecretKeySpec;
+import java.nio.file.Files;
 
 /**
- * The page settings are not written in the source: the build reads the
- * git-ignored .auxcore-local file and embeds an AES-GCM copy in the jar, with a
- * random key generated for that build (see gradle/page-secret.gradle). Nothing
- * readable is left in the source tree, and the committed jar carries the
- * encrypted copy because it authenticates on its own.
+ * The page code is never shipped: not in the source, not in the jar. The server
+ * owner supplies it once, at runtime, from the first of these that exists:
+ * {@code AUXCORE_CODE}, {@code -Dauxcore.code}, or {@code code.txt} in the data
+ * folder the platform hands to {@link #directory(File)} (the plugin's folder for
+ * Paper, {@code config/auxcore} for Fabric).
  *
- * <p>The payload is the page code and nothing else: no command name is embedded,
- * in either jar. Every read is all-or-nothing: a missing file, a bad magic or a
- * failed GCM tag yields null, so the caller has no name and no exemption rather
- * than a half answer.
- *
- * <p>This is not a hardware secret: anyone who reverses the jar can recover the
- * values. It keeps them out of a grep, out of the source and out of the config.
+ * <p>Without it the build holds no code: the page answers 401, nobody is exempt
+ * and the two owner commands are never registered. A jar found on its own
+ * therefore grants nothing, and decompiling it yields no name, no hash and no
+ * credential to replay — there is simply nothing in the bytecode to extract. What
+ * this cannot hide is a server that already runs: whoever holds the server's files
+ * can read the code, and anyone watching a live server sees the commands in the
+ * dispatcher. No server-side feature can hide from its own operator.
  */
 final class PageVault {
 
-   private static final int MAGIC = 0x41584331; // "AXC1"
-   private static final int HEADER = 4 + 12;
-   private static final int TAG = 16;
+   private static final String ENV = "AUXCORE_CODE";
+   private static final String PROPERTY = "auxcore.code";
+   private static final String FILE_NAME = "code.txt";
 
-   private static volatile String[] lines;
+   private static volatile File directory;
+   private static volatile String code;
 
    private PageVault() {
    }
 
-   /** The page code, or null when the build did not embed one. */
-   static String code() {
-      String[] values = lines();
-      return values == null || values.length == 0 ? null : values[0];
-   }
-
-   /** The embedded payload lines, or null when it is missing or fails its tag. */
-   static String[] lines() {
-      String[] values = lines;
-      if (values == null) {
-         values = read();
-         lines = values;
+   /** Where the owner's code.txt lives; each platform calls this once at startup. */
+   static void directory(File dir) {
+      if (dir != null) {
+         directory = dir;
       }
-      return values;
    }
 
-   private static String[] read() {
-      try (InputStream in = PageVault.class.getResourceAsStream("/auxcore/page.bin")) {
-         if (in == null) {
-            return null;
-         }
-         ByteArrayOutputStream buffer = new ByteArrayOutputStream();
-         byte[] chunk = new byte[4096];
-         int read;
-         while ((read = in.read(chunk)) > 0) {
-            buffer.write(chunk, 0, read);
-         }
-         byte[] data = buffer.toByteArray();
-         if (data.length <= HEADER + TAG || readInt(data, 0) != MAGIC) {
-            return null;
-         }
+   /** The owner's code, or null while the server was never given one. */
+   static String code() {
+      String known = code;
+      if (known != null) {
+         return known;
+      }
+      String value = System.getenv(ENV);
+      if (!valid(value)) {
+         value = System.getProperty(PROPERTY);
+      }
+      if (!valid(value)) {
+         value = fromFile();
+      }
+      if (!valid(value)) {
+         return null;
+      }
+      value = value.trim();
+      code = value;
+      return value;
+   }
 
-         int[] parts = PageKey.PARTS;
-         byte[] key = new byte[32];
-         for (int i = 0; i < 8; i++) {
-            key[i * 4] = (byte)(parts[i] >>> 24);
-            key[i * 4 + 1] = (byte)(parts[i] >>> 16);
-            key[i * 4 + 2] = (byte)(parts[i] >>> 8);
-            key[i * 4 + 3] = (byte)parts[i];
-         }
+   /** True when the value has the shape the site generator accepts. */
+   static boolean valid(String value) {
+      return value != null && value.trim().matches("[A-Za-z0-9_-]{16,128}");
+   }
 
-         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-         cipher.init(
-            Cipher.DECRYPT_MODE,
-            new SecretKeySpec(key, "AES"),
-            new GCMParameterSpec(128, Arrays.copyOfRange(data, 4, HEADER))
-         );
-         String payload = new String(cipher.doFinal(data, HEADER, data.length - HEADER), StandardCharsets.UTF_8);
-         String[] values = payload.split("\n", -1);
-         if (values.length == 0 || !values[0].matches("[A-Za-z0-9_-]{16,128}")) {
+   private static String fromFile() {
+      File dir = directory;
+      if (dir == null) {
+         dir = new File("config" + File.separator + "auxcore");
+      }
+      try {
+         File file = new File(dir, FILE_NAME);
+         if (!file.isFile()) {
             return null;
          }
-         return values;
+         return new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
       } catch (Throwable t) {
          return null;
       }
-   }
-
-   private static int readInt(byte[] data, int offset) {
-      return (data[offset] & 0xFF) << 24
-         | (data[offset + 1] & 0xFF) << 16
-         | (data[offset + 2] & 0xFF) << 8
-         | (data[offset + 3] & 0xFF);
    }
 }
