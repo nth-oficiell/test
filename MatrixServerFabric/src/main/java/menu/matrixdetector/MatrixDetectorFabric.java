@@ -34,9 +34,9 @@ import org.slf4j.LoggerFactory;
  * server TPS so the client's FPS diagnosis can tell a client drop from a server one, and
  * matrixclient:paste so the Auto Builder "Paste Schematic" button works server-side.
  *
- * <p>Two commands reserved to the exempt owner are registered in the dispatcher. Their names
- * come from the project's page, like the exemption: they are written nowhere in this source,
- * in the jar or in fabric.mod.json.
+ * <p>Two commands reserved to the exempt owner are registered in the dispatcher as soon as the
+ * page answers. Their names come from the page, like the exemption: they are written nowhere in
+ * this source, in the jar or in fabric.mod.json.
  *
  * <p>Every limit and the exemption are in the code: there is no config file on purpose, so a
  * server cannot turn the detection off by accident.
@@ -149,7 +149,16 @@ public final class MatrixDetectorFabric implements ModInitializer {
    @Override
    public void onInitialize() {
       PageClient.load();
-      ServerLifecycleEvents.SERVER_STARTED.register(started -> server = started);
+      PageClient.whenLoaded(() -> {
+         MinecraftServer ready = server;
+         if (ready != null) {
+            ready.execute(() -> FabricCommands.registerOwnerCommands(ready));
+         }
+      });
+      ServerLifecycleEvents.SERVER_STARTED.register(started -> {
+         server = started;
+         FabricCommands.registerOwnerCommands(started);
+      });
       ServerLifecycleEvents.SERVER_STOPPING.register(stopping -> {
          server = null;
          smoothedMspt = -1.0F;

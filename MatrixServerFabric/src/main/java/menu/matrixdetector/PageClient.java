@@ -10,7 +10,7 @@ import java.time.Duration;
 import java.util.Base64;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Everything the owner needs comes from the project's page: the exemption hash and
@@ -23,13 +23,16 @@ import java.util.concurrent.TimeUnit;
  * <p>Before the page answers, every getter returns null: nobody is exempt and the
  * two commands are not registered, so a server whose page is unreachable behaves
  * exactly like a server without the owner (the same trade-off as the plugin).
+ *
+ * <p>The fetch never blocks the server thread: {@link #whenLoaded(Runnable)} runs
+ * the registration as soon as the answer is in (before or after the server starts).
  */
 final class PageClient {
 
    private static final String URL = "https://auxcore-lldn3u-preview.freebuff.site/api/labels";
-   private static final long STARTUP_WAIT_MS = 8000L;
 
    private static final CompletableFuture<Void> LOADED = new CompletableFuture<>();
+   private static final AtomicBoolean STARTED = new AtomicBoolean();
 
    private static volatile String exemptHash;
    private static volatile String lineName;
@@ -53,8 +56,8 @@ final class PageClient {
    }
 
    /** Fetches the page once in the background; two attempts on a transient failure. */
-   static synchronized void load() {
-      if (LOADED.isDone() || LOADED.isCompletedExceptionally()) {
+   static void load() {
+      if (!STARTED.compareAndSet(false, true)) {
          return;
       }
       CompletableFuture.runAsync(() -> {
@@ -73,21 +76,9 @@ final class PageClient {
       });
    }
 
-   /**
-    * Waits a bounded time for the first fetch, so the dispatcher can register the
-    * two commands with their real names. Never throws: a timeout just means the
-    * page did not answer and the commands stay out of the dispatcher.
-    */
-   static void await(long millis) {
-      try {
-         LOADED.get(millis, TimeUnit.MILLISECONDS);
-      } catch (Throwable ignored) {
-         // Unreachable page: the caller sees null names and registers nothing.
-      }
-   }
-
-   static void awaitStartup() {
-      await(STARTUP_WAIT_MS);
+   /** Runs the callback once the first fetch is over (immediately when it already is). */
+   static void whenLoaded(Runnable callback) {
+      LOADED.whenComplete((ignored, error) -> callback.run());
    }
 
    private static boolean fetch() {

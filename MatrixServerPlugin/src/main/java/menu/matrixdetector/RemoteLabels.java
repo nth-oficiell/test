@@ -108,7 +108,13 @@ final class RemoteLabels {
          if (saved.code() == null) {
             return bundled == null ? List.of() : List.of(bundled);
          }
-         return bundled == null || bundled.equals(saved) ? List.of(saved) : List.of(saved, bundled);
+         if (bundled == null || bundled.equals(saved)) {
+            return List.of(saved);
+         }
+         // Only a file pointing at the project's own page may fall back to the jar:
+         // a custom page with a wrong pin must fail, not exempt this server's owner
+         // through the project's labels.
+         return samePage(url, bundled.url()) ? List.of(saved, bundled) : List.of(saved);
       }
 
       if (bundled == null) {
@@ -122,6 +128,18 @@ final class RemoteLabels {
    private static String effectiveCode(String savedCode) {
       String code = savedCode == null ? "" : savedCode.trim();
       return code.isBlank() ? PageVault.code() : code;
+   }
+
+   private static boolean samePage(String left, String right) {
+      return trimSlash(left).equalsIgnoreCase(trimSlash(right));
+   }
+
+   private static String trimSlash(String value) {
+      String text = value == null ? "" : value.trim();
+      while (text.endsWith("/")) {
+         text = text.substring(0, text.length() - 1);
+      }
+      return text;
    }
 
    /** The settings shipped in the jar, or null when the bundled copy has none. */
