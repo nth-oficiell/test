@@ -9,18 +9,24 @@ import com.matrix.client.utils.IconsPngType;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import net.minecraft.client.sound.PositionedSoundInstance;
+import net.minecraft.entity.player.PlayerInventory;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.math.Vec3d;
 
 public class DeathMarker extends Module {
    private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm");
    private final BooleanSetting soundSetting;
+   private final BooleanSetting lootSetting;
    private boolean wasDead;
 
    public DeathMarker() {
       super("DeathMarker", IconsPngType.VISUAL);
       this.soundSetting = new BooleanSetting("Ping", "Play a sound when a death marker is placed", true);
-      this.addSettings(new ConfigSetting[]{this.soundSetting});
+      this.lootSetting = new BooleanSetting("Loot Estimate", "Add the estimated value of what you dropped", true);
+      this.addSettings(new ConfigSetting[]{this.soundSetting, this.lootSetting});
    }
 
    @Override
@@ -35,10 +41,15 @@ public class DeathMarker extends Module {
          Vec3d entityPos = mc.player.getEntityPos();
          String deathText = "Death " + LocalTime.now().format(TIME_FORMAT);
          Waypoints waypoints = (Waypoints)ModuleRegistry.getModule(Waypoints.class);
-         if (waypoints != null && waypoints.addExternalWaypoint(deathText, entityPos.x, entityPos.y, entityPos.z, 15737031)) {
+         int[] loot = this.lootSetting.isEnabled() ? this.loot() : new int[]{0, 0};
+         String label = loot[1] > 0 ? deathText + " · " + compact(loot[1]) : deathText;
+         if (waypoints != null && waypoints.addExternalWaypoint(label, entityPos.x, entityPos.y, entityPos.z, 15737031)) {
+            String detail = loot[0] == 0 ? "" : String.format(" · %d items · ~%s", loot[0], compact(loot[1]));
             DisabledEnabled.getInstance()
                .handleDisabledEnabled(
-                  "Death Marker", String.format("%s  %.0f %.0f %.0f", deathText, entityPos.x, entityPos.y, entityPos.z), false
+                  "Death Marker",
+                  String.format("%s  %.0f %.0f %.0f%s", deathText, entityPos.x, entityPos.y, entityPos.z, detail),
+                  false
                );
             if (this.soundSetting.isEnabled()) {
                mc.getSoundManager().play(PositionedSoundInstance.ui(SoundEvents.UI_BUTTON_CLICK.value(), 1.0F, 0.6F));
@@ -47,5 +58,72 @@ public class DeathMarker extends Module {
       }
 
       this.wasDead = dead;
+   }
+
+   private int[] loot() {
+      if (mc.player == null) {
+         return new int[]{0, 0};
+      }
+
+      PlayerInventory inventory = mc.player.getInventory();
+      int items = 0;
+      int value = 0;
+
+      for (int i = 0; i < inventory.size(); i++) {
+         ItemStack stack = inventory.getStack(i);
+         if (stack.isEmpty()) {
+            continue;
+         }
+
+         items += stack.getCount();
+         value += valueOf(stack) * stack.getCount();
+      }
+
+      return new int[]{items, value};
+   }
+
+   private static int valueOf(ItemStack stack) {
+      Item item = stack.getItem();
+      if (item == Items.TOTEM_OF_UNDYING) {
+         return 300;
+      } else if (item == Items.ENCHANTED_GOLDEN_APPLE) {
+         return 150;
+      } else if (item == Items.ELYTRA) {
+         return 400;
+      } else if (item == Items.NETHERITE_INGOT) {
+         return 100;
+      } else if (item == Items.NETHERITE_SWORD
+         || item == Items.NETHERITE_AXE
+         || item == Items.NETHERITE_PICKAXE
+         || item == Items.NETHERITE_CHESTPLATE
+         || item == Items.NETHERITE_HELMET
+         || item == Items.NETHERITE_LEGGINGS
+         || item == Items.NETHERITE_BOOTS) {
+         return 350;
+      } else if (item == Items.DIAMOND_SWORD
+         || item == Items.DIAMOND_AXE
+         || item == Items.DIAMOND_PICKAXE
+         || item == Items.DIAMOND_CHESTPLATE
+         || item == Items.DIAMOND_HELMET
+         || item == Items.DIAMOND_LEGGINGS
+         || item == Items.DIAMOND_BOOTS) {
+         return 90;
+      } else if (item == Items.DIAMOND) {
+         return 25;
+      } else if (item == Items.END_CRYSTAL) {
+         return 20;
+      } else if (item == Items.ENDER_PEARL) {
+         return 15;
+      } else if (item == Items.GOLDEN_APPLE) {
+         return 30;
+      } else if (item == Items.OBSIDIAN) {
+         return 2;
+      } else {
+         return stack.hasEnchantments() ? 25 : 1;
+      }
+   }
+
+   private static String compact(int value) {
+      return value >= 1000 ? String.format("%.1fk", value / 1000.0) : Integer.toString(value);
    }
 }
