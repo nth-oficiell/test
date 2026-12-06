@@ -48,6 +48,7 @@ import com.matrix.client.categories.combat.HitSelect;
 import com.matrix.client.categories.combat.HitWindow;
 import com.matrix.client.categories.combat.HitSwap;
 import com.matrix.client.categories.combat.KeyPearl;
+import com.matrix.client.categories.combat.MaceAura;
 import com.matrix.client.categories.combat.MaceBomber;
 import com.matrix.client.categories.combat.ObsidianOptimizer;
 import com.matrix.client.categories.combat.PerfectWindCharge;
@@ -497,6 +498,7 @@ public class ModuleRegistry {
         registerModule(new License());
         registerModule(new LoadoutScore());
         registerModule(new LootESP());
+        registerModule(new MaceAura());
         registerModule(new MaceBomber());
         registerModule(new MiddleClickFriend());
         registerModule(new MobESP());
