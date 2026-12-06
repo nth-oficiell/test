@@ -33,6 +33,7 @@ import com.matrix.client.categories.combat.AutoJumpReset;
 import com.matrix.client.categories.combat.AutoShieldBreaker;
 import com.matrix.client.categories.combat.AutoTotem;
 import com.matrix.client.categories.combat.AutoTrap;
+import com.matrix.client.categories.combat.TrapRadar;
 import com.matrix.client.categories.combat.AutoXP;
 import com.matrix.client.categories.combat.Criticals;
 import com.matrix.client.categories.combat.CrystalAura;
@@ -372,6 +373,7 @@ public class ModuleRegistry {
         registerModule(new AnchorHunter());
         registerModule(new AnchorAura());
         registerModule(new AnchorMacro());
+        registerModule(new TrapRadar());
         registerModule(new AntiVanish());
         registerModule(new AtmosphericParticles());
         registerModule(new AutoAggroPearl());
