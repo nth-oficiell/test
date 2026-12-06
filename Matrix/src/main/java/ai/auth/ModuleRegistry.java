@@ -173,6 +173,7 @@ import com.matrix.client.categories.visuals.BestOf;
 import com.matrix.client.categories.visuals.CombatReplay;
 import com.matrix.client.categories.visuals.BlockOverlay;
 import com.matrix.client.categories.visuals.Cinematic;
+import com.matrix.client.categories.visuals.CrystalField;
 import com.matrix.client.categories.visuals.GhostReplay;
 import com.matrix.client.categories.visuals.RoutePlanner;
 import com.matrix.client.categories.visuals.KillEffects;
@@ -430,6 +431,7 @@ public class ModuleRegistry {
         registerModule(new BackTrack());
         registerModule(new BestOf());
         registerModule(new CombatReplay());
+        registerModule(new CrystalField());
         registerModule(new Blink());
         registerModule(new BlockESP());
         registerModule(new BlockHighlight());
