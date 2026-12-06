@@ -43,7 +43,6 @@ public class AnchorAura extends Module {
    private static final int CHARGE_STEP = 2;
    private static final int PLACE_STEP = 3;
    private static final int ACTION_COOLDOWN_TICKS = 1;
-   private static final int PREVIEW_TICKS = 40;
 
    private final DoubleSetting range = new DoubleSetting("Range", "Max click distance to an anchor cell, in blocks.", 4.5, 3.0, 6.0, 0.1);
    private final DoubleSetting minDamage = new DoubleSetting("Min Damage", "Minimum damage the blast must deal to the target.", 6.0, 0.0, 20.0, 0.5);
@@ -55,8 +54,6 @@ public class AnchorAura extends Module {
    private BlockPos plannedCell;
    private long plannedCellTick;
    private long lastActionTick = -100L;
-   private long lastAimKey = Long.MIN_VALUE;
-   private long lastAimTime = -100L;
 
    public AnchorAura() {
       super("Anchor Aura", IconsPngType.COMBAT);
@@ -81,8 +78,6 @@ public class AnchorAura extends Module {
    private void resetState() {
       this.plannedCell = null;
       this.plannedCellTick = -100L;
-      this.lastAimKey = Long.MIN_VALUE;
-      this.lastAimTime = -100L;
    }
 
    @Override
@@ -176,13 +171,14 @@ public class AnchorAura extends Module {
                bestCharge = cell.toImmutable();
             }
          } else {
-            float damage = targetVictim.upperBound(center, ANCHOR_POWER);
+            // Estimate the future blast with the same exposure model as a real anchor instead of
+            // the fully-exposed worst case, which rejected every cell next to the player.
+            float damage = targetVictim.damage(center, ANCHOR_POWER, null);
             if (damage < this.minDamage.getValue() || damage <= bestPlaceDamage) {
                continue;
             }
 
-            Vec3d placementAim = Vec3d.ofBottomCenter(cell);
-            float selfDamage = selfVictim.upperBound(placementAim, ANCHOR_POWER);
+            float selfDamage = selfVictim.damage(center, ANCHOR_POWER, null);
             if (selfDamage > this.maxSelfDamage.getValue() || CrystalDamage.endangers(self, selfDamage)) {
                continue;
             }
@@ -206,7 +202,7 @@ public class AnchorAura extends Module {
          step = PLACE_STEP;
       }
       if (planned != null) {
-         if (this.act(planned, step, eye)) {
+         if (this.act(planned, step)) {
             this.lastActionTick = time;
          }
 
@@ -214,12 +210,10 @@ public class AnchorAura extends Module {
          return;
       }
 
-      if (time - this.plannedCellTick > PREVIEW_TICKS) {
-         this.restoreSlot();
-      }
+      this.restoreSlot();
    }
 
-   private boolean act(BlockPos cell, int step, Vec3d eye) {
+   private boolean act(BlockPos cell, int step) {
       int slot = step == PLACE_STEP
          ? SelectedInventoryUtils.getValue(Items.RESPAWN_ANCHOR)
          : (step == CHARGE_STEP ? SelectedInventoryUtils.getValue(Items.GLOWSTONE) : this.detonatorSlot());
@@ -228,10 +222,10 @@ public class AnchorAura extends Module {
       }
 
       Vec3d aim = step == PLACE_STEP ? Vec3d.ofBottomCenter(cell) : Vec3d.ofCenter(cell);
-      long key = cell.asLong() * 4L + step;
-      if (!this.aimAndConfirm(key, aim)) {
-         return false;
-      }
+      // Silent aim only: block interactions are validated on the server by distance, not by the
+      // client look vector, so waiting for the rotation to settle just dropped actions whenever
+      // the target moved and the planned cell changed between ticks.
+      MathClampUtils.handleInstanceEye(this, aim, 60, true, true, false);
 
       SelectedInventoryUtils.handleSelectedSlot(slot);
       BlockPos hitPos = step == PLACE_STEP ? cell.down() : cell;
@@ -241,6 +235,8 @@ public class AnchorAura extends Module {
          mc.player.swingHand(Hand.MAIN_HAND);
       }
 
+      // Give the hotbar back immediately instead of leaving it on glowstone for two seconds.
+      this.restoreSlot();
       return result.isAccepted();
    }
 
@@ -253,15 +249,6 @@ public class AnchorAura extends Module {
       }
 
       return true;
-   }
-
-   private boolean aimAndConfirm(long key, Vec3d aim) {
-      MathClampUtils.handleInstanceEye(this, aim, 60, true, true, false);
-      long time = ClientThreadUtils.getTime();
-      boolean settled = this.lastAimKey == key && this.lastAimTime == time - 1L;
-      this.lastAimKey = key;
-      this.lastAimTime = time;
-      return settled;
    }
 
    private int detonatorSlot() {
@@ -287,7 +274,10 @@ public class AnchorAura extends Module {
          }
       }
 
-      return -1;
+      // A charged anchor detonates from the block's own use before the held item is used, so a
+      // hotbar full of blocks is no reason to leave free damage on the table.
+      ItemStack held = mc.player.getInventory().getStack(selected);
+      return held.isOf(Items.GLOWSTONE) || held.isOf(Items.RESPAWN_ANCHOR) ? -1 : selected;
    }
 
    /** Detonating needs a hand that won't use on the anchor (empty, sword, tool...). */

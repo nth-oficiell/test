@@ -116,6 +116,9 @@
     "MixinTextRendererNameProtect",
     "MixinScreenPanoramaBackground",
     "MixinSplashOverlay",
-    "MixinClientLoginNetworkHandler"
+    "MixinClientLoginNetworkHandler",
+    "MixinClientPlayNetworkHandlerVelocity",
+    "MixinClientPlayerEntityNoFall",
+    "MixinClientPlayerEntityNoSlow"
   ]
 }
