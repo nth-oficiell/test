@@ -12,39 +12,48 @@ import ai.auth.Module;
 import java.util.List;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
+import net.minecraft.client.network.PlayerListEntry;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import net.minecraft.registry.Registries;
 import net.minecraft.util.Hand;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.Box;
+import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.RaycastContext;
 
 /**
- * Mace aura: picks the closest target itself, swaps to the mace, aims silently, builds the fall
- * (jump and/or wind charge), and only smashes once the fall distance makes the mace hit worth it.
+ * Mace aura: picks the closest target, keeps the mace in hand the whole time the target lives,
+ * stuns shields with an axe first, builds the fall (jump and/or wind charge) and only smashes
+ * once the fall distance and the descent make the hit count.
  *
- * The smash bonus comes from the fall distance the server sees, so the module waits in the air
- * instead of spamming hits on the ground.
+ * The slot only goes back to what you were holding when the target is gone (or on disable), so
+ * the hotbar no longer flickers between hits.
  */
 public class MaceAura extends Module {
    private final DoubleSetting range = new DoubleSetting("Range", "Maximum distance to the target", 4.0, 2.0, 6.0, 0.1);
    private final DoubleSetting minFall = new DoubleSetting("Min Fall", "Fall distance required for a smash", 1.0, 0.0, 10.0, 0.25);
    private final IntegerSetting attackDelay = new IntegerSetting("Attack Delay", "Ticks between two attacks", 4, 1, 20, 1);
+   private final IntegerSetting idleTicks = new IntegerSetting("Idle Ticks", "Ticks without a target before the slot is restored", 20, 5, 100, 5);
    private final BooleanSetting autoSlot = new BooleanSetting("Auto Slot", "Switch to the mace by itself", true);
-   private final BooleanSetting switchBack = new BooleanSetting("Switch Back", "Return to your previous slot when done", true);
+   private final BooleanSetting switchBack = new BooleanSetting("Switch Back", "Return to your previous slot at the end", true);
+   private final BooleanSetting stunShield = new BooleanSetting("Stun Shield", "Hit a blocking target with an axe before the smash", true);
    private final BooleanSetting autoJump = new BooleanSetting("Auto Jump", "Jump to build fall distance", true);
    private final BooleanSetting windCharge = new BooleanSetting("Wind Charge", "Throw a wind charge down to launch before the smash", false);
    private final BooleanSetting onlySmash = new BooleanSetting("Only Smash", "Only attack when the fall distance is enough", true);
    private final BooleanSetting silentAim = new BooleanSetting("Silent Aim", "Aim server-side without moving your camera", true);
+   private final BooleanSetting predict = new BooleanSetting("Predict", "Lead the target by your ping", true);
    private final BooleanSetting onlyVisible = new BooleanSetting("Only Visible", "Ignore targets behind blocks", true);
    private final BooleanSetting mobs = new BooleanSetting("Mobs", "Also target mobs", false);
    private final BooleanSetting hud = new BooleanSetting("Show HUD", "Mace state line above the hotbar", true);
    private int timer;
+   private int idle;
    private int previousSlot = -1;
+   private long stunnedUntil;
    private LivingEntity target;
    private String state = "idle";
 
@@ -55,12 +64,15 @@ public class MaceAura extends Module {
             this.range,
             this.minFall,
             this.attackDelay,
+            this.idleTicks,
             this.autoSlot,
             this.switchBack,
+            this.stunShield,
             this.autoJump,
             this.windCharge,
             this.onlySmash,
             this.silentAim,
+            this.predict,
             this.onlyVisible,
             this.mobs,
             this.hud
@@ -70,16 +82,20 @@ public class MaceAura extends Module {
 
    @Override
    protected void onEnable() {
-      this.timer = 0;
-      this.previousSlot = -1;
-      this.target = null;
-      this.state = "idle";
+      this.reset();
    }
 
    @Override
    protected void onDisable() {
       this.restoreSlot();
+      this.reset();
+   }
+
+   private void reset() {
+      this.timer = 0;
+      this.idle = 0;
       this.target = null;
+      this.stunnedUntil = 0L;
       this.state = "idle";
    }
 
@@ -94,55 +110,73 @@ public class MaceAura extends Module {
          this.timer--;
       }
 
-      int maceSlot = this.maceSlot();
-      if (maceSlot == -1) {
+      LivingEntity found = this.findTarget();
+      if (found == null) {
+         this.target = null;
+         this.idle++;
+         if (this.idle >= this.idleTicks.getValue()) {
+            this.restoreSlot();
+            this.state = "idle";
+         }
+
+         return;
+      }
+
+      this.target = found;
+      this.idle = 0;
+      int mace = this.maceSlot();
+      if (mace == -1) {
          this.state = "no mace";
          this.restoreSlot();
          return;
       }
 
-      LivingEntity found = this.findTarget();
-      if (found == null) {
-         this.target = null;
-         this.state = "no target";
-         this.restoreSlot();
+      if (this.stun(found)) {
          return;
       }
 
-      this.target = found;
       if (this.autoSlot.isEnabled()) {
-         this.selectMace(maceSlot);
+         this.equip(mace);
       }
 
-      double distance = mc.player.getEyePos().distanceTo(found.getBoundingBox().getCenter());
-      boolean ready = mc.player.getAttackCooldownProgress(0.5F) >= 0.95F;
-      boolean smash = mc.player.fallDistance >= this.minFall.getValue();
+      if (!this.autoSlot.isEnabled() && !mc.player.getMainHandStack().isOf(Items.MACE)) {
+         this.state = "mace not in hand";
+         return;
+      }
 
-      if (this.windCharge.isEnabled() && mc.player.isOnGround() && !smash && this.timer == 0) {
-         int chargeSlot = this.hotbarSlot(Items.WIND_CHARGE);
+      if (this.windCharge.isEnabled() && mc.player.isOnGround() && !this.smashReady() && this.timer == 0) {
+         int charge = this.stunSlot(Items.WIND_CHARGE);
 
-         if (chargeSlot != -1) {
-            this.launch(chargeSlot);
+         if (charge != -1) {
+            this.launch(charge);
             return;
          }
       }
 
-      if (this.autoJump.isEnabled() && mc.player.isOnGround() && !smash && !this.windCharge.isEnabled()) {
+      if (this.autoJump.isEnabled() && mc.player.isOnGround() && !this.smashReady() && !this.windCharge.isEnabled()) {
          mc.player.jump();
          this.state = "jumping";
          return;
       }
 
-      this.aim(found);
-      boolean allowed = !this.onlySmash.isEnabled() || smash;
-
-      if (!allowed) {
+      boolean smash = this.smashReady();
+      if (this.onlySmash.isEnabled() && !smash) {
          this.state = String.format("falling %.1fb", mc.player.fallDistance);
          return;
       }
 
-      if (!ready || this.timer > 0 || distance > this.range.getValue()) {
-         this.state = ready ? "in range" : "cooldown";
+      if (this.timer > 0) {
+         this.state = "delay";
+         return;
+      }
+
+      if (!this.ready()) {
+         this.state = "cooldown";
+         return;
+      }
+
+      if (!this.inRange(found)) {
+         this.state = "out of reach";
          return;
       }
 
@@ -151,18 +185,43 @@ public class MaceAura extends Module {
          return;
       }
 
-      mc.interactionManager.attackEntity(mc.player, found);
-      mc.player.swingHand(Hand.MAIN_HAND);
-      this.timer = this.attackDelay.getValue();
+      this.aim(found);
+      this.attack(found);
       this.state = smash ? String.format("smash %.1fb", mc.player.fallDistance) : "hit";
+   }
 
-      if (this.switchBack.isEnabled() && !this.onlySmash.isEnabled()) {
-         this.restoreSlot();
+   /** Axe stun against a shield; returns true when the tick was spent on it. */
+   private boolean stun(LivingEntity found) {
+      if (!this.stunShield.isEnabled() || !found.isBlocking() || System.currentTimeMillis() < this.stunnedUntil) {
+         return false;
       }
+
+      int axe = this.axeSlot();
+      if (axe == -1) {
+         return false;
+      }
+
+      this.equip(axe);
+      this.aim(found);
+      this.state = "shield stun";
+
+      if (this.ready() && this.inRange(found)) {
+         this.attack(found);
+         this.stunnedUntil = System.currentTimeMillis() + 5000L;
+         this.timer = this.attackDelay.getValue();
+         this.state = "shield broken";
+      }
+
+      return true;
    }
 
    private void aim(LivingEntity entity) {
-      float[] rotation = MathClampUtils.getWrapDegrees(mc.player.getEyePos(), entity.getBoundingBox().getCenter());
+      Vec3d point = entity.getBoundingBox().getCenter();
+      if (this.predict.isEnabled()) {
+         point = point.add(entity.getVelocity().multiply(this.pingTicks()));
+      }
+
+      float[] rotation = MathClampUtils.getWrapDegrees(mc.player.getEyePos(), point);
       if (this.silentAim.isEnabled()) {
          MathClampUtils.handle(this, rotation[0], rotation[1], 50, false);
       } else {
@@ -171,39 +230,71 @@ public class MaceAura extends Module {
       }
    }
 
+   private void attack(LivingEntity entity) {
+      mc.interactionManager.attackEntity(mc.player, entity);
+      mc.player.swingHand(Hand.MAIN_HAND);
+      this.timer = this.attackDelay.getValue();
+   }
+
    private void launch(int slot) {
-      int previous = mc.player.getInventory().getSelectedSlot();
-      SelectedInventoryUtils.handleSelectedSlot(slot);
+      this.equip(slot);
       MathClampUtils.handle(this, mc.player.getYaw(), 90.0F, 90, false);
       mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
       mc.player.swingHand(Hand.MAIN_HAND);
-      if (this.switchBack.isEnabled()) {
-         SelectedInventoryUtils.handleSelectedSlot(previous);
-      }
-
       this.timer = 12;
       this.state = "wind charge";
    }
 
-   private void selectMace(int slot) {
+   private void equip(int slot) {
       int selected = mc.player.getInventory().getSelectedSlot();
-      if (selected == slot) {
-         return;
-      }
+      if (selected != slot) {
+         if (this.previousSlot == -1) {
+            this.previousSlot = selected;
+         }
 
-      if (this.previousSlot == -1) {
-         this.previousSlot = selected;
+         SelectedInventoryUtils.handleSelectedSlot(slot);
       }
-
-      SelectedInventoryUtils.handleSelectedSlot(slot);
    }
 
    private void restoreSlot() {
-      if (this.previousSlot != -1 && mc.player != null && this.switchBack.isEnabled()) {
+      if (this.switchBack.isEnabled() && this.previousSlot != -1 && mc.player != null) {
          SelectedInventoryUtils.handleSelectedSlot(this.previousSlot);
       }
 
       this.previousSlot = -1;
+   }
+
+   private boolean smashReady() {
+      return mc.player.fallDistance >= this.minFall.getValue() && mc.player.getVelocity().y < 0.0;
+   }
+
+   private boolean ready() {
+      return mc.player.getAttackCooldownProgress(0.5F) >= 0.95F;
+   }
+
+   private boolean inRange(LivingEntity entity) {
+      return this.reach(entity) <= this.range.getValue();
+   }
+
+   private double reach(LivingEntity entity) {
+      Vec3d eye = mc.player.getEyePos();
+      Box box = entity.getBoundingBox();
+      return eye.distanceTo(
+         new Vec3d(
+            MathHelper.clamp(eye.x, box.minX, box.maxX),
+            MathHelper.clamp(eye.y, box.minY, box.maxY),
+            MathHelper.clamp(eye.z, box.minZ, box.maxZ)
+         )
+      );
+   }
+
+   private double pingTicks() {
+      if (mc.getNetworkHandler() == null || mc.player == null) {
+         return 0.0;
+      }
+
+      PlayerListEntry entry = mc.getNetworkHandler().getPlayerListEntry(mc.player.getUuid());
+      return entry == null ? 0.0 : Math.min(6.0, Math.max(0, entry.getLatency()) / 50.0);
    }
 
    private LivingEntity findTarget() {
@@ -216,11 +307,10 @@ public class MaceAura extends Module {
             continue;
          }
 
-         LivingEntity candidate = player;
-         double distance = mc.player.getEntityPos().squaredDistanceTo(candidate.getEntityPos());
+         double distance = mc.player.getEntityPos().squaredDistanceTo(player.getEntityPos());
          if (distance < bestDistance) {
             bestDistance = distance;
-            best = candidate;
+            best = player;
          }
       }
 
@@ -246,8 +336,7 @@ public class MaceAura extends Module {
       }
 
       if (result instanceof BlockHitResult blockHit) {
-         Box box = entity.getBoundingBox().expand(0.25);
-         return box.contains(Vec3d.ofCenter(blockHit.getBlockPos()));
+         return entity.getBoundingBox().expand(0.25).contains(Vec3d.ofCenter(blockHit.getBlockPos()));
       }
 
       return false;
@@ -274,7 +363,23 @@ public class MaceAura extends Module {
       return fallback;
    }
 
-   private int hotbarSlot(net.minecraft.item.Item item) {
+   private int axeSlot() {
+      for (int i = 0; i < 9; i++) {
+         ItemStack stack = mc.player.getInventory().getStack(i);
+         if (stack.isEmpty()) {
+            continue;
+         }
+
+         String path = Registries.ITEM.getId(stack.getItem()).getPath();
+         if (path.endsWith("_axe")) {
+            return i;
+         }
+      }
+
+      return -1;
+   }
+
+   private int stunSlot(net.minecraft.item.Item item) {
       for (int i = 0; i < 9; i++) {
          if (mc.player.getInventory().getStack(i).isOf(item)) {
             return i;
@@ -291,8 +396,9 @@ public class MaceAura extends Module {
       }
 
       DrawContext context = tickProgress.drawContext;
-      boolean smash = mc.player.fallDistance >= this.minFall.getValue();
-      String text = "MACE · " + this.state;
+      boolean smash = this.smashReady();
+      String name = this.target == null ? "" : " · " + this.target.getName().getString();
+      String text = "MACE · " + this.state + name;
       int width = mc.textRenderer.getWidth(text) + 12;
       int x = mc.getWindow().getScaledWidth() / 2 - width / 2;
       int y = mc.getWindow().getScaledHeight() - 76;
