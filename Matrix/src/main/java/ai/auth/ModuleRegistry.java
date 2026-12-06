@@ -152,8 +152,10 @@ import com.matrix.client.categories.theme.ThemeCustomizer;
 import com.matrix.client.categories.visuals.AtmosphericParticles;
 import com.matrix.client.categories.visuals.BlockESP;
 import com.matrix.client.categories.visuals.BlockHighlight;
+import com.matrix.client.categories.visuals.BestOf;
 import com.matrix.client.categories.visuals.BlockOverlay;
 import com.matrix.client.categories.visuals.Cinematic;
+import com.matrix.client.categories.visuals.GhostReplay;
 import com.matrix.client.categories.visuals.KillEffects;
 import com.matrix.client.categories.visuals.LoadoutScore;
 import com.matrix.client.categories.visuals.SlowTools;
@@ -401,6 +403,7 @@ public class ModuleRegistry {
         registerModule(new AutoWalk());
         registerModule(new AutoXP());
         registerModule(new BackTrack());
+        registerModule(new BestOf());
         registerModule(new Blink());
         registerModule(new BlockESP());
         registerModule(new BlockHighlight());
@@ -442,6 +445,7 @@ public class ModuleRegistry {
         registerModule(new Friends());
         registerModule(new Fullbright());
         registerModule(new GamblingRigger());
+        registerModule(new GhostReplay());
         registerModule(new GUISettings());
         registerModule(new HandCustomer());
         registerModule(new HeatColor());

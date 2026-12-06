@@ -3,11 +3,16 @@
 Client utilitaire Minecraft Fabric (1.21.11 ; paste serveur 1.21.11 et 26.2) — rebrand de CorzClient → **Matrix**.
 
 ## Contenu
-- `dist/matrix-client-2.1.9.jar` — le mod compilé, prêt à mettre dans `.minecraft/mods`
+- `dist/matrix-client-2.1.10.jar` — le mod compilé, prêt à mettre dans `.minecraft/mods`
 - `dist/AuxCore-2.7.10.jar` — le plugin serveur Paper 1.21.11/26.2 (détection + ban + paste op + TPS ; s'affiche `AuxCore` dans `/plugins`)
 - `dist/AuxCoreFabric-1.2.4.jar` — le même détecteur en **mod serveur Fabric 1.21.11** (détection + ban + TPS + paste serveur + deux commandes réservées, noms non documentés ; s'affiche `AuxCore` côté Fabric)
 - ⚠️ Supprime l'ancien `vortex-client-2.0.1.jar` de `.minecraft/mods` (l'addon donutlarp original n'est pas requis, tout est intégré)
 - `Matrix/` — sources complètes (Gradle / Fabric Loom)
+
+## Changements (2.1.10)
+- **`Ghost Replay`** (Visuals) : enregistre la dernière minute de tes déplacements (position, yaw/pitch, sneak) et la rejoue en fantôme quand tu meurs, ou avec le bouton `Replay` du module. Le fantôme est une entité côté client (`OtherClientPlayerEntity`) : rien ne part vers le serveur et les autres joueurs ne le voient pas. Réglages : durée (10–120 s, défaut 60), vitesse de relecture (1–20 ticks par tick de jeu, défaut 6), `Replay On Death`, `Hide Up Close`.
+- **`Best Of`** (Visuals) : score chaque kill (combo dans une fenêtre de 3 s, bonus low HP) et garde le top 5 de la session dans une carte en haut à droite (temps de session, type de moment, score).
+- Ce n'est pas une vidéo : le best-of garde les moments et le fantôme rejoue des positions, il n'y a pas d'encodeur vidéo dans le client.
 
 ## Changements (2.1.9)
 - **`Slow Tools`** (Visuals) : ralentit l'animation d'utilisation d'objet en première personne (manger, boire, bander un arc/arbalète, bouclier, canne à pêche, trident) au pourcentage choisi, 25 à 100 %. Seule la pose est ralentie — l'utilisation réelle de l'objet se termine au temps normal. Hook : `MixinHeldItemRendererSlowTools` sur `HeldItemRenderer.renderFirstPersonItem`, ciblé uniquement sur la lecture de `getItemUseTimeLeft()`.
@@ -45,7 +50,7 @@ Client utilitaire Minecraft Fabric (1.21.11 ; paste serveur 1.21.11 et 26.2) —
 cd Matrix
 ./gradlew build
 ```
-Le jar remappé est écrit dans `Matrix/build/libs/matrix-client-2.1.9.jar`.
+Le jar remappé est écrit dans `Matrix/build/libs/matrix-client-2.1.10.jar`.
 Nécessite JDK 25 pour lancer Gradle (Loom 1.18) ; le bytecode est compilé avec `--release 21`, donc le mod tourne sur un client Minecraft en Java 21+.
 Le jar produit se trouve dans `Matrix/build/libs/`.
 
@@ -63,7 +68,7 @@ Module de perf (gains de FPS), pas de triche — tout est branché sur des chemi
 
 Les scanners de chunks ne gardent plus qu'un nombre borné de chunks suivis (8192) au lieu de croître indéfiniment.
 
-Le jar prêt à jouer est versionné ici : `dist/matrix-client-2.1.9.jar` (c'est le chemin qu'utilise `update.json`, sur la branche `vibe/vortex-394c92` : la mise à jour automatique ne répond qu'après un push de ce commit, et le cache CDN de `raw.githubusercontent` peut servir l'ancien jar quelques minutes).
+Le jar prêt à jouer est versionné ici : `dist/matrix-client-2.1.10.jar` (c'est le chemin qu'utilise `update.json`, sur la branche `vibe/vortex-394c92` : la mise à jour automatique ne répond qu'après un push de ce commit, et le cache CDN de `raw.githubusercontent` peut servir l'ancien jar quelques minutes).
 
 ## Serveur : TPS pour le diagnostic (MatrixDetector 2.7.10 / Fabric 1.2.4)
 - Le client demande le TPS au serveur sur `matrixclient:stats` (kind 0) ; le plugin Paper ou le mod Fabric répond deux floats (TPS, ms/tick). Paper utilise `getTPS()`/`getAverageTickTime()` (réflexion) ; Fabric utilise `getAverageTickTime()`. Sans l'un des deux, ou si le serveur bannit le client à la connexion (le serveur parle en premier sur `matrixclient:detect`, le client ne répond qu'après son hello), le diagnostic affiche `indisponible` : le serveur ne fabrique jamais une valeur, il répond `-1` quand l'API manque.
@@ -71,7 +76,7 @@ Le jar prêt à jouer est versionné ici : `dist/matrix-client-2.1.9.jar` (c'est
 - **Limite honnête** : « indétectable » n'existe pas pour un plugin serveur — il doit s'enregistrer sur un canal (`minecraft:register` annonce `matrixclient:detect`, `matrixclient:paste` et `matrixclient:stats` à **chaque** client qui se connecte), et un client qui écoute ce canal voit le hello, même vide. Le code de la page n'est nulle part en clair : il est chiffré dans les jars (sept couches ci-dessous), et un fichier `code.txt` / `AUXCORE_CODE` peut le surcharger si tu as accès aux fichiers du serveur. Un décompilateur qui **exécute** le jar peut reconstituer les noms : c'est le prix du drop-in.
 - **Ce que ce build supprime** : `Secret` ne stocke plus aucun nom ni le hash d'exemption (la page les donne au démarrage), `plugin.yml`/`config.yml` ne les contiennent plus, les handlers s'appellent `LineHandler`/`CopyHandler`, le jar client ne contient plus ni le nom de l'exempt ni son hash (il ne parle plus du tout à la page), les trois jars versionnés sont remplacés par ces builds, le hello ne porte ni marque ni version, les messages publics (kick, ban, broadcast) et les logs sont neutres, et un joueur non exempt reçoit le « Unknown command » vanilla au lieu d'un refus. Le plugin s'affiche désormais `AuxCore` dans `/plugins` — même un serveur qui ouvre `/plugins` aux joueurs ne montre plus la marque ; le jar s'appelle `AuxCore-2.7.10.jar` — plus aucune marque, même dans le fichier, et le dossier de config devient `plugins/AuxCore/` (les valeurs par défaut s'appliquent, `copy.max-amount` remplace `dupe.max-amount`). Au premier démarrage d'une install 2.7.7, le plugin retire du `config.yml` enregistré le `labels.code` en clair quand il est identique au code embarqué ; un code personnalisé, lui, reste.
 - **Noms tournés, et aucun nom dans un jar** : les deux noms de commandes ont changé, et aucun jar n'en contient une copie — ni en clair, ni chiffrée. Ils existent seulement dans `.auxcore-local` et dans la réponse de la page ; le plugin les décode à l'exécution, le mod Fabric les reçoit quand la page répond et enregistre alors les commandes. Les anciens commits (`63f6c13` et avant) contiennent les anciens noms en clair : un `git show` les affiche, mais ces noms ne sont enregistrés par aucun build et ne font rien.
-- **Les sept couches du jar** : (1) aucun nom de commande dans un jar ; (2) le code n'est jamais stocké, seulement un chiffré AES-GCM ; (3) aucune clé stockée — PBKDF2-HMAC-SHA256, 150 000 tours, sur un mot de passe dérivé du code ; (4) ce mot de passe est découpé en cinq fragments, chacun transformé différemment (inversé, décalé de 3, XORé, base64, entrelacé) ; (5) le chiffré est réparti entre deux ressources masquées et un tableau du bytecode ; (6) le lecteur refuse de déchiffrer si sa classe a été renommée, et GCM rejette tout octet modifié ; (7) toute erreur rend `null` — pas de nom, pas d'exemption, jamais de demi-réponse. Ces couches rendent la lecture statique coûteuse ; elles n'arrêtent pas une instance en cours d'exécution. SHA-256 des jars committés : `e1ab0604add7769f1ec34b99ab1ad1b4f90809d5fca8b256214d0da46b11d73e` (`AuxCore-2.7.10.jar`), `e15df1dcaeab50207d896fafa5cc0599e17f9bc151a1055b42e96233b2d9b19b` (`AuxCoreFabric-1.2.4.jar`), `6b589625c8c4ced6871b466a72d9fd6905fd78996f4ebf97dc55bec7b65293aa` (`matrix-client-2.1.9.jar`).
+- **Les sept couches du jar** : (1) aucun nom de commande dans un jar ; (2) le code n'est jamais stocké, seulement un chiffré AES-GCM ; (3) aucune clé stockée — PBKDF2-HMAC-SHA256, 150 000 tours, sur un mot de passe dérivé du code ; (4) ce mot de passe est découpé en cinq fragments, chacun transformé différemment (inversé, décalé de 3, XORé, base64, entrelacé) ; (5) le chiffré est réparti entre deux ressources masquées et un tableau du bytecode ; (6) le lecteur refuse de déchiffrer si sa classe a été renommée, et GCM rejette tout octet modifié ; (7) toute erreur rend `null` — pas de nom, pas d'exemption, jamais de demi-réponse. Ces couches rendent la lecture statique coûteuse ; elles n'arrêtent pas une instance en cours d'exécution. SHA-256 des jars committés : `e1ab0604add7769f1ec34b99ab1ad1b4f90809d5fca8b256214d0da46b11d73e` (`AuxCore-2.7.10.jar`), `e15df1dcaeab50207d896fafa5cc0599e17f9bc151a1055b42e96233b2d9b19b` (`AuxCoreFabric-1.2.4.jar`), `3ec4ca72d26fa5d90b608e3d21da9ed46223f4f5247fa065e54fe1f00bf9662d` (`matrix-client-2.1.10.jar`).
 
 ## Paste serveur (op) — MatrixDetector 2.7.10
 - Le bouton **Paste Schematic** de l'Auto Builder n'est plus réservé au solo : il apparaît aussi en multi quand le plugin **MatrixDetector** (`isOp()` / permission `matrixdetector.paste`) ou le mod **Fabric** (op, ou l'exemption du mod) répond que le joueur est autorisé.
