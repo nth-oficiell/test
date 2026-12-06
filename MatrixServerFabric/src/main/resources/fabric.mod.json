@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "matrixdetector",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "name": "AuxCore",
   "description": "Server-side client policy detection and ban for Fabric 1.21.11, the TPS answer the client's FPS diagnosis asks for, and the Auto Builder schematic paste. Every limit and the paste are in the code; the exemption comes from the project's page.",
   "authors": ["Matrix"],

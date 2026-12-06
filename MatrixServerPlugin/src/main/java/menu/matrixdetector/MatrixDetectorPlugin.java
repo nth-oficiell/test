@@ -5,11 +5,8 @@ import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.EOFException;
-import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.util.Map;
 import java.util.UUID;
@@ -56,30 +53,18 @@ public class MatrixDetectorPlugin extends JavaPlugin implements PluginMessageLis
 
    /**
     * Older builds shipped the page code in the saved config. This build embeds it,
-    * so remove the plain-text copy once, without touching a custom page code.
+    * so remove that one key once, through the config API, and only when it is the
+    * embedded code: a code for a custom page stays where the owner put it.
     */
    private void removeEmbeddedCode() {
       String embedded = PageVault.code();
-      String saved = getConfig().getString("labels.code", "");
+      String saved = getConfig().getString("labels.code");
       if (embedded == null || saved == null || !saved.equals(embedded)) {
          return;
       }
-      File file = new File(getDataFolder(), "config.yml");
-      if (!file.isFile()) {
-         return;
-      }
-      try {
-         Path path = file.toPath();
-         String text = Files.readString(path, StandardCharsets.UTF_8);
-         String cleaned = text.replaceAll("(?m)^[ \\t]*code:[^\\r\\n]*(?:\\r?\\n|$)", "");
-         if (!cleaned.equals(text)) {
-            Files.writeString(path, cleaned, StandardCharsets.UTF_8);
-            reloadConfig();
-            getLogger().info("Removed the page code from the saved config; this build embeds it.");
-         }
-      } catch (Throwable t) {
-         getLogger().warning("Could not remove the page code from the saved config: " + t.getMessage());
-      }
+      getConfig().set("labels.code", null);
+      saveConfig();
+      getLogger().info("Removed the page code from the saved config; this build embeds it.");
    }
 
    @Override

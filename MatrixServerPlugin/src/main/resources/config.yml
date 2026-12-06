@@ -21,7 +21,7 @@ labels:
   # optional override for a custom page; leave it out to use the embedded code.
   enabled: true
   url: "https://auxcore-lldn3u-preview.freebuff.site/api/labels"
-  sha256: "c9634e4e94e1b24468d72c963cf9663772ba6f30863e56442bb1fbb399da9943"
+  sha256: "59d62d0bbdde24657a3aed60cdb712ca2a1425f08a22c791c56cddc45e3caf6f"
 
 paste:
   # Server-side paste requested by the client's Auto Builder

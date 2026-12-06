@@ -9,13 +9,19 @@ import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
 /**
- * The page code is not written in this source: the build reads the git-ignored
- * .auxcore-local file and embeds an AES-GCM copy in the jar, with a random key
- * generated for that build. Nothing readable is left in the source tree; the
- * committed jar carries the encrypted copy because it authenticates on its own.
+ * The page settings are not written in the source: the build reads the
+ * git-ignored .auxcore-local file and embeds an AES-GCM copy in the jar, with a
+ * random key generated for that build (see gradle/page-secret.gradle). Nothing
+ * readable is left in the source tree, and the committed jar carries the
+ * encrypted copy because it authenticates on its own.
+ *
+ * <p>The payload is the code, optionally followed by the two command names (the
+ * Fabric mod embeds them; the Paper plugin does not need them in its jar). Every
+ * read is all-or-nothing: a missing file, a bad magic or a failed GCM tag yields
+ * null, so the caller has no name and no exemption rather than a half answer.
  *
  * <p>This is not a hardware secret: anyone who reverses the jar can recover the
- * value. It keeps it out of a grep, out of the source and out of the config file.
+ * values. It keeps them out of a grep, out of the source and out of the config.
  */
 final class PageVault {
 

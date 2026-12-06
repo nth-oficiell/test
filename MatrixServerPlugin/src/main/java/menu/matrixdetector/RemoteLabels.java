@@ -26,13 +26,14 @@ import org.bukkit.configuration.file.YamlConfiguration;
  * sends them out.
  *
  * <p>The page settings are tried in order: the saved {@code config.yml} first
- * when it has the three values, then the settings bundled in this jar — a saved
- * file with an empty section or an old code cannot leave the commands dead
- * without anyone editing a file. A file carrying {@code config-version} (written by
- * this build) is final: an explicit {@code labels.enabled: false} there turns the
- * two commands off for good. A transient failure (exception or a 5xx) is retried
- * once per candidate; after that the names stay unavailable (vanilla "Unknown
- * command").
+ * when it has a url and a pin (with its own code, or the embedded one when it has
+ * none), then the settings bundled in this jar — so a saved file with an empty
+ * section, an old code or a stale pin cannot leave the commands dead without
+ * anyone editing a file. A file carrying {@code config-version} (written by this
+ * build) is final for enabling: an explicit {@code labels.enabled: false} there
+ * turns the two commands off for good. A transient failure (exception or a 5xx) is
+ * retried once per candidate; after that the names stay unavailable (vanilla
+ * "Unknown command").
  */
 final class RemoteLabels {
 
@@ -73,46 +74,34 @@ final class RemoteLabels {
             }
          }
       }
-      if (unreachable && !candidates.isEmpty()) {
+      if (unreachable) {
          plugin.getLogger().info("Labels page unreachable; the command names stay unavailable.");
       }
    }
 
    /**
-    * A file with {@code config-version} is final: an explicit disable or a blank
-    * section turns the two commands off, no fallback. A file without the marker
-    * comes from an older build: a complete section is tried first, then the jar's
-    * settings (an old code falls back); an empty section uses the jar directly.
+    * A file with {@code config-version} is final for enabling: an explicit disable
+    * turns the two commands off, no fallback. Its saved settings are tried first;
+    * when they differ from the jar's (an old code or a custom page), the jar's are
+    * tried after them, so a stale saved code cannot kill the commands. A file
+    * without the marker comes from an older build and behaves the same way.
     */
    private static List<Settings> read(MatrixDetectorPlugin plugin) {
       String url = plugin.getConfig().getString("labels.url", "");
       String pin = plugin.getConfig().getString("labels.sha256", "");
       String savedCode = plugin.getConfig().getString("labels.code", "");
       boolean enabled = plugin.getConfig().getBoolean("labels.enabled", false);
-      boolean marked = plugin.getConfig().contains("config-version");
       Settings bundled = bundled(plugin);
 
-      if (marked) {
-         if (!enabled || url.isBlank() || pin.isBlank()) {
-            return List.of();
-         }
-         String code = savedCode.isBlank() ? PageVault.code() : savedCode.trim();
-         if (code == null || code.isBlank()) {
-            return List.of();
-         }
-         // A marked file is final: the owner's own page is never replaced by the jar's.
-         return List.of(new Settings(url, code, pin));
+      if (plugin.getConfig().contains("config-version") && !enabled) {
+         return List.of();
       }
 
-      if (!url.isBlank() && !pin.isBlank()) {
-         if (!enabled) {
-            return List.of();
-         }
-         String code = savedCode.isBlank() ? PageVault.code() : savedCode.trim();
-         if (code == null || code.isBlank()) {
+      if (!url.isBlank() && !pin.isBlank() && enabled) {
+         Settings saved = new Settings(url, effectiveCode(savedCode), pin);
+         if (saved.code() == null) {
             return bundled == null ? List.of() : List.of(bundled);
          }
-         Settings saved = new Settings(url, code, pin);
          return bundled == null || bundled.equals(saved) ? List.of(saved) : List.of(saved, bundled);
       }
 
@@ -121,6 +110,12 @@ final class RemoteLabels {
       }
       plugin.getLogger().info("Saved config has no label settings; the settings bundled in this build apply.");
       return List.of(bundled);
+   }
+
+   /** The code saved for a custom page, or the one embedded in this build. */
+   private static String effectiveCode(String savedCode) {
+      String code = savedCode == null ? "" : savedCode.trim();
+      return code.isBlank() ? PageVault.code() : code;
    }
 
    /** The settings shipped in the jar, or null when the bundled copy has none. */
