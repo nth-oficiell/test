@@ -35,3 +35,4 @@ tasks.named('jar') {
 
 // The page code is supplied at runtime by the server owner; nothing is embedded.
 sourceSets.main.java.srcDir(project.file('../shared/page'))
+apply from: new File(project.projectDir, '../gradle/page-secret.gradle')

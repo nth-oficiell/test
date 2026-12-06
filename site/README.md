@@ -11,9 +11,9 @@ Two pages on one Sites Worker:
 
 ## How the code travels
 
-1. The two server jars POST the owner's code (read at runtime from
-   `config/auxcore/code.txt`, `plugins/AuxCore/code.txt` or `AUXCORE_CODE`) to
-   `/api/labels`; the code is in a JSON body,
+1. The two server jars POST the code (decrypted from their own layered payload, or
+   from an optional `code.txt` / `AUXCORE_CODE` override) to `/api/labels`; it is
+   in a JSON body,
    never in a URL, so it does not land in a browser history or a proxy log. The
    Worker still accepts `?code=` for jars built before 2.7.6. The client jar does
    not call the page at all.
@@ -21,7 +21,7 @@ Two pages on one Sites Worker:
    gets `401`, and no page or endpoint stores the code itself.
 3. The Worker answers with the labels and the owner exemption hash XORed with the
    SHA-256 of the code, plus the SHA-256 of the readable labels JSON.
-4. The plugin decodes with the owner's code and checks the pin before using the
+4. The plugin decodes with the embedded code and checks the pin before using the
    names; the page does the same check in the browser. The Fabric mod decodes the
    same answer for the exemption **and** the two names: it waits for the first
    fetch at server start and registers the commands with the names it received, so
@@ -58,16 +58,26 @@ and the owner is treated like any other client (the plugin bans them). An offlin
 fallback would have to contain a hash, which is exactly what a detector finds: the
 trade-off is stated, not hidden.
 
-## The jars carry no secret
+## The seven layers inside the jar
 
-Neither server jar embeds the code: the owner supplies it at runtime in
-`config/auxcore/code.txt` (Fabric) or `plugins/AuxCore/code.txt` (Paper), or through
-`AUXCORE_CODE` / `-Dauxcore.code`. Decompiling a jar yields the endpoint and that
-path, and nothing else: without the code the page answers 401, so there is no name,
-no exemption hash and no command. They carry no command name either: the plugin
-decodes the names at run time and the Fabric mod registers them from the page
-answer. What no server-side mod can hide: the owner's own files contain the code,
-and anyone watching a running server sees the commands in the dispatcher.
+The jar must work when the owner can only upload a file, so it carries the code —
+never in clear, and never with its key:
+
+1. no command name is in the jar; the names only exist in the page answer;
+2. the code is not stored, only an AES-GCM ciphertext of it;
+3. no key is stored: PBKDF2-HMAC-SHA256 (150k rounds) derives it from a password
+   built for that code;
+4. the password is cut into five fragments, each shaped differently (reversed,
+   shifted, XORed, base64, interleaved);
+5. the ciphertext is split across two masked resources and one byte array;
+6. the reader refuses to decrypt when its own class was renamed, and GCM rejects
+   any edited byte;
+7. any failure yields null: no name, no exemption, never a half answer.
+
+They raise the cost of reading the bytecode. They do not stop a running instance:
+whoever executes the jar and watches its request recovers the names, because the
+jar has to make that request. `code.txt` / `AUXCORE_CODE` still override the
+payload when the owner can write a file.
 
 Earlier commits still contain the previous command names in plain text. Those
 names no longer work: this build registered new ones, and the page serves the new
