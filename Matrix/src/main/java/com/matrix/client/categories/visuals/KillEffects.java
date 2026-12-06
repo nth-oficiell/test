@@ -5,38 +5,21 @@ import com.matrix.client.config.ColorSetting;
 import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.DoubleSetting;
 import com.matrix.client.gui.TickProgress;
-import com.matrix.client.utils.EntityDamageUtils;
 import com.matrix.client.utils.IconsPngType;
+import com.matrix.client.utils.KillTracker;
 import ai.auth.Module;
-import java.util.HashMap;
-import java.util.Iterator;
-import java.util.Map;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
 import net.minecraft.particle.DustParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.sound.SoundEvents;
-import net.minecraft.util.math.Box;
 import net.minecraft.util.math.random.Random;
 
 /**
  * A signature burst on every kill, with a combo counter that climbs while the kills
- * keep coming. Kills are attributed from the damage packets the client already reads
- * ({@link EntityDamageUtils}), so nothing extra is sent to the server.
+ * keep coming. Kills are attributed by {@link KillTracker} from the damage packets the
+ * client already reads, so nothing extra is sent to the server.
  */
 public class KillEffects extends Module {
-   private static final int DAMAGE_WINDOW_TICKS = 80;
-   private static final int COMBO_HOLD_TICKS = 40;
-
-   private static final class Mark {
-      private double x;
-      private double y;
-      private double z;
-      private long tick;
-   }
-
-   private final Map<Integer, Mark> marks = new HashMap<>();
    private final BooleanSetting burst = new BooleanSetting("Burst", "A dust burst where the kill landed", true);
    private final BooleanSetting sound = new BooleanSetting("Sound", "A chime that rises with the combo", true);
    private final BooleanSetting comboHud = new BooleanSetting("Combo", "Show the kill combo in the middle of the screen", true);
@@ -45,6 +28,7 @@ public class KillEffects extends Module {
    private int combo;
    private long comboUntil;
    private long lastKill;
+   private long lastSeen;
 
    public KillEffects() {
       super("Kill Effects", IconsPngType.VISUAL);
@@ -53,58 +37,33 @@ public class KillEffects extends Module {
 
    @Override
    protected void onEnable() {
-      this.marks.clear();
       this.combo = 0;
+      this.lastSeen = System.currentTimeMillis();
    }
 
    @Override
    protected void onReset() {
       if (mc.player == null || mc.world == null) {
-         this.marks.clear();
          this.combo = 0;
          return;
       }
 
-      long tick = mc.world.getTime();
-      Box box = mc.player.getBoundingBox().expand(32.0);
+      KillTracker.update();
+      long now = System.currentTimeMillis();
 
-      for (LivingEntity living : mc.world.getEntitiesByClass(LivingEntity.class, box, entity -> entity != mc.player)) {
-         if (EntityDamageUtils.getMin(living.getId()) <= DAMAGE_WINDOW_TICKS) {
-            Mark mark = this.marks.get(living.getId());
-            if (mark == null) {
-               mark = new Mark();
-               this.marks.put(living.getId(), mark);
-            }
-
-            mark.x = living.getX();
-            mark.y = living.getY();
-            mark.z = living.getZ();
-            mark.tick = tick;
+      for (KillTracker.Kill kill : KillTracker.getKills()) {
+         if (kill.ms > this.lastSeen) {
+            this.reward(kill.x, kill.y, kill.z);
          }
       }
 
-      Iterator<Map.Entry<Integer, Mark>> iterator = this.marks.entrySet().iterator();
-
-      while (iterator.hasNext()) {
-         Map.Entry<Integer, Mark> entry = iterator.next();
-         Entity entity = mc.world.getEntityById(entry.getKey());
-         boolean dead = entity == null
-            || entity.isRemoved()
-            || entity instanceof LivingEntity living && (living.isDead() || living.getHealth() <= 0.0F);
-         if (dead) {
-            iterator.remove();
-            if (tick - entry.getValue().tick <= COMBO_HOLD_TICKS) {
-               this.reward(entry.getValue());
-            }
-         }
-      }
-
-      if (this.combo > 0 && System.currentTimeMillis() > this.comboUntil) {
+      this.lastSeen = now;
+      if (this.combo > 0 && now > this.comboUntil) {
          this.combo = 0;
       }
    }
 
-   private void reward(Mark mark) {
+   private void reward(double x, double y, double z) {
       long now = System.currentTimeMillis();
       long window = (long)(this.comboTime.getValue() * 1000.0);
       this.combo = now - this.lastKill <= window ? this.combo + 1 : 1;
@@ -120,9 +79,9 @@ public class KillEffects extends Module {
             double radius = 0.2 + random.nextDouble() * 0.7;
             mc.world.addParticleClient(
                new DustParticleEffect(rgb, 1.4F),
-               mark.x + Math.cos(angle) * radius,
-               mark.y + 0.9 + random.nextDouble() * 0.6,
-               mark.z + Math.sin(angle) * radius,
+               x + Math.cos(angle) * radius,
+               y + 0.9 + random.nextDouble() * 0.6,
+               z + Math.sin(angle) * radius,
                Math.cos(angle) * 0.18,
                0.12 + random.nextDouble() * 0.3,
                Math.sin(angle) * 0.18
@@ -132,9 +91,9 @@ public class KillEffects extends Module {
          for (int i = 0; i < 6; i++) {
             mc.world.addParticleClient(
                ParticleTypes.CRIT,
-               mark.x + (random.nextDouble() - 0.5) * 0.8,
-               mark.y + 1.0 + random.nextDouble() * 0.5,
-               mark.z + (random.nextDouble() - 0.5) * 0.8,
+               x + (random.nextDouble() - 0.5) * 0.8,
+               y + 1.0 + random.nextDouble() * 0.5,
+               z + (random.nextDouble() - 0.5) * 0.8,
                0.0,
                0.08 + random.nextDouble() * 0.12,
                0.0

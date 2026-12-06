@@ -73,6 +73,7 @@
     "MixinWorldRendererWater",
     "MixinWorldRendererAtmo",
     "MixinHeldItemRenderer",
+    "MixinHeldItemRendererSlowTools",
     "MixinItemModelManager",
     "MixinLivingEntity",
     "MixinLivingEntityRenderer",
