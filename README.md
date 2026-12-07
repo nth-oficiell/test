@@ -5,13 +5,23 @@ Client utilitaire Minecraft Fabric (1.21.11 ; paste serveur 1.21.11 et 26.2) —
 **Versions de Minecraft** : `1.21.11` est livrée (jar ci-dessous). `26.1`, `26.1.2`, `26.2` et `26.3` sont annoncées dans le manifeste et sur la page en **port en cours** : aucun jar n'est proposé pour ces versions tant qu'elles ne compilent pas (voir « Portage 26.x » plus bas).
 
 ## Contenu
-- `dist/matrix-client-2.1.31-mc1.21.11.jar` — le mod compilé, prêt à mettre dans `.minecraft/mods`
+- `dist/matrix-client-2.1.32-mc1.21.11.jar` — le mod compilé, prêt à mettre dans `.minecraft/mods`
 - `dist/AuxCore-2.7.10.jar` — le plugin serveur Paper 1.21.11/26.2 (détection + ban + paste op + TPS ; s'affiche `AuxCore` dans `/plugins`)
 - `dist/AuxCoreFabric-1.2.4.jar` — le même détecteur en **mod serveur Fabric 1.21.11** (détection + ban + TPS + paste serveur + deux commandes réservées, noms non documentés ; s'affiche `AuxCore` côté Fabric)
 - ⚠️ Supprime l'ancien `vortex-client-2.0.1.jar` de `.minecraft/mods` (l'addon donutlarp original n'est pas requis, tout est intégré)
 - `Matrix/` — sources complètes (Gradle / Fabric Loom)
 
+## Changements (2.1.32)
+- **Pack `NK Cream` réparé** : son `config.json` référençait `sound.ogg`, absent du pack (les autres packs en ont un). Le repli pointe désormais `a.wav`, un fichier réellement livré ; plus de chargement silencieusement avorté pour ce pack.
+- **Notes de version vérifiées** : le build échoue maintenant si `README.md` n'a pas de section `## Changements (<version>)` pour la version compilée, pour qu'une livraison ne parte plus avec des notes décalées.
+
 ## Changements (2.1.31)
+- **Police réparée** : le provider `ttf` de Minecraft préfixe lui-même `font/` (`Identifier.withPrefix("font/")`). Le JSON livrait `"matrixclient:font/font.ttf"`, donc le jeu cherchait `assets/matrixclient/font/font/font.ttf`, échouait (`FileNotFoundException`) et rejetait le builder `matrixclient:default` — exactement le log signalé. `assets/matrixclient/font/default.json` pointe maintenant `"matrixclient:font.ttf"`, qui résout vers `assets/matrixclient/font/font.ttf`, le `.ttf` réellement présent dans le jar.
+- **Chemins de ressources valides** : Fabric refuse toute ressource dont le chemin contient une majuscule (`Invalid path in mod resource-pack`). Les 12 sons Holy Pandas (`BACKSPACE.wav`, `GENERIC_R0.wav`…) sont renommés en minuscules et leur `config.json` suit ; les licences et crédits (`creamykeys/LICENSE.txt`, `knives/CREDITS.md`, `licenses/lucide-LICENSE.txt`) quittent `assets/` pour `licenses/`. Le build **échoue** désormais sur toute majuscule sous `assets/`, donc le jar ne peut plus reproduire ces erreurs.
+- **Calendrier de l'avent retiré** : `gui/AdventCorner.java` et `gui/AdventCalendarScreen.java` supprimés, le bouton `Advent Calendar` retiré du Theme Customizer et les deux appels `AdventCorner` retirés de `MatrixMatricesScreen`. Plus de carte ADVENT dans le ClickGUI, plus de réglage, plus de fichier `advent.txt` lu ou écrit. Les autres effets d'hiver (neige, lumières, cadeaux) restent.
+- **Pack `NeoFullbright`** : l'avertissement Sodium (`replaces terrain shaders, which are not supported`) vient du pack, pas du client. Sodium n'applique pas ses shaders de terrain et garde son propre rendu ; le pack reste utilisable pour ce qu'il remplace d'autre. Rien à corriger côté Matrix.
+
+## Changements (2.1.30)
 - **Un jar par version de jeu** : le livrable s'appelle `matrix-client-<version>-mc<minecraft>.jar`, donc une compilation 26.3 plus tard ne remplacera jamais la 1.21.11. `dist/` conserve le jar de chaque version prête, et `updateManifest` **fusionne** les builds déjà publiés au lieu de les écraser : une entrée `ready` n'est conservée que si son jar est encore présent. Un second build lancé sur une autre version ne peut donc plus retirer la 1.21.11 du manifeste.
 - **Cohérence vérifiée au build** : la tâche échoue si `minecraft_version` n'est pas dans `release_targets`, si la liste contient un doublon ou une entrée vide. Plus de manifeste refusé (503) par la page à cause d'une faute de frappe.
 - **Nom de fichier = contrat de version** : toute entrée `ready` doit pointer `matrix-client-<version>-mc<minecraft>.jar`, y compris quand elle n'est pas le build principal. La page répond 503 et l'updater refuse d'installer un fichier dont le nom ne correspond pas à sa version de jeu — un jar 1.21.11 étiqueté `26.3` ne peut donc être ni téléchargé ni installé.
@@ -20,7 +30,7 @@ Client utilitaire Minecraft Fabric (1.21.11 ; paste serveur 1.21.11 et 26.2) —
 - **Updater par version de jeu** : `UpdateChecker` sélectionne l'entrée qui correspond à la version de Minecraft en cours (`1.21.11` aujourd'hui), puis exige un nom de fichier `matrix-client-<version>-mc<minecraft>.jar` avant d'installer. Un client 26.x ne peut donc pas recevoir le jar 1.21.11, et une entrée `porting` est refusée avec un message clair au lieu d'être installée. Les anciens manifestes sans `builds` restent lus comme avant.
 - **Page** : une bande « Versions de Minecraft » affiche les cinq cibles. `1.21.11` est cliquable avec sa taille réelle ; les quatre autres sont affichées « port en cours », sans lien. Le worker refuse (503) un manifeste où une version en portage porte un jar, où deux entrées partagent la même version de jeu, où un build `ready` a un SHA/taille/URL invalide, ou quand la version principale ne figure pas parmi les builds disponibles. 26 tests hors ligne couvrent ces cas (`npm test` dans `matrix-site/`).
 
-## Portage 26.x — état mesuré (2.1.30)
+## Portage 26.x — état mesuré (2.1.32)
 Le portage a été réellement tenté, pas seulement estimé. Résultats reproductibles :
 - **Yarn n'existe plus au-delà de 1.21.11** (`meta.fabricmc.net/v2/versions/yarn/26.3` → `[]`) : depuis 26.1, Minecraft est livré **non obfusqué**, il n'y a donc plus de mappings à fournir.
 - **Migration officielle Yarn → Mojang** : `./gradlew migrateMappings --mappings "net.minecraft:mappings:1.21.11" --overrideInputsIHaveABackup` réécrit les 1 377 fichiers en place en 31–56 s (`MinecraftClient` → `Minecraft`, `ClientPlayerEntity` → `LocalPlayer`, `forwardSpeed` → `zza`, `getHungerManager` → `getFoodData`…). Sur 1.21.11 avec `mappings loom.officialMojangMappings()`, il ne reste que **3 erreurs** (trois records `implements Texture` non qualifiés), donc la migration elle-même est fiable.
@@ -126,7 +136,7 @@ Le portage a été réellement tenté, pas seulement estimé. Résultats reprodu
 - Les kills sont maintenant attribués par un util partagé, `KillTracker` (paquets de dégâts déjà lus, aucun paquet envoyé), utilisé par `Kill Effects` et `Farm Report`.
 
 ## Changements (2.1.8)
-- **Calendrier de l'avent dans le ClickGUI** : une petite carte `ADVENT` est collée dans le coin bas-droit de la fenêtre (à côté du coin d'hiver) pendant la saison de Noël. Les 24 cases reprennent l'état réel des portes — rouge disponible, vert ouverte, contour doré qui pulse pour aujourd'hui — et un clic ouvre le calendrier complet. Les portes restent celles de `AdventCalendarScreen` (sauvegarde par année).
+- **Calendrier de l'avent dans le ClickGUI** *(retiré en 2.1.31)* : une petite carte `ADVENT` est collée dans le coin bas-droit de la fenêtre (à côté du coin d'hiver) pendant la saison de Noël. Les 24 cases reprennent l'état réel des portes — rouge disponible, vert ouverte, contour doré qui pulse pour aujourd'hui — et un clic ouvre le calendrier complet. Les portes restent celles de `AdventCalendarScreen` (sauvegarde par année).
 - **`Kill Effects`** (Visuals) : burst de particules à l'endroit du kill, chime dont la hauteur monte avec le combo, et compteur `KILL` / `KILL xN` au centre de l'écran. Les kills sont attribués via les paquets de dégâts déjà lus par `EntityDamageUtils` — aucun paquet supplémentaire n'est envoyé.
 - **`Cinematic`** (Visuals) : bandes letterbox animées, FOV adouci (crochet dans `MixinGameRenderer`, après `FOVSlider`), HUD masqué et smooth camera vanilla ; tout est restauré à la désactivation.
 - **`Reactive Theme`** (Misc) : l'accent du client suit le monde — or chaud le jour, indigo la nuit, dérive vers le rouge quand la vie baisse — puis revient à la couleur choisie quand le module est coupé.
@@ -155,7 +165,7 @@ Le portage a été réellement tenté, pas seulement estimé. Résultats reprodu
 cd Matrix
 ./gradlew build
 ```
-Le jar remappé est écrit dans `Matrix/build/libs/matrix-client-2.1.31.jar`.
+Le jar remappé est écrit dans `Matrix/build/libs/matrix-client-2.1.32.jar`.
 Nécessite JDK 25 pour lancer Gradle (Loom 1.18) ; le bytecode est compilé avec `--release 21`, donc le mod tourne sur un client Minecraft en Java 21+.
 Le jar produit se trouve dans `Matrix/build/libs/`.
 
@@ -175,7 +185,7 @@ Module de perf (gains de FPS), pas de triche — tout est branché sur des chemi
 
 Les scanners de chunks ne gardent plus qu'un nombre borné de chunks suivis (8192) au lieu de croître indéfiniment.
 
-Le jar prêt à jouer est versionné ici : `dist/matrix-client-2.1.31-mc1.21.11.jar` (c'est le chemin qu'utilise `update.json`, sur la branche `vibe/vortex-394c92` : la mise à jour automatique ne répond qu'après un push de ce commit, et le cache CDN de `raw.githubusercontent` peut servir l'ancien jar quelques minutes).
+Le jar prêt à jouer est versionné ici : `dist/matrix-client-2.1.32-mc1.21.11.jar` (c'est le chemin qu'utilise `update.json`, sur la branche `vibe/vortex-394c92` : la mise à jour automatique ne répond qu'après un push de ce commit, et le cache CDN de `raw.githubusercontent` peut servir l'ancien jar quelques minutes).
 
 ## Serveur : TPS pour le diagnostic (MatrixDetector 2.7.10 / Fabric 1.2.4)
 - Le client demande le TPS au serveur sur `matrixclient:stats` (kind 0) ; le plugin Paper ou le mod Fabric répond deux floats (TPS, ms/tick). Paper utilise `getTPS()`/`getAverageTickTime()` (réflexion) ; Fabric utilise `getAverageTickTime()`. Sans l'un des deux, ou si le serveur bannit le client à la connexion (le serveur parle en premier sur `matrixclient:detect`, le client ne répond qu'après son hello), le diagnostic affiche `indisponible` : le serveur ne fabrique jamais une valeur, il répond `-1` quand l'API manque.
@@ -227,7 +237,7 @@ Le jar prêt à jouer est versionné ici : `dist/matrix-client-2.1.31-mc1.21.11.
 - **Replace Air** (Auto Builder, activé) : le paste envoie aussi les cellules d'air du schema, donc la zone entière est remplacée — c'est ce qu'il faut pour coller dans le sol, une paroi ou un build existant. Désactive-le pour n'envoyer que les blocs (payload plus léger).
 - **Dossier des schemas** : `<instance>/matrixclient/schematics/`. Dépose-y les `.litematic`, `.schem`, `.nbt` et `.mcstructure`, puis `Refresh` dans Auto Builder.
 - **Chargement** : les `.schem` gzippés ou non compressés sont acceptés, `BlockEntities` et `TileEntities` sont lus, et un échec affiche maintenant la raison exacte en chat (`Failed to parse <fichier>: <raison>`). Un `.schematic` MCEdit (ids numériques) est refusé avec un message clair : ré-enregistre-le en `.schem` (WorldEdit 7+) ou `.litematic`.
-- **Calendrier de l'avent** (Theme Customizer → bouton `Open`, en décembre) : 24 portes, une par jour, un cadeau derrière chacune ; l'état est sauvegardé par année dans `config/matrixclient/advent.txt`.
+- **Calendrier de l'avent** *(retiré en 2.1.31)* (Theme Customizer → bouton `Open`, en décembre) : 24 portes, une par jour, un cadeau derrière chacune ; l'état est sauvegardé par année dans `config/matrixclient/advent.txt`.
 
 ## FPS : diagnostic intégré et cull par défaut (2.1.6)
 - **L'Optimizer est actif sans configuration** sur un nouveau profil ; avec `Cull Players` désactivé, un joueur n'est jamais masqué, ni par la distance ni par le cône de vue (voir ses réglages plus haut).
@@ -254,7 +264,7 @@ Le jar prêt à jouer est versionné ici : `dist/matrix-client-2.1.31-mc1.21.11.
 ## Fix resource pack / C2 knives et Anchor Aura (2.1.1)
 - **Erreur de chargement des resources C2** : deux JSON de display (`knives/operative/display/melee/baseball_bat.json` et `dagger.json`) contenaient des commentaires `//` qui rendaient le JSON invalide et faisaient échouer `Field Bat` / `Field Dagger`. Ils sont maintenant du JSON valide (sans perdre les sections du fichier d'origine), et `C2Model` retire en plus les commentaires `//` (ligne entière ou en fin de ligne) et le BOM UTF-8 avant de parser.
 - **Kits de sons de couteau** (`config/matrixclient/knife_packs/c2visuals-knives-*.zip`) : noms de fichiers acceptés sans tenir compte de la casse, entrées `.ogg` acceptées même dans un dossier racine du zip, ancien dossier `config/matrixclient/knife_packs` repris si le nouveau est vide, scan lancé au démarrage du client (plus seulement au premier couteau), et un résumé unique en chat si un zip est ignoré (`nom invalide`, `taille > 64 Mo`, `aucun son`, zip illisible) avec `C2PackAudio.getStatusText()` pour l'état. Les clés de sons sont comparées sans tenir compte de la casse.
-- **Police** : `assets/matrixclient/font/default.json` pointe maintenant vers le fichier réellement livré (`matrixclient:font/font.ttf`).
+- **Police** : `assets/matrixclient/font/default.json` a longtemps pointé `matrixclient:font/font.ttf`, que le provider TTF résolvait un dossier trop loin (`font/font/font.ttf`) ; corrigé en 2.1.31 avec `matrixclient:font.ttf`.
 - **Anchor Aura** :
   - l'aura agit maintenant dans les dimensions où l'ancre explose (attribut `RESPAWN_ANCHOR_WORKS_GAMEPLAY`), au lieu de s'arrêter dans le Nether ;
   - un anchor **chargé** est détoné en priorité avant de recharger/poser ailleurs (le score de dégâts ne mélange plus charge et détonation) ;

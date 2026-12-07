@@ -80,6 +80,7 @@ def copyJarUrl = "https://raw.githubusercontent.com/${repositoryOwner}/${reposit
 
 tasks.register('updateManifest') {
 	group = 'build'
+	dependsOn 'checkReleaseNotes'
 	description = 'Copies the built jar into dist/ for its Minecraft version and merges it into update.json.'
 	def jarProducer = tasks.names.contains('remapJar') ? tasks.named('remapJar') : tasks.named('jar')
 	dependsOn jarProducer
@@ -158,6 +159,20 @@ tasks.register('updateManifest') {
 	}
 }
 
+
+// A build nobody can read about is not a release: the compiled version must have its notes.
+tasks.register('checkReleaseNotes') {
+	def readme = file('../README.md')
+	inputs.file(readme)
+	doLast {
+		def heading = "## Changements (${project.version})"
+		if (!readme.isFile() || !readme.text.contains(heading)) {
+			throw new GradleException("README.md has no '${heading}' section")
+		}
+	}
+}
+
 tasks.named('build') {
+	dependsOn 'checkReleaseNotes'
 	finalizedBy 'updateManifest'
 }
