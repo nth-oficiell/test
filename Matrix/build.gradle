@@ -31,6 +31,23 @@ java {
 	targetCompatibility = JavaVersion.VERSION_21
 }
 
+
+// Fabric rejects any mod resource whose path is not lowercase ("Invalid path in mod resource-pack"),
+// so a build fails on one instead of shipping a jar that spams the log on every resource reload.
+processResources {
+	doFirst {
+		def rootPath = file('src/main/resources').absolutePath.replace('\\', '/') + '/'
+		def offenders = fileTree('src/main/resources/assets').files
+			.collect { it.absolutePath.replace('\\', '/') }
+			.collect { it.startsWith(rootPath) ? it.substring(rootPath.length()) : it }
+			.findAll { it != it.toLowerCase() }
+			.sort()
+		if (offenders) {
+			throw new GradleException("resource paths must be lowercase (Fabric rejects them): ${offenders}")
+		}
+	}
+}
+
 tasks.named('jar') {
 	duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }

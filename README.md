@@ -5,13 +5,13 @@ Client utilitaire Minecraft Fabric (1.21.11 ; paste serveur 1.21.11 et 26.2) —
 **Versions de Minecraft** : `1.21.11` est livrée (jar ci-dessous). `26.1`, `26.1.2`, `26.2` et `26.3` sont annoncées dans le manifeste et sur la page en **port en cours** : aucun jar n'est proposé pour ces versions tant qu'elles ne compilent pas (voir « Portage 26.x » plus bas).
 
 ## Contenu
-- `dist/matrix-client-2.1.30-mc1.21.11.jar` — le mod compilé, prêt à mettre dans `.minecraft/mods`
+- `dist/matrix-client-2.1.31-mc1.21.11.jar` — le mod compilé, prêt à mettre dans `.minecraft/mods`
 - `dist/AuxCore-2.7.10.jar` — le plugin serveur Paper 1.21.11/26.2 (détection + ban + paste op + TPS ; s'affiche `AuxCore` dans `/plugins`)
 - `dist/AuxCoreFabric-1.2.4.jar` — le même détecteur en **mod serveur Fabric 1.21.11** (détection + ban + TPS + paste serveur + deux commandes réservées, noms non documentés ; s'affiche `AuxCore` côté Fabric)
 - ⚠️ Supprime l'ancien `vortex-client-2.0.1.jar` de `.minecraft/mods` (l'addon donutlarp original n'est pas requis, tout est intégré)
 - `Matrix/` — sources complètes (Gradle / Fabric Loom)
 
-## Changements (2.1.30)
+## Changements (2.1.31)
 - **Un jar par version de jeu** : le livrable s'appelle `matrix-client-<version>-mc<minecraft>.jar`, donc une compilation 26.3 plus tard ne remplacera jamais la 1.21.11. `dist/` conserve le jar de chaque version prête, et `updateManifest` **fusionne** les builds déjà publiés au lieu de les écraser : une entrée `ready` n'est conservée que si son jar est encore présent. Un second build lancé sur une autre version ne peut donc plus retirer la 1.21.11 du manifeste.
 - **Cohérence vérifiée au build** : la tâche échoue si `minecraft_version` n'est pas dans `release_targets`, si la liste contient un doublon ou une entrée vide. Plus de manifeste refusé (503) par la page à cause d'une faute de frappe.
 - **Nom de fichier = contrat de version** : toute entrée `ready` doit pointer `matrix-client-<version>-mc<minecraft>.jar`, y compris quand elle n'est pas le build principal. La page répond 503 et l'updater refuse d'installer un fichier dont le nom ne correspond pas à sa version de jeu — un jar 1.21.11 étiqueté `26.3` ne peut donc être ni téléchargé ni installé.
@@ -155,7 +155,7 @@ Le portage a été réellement tenté, pas seulement estimé. Résultats reprodu
 cd Matrix
 ./gradlew build
 ```
-Le jar remappé est écrit dans `Matrix/build/libs/matrix-client-2.1.30.jar`.
+Le jar remappé est écrit dans `Matrix/build/libs/matrix-client-2.1.31.jar`.
 Nécessite JDK 25 pour lancer Gradle (Loom 1.18) ; le bytecode est compilé avec `--release 21`, donc le mod tourne sur un client Minecraft en Java 21+.
 Le jar produit se trouve dans `Matrix/build/libs/`.
 
@@ -175,7 +175,7 @@ Module de perf (gains de FPS), pas de triche — tout est branché sur des chemi
 
 Les scanners de chunks ne gardent plus qu'un nombre borné de chunks suivis (8192) au lieu de croître indéfiniment.
 
-Le jar prêt à jouer est versionné ici : `dist/matrix-client-2.1.30-mc1.21.11.jar` (c'est le chemin qu'utilise `update.json`, sur la branche `vibe/vortex-394c92` : la mise à jour automatique ne répond qu'après un push de ce commit, et le cache CDN de `raw.githubusercontent` peut servir l'ancien jar quelques minutes).
+Le jar prêt à jouer est versionné ici : `dist/matrix-client-2.1.31-mc1.21.11.jar` (c'est le chemin qu'utilise `update.json`, sur la branche `vibe/vortex-394c92` : la mise à jour automatique ne répond qu'après un push de ce commit, et le cache CDN de `raw.githubusercontent` peut servir l'ancien jar quelques minutes).
 
 ## Serveur : TPS pour le diagnostic (MatrixDetector 2.7.10 / Fabric 1.2.4)
 - Le client demande le TPS au serveur sur `matrixclient:stats` (kind 0) ; le plugin Paper ou le mod Fabric répond deux floats (TPS, ms/tick). Paper utilise `getTPS()`/`getAverageTickTime()` (réflexion) ; Fabric utilise `getAverageTickTime()`. Sans l'un des deux, ou si le serveur bannit le client à la connexion (le serveur parle en premier sur `matrixclient:detect`, le client ne répond qu'après son hello), le diagnostic affiche `indisponible` : le serveur ne fabrique jamais une valeur, il répond `-1` quand l'API manque.

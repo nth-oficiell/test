@@ -103,10 +103,6 @@ public class MatrixMatricesScreen extends Screen implements ScreenGuiApi, GuiCli
          double widthAmount = this.getWidthAmount(click.x());
          double heightAmount = this.getHeightAmount(click.y());
          int button = click.button();
-         if (button == 0 && AdventCorner.click(widthAmount, heightAmount, this.width, this.height)) {
-            return true;
-         }
-
          if (!this.isPillLock() && this.helloTime.canIconsClear(widthAmount, heightAmount)) {
             for (BetaListening betaListening : this.getTgtBot()) {
                betaListening.updateKeybindScissorSettingCompone();
@@ -1334,8 +1330,6 @@ public class MatrixMatricesScreen extends Screen implements ScreenGuiApi, GuiCli
                   if (!matrixMatricesFlag) {
                      RenderMatrixUtilsAmount.renderPipelineFlag(context, scissorMatrixValue, randomValue, 620, super.width, super.height);
                   }
-
-                  AdventCorner.render(context, super.width, super.height, matrixMatricesValue, heightValue);
 
                   if (this.isLockTheme()) {
                      this.resetLock.renderRevealsDecember(context);
