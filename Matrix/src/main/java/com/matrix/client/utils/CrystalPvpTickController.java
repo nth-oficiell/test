@@ -76,7 +76,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.network.protocol.game.ServerboundAttackPacket;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
@@ -2103,7 +2103,7 @@ public final class CrystalPvpTickController {
    }
 
    private void recordCrystalAttack(Minecraft client, Packet<?> packet, long entityDequeValue) {
-      if (packet instanceof ServerboundInteractPacket playerInteractEntityC2SPacke && client.level != null) {
+      if (packet instanceof ServerboundAttackPacket playerInteractEntityC2SPacke && client.level != null) {
          if (client.level.getEntity(PlayerCrystalUtils.getEntityId(playerInteractEntityC2SPacke)) instanceof EndCrystal endCrystalEntity) {
             this.livingEntityHelper.handleDequeArray(endCrystalEntity.position(), entityDequeValue);
             this.crystalHitTicks.addLast(entityDequeValue);

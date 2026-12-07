@@ -2,7 +2,7 @@ package com.matrix.client.categories.combat;
 
 import com.matrix.client.utils.InventoryPlayer;
 import com.matrix.client.utils.PlayerCrystalUtils;
-import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.network.protocol.game.ServerboundAttackPacket;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Entity.RemovalReason;
@@ -17,7 +17,7 @@ public class CrystalOptimizer extends Module {
 
    @Override
    public void onPacketSend(InventoryPlayer inventoryPlayer) {
-      if (inventoryPlayer.packet instanceof ServerboundInteractPacket playerInteractEntityC2SPacke) {
+      if (inventoryPlayer.packet instanceof ServerboundAttackPacket playerInteractEntityC2SPacke) {
          if (mc.level != null && mc.player != null) {
             if (PlayerCrystalUtils.canHandleFlag(playerInteractEntityC2SPacke)) {
                Entity entityById = mc.level.getEntity(PlayerCrystalUtils.getEntityId(playerInteractEntityC2SPacke));

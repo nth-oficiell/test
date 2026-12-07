@@ -13,7 +13,7 @@ import java.util.Comparator;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.network.protocol.game.ServerboundAttackPacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -579,7 +579,7 @@ public final class InventoryPlayerUtils {
 
    public static void handleTimeLiving(InventoryPlayer inventoryPlayer) {
       if (inventoryPlayer != null && !inventoryPlayer.isOpenedByClient() && inventoryPlayerMinecraftClie.player != null && inventoryPlayerMinecraftClie.isSameThread()) {
-         if (inventoryPlayer.packet instanceof ServerboundInteractPacket playerInteractEntityC2SPacke && PlayerCrystalUtils.canHandleFlag(playerInteractEntityC2SPacke)) {
+         if (inventoryPlayer.packet instanceof ServerboundAttackPacket playerInteractEntityC2SPacke && PlayerCrystalUtils.canHandleFlag(playerInteractEntityC2SPacke)) {
             long time = ClientThreadUtils.getTime();
             int value = PlayerCrystalUtils.getEntityId(playerInteractEntityC2SPacke);
             if (livingValue != time || selectedValue != value) {

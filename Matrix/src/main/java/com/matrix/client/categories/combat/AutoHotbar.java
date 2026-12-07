@@ -18,7 +18,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.network.protocol.game.ServerboundAttackPacket;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
@@ -142,7 +142,7 @@ public class AutoHotbar extends Module {
 
    @Override
    protected void onPacketSend(InventoryPlayer inventoryPlayer) {
-      if (inventoryPlayer.packet instanceof ServerboundInteractPacket playerInteractEntityC2SPacke && mc.isSameThread() && PlayerCrystalUtils.canHandleFlag(playerInteractEntityC2SPacke)) {
+      if (inventoryPlayer.packet instanceof ServerboundAttackPacket playerInteractEntityC2SPacke && mc.isSameThread() && PlayerCrystalUtils.canHandleFlag(playerInteractEntityC2SPacke)) {
          this.screenCursor.updateTime();
       }
    }

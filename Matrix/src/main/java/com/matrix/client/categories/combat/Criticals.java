@@ -4,7 +4,7 @@ import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.EnumSetting;
 import com.matrix.client.utils.InventoryPlayer;
 import com.matrix.client.utils.PlayerCrystalUtils;
-import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.network.protocol.game.ServerboundAttackPacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket.Pos;
 import net.minecraft.network.protocol.game.ServerboundSwingPacket;
 import net.minecraft.world.InteractionHand;
@@ -20,7 +20,7 @@ public class Criticals extends Module {
    private boolean resendingAttack;
    private int resendDelayTicks;
    public final EnumSetting modeSetting = new EnumSetting("Mode", "Legit = jump, Minimal = tiny hop, Silent = no jump", "Legit", "Legit", "Minimal", "Silent");
-   private ServerboundInteractPacket pendingAttackPacket;
+   private ServerboundAttackPacket pendingAttackPacket;
 
    @Override
    protected void onDisable() {
@@ -37,7 +37,7 @@ public class Criticals extends Module {
    @Override
    protected void onPacketSend(InventoryPlayer inventoryPlayer) {
       if (this.isEligibleForCrit() && !this.resendingAttack) {
-         if (inventoryPlayer.packet instanceof ServerboundInteractPacket playerInteractEntityC2SP && PlayerCrystalUtils.canHandleFlag(playerInteractEntityC2SP)) {
+         if (inventoryPlayer.packet instanceof ServerboundAttackPacket playerInteractEntityC2SP && PlayerCrystalUtils.canHandleFlag(playerInteractEntityC2SP)) {
             Entity entityById = mc.level.getEntity(PlayerCrystalUtils.getEntityId(playerInteractEntityC2SP));
             if (!(entityById instanceof Player)) {
                return;

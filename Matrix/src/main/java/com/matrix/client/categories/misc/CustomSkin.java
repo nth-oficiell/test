@@ -16,7 +16,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
-import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.network.protocol.game.ServerboundAttackPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import com.matrix.client.utils.BrainrotTurnUtils;
@@ -185,7 +185,7 @@ public class CustomSkin extends Module implements RotateQuaternionfApi {
    @Override
    protected void onPacketSend(InventoryPlayer inventoryPlayer) {
       if (this.booleanBase.isEnabled()) {
-         if (inventoryPlayer.packet instanceof ServerboundInteractPacket playerInteractEntityC2SPacke && PlayerCrystalUtils.canHandleFlag(playerInteractEntityC2SPacke)) {
+         if (inventoryPlayer.packet instanceof ServerboundAttackPacket playerInteractEntityC2SPacke && PlayerCrystalUtils.canHandleFlag(playerInteractEntityC2SPacke)) {
             if (this.getBrainrotTurn().formatNoteBlock() == null) {
                return;
             }

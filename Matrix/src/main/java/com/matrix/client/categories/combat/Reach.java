@@ -9,7 +9,7 @@ import com.matrix.client.gui.DisabledEnabled;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.BooleanSupplier;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.network.protocol.game.ServerboundAttackPacket;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySelector;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
@@ -66,7 +66,7 @@ public class Reach extends Module {
 
    @Override
    protected void onPacketSend(InventoryPlayer inventoryPlayer) {
-      if (inventoryPlayer.packet instanceof ServerboundInteractPacket playerInteractEntityC2SPacke && !inventoryPlayer.isOpenedByClient()) {
+      if (inventoryPlayer.packet instanceof ServerboundAttackPacket playerInteractEntityC2SPacke && !inventoryPlayer.isOpenedByClient()) {
          if (mc != null && mc.isSameThread() && "Advanced".equals(this.chanceModeSetting.getCurrentOption())) {
             if (PlayerCrystalUtils.canHandleFlag(playerInteractEntityC2SPacke)) {
                this.engagement.clearRollResult();

@@ -43,6 +43,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.protocol.game.ServerboundAttackPacket;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action;
@@ -452,7 +453,8 @@ public class CrystalAura extends Module implements WeaknessGodApi {
                this.lastSlotPacketAge = mc.player.tickCount;
             }
          } else {
-            boolean ageSelectedFlag = packet instanceof ServerboundInteractPacket
+            boolean ageSelectedFlag = packet instanceof ServerboundAttackPacket
+               || packet instanceof ServerboundInteractPacket
                || packet instanceof ServerboundUseItemOnPacket
                || packet instanceof ServerboundUseItemPacket
                || packet instanceof ServerboundPlayerActionPacket playerActionC2SPacket && playerActionC2SPacket.getAction() != Action.SWAP_ITEM_WITH_OFFHAND;
@@ -460,8 +462,8 @@ public class CrystalAura extends Module implements WeaknessGodApi {
                this.lastActionPacketAge = mc.player.tickCount;
             }
 
-            if (packet instanceof ServerboundInteractPacket playerInteractEntityC2SPacke && PlayerCrystalUtils.canHandleFlag(playerInteractEntityC2SPacke)) {
-               this.lastAttackedEntityId = PlayerCrystalUtils.getEntityId(playerInteractEntityC2SPacke);
+            if (packet instanceof ServerboundAttackPacket attackPacket) {
+               this.lastAttackedEntityId = attackPacket.entityId();
                this.lastAttackTick = ClientThreadUtils.getTime();
             }
          }

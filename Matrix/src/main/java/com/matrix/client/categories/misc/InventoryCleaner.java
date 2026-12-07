@@ -16,7 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.network.protocol.game.ServerboundAttackPacket;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ContainerInput;
@@ -200,7 +200,7 @@ public class InventoryCleaner extends Module {
 
    @Override
    protected void onPacketSend(InventoryPlayer inventoryPlayer) {
-      if (inventoryPlayer.packet instanceof ServerboundInteractPacket playerInteractEntityC2SPacke && mc.isSameThread() && PlayerCrystalUtils.canHandleFlag(playerInteractEntityC2SPacke)) {
+      if (inventoryPlayer.packet instanceof ServerboundAttackPacket playerInteractEntityC2SPacke && mc.isSameThread() && PlayerCrystalUtils.canHandleFlag(playerInteractEntityC2SPacke)) {
          this.screenCursor.updateTime();
       }
    }

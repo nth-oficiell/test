@@ -17,7 +17,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket;
-import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.network.protocol.game.ServerboundAttackPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action;
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
@@ -359,10 +359,8 @@ public class TriggerBot extends Module implements ThreadClientHandlerConst {
             if (playerActionC2SPacket.getAction() == Action.RELEASE_USE_ITEM) {
                this.passBlocked = true;
             }
-         } else if (packet instanceof ServerboundInteractPacket playerInteractEntityC2SPacke) {
-            if (!PlayerCrystalUtils.canHandleFlag(playerInteractEntityC2SPacke)) {
-               this.passBlocked = true;
-            } else if (MaceItem.canSmashAttack(player) && WeaponStackChecks.isMace(player.getMainHandItem())) {
+         } else if (packet instanceof ServerboundAttackPacket) {
+            if (MaceItem.canSmashAttack(player) && WeaponStackChecks.isMace(player.getMainHandItem())) {
                this.maceSmashUsed = true;
             }
          }

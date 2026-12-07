@@ -26,7 +26,6 @@
   },
   "client": [
     "MixinAbstractBoatEntity",
-    "AccessorPlayerInteractEntityC2SPacket",
     "AccessorClientPlayerInteractionManager",
     "AccessorClientPlayNetworkHandler",
     "AccessorGameRenderer",

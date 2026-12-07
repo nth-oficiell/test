@@ -25,6 +25,7 @@ import net.minecraft.network.protocol.game.ClientboundRespawnPacket;
 import net.minecraft.network.protocol.game.ClientboundSetPlayerInventoryPacket;
 import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
 import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
+import net.minecraft.network.protocol.game.ServerboundAttackPacket;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action;
@@ -899,7 +900,8 @@ public class AutoInventoryTotem extends Module {
    protected void onPacketSend(InventoryPlayer inventoryPlayer) {
       if (mc.player != null) {
          var packet = inventoryPlayer.packet;
-         boolean llIFlag = packet instanceof ServerboundInteractPacket
+         boolean llIFlag = packet instanceof ServerboundAttackPacket
+            || packet instanceof ServerboundInteractPacket
             || packet instanceof ServerboundUseItemOnPacket
             || packet instanceof ServerboundUseItemPacket
             || packet instanceof ServerboundPlayerActionPacket playerActionC2SPacket && playerActionC2SPacket.getAction() != Action.SWAP_ITEM_WITH_OFFHAND;

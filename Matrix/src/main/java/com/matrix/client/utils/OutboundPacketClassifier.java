@@ -6,6 +6,7 @@ import net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket;
 import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket;
 import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
 import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
+import net.minecraft.network.protocol.game.ServerboundAttackPacket;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
@@ -29,8 +30,10 @@ public final class OutboundPacketClassifier {
          return OutboundPacketKind.TICK_END;
       } else if (packet instanceof ServerboundPlayerInputPacket) {
          return OutboundPacketKind.INPUT;
-      } else if (packet instanceof ServerboundInteractPacket playerInteractEntityC2SPacke) {
-         return PlayerCrystalUtils.canHandleFlag(playerInteractEntityC2SPacke) ? OutboundPacketKind.ATTACK : OutboundPacketKind.INTERACT_ENTITY;
+      } else if (packet instanceof ServerboundAttackPacket) {
+         return OutboundPacketKind.ATTACK;
+      } else if (packet instanceof ServerboundInteractPacket) {
+         return OutboundPacketKind.INTERACT_ENTITY;
       } else if (packet instanceof ServerboundUseItemOnPacket) {
          return OutboundPacketKind.INTERACT_BLOCK;
       } else if (packet instanceof ServerboundUseItemPacket) {

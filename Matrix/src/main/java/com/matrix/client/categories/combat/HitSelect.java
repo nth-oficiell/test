@@ -13,7 +13,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.IntSupplier;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.network.protocol.game.ServerboundAttackPacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -257,7 +257,7 @@ public class HitSelect extends Module implements ThreadClientHandlerHandle, Weak
 
    @Override
    protected void onPacketSend(InventoryPlayer inventoryPlayer) {
-      if (inventoryPlayer.packet instanceof ServerboundInteractPacket playerInteractEntityC2SPacke && !inventoryPlayer.isOpenedByClient()) {
+      if (inventoryPlayer.packet instanceof ServerboundAttackPacket playerInteractEntityC2SPacke && !inventoryPlayer.isOpenedByClient()) {
          if (mc != null && mc.isSameThread() && PlayerCrystalUtils.canHandleFlag(playerInteractEntityC2SPacke)) {
             LocalPlayer player = mc.player;
             if (player != null

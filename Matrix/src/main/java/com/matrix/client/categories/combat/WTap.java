@@ -10,7 +10,7 @@ import com.matrix.client.mixins.AccessorKeyBinding;
 import java.util.concurrent.ThreadLocalRandom;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.network.protocol.game.ServerboundAttackPacket;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import org.lwjgl.glfw.GLFW;
@@ -52,7 +52,7 @@ public class WTap extends Module {
 
    @Override
    protected void onPacketSend(InventoryPlayer inventoryPlayer) {
-      if (inventoryPlayer.packet instanceof ServerboundInteractPacket playerInteractEntityC2SPacke) {
+      if (inventoryPlayer.packet instanceof ServerboundAttackPacket playerInteractEntityC2SPacke) {
          LocalPlayer player = mc.player;
          if (player != null && mc.level != null && mc.options != null && mc.isSameThread()) {
             if (mc.screen == null && PlayerCrystalUtils.canHandleFlag(playerInteractEntityC2SPacke)) {
