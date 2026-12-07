@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Matrix Client 2.1.24 — Téléchargement pour Minecraft 1.21.11</title>
-<meta name="description" content="Télécharge Matrix Client 2.1.24, client utilitaire Fabric pour Minecraft 1.21.11. Installation en 3 étapes, prérequis et vérification du fichier.">
+<title>Matrix Client {{version}} — Téléchargement pour Minecraft 1.21.11</title>
+<meta name="description" content="Télécharge Matrix Client {{version}}, client utilitaire Fabric pour Minecraft 1.21.11. Installation en 3 étapes, prérequis et vérification du fichier.">
 <meta name="theme-color" content="#070510">
 <link rel="icon" type="image/png" href="assets/matrix_logo.png">
 <link rel="preload" as="image" href="assets/matrix_logo.png">
@@ -32,14 +32,14 @@
     <div class="grid-bg" aria-hidden="true"></div>
     <div class="hero-inner">
       <img class="hero-logo" src="assets/matrix_logo.png" alt="Logo Matrix Client" width="92" height="92" decoding="async" fetchpriority="high">
-      <span class="pill"><span class="dot"></span> Version 2.1.24 · Fabric · Minecraft 1.21.11</span>
+      <span class="pill"><span class="dot"></span> Version {{version}} · Fabric · Minecraft 1.21.11</span>
       <h1>Matrix Client<br><span class="grad">pour Minecraft 1.21.11</span></h1>
       <p class="lead">
         Client utilitaire Fabric complet, prêt à installer. Un seul fichier <code>.jar</code> à glisser
         dans ton dossier <code>mods</code> : c'est tout.
       </p>
       <div class="cta-row">
-        <a class="btn btn-primary" id="download-btn" href="https://raw.githubusercontent.com/nth-oficiell/test/refs/heads/vibe/vortex-394c92/dist/matrix-client-2.1.24.jar" download rel="noopener">
+        <a class="btn btn-primary" id="download-btn" href="{{jarUrl}}" download rel="noopener">
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 3a1 1 0 0 1 1 1v9.59l3.3-3.3a1 1 0 1 1 1.4 1.42l-5 5a1 1 0 0 1-1.4 0l-5-5a1 1 0 1 1 1.4-1.42l3.3 3.3V4a1 1 0 0 1 1-1Zm-7 15a1 1 0 0 1 1 1v1h12v-1a1 1 0 1 1 2 0v1.5A1.5 1.5 0 0 1 18.5 22h-13A1.5 1.5 0 0 1 4 20.5V19a1 1 0 0 1 1-1Z"/></svg>
           Télécharger le .jar
         </a>
@@ -47,7 +47,7 @@
       </div>
 
       <dl class="meta">
-        <div><dt>Fichier</dt><dd>matrix-client-2.1.24.jar</dd></div>
+        <div><dt>Fichier</dt><dd>matrix-client-{{version}}.jar</dd></div>
         <div><dt>Taille</dt><dd>25,4 Mo</dd></div>
         <div><dt>Version du jeu</dt><dd>1.21.11</dd></div>
         <div><dt>Chargeur</dt><dd>Fabric</dd></div>
@@ -66,15 +66,15 @@
           <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M6 2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Zm7 1.5V9h5.5L13 3.5Z"/></svg>
         </span>
         <div class="file-info">
-          <strong>matrix-client-2.1.24.jar</strong>
+          <strong>matrix-client-{{version}}.jar</strong>
           <span>25,4 Mo · JAR Fabric · Minecraft 1.21.11 · Client uniquement</span>
         </div>
-        <a class="btn btn-primary btn-sm" href="https://raw.githubusercontent.com/nth-oficiell/test/refs/heads/vibe/vortex-394c92/dist/matrix-client-2.1.24.jar" download rel="noopener">Télécharger</a>
+        <a class="btn btn-primary btn-sm" href="{{jarUrl}}" download rel="noopener">Télécharger</a>
       </div>
 
       <div class="hash">
         <span class="hash-label">SHA-256</span>
-        <code id="sha">e8afdf3ee2825983288e8c4573990a8d3fca4d4014bdce7952e72979644c982d</code>
+        <code id="sha">{{sha256}}</code>
         <button class="copy" id="copy-btn" type="button" aria-label="Copier l'empreinte">Copier</button>
       </div>
 
@@ -131,7 +131,7 @@
         <div class="step-num">3</div>
         <div>
           <h3>Glisse les fichiers et lance le jeu</h3>
-          <p>Place <span class="mono">matrix-client-2.1.24.jar</span> et <span class="mono">fabric-api</span> dans le dossier, puis démarre Minecraft avec le profil <strong>fabric-loader-1.21.11</strong>.</p>
+          <p>Place <span class="mono">matrix-client-{{version}}.jar</span> et <span class="mono">fabric-api</span> dans le dossier, puis démarre Minecraft avec le profil <strong>fabric-loader-1.21.11</strong>.</p>
         </div>
       </li>
     </ol>
@@ -141,7 +141,7 @@
   <!-- NOUVEAUTES -->
   <section id="nouveautes" class="section">
     <h2>Nouveautés depuis la 2.0.1</h2>
-    <p class="section-sub">La 2.1.24 récupère automatiquement l'ancien dossier de config, ajoute le contrôle Schematic Info et durcit l'auto-update.</p>
+    <p class="section-sub">La {{version}} récupère automatiquement l'ancien dossier de config, ajoute le contrôle Schematic Info et durcit l'auto-update.</p>
     <ul class="changelog">
       <li><strong>Config</strong> l'ancien dossier est récupéré au premier lancement (réglages et schematics) sans écraser le nouveau, puis l'ancien est parqué en <span class="mono">*.migrated</span>.</li>
       <li><strong>Schematic Info</strong> dimensions, rotation, miroir et nombre de blocs du schéma chargé, affichés en direct dans Auto Builder.</li>
@@ -167,7 +167,7 @@
     </details>
     <details>
       <summary>Est-ce compatible avec Forge ou NeoForge ?</summary>
-      <p>Non. Matrix 2.1.24 est compilé pour Fabric uniquement (Minecraft 1.21.11). Il ne se chargera pas sous Forge ou NeoForge.</p>
+      <p>Non. Matrix {{version}} est compilé pour Fabric uniquement (Minecraft 1.21.11). Il ne se chargera pas sous Forge ou NeoForge.</p>
     </details>
     <details>
       <summary>Ça marche en multijoueur ?</summary>
@@ -175,14 +175,14 @@
     </details>
     <details>
       <summary>Comment vérifier mon fichier téléchargé ?</summary>
-      <p>Sous Windows, ouvre PowerShell dans le dossier du fichier et lance <code>Get-FileHash matrix-client-2.1.24.jar -Algorithm SHA256</code>. Sous macOS ou Linux : <code>sha256sum matrix-client-2.1.24.jar</code>. Le résultat doit correspondre à l'empreinte affichée plus haut.</p>
+      <p>Sous Windows, ouvre PowerShell dans le dossier du fichier et lance <code>Get-FileHash matrix-client-{{version}}.jar -Algorithm SHA256</code>. Sous macOS ou Linux : <code>sha256sum matrix-client-{{version}}.jar</code>. Le résultat doit correspondre à l'empreinte affichée plus haut.</p>
     </details>
   </section>
 
 </main>
 
 <footer>
-  <p>Page de téléchargement non officielle pour <strong>Matrix Client 2.1.24</strong> (Minecraft 1.21.11). Mod créé par Matrix. Minecraft est une marque de Mojang Studios, non affiliée à cette page.</p>
+  <p>Page de téléchargement non officielle pour <strong>Matrix Client {{version}}</strong> (Minecraft 1.21.11). Mod créé par Matrix. Minecraft est une marque de Mojang Studios, non affiliée à cette page.</p>
 </footer>
 
 <script>

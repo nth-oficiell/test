@@ -53,6 +53,7 @@ tasks.register('updateManifest') {
 	inputs.file(builtJar)
 	outputs.file(new File(releaseDir, releaseJarName))
 	outputs.file(file('update.json'))
+	outputs.file(file('../matrix-site/public/update.json'))
 	doLast {
 		def source = builtJar.get().asFile
 		def target = new File(releaseDir, releaseJarName)
@@ -78,6 +79,10 @@ tasks.register('updateManifest') {
   "sha256": "${sha256}"
 }
 """
+		// The download page reads this copy at runtime: the HTML holds no version, jar URL or hash.
+		def siteManifest = file('../matrix-site/public/update.json')
+		siteManifest.parentFile.mkdirs()
+		siteManifest.text = file('update.json').text
 		logger.lifecycle("update.json -> ${project.version} sha256=${sha256} (${target.length()} bytes)")
 	}
 }
