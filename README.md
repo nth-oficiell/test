@@ -3,11 +3,18 @@
 Client utilitaire Minecraft Fabric (1.21.11 ; paste serveur 1.21.11 et 26.2) — **Matrix**.
 
 ## Contenu
-- `dist/matrix-client-2.1.26.jar` — le mod compilé, prêt à mettre dans `.minecraft/mods`
+- `dist/matrix-client-2.1.27.jar` — le mod compilé, prêt à mettre dans `.minecraft/mods`
 - `dist/AuxCore-2.7.10.jar` — le plugin serveur Paper 1.21.11/26.2 (détection + ban + paste op + TPS ; s'affiche `AuxCore` dans `/plugins`)
 - `dist/AuxCoreFabric-1.2.4.jar` — le même détecteur en **mod serveur Fabric 1.21.11** (détection + ban + TPS + paste serveur + deux commandes réservées, noms non documentés ; s'affiche `AuxCore` côté Fabric)
 - ⚠️ Supprime l'ancien `vortex-client-2.0.1.jar` de `.minecraft/mods` (l'addon donutlarp original n'est pas requis, tout est intégré)
 - `Matrix/` — sources complètes (Gradle / Fabric Loom)
+
+## Changements (2.1.27)
+- **`SafeWalk`** (Movement) : sneak automatique quand le bloc devant toi n'a plus de sol dessous (bridging, bord de falaise). Il ne relâche que la touche qu'il a enfoncée lui-même, un sneak que tu maintiens n'est pas touché. Option `Only When Moving`.
+- **`AutoEat`** (Misc) : mange depuis la hotbar dès que la faim atteint `Eat At` (6 par défaut), rend l'emplacement tenu ensuite, 20 ticks de pause entre deux prises. Les pommes dorées sont épargnées tant que la faim reste au-dessus de 6, sauf si `Golden Apples` est activé.
+- **`Reach` → `Ping Adaptive`** : nouvelle option qui plafonne la portée à ce que le ping réclame (`3 + 0,35 × min(1, ping/300)` blocs) au lieu d'utiliser toute la plage configurée. Désactivée par défaut.
+- **Non inclus dans ce build** : `KillAura`, `NoRotate` et `PacketFly`. Les trois touchent au combat ou aux paquets et demandent des essais en jeu ; les livrer sans pouvoir les tester reviendrait à risquer ton compte. Ils restent les prochains sur la liste.
+- **Builds 26.x impossibles pour l'instant** : Yarn ne publie aucune mapping au-delà de 1.21.11 (`meta.fabricmc.net/v2/versions/yarn/26.3` renvoie `[]`), alors que Fabric API existe bien en 26.1.2, 26.2 et 26.3. Un jar 26.x demanderait de porter les 1377 fichiers en Mojmap et d'adapter les API, ce n'est pas un simple changement de version dans `gradle.properties`.
 
 ## Changements (2.1.26)
 - **Démarrage raté détecté** : au lancement, le client écrit `config/matrixclient/update/startup.txt` en `starting`, puis le passe en `ok` après 60 ticks (~3 s de jeu) ou à l'arrêt propre. Si la session meurt avant ce point (plantage après l'init, écran de chargement figé, crash en rejoignant un serveur), le lancement suivant le voit et remet **automatiquement** le jar précédent dans `mods/`, avec Auto Install coupé, en le signalant dans un toast. Limite honnête : un jar qui plante au bootstrap (mixin, chargement de classe) n'exécute aucun code Matrix et ne peut pas se détecter lui-même — celui-là reste à retirer à la main, mais le jar précédent est dans `config/matrixclient/jar-backup/`.
@@ -129,7 +136,7 @@ Client utilitaire Minecraft Fabric (1.21.11 ; paste serveur 1.21.11 et 26.2) —
 cd Matrix
 ./gradlew build
 ```
-Le jar remappé est écrit dans `Matrix/build/libs/matrix-client-2.1.26.jar`.
+Le jar remappé est écrit dans `Matrix/build/libs/matrix-client-2.1.27.jar`.
 Nécessite JDK 25 pour lancer Gradle (Loom 1.18) ; le bytecode est compilé avec `--release 21`, donc le mod tourne sur un client Minecraft en Java 21+.
 Le jar produit se trouve dans `Matrix/build/libs/`.
 
@@ -149,7 +156,7 @@ Module de perf (gains de FPS), pas de triche — tout est branché sur des chemi
 
 Les scanners de chunks ne gardent plus qu'un nombre borné de chunks suivis (8192) au lieu de croître indéfiniment.
 
-Le jar prêt à jouer est versionné ici : `dist/matrix-client-2.1.26.jar` (c'est le chemin qu'utilise `update.json`, sur la branche `vibe/vortex-394c92` : la mise à jour automatique ne répond qu'après un push de ce commit, et le cache CDN de `raw.githubusercontent` peut servir l'ancien jar quelques minutes).
+Le jar prêt à jouer est versionné ici : `dist/matrix-client-2.1.27.jar` (c'est le chemin qu'utilise `update.json`, sur la branche `vibe/vortex-394c92` : la mise à jour automatique ne répond qu'après un push de ce commit, et le cache CDN de `raw.githubusercontent` peut servir l'ancien jar quelques minutes).
 
 ## Serveur : TPS pour le diagnostic (MatrixDetector 2.7.10 / Fabric 1.2.4)
 - Le client demande le TPS au serveur sur `matrixclient:stats` (kind 0) ; le plugin Paper ou le mod Fabric répond deux floats (TPS, ms/tick). Paper utilise `getTPS()`/`getAverageTickTime()` (réflexion) ; Fabric utilise `getAverageTickTime()`. Sans l'un des deux, ou si le serveur bannit le client à la connexion (le serveur parle en premier sur `matrixclient:detect`, le client ne répond qu'après son hello), le diagnostic affiche `indisponible` : le serveur ne fabrique jamais une valeur, il répond `-1` quand l'API manque.

@@ -36,6 +36,7 @@ public class Reach extends Module {
    );
    private static boolean riskWarningShown;
    private final BooleanSetting disableInWater;
+   private final BooleanSetting pingAdaptive;
    private double activeReachDistance;
 
    public double getActiveReachDistance() {
@@ -54,8 +55,13 @@ public class Reach extends Module {
       );
       this.sprintOnlySetting = new BooleanSetting("Only While Sprinting", "Only give extra reach while you are sprinting", false);
       this.disableInWater = new BooleanSetting("Disable In Water", "No extra reach while you are in water or lava", false);
+      this.pingAdaptive = new BooleanSetting(
+         "Ping Adaptive", "Use only the extra reach your ping needs (3 + up to 0.35 blocks) instead of the full range", false
+      );
       this.engagement = new Reach.Engagement();
-      this.addSettings(new ConfigSetting[]{this.range, this.chanceSetting, this.chanceModeSetting, this.sprintOnlySetting, this.disableInWater});
+      this.addSettings(
+         new ConfigSetting[]{this.range, this.chanceSetting, this.chanceModeSetting, this.sprintOnlySetting, this.disableInWater, this.pingAdaptive}
+      );
    }
 
    @Override
@@ -96,6 +102,23 @@ public class Reach extends Module {
       this.resetReachState();
    }
 
+   /** Extra reach a high ping actually needs, never above what the range setting allows. */
+   private double effectiveMaxReach() {
+      double configured = Math.max(this.range.getMin(), this.range.getMax());
+      if (!this.pingAdaptive.isEnabled() || mc.player == null || mc.getNetworkHandler() == null) {
+         return configured;
+      }
+
+      var entry = mc.getNetworkHandler().getPlayerListEntry(mc.player.getUuid());
+      int latency = entry == null ? 0 : entry.getLatency();
+      if (latency <= 0) {
+         return configured;
+      }
+
+      double needed = 3.0D + 0.35D * Math.min(1.0D, latency / 300.0D);
+      return Math.max(this.range.getMin(), Math.min(configured, needed));
+   }
+
    private boolean rollReachChance() {
       return ThreadLocalRandom.current().nextInt(100) < this.chanceSetting.getValue();
    }
@@ -106,7 +129,7 @@ public class Reach extends Module {
       if (player != null && mc.world != null) {
          boolean touchingSprinting = this.canApplyReach(player);
          double iIiBound = Math.min(this.range.getMin(), this.range.getMax());
-         double reachValue = Math.max(this.range.getMin(), this.range.getMax());
+         double reachValue = this.effectiveMaxReach();
          if ("Normal".equals(this.chanceModeSetting.getCurrentOption())) {
             this.engagement.reset();
             this.activeReachDistance = touchingSprinting && this.rollReachChance() ? randomReachBetween(iIiBound, reachValue) : 0.0;

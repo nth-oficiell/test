@@ -1,8 +1,8 @@
 {
-  "version": "2.1.26",
+  "version": "2.1.27",
   "minecraft": "1.21.11",
   "url": "https://github.com/nth-oficiell/test/releases",
-  "jar": "https://raw.githubusercontent.com/nth-oficiell/test/refs/heads/vibe/vortex-394c92/dist/matrix-client-2.1.26.jar",
-  "size": 26683214,
-  "sha256": "0e06e402645f398fa180a883637c74931e6eb0874868eadf8a4873ffaee55a0e"
+  "jar": "https://raw.githubusercontent.com/nth-oficiell/test/refs/heads/vibe/vortex-394c92/dist/matrix-client-2.1.27.jar",
+  "size": 26687344,
+  "sha256": "e35bad1fc76f1772cded438a41fab0fb09abcb2fc9eb98e1db71bef405479293"
 }

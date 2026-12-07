@@ -146,7 +146,9 @@ import com.matrix.client.categories.movement.KeepSprint;
 import com.matrix.client.categories.movement.PearlCatchAssist;
 import com.matrix.client.categories.movement.Scaffold;
 import com.matrix.client.categories.movement.SpeedHack;
+import com.matrix.client.categories.movement.SafeWalk;
 import com.matrix.client.categories.movement.Sprint;
+import com.matrix.client.categories.misc.AutoEat;
 import com.matrix.client.utils.AutoVanish;
 import com.matrix.client.categories.network.BackTrack;
 import com.matrix.client.categories.network.Blink;
@@ -555,6 +557,8 @@ public class ModuleRegistry {
         registerModule(new SpeedHack());
         registerModule(new SpotifyHUD());
         registerModule(new Sprint());
+        registerModule(new SafeWalk());
+        registerModule(new AutoEat());
         registerModule(new StaffList());
         registerModule(new StorageESP());
         registerModule(new SusChunkFinder());
