@@ -13,7 +13,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantments;
@@ -265,7 +265,7 @@ public final class HotbarKitRestocker {
                            if (InventoryStackUtilsHandle.canFlagForObject(this.lockOwner)) {
                               try {
                                  int syncId = var6x.inventoryMenu.containerId;
-                                 var5x.gameMode.handleInventoryMouseClick(syncId, StackEmptyUtilsAbilities.getValue(source), target, ClickType.SWAP, var6x);
+                                 var5x.gameMode.handleContainerInput(syncId, StackEmptyUtilsAbilities.getValue(source), target, ContainerInput.SWAP, var6x);
                                  StackEmptyUtilsAbilities.handleNetworkHandler(var5x, syncId);
                               } finally {
                                  InventoryStackUtilsHandle.handle(this.lockOwner);

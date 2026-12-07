@@ -4,7 +4,7 @@ import ai.auth.ModuleRegistry;
 import com.matrix.client.categories.settings.PinLock;
 import com.matrix.client.config.MenuBackgrounds;
 import com.matrix.client.render.MatrixStackUtilsAmount;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
@@ -26,7 +26,7 @@ public class PinLockScreen extends Screen {
    }
 
    @Override
-   public void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
+   public void render(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
       MenuBackgrounds.draw(context, 1.0F);
       int cardX = this.width / 2 - CARD_WIDTH / 2;
       int cardY = this.height / 2 - CARD_HEIGHT / 2;

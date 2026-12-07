@@ -8,7 +8,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.core.ClientAsset.Texture;
 import net.minecraft.resources.Identifier;
@@ -99,7 +99,7 @@ public class Capes extends Module implements RotateQuaternionfApi {
    }
 
    @Override
-   public void renderQuaternionfRotate(GuiGraphics context, int quaternionfRotateValue, int matrixStackValue, int quaternionfRotateValue3, int materialFactor) {
+   public void renderQuaternionfRotate(GuiGraphicsExtractor context, int quaternionfRotateValue, int matrixStackValue, int quaternionfRotateValue3, int materialFactor) {
       this.quaternionfRotate.renderIdentifierScale(context, quaternionfRotateValue, matrixStackValue, quaternionfRotateValue3, materialFactor, this.getIdentifier());
    }
 

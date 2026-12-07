@@ -87,7 +87,7 @@ public final class LightPacketCache {
    }
 
    private void applyPendingLight(LightPacketCache.PendingLight pendingLight, int chunkSectionsValue, int bottomSectionCoord) {
-      long long2 = ChunkPos.asLong(pendingLight.chunkX(), pendingLight.chunkZ());
+      long long2 = ChunkPos.pack(pendingLight.chunkX(), pendingLight.chunkZ());
       ChunkLightSnapshot chunkLightSnapshot = this.sectionsCoordChunkLightSnaps.get(long2);
       if (chunkLightSnapshot == null || chunkLightSnapshot.verticalSections != chunkSectionsValue || chunkLightSnapshot.sectionCoord != bottomSectionCoord) {
          chunkLightSnapshot = new ChunkLightSnapshot(pendingLight.chunkX(), pendingLight.chunkZ(), chunkSectionsValue, bottomSectionCoord);

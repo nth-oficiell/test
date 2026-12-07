@@ -10,7 +10,7 @@ import com.matrix.client.render.MatrixStackUtilsAmount;
 import com.matrix.client.render.VertexTextureFont;
 import com.mojang.blaze3d.vertex.PoseStack;
 import java.awt.Color;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 public class CrossMatrix {
    private long lastNanoTime;
@@ -130,7 +130,7 @@ public class CrossMatrix {
       return crossMatrixValue + crossMatrixValue2 / 2.0F - 8.28F * crossMatrixValue3;
    }
 
-   public void renderCrossAmount(GuiGraphics context, int crossValue, float amount) {
+   public void renderCrossAmount(GuiGraphicsExtractor context, int crossValue, float amount) {
       long nanoTime = System.nanoTime();
       float millis = (float)(nanoTime - this.crossMatrixValue) / 1000000.0F;
       if (!this.crossActive && millis > 2000.0F) {

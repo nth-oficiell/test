@@ -5,7 +5,6 @@ import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.platform.DepthTestFunction;
 import com.mojang.blaze3d.shaders.UniformType;
 import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.RenderPass;
@@ -20,8 +19,8 @@ import java.util.Locale;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
 import java.util.function.Supplier;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
+import com.matrix.client.compat.WorldRenderEvents.WorldRenderContext;
+import com.matrix.client.compat.WorldRenderEvents;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -759,9 +758,9 @@ public final class RenderAtmoUtils {
          .withUniform("Fog", UniformType.UNIFORM_BUFFER)
          .withSampler("Sampler2")
          .withVertexFormat(DefaultVertexFormat.PARTICLE, Mode.QUADS)
-         .withBlend(BlendFunction.TRANSLUCENT)
+         
          .withCull(false)
-         .withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)
+         
          .withDepthWrite(false)
          .build();
    }

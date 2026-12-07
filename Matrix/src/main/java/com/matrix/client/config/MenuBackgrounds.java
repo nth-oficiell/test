@@ -6,7 +6,7 @@ import com.matrix.client.render.MatrixRoundedUtils;
 import com.mojang.blaze3d.vertex.PoseStack;
 import java.awt.Color;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 
@@ -20,7 +20,7 @@ public final class MenuBackgrounds {
       return Minecraft.getInstance().level == null;
    }
 
-   public static void draw(GuiGraphics context, float alpha) {
+   public static void draw(GuiGraphicsExtractor context, float alpha) {
       PoseStack matrixStack = MatrixPeekUtilsRender.getMatrixStack();
       float scaledWindowWidth = context.guiWidth();
       float scaledWindowHeight = context.guiHeight();

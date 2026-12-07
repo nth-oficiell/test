@@ -344,7 +344,7 @@ public class Optimizer extends Module {
    private static void report(String line) {
       Minecraft client = mc;
       if (client != null && client.player != null) {
-         client.player.displayClientMessage(Component.literal("\u00a7b[Optimizer]\u00a7r " + line), false);
+         com.matrix.client.compat.CompatMessages.send(client.player, Component.literal("\u00a7b[Optimizer]\u00a7r " + line), false);
       }
    }
 

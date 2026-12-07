@@ -120,10 +120,10 @@ final class ChunkHash {
             for (int j = -i; j <= i && chunkWorldCounter < chunkWorldLimit; j++) {
                for (int k = -i; k <= i && chunkWorldCounter < chunkWorldLimit; k++) {
                   if (Math.max(Math.abs(j), Math.abs(k)) == i) {
-                     long long2 = ChunkPos.asLong(chunkPos.x + j, chunkPos.z + k);
+                     long long2 = ChunkPos.pack(chunkPos.x() + j, chunkPos.z() + k);
                      ChunkHash.Column long2objectopenhashmap = (ChunkHash.Column)this.long2ObjectOpenHashMap.get(long2);
                      if (long2objectopenhashmap == null || long2objectopenhashmap.sectionMask != 0L) {
-                        LevelChunk worldChunk = this.world.getChunkSource().getChunkNow(chunkPos.x + j, chunkPos.z + k);
+                        LevelChunk worldChunk = this.world.getChunkSource().getChunkNow(chunkPos.x() + j, chunkPos.z() + k);
                         if (worldChunk != null) {
                            if (this.canVertexsPacked(worldChunk, long2) && long2objectopenhashmap == null) {
                               this.hashChunk.markChunkScanned(long2);
@@ -140,7 +140,7 @@ final class ChunkHash {
    }
 
    void handleHashOpen(int hashOpenValue, int hashOpenValue2) {
-      long long2 = ChunkPos.asLong(hashOpenValue, hashOpenValue2);
+      long long2 = ChunkPos.pack(hashOpenValue, hashOpenValue2);
       if (this.long2ObjectOpenHashMap.remove(long2) != null) {
          this.hashOpen.handleHashOpen(getTime(hashOpenValue, hashOpenValue2));
       }
@@ -153,7 +153,7 @@ final class ChunkHash {
          for (int i = -1; i <= 1; i++) {
             for (int j = -1; j <= 1; j++) {
                if ((i | j) != 0) {
-                  long long2 = ChunkPos.asLong(hashChunkValue + i, hashChunkValue2 + j);
+                  long long2 = ChunkPos.pack(hashChunkValue + i, hashChunkValue2 + j);
                   ChunkHash.Column long2objectopenhashmap = (ChunkHash.Column)this.long2ObjectOpenHashMap.get(long2);
                   if (long2objectopenhashmap != null) {
                      long2objectopenhashmap.sectionMask = -1L;
@@ -172,7 +172,7 @@ final class ChunkHash {
 
    void handleCoordSection(int coordSectionValue, int coordSectionValue2, int coordSectionValue3) {
       if (this.world != null) {
-         long long2 = ChunkPos.asLong(coordSectionValue, coordSectionValue3);
+         long long2 = ChunkPos.pack(coordSectionValue, coordSectionValue3);
          ChunkHash.Column long2objectopenhashmap = (ChunkHash.Column)this.long2ObjectOpenHashMap.get(long2);
          if (long2objectopenhashmap != null) {
             int coordSectionLimit = coordSectionValue2 - this.world.getMinSectionY();
@@ -188,7 +188,7 @@ final class ChunkHash {
    }
 
    static long getTime(int chunkHashValue, int chunkHashValue2) {
-      return ChunkPos.asLong(chunkHashValue >> 2, chunkHashValue2 >> 2);
+      return ChunkPos.pack(chunkHashValue >> 2, chunkHashValue2 >> 2);
    }
 
    void handleChunkClamped(Minecraft client) {
@@ -201,10 +201,10 @@ final class ChunkHash {
 
          this.viewRadiusChunks = Math.max(2, Math.min(client.options.getEffectiveRenderDistance() + 1, 32));
          ChunkPos chunkPos = client.player.chunkPosition();
-         this.hashChunk.scanChunks(world, chunkPos.x, chunkPos.z, this.viewRadiusChunks, 600000L, ChunkScanScheduler.getFpsScaledBudgetNanos(1400), this::canVertexsPacked);
+         this.hashChunk.scanChunks(world, chunkPos.x(), chunkPos.z(), this.viewRadiusChunks, 600000L, ChunkScanScheduler.getFpsScaledBudgetNanos(1400), this::canVertexsPacked);
          if (++this.updateCounter >= 40) {
             this.updateCounter = 0;
-            this.handlePackedArray(chunkPos.x, chunkPos.z);
+            this.handlePackedArray(chunkPos.x(), chunkPos.z());
          }
       } else {
          this.updateHashOpen();

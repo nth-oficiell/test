@@ -244,7 +244,7 @@ public class RtpBaseAlert extends Module {
 
    private void sendInfoMessage(String messageLiteralText) {
       if (mc.player != null) {
-         mc.player.displayClientMessage(Component.literal("\u00a7b[RTP Base Alert]\u00a7r " + messageLiteralText), false);
+         com.matrix.client.compat.CompatMessages.send(mc.player, Component.literal("\u00a7b[RTP Base Alert]\u00a7r " + messageLiteralText), false);
       }
    }
 
@@ -357,7 +357,7 @@ public class RtpBaseAlert extends Module {
 
    private void sendWarningMessage(String messageLiteralText) {
       if (mc.player != null) {
-         mc.player.displayClientMessage(Component.literal("\u00a7e[RTP Base Alert]\u00a7r " + messageLiteralText), false);
+         com.matrix.client.compat.CompatMessages.send(mc.player, Component.literal("\u00a7e[RTP Base Alert]\u00a7r " + messageLiteralText), false);
       }
    }
 }

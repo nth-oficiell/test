@@ -11,7 +11,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ChestMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -196,14 +196,14 @@ public class AutoOrder extends Module {
       for (int i = containerSlots; i < slots; i++) {
          ItemStack stack = handler.getSlot(i).getItem();
          if (!stack.isEmpty() && this.matchesItem(stack)) {
-            mc.gameMode.handleInventoryMouseClick(handler.containerId, i, 0, ClickType.QUICK_MOVE, mc.player);
+            mc.gameMode.handleContainerInput(handler.containerId, i, 0, ContainerInput.QUICK_MOVE, mc.player);
             moved++;
          }
       }
 
       int sellButton = this.findSellButton(handler, containerSlots);
       if (sellButton >= 0 && moved > 0) {
-         mc.gameMode.handleInventoryMouseClick(handler.containerId, sellButton, 0, ClickType.PICKUP, mc.player);
+         mc.gameMode.handleContainerInput(handler.containerId, sellButton, 0, ContainerInput.PICKUP, mc.player);
       }
 
       return moved;
@@ -263,7 +263,7 @@ public class AutoOrder extends Module {
 
    private void notifyPlayer(String text) {
       if (mc.player != null) {
-         mc.player.displayClientMessage(Component.literal("\u00a7b[AutoOrder]\u00a7r " + text), false);
+         com.matrix.client.compat.CompatMessages.send(mc.player, Component.literal("\u00a7b[AutoOrder]\u00a7r " + text), false);
       }
    }
 }

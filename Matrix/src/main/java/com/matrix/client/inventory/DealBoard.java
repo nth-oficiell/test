@@ -22,7 +22,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.IntConsumer;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
@@ -179,7 +179,7 @@ public final class DealBoard extends GuiClickScreen {
       }
    }
 
-   private float getAmountCube(GuiGraphics context, ButtonMin buttonMin, DealBoard.View view, ElseMaxData elseMaxData, float cubeValue, boolean cubeFlag) {
+   private float getAmountCube(GuiGraphicsExtractor context, ButtonMin buttonMin, DealBoard.View view, ElseMaxData elseMaxData, float cubeValue, boolean cubeFlag) {
       boolean guidePackageFlag = buttonMin.guidePackageFlag;
       float matrixPeekValue = buttonMin.cubeKnifeAmount + cubeValue;
       float cubeValue3 = buttonMin.cubeSchematicAmount2Cube - cubeValue * 2.0F;
@@ -256,7 +256,7 @@ public final class DealBoard extends GuiClickScreen {
    }
 
    private float getMinusPlus(
-      GuiGraphics context,
+      GuiGraphicsExtractor context,
       ScannedSkipped scannedSkipped,
       String minusPlusText,
       String scannedSkippedText,
@@ -312,7 +312,7 @@ public final class DealBoard extends GuiClickScreen {
       return index2 >= 0 && index2 < inspectsShardAxeTypes.length ? inspectsShardAxeTypes[index2].getCommandName() : "";
    }
 
-   private void renderBuyScan(GuiGraphics context, ButtonMin buttonMin, boolean buyScanFlag, DealBoard.View view, ElseMaxData elseMaxData, long buyScanLimit, float buyScanValue, float buyScanValue2, float cubeSchematicValue) {
+   private void renderBuyScan(GuiGraphicsExtractor context, ButtonMin buttonMin, boolean buyScanFlag, DealBoard.View view, ElseMaxData elseMaxData, long buyScanLimit, float buyScanValue, float buyScanValue2, float cubeSchematicValue) {
       float materialFactor = 16.0F;
       boolean scanned = ElseMaxUtils.canScanned(view.scanData, this.currentMillis);
       boolean buyScanFlag2 = !this.scanCartFlag && buyScanLimit > 0L && !scanned;
@@ -355,7 +355,7 @@ public final class DealBoard extends GuiClickScreen {
    }
 
    private void renderAmountTexts(
-      GuiGraphics context, ButtonMin buttonMin, boolean dealBoardFlag, DealBoard.View view, int index, float dealBoardBound, float dealBoardValue, float dealBoardValue2, float rocketsElytraBound, float hashHuntBound
+      GuiGraphicsExtractor context, ButtonMin buttonMin, boolean dealBoardFlag, DealBoard.View view, int index, float dealBoardBound, float dealBoardValue, float dealBoardValue2, float rocketsElytraBound, float hashHuntBound
    ) {
       ElseMaxData ranked = view.scanData.ranked().get(index);
       float buttonValue = dealBoardValue - 4.0F;
@@ -498,7 +498,7 @@ public final class DealBoard extends GuiClickScreen {
    }
 
    @Override
-   public void renderCubeAmount(GuiGraphics context, ButtonMin buttonMin) {
+   public void renderCubeAmount(GuiGraphicsExtractor context, ButtonMin buttonMin) {
       if (!this.matrixStackActive && this.thumbsActive) {
          MatrixStackUtilsRelease.render(context, this.cubeAmount, this.durabilityPageAmount + 2.0F, Math.max(0.0F, this.pageWidth - 4.0F), this.pagePanelAnim);
       }
@@ -614,7 +614,7 @@ public final class DealBoard extends GuiClickScreen {
    }
 
    @Override
-   public void renderCubeSchematic(GuiGraphics context, ButtonMin buttonMin) {
+   public void renderCubeSchematic(GuiGraphicsExtractor context, ButtonMin buttonMin) {
       if (this.matrixStackActive) {
          if (this.matrixStackHelper != null) {
             this.matrixStackHelper.renderAmountCube(context, buttonMin);
@@ -696,7 +696,7 @@ public final class DealBoard extends GuiClickScreen {
       MatrixStackUtilsRelease.handle(dealBoardText, MatrixStackUtilsAmount.getAmount(dealBoardValue - MatrixStackUtilsRelease.getAmount(dealBoardText, matrixStackValue)), dealBoardBound, materialFactor, matrixStackValue, dealBoardValue5);
    }
 
-   private void render(GuiGraphics context, float dealBoardValue, float dealBoardValue2, float sideWalkAmount, int matrixStackValue, String dealBoardText, String matrixStackText, int dealBoardValue5) {
+   private void render(GuiGraphicsExtractor context, float dealBoardValue, float dealBoardValue2, float sideWalkAmount, int matrixStackValue, String dealBoardText, String matrixStackText, int dealBoardValue5) {
       float configsLikeValue = MatrixStackUtilsAmount.getAmount(dealBoardValue2 + 4.0F);
       MatrixPeekUtilsRender.renderMatrixPeek(context, dealBoardValue, configsLikeValue, 5.0F, 5.0F, 2.5F, matrixStackValue);
       this.handle(dealBoardValue + 5.0F + 6.0F, dealBoardValue2, sideWalkAmount - 5.0F - 6.0F, dealBoardText, matrixStackText, dealBoardValue5);
@@ -731,7 +731,7 @@ public final class DealBoard extends GuiClickScreen {
       currentScreenMatrixStack = null;
    }
 
-   private static void renderMatrixPop(GuiGraphics context, ItemStack itemStack, float matrixPopValue, float matrixPopValue2) {
+   private static void renderMatrixPop(GuiGraphicsExtractor context, ItemStack itemStack, float matrixPopValue, float matrixPopValue2) {
       if (itemStack != null && !itemStack.isEmpty()) {
          Matrix3x2fStack matrices = context.pose();
          matrices.pushMatrix();
@@ -914,7 +914,7 @@ public final class DealBoard extends GuiClickScreen {
       return this.matrixStackActive ? 0 : inspectsShardAxeTypes.length;
    }
 
-   private void renderScanPress(GuiGraphics context, ButtonMin buttonMin, int pressValue, DealBoard.View view) {
+   private void renderScanPress(GuiGraphicsExtractor context, ButtonMin buttonMin, int pressValue, DealBoard.View view) {
       Identifier identifier;
       String pressText;
       String dealBoardText;
@@ -1041,7 +1041,7 @@ public final class DealBoard extends GuiClickScreen {
    }
 
    @Override
-   public void renderThumbsInspects(GuiGraphics context, int index2, float thumbsInspectsValue, float thumbsInspectsValue2, float thumbsInspectsValue3) {
+   public void renderThumbsInspects(GuiGraphicsExtractor context, int index2, float thumbsInspectsValue, float thumbsInspectsValue2, float thumbsInspectsValue3) {
       if (index2 >= 0 && index2 < inspectsShardAxeTypes.length) {
          renderMatrixPop(context, this.dealBoardItemStacks[index2], thumbsInspectsValue + (thumbsInspectsValue3 - 16.0F) / 2.0F, thumbsInspectsValue2 + (thumbsInspectsValue3 - 16.0F) / 2.0F);
       }
@@ -1131,7 +1131,7 @@ public final class DealBoard extends GuiClickScreen {
    }
 
    @Override
-   public void renderSkippedLim(GuiGraphics context, ScannedSkipped scannedSkipped) {
+   public void renderSkippedLim(GuiGraphicsExtractor context, ScannedSkipped scannedSkipped) {
       float sideBuildingAmount = scannedSkipped.sideBuildingAmount;
       float sideWalkAmount = scannedSkipped.sideWalkAmount;
       int skippedLimValue = this.previewRail.getFadeValue();
@@ -1274,7 +1274,7 @@ public final class DealBoard extends GuiClickScreen {
       }
    }
 
-   private static float getAmount(GuiGraphics context, float dealBoardValue, float sideWalkAmount, float sideBuildingValue, String dealBoardText) {
+   private static float getAmount(GuiGraphicsExtractor context, float dealBoardValue, float sideWalkAmount, float sideBuildingValue, String dealBoardText) {
       MatrixStackUtilsAmount.renderRoot(context, dealBoardText, dealBoardValue, sideBuildingValue, sideWalkAmount);
       return sideBuildingValue + 12.0F + 5.0F;
    }
@@ -1293,7 +1293,7 @@ public final class DealBoard extends GuiClickScreen {
       }
    }
 
-   private void renderDurabilityPage(GuiGraphics context, ButtonMin buttonMin, DealBoard.View view, float durabilityPageValue, float matrixStackValue, float durabilityPageValue3) {
+   private void renderDurabilityPage(GuiGraphicsExtractor context, ButtonMin buttonMin, DealBoard.View view, float durabilityPageValue, float matrixStackValue, float durabilityPageValue3) {
       boolean guidePackageFlag = buttonMin.guidePackageFlag;
       float durabilityPageValue4 = buttonMin.cubeKnifeAmount + durabilityPageValue;
       float durabilityPageValue5 = buttonMin.cubeSchematicAmount2Cube - durabilityPageValue * 2.0F;

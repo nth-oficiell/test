@@ -3,7 +3,6 @@ package com.matrix.client.render;
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderPipeline.Builder;
-import com.mojang.blaze3d.platform.DepthTestFunction;
 import com.mojang.blaze3d.shaders.UniformType;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat.Mode;
@@ -14,7 +13,7 @@ public final class BuilderSchemUtils {
    public static final RenderPipeline registerSamplerTransforms = RenderPipelines.register(getVertexFormat("solid").build());
    public static final RenderPipeline builderSchemRenderPipeline = RenderPipelines.register(getVertexFormat("cutout").withShaderDefine("ALPHA_CUTOUT", 0.5F).build());
    public static final RenderPipeline samplerTransformsRenderPipel = RenderPipelines.register(
-      getVertexFormat("translucent").withBlend(BlendFunction.TRANSLUCENT).withShaderDefine("ALPHA_CUTOUT", 0.01F).withDepthWrite(false).build()
+      getVertexFormat("translucent").withShaderDefine("ALPHA_CUTOUT", 0.01F).withDepthWrite(false).build()
    );
    public static final RenderPipeline register = RenderPipelines.register(
       RenderPipeline.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
@@ -23,18 +22,18 @@ public final class BuilderSchemUtils {
          .withFragmentShader(getIdentifierForString("matrix_schem_overlay"))
          .withUniform("MatrixGhostData", UniformType.UNIFORM_BUFFER)
          .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, Mode.QUADS)
-         .withBlend(BlendFunction.TRANSLUCENT)
+         
          .withCull(false)
-         .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+         
          .withDepthWrite(false)
          .build()
    );
    public static final RenderPipeline renderPipeline = RenderPipelines.register(
       RenderPipeline.builder(RenderPipelines.LINES_SNIPPET)
          .withLocation(getIdentifier("outline_through"))
-         .withBlend(BlendFunction.TRANSLUCENT)
+         
          .withCull(false)
-         .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+         
          .withDepthWrite(false)
          .build()
    );

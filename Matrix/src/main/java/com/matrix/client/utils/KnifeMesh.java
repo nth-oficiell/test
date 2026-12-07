@@ -28,7 +28,7 @@ public final class KnifeMesh {
    final float[] vertexNormals;
 
    public static RenderType getNoCull(Identifier id) {
-      return RenderTypes.entityCutoutNoCull(id);
+      return RenderTypes.entityCutout(id);
    }
 
    public void handleAmountsLight(Pose entry, VertexConsumer vertices, int lightValue, int lightValue2) {
@@ -75,7 +75,7 @@ public final class KnifeMesh {
 
    public static RenderType getCullCutout() {
       if (noCull == null) {
-         noCull = RenderTypes.entityCutoutNoCull(identifier);
+         noCull = RenderTypes.entityCutout(identifier);
       }
 
       return noCull;

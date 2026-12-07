@@ -14,7 +14,7 @@ import com.matrix.client.render.MatrixStackUtilsAmount;
 import com.matrix.client.render.VertexTextureFont;
 import com.matrix.client.render.VertexTexturePeek;
 import java.awt.Color;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -125,7 +125,7 @@ public class TotemCounter extends Module {
       return 16.0F * maxRound / totemCounterDivisor;
    }
 
-   public void renderScaledClassic(GuiGraphics context) {
+   public void renderScaledClassic(GuiGraphicsExtractor context) {
       if (mc.player != null && context != null) {
          if (this.lastTotemCount < 0) {
             this.updateTimeText();
@@ -196,7 +196,7 @@ public class TotemCounter extends Module {
       }
    }
 
-   private void renderTotemsMatrix(GuiGraphics context, int totemsMatrixValue, float totemsMatrixDivisor, int totemCounterDivisor, int scaledHeight) {
+   private void renderTotemsMatrix(GuiGraphicsExtractor context, int totemsMatrixValue, float totemsMatrixDivisor, int totemCounterDivisor, int scaledHeight) {
       VertexTextureFont fontRenderer = MatrixClient.fontRenderer();
       this.handleTotemsRenderer(fontRenderer);
       boolean booleanValue = this.showLabel.isEnabled();
@@ -348,7 +348,7 @@ public class TotemCounter extends Module {
       }
    }
 
-   private void renderMatricesTotems(GuiGraphics context, int matricesTotemsValue, float matricesTotemsDivisor, int scaledHeight, int pilotElytraValue) {
+   private void renderMatricesTotems(GuiGraphicsExtractor context, int matricesTotemsValue, float matricesTotemsDivisor, int scaledHeight, int pilotElytraValue) {
       VertexTexturePeek regular = VertexTexturePeek.getRegular();
       VertexTexturePeek vertexTexturePeek = regular.isMatrixclientFlag() ? regular : VertexTexturePeek.getSuisse();
       if (vertexTexturePeek.isMatrixclientFlag()) {

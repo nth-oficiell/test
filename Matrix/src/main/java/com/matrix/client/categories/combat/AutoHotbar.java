@@ -20,7 +20,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import com.matrix.client.utils.HotbarLayoutPlanner;
@@ -176,7 +176,7 @@ public class AutoHotbar extends Module {
                            if (InventoryStackUtilsHandle.canFlagForObject(this)) {
                               try {
                                  int syncId = var5x.inventoryMenu.containerId;
-                                 mc.gameMode.handleInventoryMouseClick(syncId, StackEmptyUtilsAbilities.getValue(source), target, ClickType.SWAP, var5x);
+                                 mc.gameMode.handleContainerInput(syncId, StackEmptyUtilsAbilities.getValue(source), target, ContainerInput.SWAP, var5x);
                                  this.screenCursor.updateFlag();
                                  this.screenCursor.handleTime(HotbarLayoutPlanner.getMoveKey(source, target), copy);
                                  StackEmptyUtilsAbilities.handleNetworkHandler(mc, syncId);

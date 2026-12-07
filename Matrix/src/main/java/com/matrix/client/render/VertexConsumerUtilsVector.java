@@ -7,7 +7,7 @@ import com.mojang.blaze3d.vertex.VertexFormat.Mode;
 import java.awt.Color;
 import java.util.Arrays;
 import net.minecraft.client.Camera;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
@@ -374,7 +374,7 @@ public final class VertexConsumerUtilsVector {
       );
    }
 
-   public static void renderMatricesDraw(GuiGraphics context, ItemStack stack, int matricesDrawValue, int matricesDrawValue2, float matricesDrawDivisor, int matricesDrawValue3) {
+   public static void renderMatricesDraw(GuiGraphicsExtractor context, ItemStack stack, int matricesDrawValue, int matricesDrawValue2, float matricesDrawDivisor, int matricesDrawValue3) {
       if (!stack.isEmpty()) {
          if (matricesDrawDivisor == 1.0F) {
             context.renderItem(stack, matricesDrawValue, matricesDrawValue2);
@@ -388,7 +388,7 @@ public final class VertexConsumerUtilsVector {
    }
 
    public static void render(
-      GuiGraphics context, Color color, double vertexConsumerValue, double vertexConsumerValue2, double vertexConsumerValue3, double vertexConsumerValue4, double vertexConsumerValue5, double vertexConsumerValue6, double vertexConsumerValue7, double vertexConsumerValue8, double vertexColorFactor, double vertexColorDivisor
+      GuiGraphicsExtractor context, Color color, double vertexConsumerValue, double vertexConsumerValue2, double vertexConsumerValue3, double vertexConsumerValue4, double vertexConsumerValue5, double vertexConsumerValue6, double vertexConsumerValue7, double vertexConsumerValue8, double vertexColorFactor, double vertexColorDivisor
    ) {
       int rgb = color.getRGB();
       Matrix4f matrix4f = new Matrix4f();

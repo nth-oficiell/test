@@ -23,7 +23,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -2166,7 +2166,7 @@ public final class AreaMinerController {
                         int blockPosValue = value >= 36 ? value - 36 : value;
                         if (player.getInventory().getItem(blockPosValue).getItem() == Items.EXPERIENCE_BOTTLE) {
                            Item item = player.getOffhandItem().getItem();
-                           this.minecraftClient.gameMode.handleInventoryMouseClick(player.inventoryMenu.containerId, value, 40, ClickType.SWAP, player);
+                           this.minecraftClient.gameMode.handleContainerInput(player.inventoryMenu.containerId, value, 40, ContainerInput.SWAP, player);
                            if (this.queuedSwapSlot < 0) {
                               this.queuedSwapSlot = value;
                               this.offhandItemBeforeSwap = item;
@@ -2489,7 +2489,7 @@ public final class AreaMinerController {
 
    void sendChatMessage(String minecraftClientText) {
       if (this.minecraftClient.player != null) {
-         this.minecraftClient.player.displayClientMessage(Component.literal("\u00a7b[Miner] \u00a7r" + minecraftClientText), false);
+         com.matrix.client.compat.CompatMessages.send(this.minecraftClient.player, Component.literal("\u00a7b[Miner] \u00a7r" + minecraftClientText), false);
       }
    }
 
@@ -2606,7 +2606,7 @@ public final class AreaMinerController {
                            ? stack.getItem() == item && var3x.getOffhandItem().getItem() != item
                            : var3x.getOffhandItem().getItem() == Items.EXPERIENCE_BOTTLE && stack.isEmpty();
                         if (minecraftClientFlag) {
-                           this.minecraftClient.gameMode.handleInventoryMouseClick(var3x.inventoryMenu.containerId, trackedSwapSlot2, 40, ClickType.SWAP, var3x);
+                           this.minecraftClient.gameMode.handleContainerInput(var3x.inventoryMenu.containerId, trackedSwapSlot2, 40, ContainerInput.SWAP, var3x);
                         }
 
                         this.trackedSwapSlot = -1;

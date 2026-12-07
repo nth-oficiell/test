@@ -7,7 +7,7 @@ import com.matrix.client.utils.IconsPngType;
 import ai.auth.Module;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
@@ -173,7 +173,7 @@ public class LoadoutScore extends Module {
          return;
       }
 
-      GuiGraphics context = tickProgress.drawContext;
+      GuiGraphicsExtractor context = tickProgress.drawContext;
       int width = 148;
       int height = this.tips.isEnabled() ? 66 : 42;
       int x = 6;
@@ -181,19 +181,19 @@ public class LoadoutScore extends Module {
       int accent = 0xFFF2C14E;
       context.fill(x, y, x + width, y + height, 0xE6160B0B);
       context.fill(x, y, x + width, y + 1, accent);
-      context.drawString(mc.font, "LOADOUT", x + 6, y + 5, accent, false);
+      context.text(mc.font, "LOADOUT", x + 6, y + 5, accent, false);
       String value = this.score + "/100";
-      context.drawString(mc.font, value, x + width - 6 - mc.font.width(value), y + 5, 0xFFF2F7FA, false);
+      context.text(mc.font, value, x + width - 6 - mc.font.width(value), y + 5, 0xFFF2F7FA, false);
       int barWidth = width - 12;
       context.fill(x + 6, y + 17, x + 6 + barWidth, y + 20, 0xFF2A1A1A);
       context.fill(x + 6, y + 17, x + 6 + Math.round(barWidth * this.score / 100.0F), y + 20, accent);
       if (this.tips.isEnabled()) {
          if (!this.tipA.isEmpty()) {
-            context.drawString(mc.font, this.tipA, x + 6, y + 28, 0xFFD8D2C8, false);
+            context.text(mc.font, this.tipA, x + 6, y + 28, 0xFFD8D2C8, false);
          }
 
          if (!this.tipB.isEmpty()) {
-            context.drawString(mc.font, this.tipB, x + 6, y + 40, 0xFFA39A8E, false);
+            context.text(mc.font, this.tipB, x + 6, y + 40, 0xFFA39A8E, false);
          }
       }
    }

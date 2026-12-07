@@ -4,7 +4,7 @@ import com.matrix.client.MatrixClient;
 import com.matrix.client.config.DoubleSetting;
 import com.matrix.client.render.RenderMatrixUtilsRelease;
 import java.awt.Color;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import com.matrix.client.utils.QuintBounceType;
 import com.matrix.client.utils.QuintScissor;
 
@@ -18,7 +18,7 @@ public class FlagHandle {
    private int handleValue;
    private int boundsHeight;
 
-   public void renderTimeRenderer(GuiGraphics context, int rendererLimit, int mouseY) {
+   public void renderTimeRenderer(GuiGraphicsExtractor context, int rendererLimit, int mouseY) {
       String rendererText = this.next.getSettingName() + ": " + String.format("%.2f", this.next.getValue());
       MatrixClient.fontRenderer().handleForStringFloat(rendererText, this.rendererValue + 4, this.boundsY + 4, new Color(-3947581));
       int rendererValue = this.rendererValue + 4;

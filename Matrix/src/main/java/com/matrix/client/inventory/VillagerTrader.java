@@ -32,7 +32,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.IntConsumer;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Holder.Reference;
@@ -163,7 +163,7 @@ public final class VillagerTrader extends GuiClickScreen {
    private float outputAutoAmount;
    private static final Set<String> OVERLAY_STATUS_SET = Set.of("Auto Drop Output", "Auto Acquire Emeralds", "Navigation", "Villager ESP", "Status Overlay");
 
-   private void renderSureSold(GuiGraphics context, String sureSoldText, float sureSoldValue, float matrixStackValue, float cubeSchematicValue, boolean sureSoldFlag, boolean villagerTraderFlag, Runnable runnable) {
+   private void renderSureSold(GuiGraphicsExtractor context, String sureSoldText, float sureSoldValue, float matrixStackValue, float cubeSchematicValue, boolean sureSoldFlag, boolean villagerTraderFlag, Runnable runnable) {
       float cardMatrixFactor = villagerTraderFlag ? this.getMinButton(sureSoldText, sureSoldValue, matrixStackValue, cubeSchematicValue, 16.0F) : 0.0F;
       boolean translatePush = MatrixStackUtilsRelease.canTranslatePush(context, sureSoldValue + cubeSchematicValue / 2.0F, matrixStackValue + 8.0F, this.previewRail.getButtonMinButton().getAmount(sureSoldText, 0.05F), 0.0F);
 
@@ -232,7 +232,7 @@ public final class VillagerTrader extends GuiClickScreen {
    }
 
    @Override
-   public void renderCubeAmountForDrawContextButtonMin(GuiGraphics context, ButtonMin buttonMin) {
+   public void renderCubeAmountForDrawContextButtonMin(GuiGraphicsExtractor context, ButtonMin buttonMin) {
    }
 
    private void handle(float villagerTraderValue, float villagerTraderValue2, float villagerTraderBound, String villagerTraderText, String villagerTraderText2, int matrixStackValue) {
@@ -309,7 +309,7 @@ public final class VillagerTrader extends GuiClickScreen {
       return this.cachedLeastMax;
    }
 
-   private void renderEmeraldAutomate(GuiGraphics context, ButtonMin buttonMin, boolean emeraldAutomateFlag, int index, OfferTrade offerTrade, float emeraldAutomateValue, float emeraldAutomateBound, float cubeSchematicValue, float rocketsElytraBound) {
+   private void renderEmeraldAutomate(GuiGraphicsExtractor context, ButtonMin buttonMin, boolean emeraldAutomateFlag, int index, OfferTrade offerTrade, float emeraldAutomateValue, float emeraldAutomateBound, float cubeSchematicValue, float rocketsElytraBound) {
       VillagerTradeRule enchantJson = VillagerTradeBot.createTargetFromOffer(offerTrade, this.tradeClericText);
       boolean hasVar = enchantJson != null;
       boolean emeraldAutomateFlag2 = hasVar && this.villagerTradeBot.indexOfTarget(enchantJson) >= 0;
@@ -384,7 +384,7 @@ public final class VillagerTrader extends GuiClickScreen {
       return emerald == Items.EMERALD ? emeraldEmeraldsValue + (emeraldEmeraldsValue == 1 ? " emerald" : " emeralds") : emeraldEmeraldsValue + " " + IngotBallUtils.getKey(emerald);
    }
 
-   private float getVillagersSold(GuiGraphics context, ButtonMin buttonMin, VillagerTradeRule enchantJsonProfession, int villagersSoldValue, float cubeSchematicValue, float configsLikeValue) {
+   private float getVillagersSold(GuiGraphicsExtractor context, ButtonMin buttonMin, VillagerTradeRule enchantJsonProfession, int villagersSoldValue, float cubeSchematicValue, float configsLikeValue) {
       boolean guidePackageFlag = buttonMin.guidePackageFlag;
       float villagersSoldValue4 = buttonMin.cubeKnifeAmount + cubeSchematicValue;
       float villagersSoldValue5 = buttonMin.cubeSchematicAmount2Cube - cubeSchematicValue * 2.0F;
@@ -538,7 +538,7 @@ public final class VillagerTrader extends GuiClickScreen {
       return !this.settingsBackFlag ? false : this.matrixStackHelper != null && this.matrixStackHelper.canAmountGlfw(matrixStackValue, mouseY, glfwValue);
    }
 
-   private float getCubeSchematic(GuiGraphics context, ButtonMin buttonMin, float cubeSchematicBound, float cubeSchematicValue, boolean cubeSchematicFlag) {
+   private float getCubeSchematic(GuiGraphicsExtractor context, ButtonMin buttonMin, float cubeSchematicBound, float cubeSchematicValue, boolean cubeSchematicFlag) {
       float villagerTraderBound = Math.min(300.0F, buttonMin.cubeSchematicAmount2Cube - cubeSchematicBound * 2.0F);
       float tradedReleaseValue = buttonMin.cubeKnifeAmount + (buttonMin.cubeSchematicAmount2Cube - villagerTraderBound) / 2.0F;
       float outputAutoAmount = villagerTraderBound - 28.0F;
@@ -593,7 +593,7 @@ public final class VillagerTrader extends GuiClickScreen {
       return this.getBotVillager(this.previewRail.getFadeValue());
    }
 
-   private static void renderMatrixPop(GuiGraphics context, ItemStack stack2, float matrixPopValue, float matrixPopValue2, float matrixPopValue3) {
+   private static void renderMatrixPop(GuiGraphicsExtractor context, ItemStack stack2, float matrixPopValue, float matrixPopValue2, float matrixPopValue3) {
       if (stack2 != null && !stack2.isEmpty()) {
          Matrix3x2fStack matrices = context.pose();
          matrices.pushMatrix();
@@ -649,7 +649,7 @@ public final class VillagerTrader extends GuiClickScreen {
       }
    }
 
-   private void render(GuiGraphics context, ButtonMin buttonMin, boolean villagerTraderFlag, String villagerTraderText, float villagerTraderValue, float villagerTraderValue2, float cubeSchematicValue, String identifierText, String villagerTraderText3, boolean villagerTraderFlag2, Runnable runnable) {
+   private void render(GuiGraphicsExtractor context, ButtonMin buttonMin, boolean villagerTraderFlag, String villagerTraderText, float villagerTraderValue, float villagerTraderValue2, float cubeSchematicValue, String identifierText, String villagerTraderText3, boolean villagerTraderFlag2, Runnable runnable) {
       float cardMatrixFactor = villagerTraderFlag && villagerTraderFlag2 ? buttonMin.getMin(villagerTraderText, villagerTraderValue, villagerTraderValue2, cubeSchematicValue, 16.0F) : 0.0F;
       boolean translatePush = MatrixStackUtilsRelease.canTranslatePush(context, villagerTraderValue + cubeSchematicValue / 2.0F, villagerTraderValue2 + 8.0F, buttonMin.getMin(villagerTraderText, 0.05F), 0.0F);
 
@@ -720,7 +720,7 @@ public final class VillagerTrader extends GuiClickScreen {
       return linkedHashMap;
    }
 
-   private float getDropTrading(GuiGraphics context, float dropTradingValue, float villagerTraderBound, float skippedLimValue) {
+   private float getDropTrading(GuiGraphicsExtractor context, float dropTradingValue, float villagerTraderBound, float skippedLimValue) {
       float dropTradingValue4 = getAmount(context, dropTradingValue, villagerTraderBound, skippedLimValue, "Storage");
       boolean dropTradingFlag = this.villagerTradeBot.isEnabled();
       boolean dropTradingFlag2 = false;
@@ -751,7 +751,7 @@ public final class VillagerTrader extends GuiClickScreen {
    }
 
    @Override
-   public void renderCubeSchematic(GuiGraphics context, ButtonMin buttonMin) {
+   public void renderCubeSchematic(GuiGraphicsExtractor context, ButtonMin buttonMin) {
       if (this.settingsBackFlag) {
          if (this.matrixStackHelper != null) {
             this.matrixStackHelper.renderAmountCube(context, buttonMin);
@@ -798,7 +798,7 @@ public final class VillagerTrader extends GuiClickScreen {
       }
    }
 
-   private void renderTradedRelease(GuiGraphics context, float tradedReleaseValue, float tradedReleaseValue2, float tradedReleaseValue3, int logoProfileCounter, String tradedReleaseText, String villagerTraderText, boolean tradedReleaseFlag) {
+   private void renderTradedRelease(GuiGraphicsExtractor context, float tradedReleaseValue, float tradedReleaseValue2, float tradedReleaseValue3, int logoProfileCounter, String tradedReleaseText, String villagerTraderText, boolean tradedReleaseFlag) {
       float matrixLicenseLimit = 9.0F;
       float tradedReleaseValue6 = tradedReleaseValue + matrixLicenseLimit;
       float tradedReleaseValue7 = tradedReleaseValue2 + matrixLicenseLimit;
@@ -946,7 +946,7 @@ public final class VillagerTrader extends GuiClickScreen {
       return index >= 0 && index < unmodifiableList.size() ? (VillagerTradeRule)unmodifiableList.get(index) : null;
    }
 
-   private float getChevronEarlier(GuiGraphics context, ButtonMin buttonMin, boolean chevronEarlierFlag, float chevronEarlierValue, float matrixStackValue, float villagerTraderBound, int chevronEarlierLimit) {
+   private float getChevronEarlier(GuiGraphicsExtractor context, ButtonMin buttonMin, boolean chevronEarlierFlag, float chevronEarlierValue, float matrixStackValue, float villagerTraderBound, int chevronEarlierLimit) {
       float chevronEarlierBound = 62.0F;
       float chevronEarlierValue4 = chevronEarlierValue + 62.0F + 4.0F;
       float chevronEarlierValue5 = chevronEarlierValue + villagerTraderBound - 70.0F;
@@ -1021,7 +1021,7 @@ public final class VillagerTrader extends GuiClickScreen {
       }
    }
 
-   private void renderGuideMaster(GuiGraphics context, ButtonMin buttonMin, float guideMasterValue, float matrixStackValue, float cubeSchematicValue) {
+   private void renderGuideMaster(GuiGraphicsExtractor context, ButtonMin buttonMin, float guideMasterValue, float matrixStackValue, float cubeSchematicValue) {
       boolean guidePackageFlag = buttonMin.guidePackageFlag;
       float matrixStackLimit = guidePackageFlag ? buttonMin.getMin("guide:xp", guideMasterValue, matrixStackValue, cubeSchematicValue, 30.0F) : 0.0F;
       MatrixStackUtilsRelease.render(context, guideMasterValue, matrixStackValue, cubeSchematicValue, 30.0F, 0, matrixStackLimit);
@@ -1089,7 +1089,7 @@ public final class VillagerTrader extends GuiClickScreen {
    }
 
    @Override
-   public void renderThumbsInspects(GuiGraphics context, int thumbsInspectsValue, float thumbsInspectsValue2, float thumbsInspectsValue3, float thumbsInspectsValue4) {
+   public void renderThumbsInspects(GuiGraphicsExtractor context, int thumbsInspectsValue, float thumbsInspectsValue2, float thumbsInspectsValue3, float thumbsInspectsValue4) {
       VillagerTradeRule botVillager = this.getBotVillager(thumbsInspectsValue);
       if (botVillager != null) {
          renderMatrixPop(context, this.getEnchantLevel(botVillager), thumbsInspectsValue2 + (thumbsInspectsValue4 - 16.0F) / 2.0F, thumbsInspectsValue3 + (thumbsInspectsValue4 - 16.0F) / 2.0F, 1.0F);
@@ -1104,7 +1104,7 @@ public final class VillagerTrader extends GuiClickScreen {
    }
 
    private float getMinusPlus(
-      GuiGraphics context,
+      GuiGraphicsExtractor context,
       ButtonMin buttonMin,
       boolean minusPlusFlag,
       String minusPlusText,
@@ -1190,7 +1190,7 @@ public final class VillagerTrader extends GuiClickScreen {
       }
    }
 
-   private void render(GuiGraphics context, String villagerTraderText, float villagerTraderValue, float sideBuilding, float cubeSchematicValue, String matrixStackText, boolean villagerTraderFlag, boolean villagerTraderFlag2, Runnable runnable) {
+   private void render(GuiGraphicsExtractor context, String villagerTraderText, float villagerTraderValue, float sideBuilding, float cubeSchematicValue, String matrixStackText, boolean villagerTraderFlag, boolean villagerTraderFlag2, Runnable runnable) {
       float cardMatrixFactor = villagerTraderFlag ? this.getMinButton(villagerTraderText, villagerTraderValue, sideBuilding, cubeSchematicValue, 16.0F) : 0.0F;
       boolean translatePush = MatrixStackUtilsRelease.canTranslatePush(context, villagerTraderValue + cubeSchematicValue / 2.0F, sideBuilding + 8.0F, this.previewRail.getButtonMinButton().getAmount(villagerTraderText, 0.05F), 0.0F);
 
@@ -1209,7 +1209,7 @@ public final class VillagerTrader extends GuiClickScreen {
    }
 
    @Override
-   public void renderCubeAmount(GuiGraphics context, ButtonMin buttonMin) {
+   public void renderCubeAmount(GuiGraphicsExtractor context, ButtonMin buttonMin) {
       if (!this.settingsBackFlag && this.clericBottlesItems == null) {
          MatrixStackUtilsRelease.render(
             context, buttonMin.cubeKnifeAmount + buttonMin.cubeSchematicAmount2Cube - 5.0F, buttonMin.cubeSchematicAmount + 4.0F, buttonMin.cubeSchematicAmount3Cube - 8.0F, this.schematicScroller
@@ -1229,7 +1229,7 @@ public final class VillagerTrader extends GuiClickScreen {
    }
 
    @Override
-   public void renderSkippedLim(GuiGraphics context, ScannedSkipped min) {
+   public void renderSkippedLim(GuiGraphicsExtractor context, ScannedSkipped min) {
       this.viewportHeight = min.skippedLimAmount;
       float max = Math.max(0.0F, this.skippedLimAmount - min.skippedLimAmount);
       if (this.scrollOffset > max) {
@@ -1389,7 +1389,7 @@ public final class VillagerTrader extends GuiClickScreen {
       }
    }
 
-   private float getSideLabels(GuiGraphics context, float sideLabelsValue, float cubeSchematicValue, float skippedLimValue) {
+   private float getSideLabels(GuiGraphicsExtractor context, float sideLabelsValue, float cubeSchematicValue, float skippedLimValue) {
       float dropTrading = getAmount(context, sideLabelsValue, cubeSchematicValue, skippedLimValue, "Options") - 2.0F;
       float sideLabels = dropTrading;
       if (this.villagerTraderBooleanBase != null) {
@@ -1440,7 +1440,7 @@ public final class VillagerTrader extends GuiClickScreen {
       }
    }
 
-   private float getTradeBot(GuiGraphics context, float tradeBotValue, float villagerTraderLimit, float skippedLimValue) {
+   private float getTradeBot(GuiGraphicsExtractor context, float tradeBotValue, float villagerTraderLimit, float skippedLimValue) {
       float tradeBotValue4 = getAmount(context, tradeBotValue, villagerTraderLimit, skippedLimValue, "Status");
       boolean tradeBotFlag = this.villagerTradeBot.isEnabled();
       int tradeBotValue5 = !tradeBotFlag ? -11117467 : (this.villagerTradeBot.isPaused() ? -1535700 : -8393375);
@@ -1478,7 +1478,7 @@ public final class VillagerTrader extends GuiClickScreen {
       return tradeBot;
    }
 
-   private float getCubeMin(GuiGraphics context, ButtonMin buttonMin, float cubeValue, float tradeBot2) {
+   private float getCubeMin(GuiGraphicsExtractor context, ButtonMin buttonMin, float cubeValue, float tradeBot2) {
       float tradeBotValue = buttonMin.cubeKnifeAmount + cubeValue;
       float villagerTraderLimit = buttonMin.cubeSchematicAmount2Cube - cubeValue * 2.0F;
       this.buttonScannedSkipped = null;
@@ -1671,7 +1671,7 @@ public final class VillagerTrader extends GuiClickScreen {
       }
    }
 
-   private static float getAmount(GuiGraphics context, float villagerTraderValue, float villagerTraderBound, float skippedLimValue, String villagerTraderText) {
+   private static float getAmount(GuiGraphicsExtractor context, float villagerTraderValue, float villagerTraderBound, float skippedLimValue, String villagerTraderText) {
       MatrixStackUtilsAmount.renderRoot(context, villagerTraderText, villagerTraderValue, skippedLimValue, villagerTraderBound);
       return skippedLimValue + 12.0F + 5.0F;
    }
@@ -1695,7 +1695,7 @@ public final class VillagerTrader extends GuiClickScreen {
       return null;
    }
 
-   private void renderCubeAmountClericBottlesItems(GuiGraphics context, ButtonMin buttonMin) {
+   private void renderCubeAmountClericBottlesItems(GuiGraphicsExtractor context, ButtonMin buttonMin) {
       boolean guidePackageFlag = buttonMin.guidePackageFlag;
       if (this.clericBottlesItems.isEmpty()) {
          MatrixStackUtilsRelease.render(
@@ -1855,7 +1855,7 @@ public final class VillagerTrader extends GuiClickScreen {
       }
    }
 
-   private void renderMarkTrading(GuiGraphics context, int index, List<RoleDimension> traderVillager, float markTradingValue, float dropTrading, float villagerTraderBound, boolean markTradingFlag) {
+   private void renderMarkTrading(GuiGraphicsExtractor context, int index, List<RoleDimension> traderVillager, float markTradingValue, float dropTrading, float villagerTraderBound, boolean markTradingFlag) {
       boolean empty2 = !traderVillager.isEmpty();
       int storageChest = ChestStorageUtils.getStorageChest(tradingChangeOutputsEmeraldsTypes[index]);
       float configsLikeValue = MatrixStackUtilsAmount.getAmount(dropTrading + 7.5F);
@@ -2018,7 +2018,7 @@ public final class VillagerTrader extends GuiClickScreen {
       return false;
    }
 
-   private void render(GuiGraphics context, String villagerTraderText, String buttonText, float villagerTraderValue, float dropTrading, float cubeSchematicValue, String dropTradingText, BooleanSetting booleanBase, Runnable runnable) {
+   private void render(GuiGraphicsExtractor context, String villagerTraderText, String buttonText, float villagerTraderValue, float dropTrading, float cubeSchematicValue, String dropTradingText, BooleanSetting booleanBase, Runnable runnable) {
       float minButton = this.getMinButton(villagerTraderText, villagerTraderValue, dropTrading, cubeSchematicValue, 20.0F);
       float pillLimit = this.previewRail.getButtonMinButton().getAmount(buttonText, booleanBase.isEnabled() ? 1.0F : 0.0F, 16.0F);
       handle(villagerTraderValue, dropTrading, this.formatTextsAmounts(dropTradingText, cubeSchematicValue - 22.0F - 6.0F, 0.82F), minButton);

@@ -5,7 +5,7 @@ import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.DoubleSetting;
 import com.matrix.client.gui.TickProgress;
 import com.matrix.client.utils.IconsPngType;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import ai.auth.Module;
 
 /**
@@ -62,7 +62,7 @@ public class Cinematic extends Module {
          return;
       }
 
-      GuiGraphics context = tickProgress.drawContext;
+      GuiGraphicsExtractor context = tickProgress.drawContext;
       int width = mc.getWindow().getGuiScaledWidth();
       int screenHeight = mc.getWindow().getGuiScaledHeight();
       context.fill(0, 0, width, height, 0xFF000000);

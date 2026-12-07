@@ -33,7 +33,7 @@ import java.util.Locale;
 import java.util.Random;
 import java.util.function.Predicate;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -59,7 +59,7 @@ import net.minecraft.world.entity.monster.zombie.ZombifiedPiglin;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.projectile.FireworkRocketEntity;
 import net.minecraft.world.food.FoodData;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.Fireworks;
@@ -2023,11 +2023,11 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
                      if (mc.player != null && mc.player.containerMenu == mc.player.inventoryMenu) {
                         if (predicate.test(mc.player.getInventory().getItem(playerValue))) {
                            mc.gameMode
-                              .handleInventoryMouseClick(
+                              .handleContainerInput(
                                  mc.player.inventoryMenu.containerId,
                                  HotbarSlotUtils.toScreenSlot(playerValue),
                                  HotbarSlotUtils.requireHotbarSlot(stackExperience),
-                                 ClickType.SWAP,
+                                 ContainerInput.SWAP,
                                  mc.player
                               );
                         }
@@ -2563,7 +2563,7 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
          && mc.player.containerMenu != mc.player.inventoryMenu;
    }
 
-   public void renderPilotStatus(GuiGraphics context) {
+   public void renderPilotStatus(GuiGraphicsExtractor context) {
       if (this.statusCard.isEnabled()) {
          this.pilotStatusCard.renderStatusCard(context, this.pilotStatus);
       }

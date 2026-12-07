@@ -10,7 +10,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.world.phys.Vec3;
 
@@ -80,16 +80,16 @@ public class PlayerMemory extends Module {
          .sorted(Comparator.comparingLong(value -> -value.getValue().ms))
          .limit(6L)
          .toList();
-      GuiGraphics context = tickProgress.drawContext;
+      GuiGraphicsExtractor context = tickProgress.drawContext;
       int width = 186;
       int height = 16 + rows.size() * 11;
       int x = 6;
       int y = 210;
       context.fill(x, y, x + width, y + height, 0xE6160B0B);
       context.fill(x, y, x + width, y + 1, 0xFF8B7CF6);
-      context.drawString(mc.font, "LAST SEEN", x + 6, y + 5, 0xFF8B7CF6, false);
+      context.text(mc.font, "LAST SEEN", x + 6, y + 5, 0xFF8B7CF6, false);
       String count = rows.size() + "×";
-      context.drawString(mc.font, count, x + width - 6 - mc.font.width(count), y + 5, 0xFF9C8F8F, false);
+      context.text(mc.font, count, x + width - 6 - mc.font.width(count), y + 5, 0xFF9C8F8F, false);
 
       for (int i = 0; i < rows.size(); i++) {
          Map.Entry<String, Seen> entry = rows.get(i);
@@ -100,13 +100,13 @@ public class PlayerMemory extends Module {
             name = name.substring(0, 12);
          }
 
-         context.drawString(mc.font, name, x + 6, rowY, 0xFFF2F7FA, false);
+         context.text(mc.font, name, x + 6, rowY, 0xFFF2F7FA, false);
          String ago = ago(now - value.ms);
-         context.drawString(mc.font, ago, x + 96, rowY, 0xFF9C8F8F, false);
+         context.text(mc.font, ago, x + 96, rowY, 0xFF9C8F8F, false);
          String distance = value.dimension.equals(dimension)
             ? Math.round(mc.player.position().distanceTo(new Vec3(value.x, value.y, value.z))) + "m"
             : "other dim";
-         context.drawString(
+         context.text(
             mc.font, distance, x + width - 6 - mc.font.width(distance), rowY, 0xFFA39A8E, false
          );
       }

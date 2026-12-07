@@ -66,7 +66,7 @@ public class DeepPlayerFinder extends Module {
 
             for (ChunkLightSnapshot chunkLightSnapshot : LightPacketCache.INSTANCE.sectionsCoordChunkLightSnaps.values()) {
                if (Math.abs(chunkLightSnapshot.chunkX - iIiValue) <= iIiLimit && Math.abs(chunkLightSnapshot.chunkZ - iIiValue2) <= iIiLimit) {
-                  long long2 = ChunkPos.asLong(chunkLightSnapshot.chunkX, chunkLightSnapshot.chunkZ);
+                  long long2 = ChunkPos.pack(chunkLightSnapshot.chunkX, chunkLightSnapshot.chunkZ);
                   if (!this.flaggedChunkKeys.contains(long2) && this.hasZeroedLightBelowSurface(chunkLightSnapshot)) {
                      this.flaggedChunkKeys.add(long2);
                      this.needsRebuild = true;

@@ -4,7 +4,7 @@ import com.matrix.client.MatrixClient;
 import com.matrix.client.render.MatrixEspUtils;
 import com.matrix.client.render.VertexTextureFont;
 import java.awt.Color;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import com.matrix.client.utils.QuintBounceType;
 import com.matrix.client.utils.QuintScissor;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -130,7 +130,7 @@ public class RendererPress {
       return this.scaleValue;
    }
 
-   public void renderTimeRenderer(GuiGraphics context, int mouseX, int mouseY) {
+   public void renderTimeRenderer(GuiGraphicsExtractor context, int mouseX, int mouseY) {
       VertexTextureFont fontRenderer = MatrixClient.fontRenderer();
       int lineHeight = (int)fontRenderer.getAbcdefghijklmnopqrstuvwxyzBrown();
       int textX = this.rendererValue + 4;

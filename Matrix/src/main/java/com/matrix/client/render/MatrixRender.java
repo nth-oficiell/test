@@ -15,7 +15,7 @@ import com.matrix.client.utils.StandbyDanger;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.PoseStack.Pose;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.model.HumanoidModel.ArmPose;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelLayers;
@@ -164,7 +164,7 @@ public final class MatrixRender {
    private float crystalsOrbitRadians;
    private float totemsOffsetY;
 
-   private void renderBotsMatrix(GuiGraphics context, float botsMatrixValue, float peekPositionFactor, float matrixRotateFactor, float amount, float botsMatrixFactor, float panelOverlay) {
+   private void renderBotsMatrix(GuiGraphicsExtractor context, float botsMatrixValue, float peekPositionFactor, float matrixRotateFactor, float amount, float botsMatrixFactor, float panelOverlay) {
       double scaleFactor = Minecraft.getInstance().getWindow().getGuiScale();
       int textureCreateBound = MatrixRotateUtilsHandle.getValue(matrixRotateFactor, scaleFactor, 2);
       int botsMatrixDivisor = MatrixRotateUtilsHandle.getValue(amount, scaleFactor, 2);
@@ -240,10 +240,10 @@ public final class MatrixRender {
 
       this.itemRenderState.clear();
       this.modelScale = 0.0F;
-      this.noCull = RenderTypes.entityCutoutNoCull(cpxVillagerData.skin());
-      this.entityCutoutNoCullHatCull = RenderTypes.entityCutoutNoCull(vanillaHatCull);
-      this.hatCullRenderLayer = RenderTypes.entityCutoutNoCull(vanilla);
-      this.entityCutoutNoCull = RenderTypes.entityCutoutNoCull(WITCH_TEXTURE);
+      this.noCull = RenderTypes.entityCutout(cpxVillagerData.skin());
+      this.entityCutoutNoCullHatCull = RenderTypes.entityCutout(vanillaHatCull);
+      this.hatCullRenderLayer = RenderTypes.entityCutout(vanilla);
+      this.entityCutoutNoCull = RenderTypes.entityCutout(WITCH_TEXTURE);
       this.eyes = this.entityRenderLayer = this.renderLayer = null;
       this.entityActive = false;
       this.hatCullValue = -1;
@@ -378,7 +378,7 @@ public final class MatrixRender {
       }
    }
 
-   private void renderMatricesCpx(GuiGraphics context, float matricesCpxValue, float peekPositionFactor, float matricesCpxBound, float hashHuntBound) {
+   private void renderMatricesCpx(GuiGraphicsExtractor context, float matricesCpxValue, float peekPositionFactor, float matricesCpxBound, float hashHuntBound) {
       try {
          float cubeBound = Math.min(matricesCpxBound, hashHuntBound) * 0.42F;
          float matricesCpxValue4 = matricesCpxValue + matricesCpxBound / 2.0F;
@@ -484,7 +484,7 @@ public final class MatrixRender {
       return this.crystalsAmount;
    }
 
-   private void renderAmount(GuiGraphics context, float matrixRenderValue, float matrixRenderValue2, float matrixRenderValue3, float matrixRenderValue4, float matrixRenderFactor) {
+   private void renderAmount(GuiGraphicsExtractor context, float matrixRenderValue, float matrixRenderValue2, float matrixRenderValue3, float matrixRenderValue4, float matrixRenderFactor) {
       if (!(matrixRenderValue3 <= 0.0F)) {
          float matrixRenderFactor2 = 0.05859375F * matrixRenderValue3;
          float matrixRenderFactor3 = 1.0F - (1.0F - matrixRenderValue4) * (1.0F - matrixRenderValue4);
@@ -511,7 +511,7 @@ public final class MatrixRender {
       this.totemsActive = false;
    }
 
-   private void renderAmountAmounts(GuiGraphics context, float matrixRenderValue, float peekPositionFactor, float matrixRotateFactor, float matrixRenderValue4) {
+   private void renderAmountAmounts(GuiGraphicsExtractor context, float matrixRenderValue, float peekPositionFactor, float matrixRotateFactor, float matrixRenderValue4) {
       float matrixRotateLimit = this.vectorQuaternionfAmountConst.strainAmount * this.scaledVectorAmount * this.vectorTransformAmount * 0.3F;
       float matrixRenderValue6 = this.vectorTransformTable[2];
       if (!(matrixRotateLimit <= 0.01F) && !(matrixRenderValue6 <= 0.0F)) {
@@ -547,7 +547,7 @@ public final class MatrixRender {
       return this.totemsFlag;
    }
 
-   private void renderAmountAmountsForDrawContextFloat(GuiGraphics context, float matrixRenderValue, float peekPositionFactor, float matrixRotateFactor, float matrixRenderValue4) {
+   private void renderAmountAmountsForDrawContextFloat(GuiGraphicsExtractor context, float matrixRenderValue, float peekPositionFactor, float matrixRotateFactor, float matrixRenderValue4) {
       float matrixRenderFactor = this.vectorTransformTable[5];
       if (!(this.scaledVectorAmount <= 0.01F) && !(matrixRenderFactor <= 0.0F)) {
          float matrixRenderValue5 = 0.05859375F * matrixRenderFactor;
@@ -751,7 +751,7 @@ public final class MatrixRender {
       client.getItemModelResolver().updateForTopItem(itemRenderState, itemStack, itemDisplayContext, client.level, null, 0);
    }
 
-   private static void render(GuiGraphics context, float matrixRenderValue, float matrixRenderValue2, float cubeBound, int valueForIntFloat) {
+   private static void render(GuiGraphicsExtractor context, float matrixRenderValue, float matrixRenderValue2, float cubeBound, int valueForIntFloat) {
       MatrixPeekUtilsRender.renderMatrixPeekForDrawContextFloat(context, matrixRenderValue - cubeBound / 2.0F, matrixRenderValue2 - cubeBound / 2.0F, cubeBound, cubeBound, 0.0F, valueForIntFloat, cubeBound, 0.9F);
    }
 
@@ -783,7 +783,7 @@ public final class MatrixRender {
       this.cpxPitch = 0.0F;
    }
 
-   private void renderAmountForDrawContextFloat(GuiGraphics context, float matrixRenderValue, float amountsForIntFloat, float matrixRenderValue3, float matrixRenderValue4, float matrixRenderFactor) {
+   private void renderAmountForDrawContextFloat(GuiGraphicsExtractor context, float matrixRenderValue, float amountsForIntFloat, float matrixRenderValue3, float matrixRenderValue4, float matrixRenderFactor) {
       float matrixRenderFactor2 = matrixRenderValue3 - matrixRenderValue;
       float matrixRenderFactor3 = matrixRenderValue4 - amountsForIntFloat;
       float distance = (float)Math.sqrt(matrixRenderFactor2 * matrixRenderFactor2 + matrixRenderFactor3 * matrixRenderFactor3);
@@ -821,7 +821,7 @@ public final class MatrixRender {
       if (!modelCullFlag && this.modelPart == null && !this.modelCullActive && SnowVertexUtils.isChristmas()) {
          try {
             this.modelPart = HatModelUtils.getChild();
-            this.entityCutoutNoCullModelCull = RenderTypes.entityCutoutNoCull(HatModelUtils.getTextureIdentifier(Minecraft.getInstance()));
+            this.entityCutoutNoCullModelCull = RenderTypes.entityCutout(HatModelUtils.getTextureIdentifier(Minecraft.getInstance()));
          } catch (Throwable e) {
             this.modelPart = null;
             this.entityCutoutNoCullModelCull = null;
@@ -935,7 +935,7 @@ public final class MatrixRender {
 
          this.itemRenderState.clear();
          this.modelScale = 0.0F;
-         this.noCull = RenderTypes.entityCutoutNoCull(cpxVillagerData.skin());
+         this.noCull = RenderTypes.entityCutout(cpxVillagerData.skin());
          Identifier identifier = cpxVillagerData.eyes() != null ? cpxVillagerData.eyes() : (IDENTIFIER.equals(cpxVillagerData.skin()) ? CPX01_EYES_TEXTURE : null);
          this.eyes = identifier == null ? null : RenderTypes.eyes(identifier);
          this.entityRenderLayer = !cpxVillagerData.planned() && cpxVillagerData.core() != null ? RenderTypes.eyes(cpxVillagerData.core()) : null;
@@ -964,7 +964,7 @@ public final class MatrixRender {
             this.endCrystalEntityModel = new EndCrystalModel(instance.getEntityModels().bakeLayer(ModelLayers.END_CRYSTAL));
          }
 
-         this.renderLayer = this.entityActive ? RenderTypes.entityCutoutNoCull(vanillaEntity) : null;
+         this.renderLayer = this.entityActive ? RenderTypes.entityCutout(vanillaEntity) : null;
          this.endCrystalEntityRenderSt.showsBottom = false;
          this.playerEntityRenderState.rightHandItemStack = rightHandItem;
          this.playerEntityRenderState.leftHandItemStack = leftHandItem;
@@ -983,7 +983,7 @@ public final class MatrixRender {
       }
    }
 
-   private static void render(GuiGraphics context, float matrixRenderValue, float matrixRenderValue2, float cubeBound, float fontOffset, int valueForIntFloat) {
+   private static void render(GuiGraphicsExtractor context, float matrixRenderValue, float matrixRenderValue2, float cubeBound, float fontOffset, int valueForIntFloat) {
       MatrixPeekUtilsRender.renderMatrixPeekForDrawContextFloat(context, matrixRenderValue - cubeBound / 2.0F, matrixRenderValue2 - fontOffset / 2.0F, cubeBound, fontOffset, fontOffset / 2.0F, valueForIntFloat, cubeBound * 1.1F, 0.9F);
    }
 
@@ -1024,7 +1024,7 @@ public final class MatrixRender {
    }
 
    public void renderCrystalsAmount(
-      GuiGraphics context, float crystalsValue, float peekPositionFactor, float matricesCpxBound, float hashHuntBound, float botsMatrixFactor, CpxVillagerData cpxVillagerData, boolean crystalsFlag, ScissorTgtHandler.Snapshot snapshot
+      GuiGraphicsExtractor context, float crystalsValue, float peekPositionFactor, float matricesCpxBound, float hashHuntBound, float botsMatrixFactor, CpxVillagerData cpxVillagerData, boolean crystalsFlag, ScissorTgtHandler.Snapshot snapshot
    ) {
       long nanoTime = System.nanoTime();
       float min = this.lastNanoTime == 0L ? 0.0F : Math.min(0.1F, (float)(nanoTime - this.lastNanoTime) / 1.0E9F);
@@ -1108,7 +1108,7 @@ public final class MatrixRender {
       return MatrixRotateUtilsHandle.getAmount(this.vectorTransformTable[matrixRenderValue * 3 + 1], peekPositionFactor, matrixRotateFactor);
    }
 
-   private void renderCpxAmount(GuiGraphics context, float cpxValue, float peekPositionFactor, float matrixRotateFactor, float cpxValue4) {
+   private void renderCpxAmount(GuiGraphicsExtractor context, float cpxValue, float peekPositionFactor, float matrixRotateFactor, float cpxValue4) {
       if (!this.crystalsFlag && this.cpxVillagerData != null && this.cpxVillagerData.isSkin() && !this.cpxVillagerData.planned()) {
          if (this.cpxActive) {
             this.renderAmountAmounts(context, cpxValue, peekPositionFactor, matrixRotateFactor, cpxValue4);

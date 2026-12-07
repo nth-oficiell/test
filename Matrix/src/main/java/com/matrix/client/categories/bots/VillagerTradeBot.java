@@ -78,7 +78,7 @@ import net.minecraft.world.entity.npc.villager.AbstractVillager;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.MerchantMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -1132,7 +1132,7 @@ public class VillagerTradeBot extends Module {
    private void quickMoveSlot(int quickClickLimit) {
       AbstractContainerMenu currentScreenHandler = mc.player.containerMenu;
       if (currentScreenHandler != null && quickClickLimit >= 0) {
-         mc.gameMode.handleInventoryMouseClick(currentScreenHandler.containerId, quickClickLimit, 0, ClickType.QUICK_MOVE, mc.player);
+         mc.gameMode.handleContainerInput(currentScreenHandler.containerId, quickClickLimit, 0, ContainerInput.QUICK_MOVE, mc.player);
       }
    }
 
@@ -1386,7 +1386,7 @@ public class VillagerTradeBot extends Module {
                         int stackInventory = this.findInventorySlot(this::isDepositableStack);
                         if (stackInventory >= 0) {
                            mc.gameMode
-                              .handleInventoryMouseClick(mc.player.inventoryMenu.containerId, stackInventory, 1, ClickType.THROW, mc.player);
+                              .handleContainerInput(mc.player.inventoryMenu.containerId, stackInventory, 1, ContainerInput.THROW, mc.player);
                            this.lastOutputChangeTick = this.tickCounter;
                         }
                      } else {
@@ -2874,7 +2874,7 @@ public class VillagerTradeBot extends Module {
    private void notifyUser(String villagerTradeText, boolean villagerTradeFlag) {
       DisabledEnabled.getInstance().handleDisabledEnabled("Auto Villager Trade", villagerTradeText, villagerTradeFlag);
       if (mc.player != null) {
-         mc.player.displayClientMessage(Component.literal((villagerTradeFlag ? "\u00a7a[Villager]\u00a7r " : "\u00a7c[Villager]\u00a7r ") + villagerTradeText), false);
+         com.matrix.client.compat.CompatMessages.send(mc.player, Component.literal((villagerTradeFlag ? "\u00a7a[Villager]\u00a7r " : "\u00a7c[Villager]\u00a7r ") + villagerTradeText), false);
       }
 
       if (!villagerTradeFlag) {

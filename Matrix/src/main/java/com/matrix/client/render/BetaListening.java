@@ -40,7 +40,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
 import org.lwjgl.glfw.GLFW;
 import com.matrix.client.utils.RadioCom;
@@ -143,7 +143,7 @@ public class BetaListening implements GlfwListeningApi {
    private final Spring anywayEnableSpring = new Spring(0.0);
    private static int texturesIconsValue4TexturesI = Integer.MAX_VALUE;
 
-   private void renderListeningText(GuiGraphics context, int listeningValue, int amountKeybindListeningAmount, int listeningValue3) {
+   private void renderListeningText(GuiGraphicsExtractor context, int listeningValue, int amountKeybindListeningAmount, int listeningValue3) {
       if (this.listeningText != null) {
          VertexTextureFont fontRenderer = MatrixClient.fontRenderer();
          int listeningValue4 = (int)fontRenderer.getAbcdefghijklmnopqrstuvwxyzBrown();
@@ -173,7 +173,7 @@ public class BetaListening implements GlfwListeningApi {
       return (int)MatrixClient.fontRenderer().getAbcdefghijklmnopqrstuvwxyzBrown() + 1;
    }
 
-   private void render(GuiGraphics context, int betaListeningValue, int pillLimit, int betaListeningLimit) {
+   private void render(GuiGraphicsExtractor context, int betaListeningValue, int pillLimit, int betaListeningLimit) {
       this.renderKeybindAmount(context, betaListeningValue, 36, 8, pillLimit, betaListeningLimit);
    }
 
@@ -212,7 +212,7 @@ public class BetaListening implements GlfwListeningApi {
       }
    }
 
-   private void renderAmountReset(GuiGraphics context, int resetLimit, int mouseY, int resetValue) {
+   private void renderAmountReset(GuiGraphicsExtractor context, int resetLimit, int mouseY, int resetValue) {
       double matrixIdentifierFactor = MatrixClearUtils.getAmount();
       int resetRenderer = this.getResetRenderer();
       int rendererFont = this.getRendererFont();
@@ -248,7 +248,7 @@ public class BetaListening implements GlfwListeningApi {
       matrixStack.popPose();
    }
 
-   private void renderBindKeybind(GuiGraphics context, int bindKeybindValue) {
+   private void renderBindKeybind(GuiGraphicsExtractor context, int bindKeybindValue) {
       VertexTextureFont fontRenderer = MatrixClient.fontRenderer();
       float x = 0.95F;
       PoseStack matrixStack = MatrixPeekUtilsRender.getMatrixStack();
@@ -305,7 +305,7 @@ public class BetaListening implements GlfwListeningApi {
       return this.getAmountKeybindListeningAmount() + 58 - (int)Math.floor(getAmount(this.listeningSlideOffset));
    }
 
-   private void renderScaledWindow(GuiGraphics context) {
+   private void renderScaledWindow(GuiGraphicsExtractor context) {
       double scaledWindowValue = Math.max(0.0, Math.min(1.0, this.scaledWindowQuintScissor.getAmount()));
       if (!(scaledWindowValue <= 0.001)) {
          Minecraft instance = Minecraft.getInstance();
@@ -469,7 +469,7 @@ public class BetaListening implements GlfwListeningApi {
       return this.next.getSettings().isEmpty() ? 26.0 : ConstAmountUtils.getAmount((double)this.getValue());
    }
 
-   private void renderRendererFont(GuiGraphics context, int rendererFontValue, int brownValue, int materialFactor, int boxHeight, String rendererFontText, int cardMatrixValue, int rendererFontLimit, int scaledY, boolean rendererFontFlag) {
+   private void renderRendererFont(GuiGraphicsExtractor context, int rendererFontValue, int brownValue, int materialFactor, int boxHeight, String rendererFontText, int cardMatrixValue, int rendererFontLimit, int scaledY, boolean rendererFontFlag) {
       VertexTextureFont fontRenderer = MatrixClient.fontRenderer();
       boolean rendererFontFlag2 = cardMatrixValue == -7465964;
       boolean rendererFontFlag3 = rendererFontFlag && rendererFontLimit >= rendererFontValue && rendererFontLimit <= rendererFontValue + materialFactor && scaledY >= brownValue && scaledY <= brownValue + boxHeight;
@@ -604,7 +604,7 @@ public class BetaListening implements GlfwListeningApi {
       return this.bindKeybindValue + this.listeningKeybindValue - (this.betaListeningActive ? 12 : 8) - this.getResetRenderer();
    }
 
-   private void renderKeybindBind(GuiGraphics context, int keybindBindValue, int betaListeningLimit) {
+   private void renderKeybindBind(GuiGraphicsExtractor context, int keybindBindValue, int betaListeningLimit) {
       VertexTextureFont fontRenderer = MatrixClient.fontRenderer();
       int amountKeybindListeningAmount = this.getAmountKeybindListeningAmount();
       byte keybindBindValue4 = 8;
@@ -807,7 +807,7 @@ public class BetaListening implements GlfwListeningApi {
       }
    }
 
-   private void renderKeybindAmount(GuiGraphics context, int keybindLimit, int betaListeningLimit) {
+   private void renderKeybindAmount(GuiGraphicsExtractor context, int keybindLimit, int betaListeningLimit) {
       int keybindValue = this.getAmountKeybindListeningAmount() + 62;
       int constFactor = ConstAmountUtils.getMax(this.rowHeightPx);
       double amountNext = this.getAmountNext();
@@ -967,7 +967,7 @@ public class BetaListening implements GlfwListeningApi {
       }
    }
 
-   private void render(GuiGraphics context, Identifier id, int betaListeningValue, int betaListeningValue2, int betaListeningFactor, int betaListeningValue3, float betaListeningLimit, float betaListeningFactor2, float betaListeningFactor3, int betaListeningValue4) {
+   private void render(GuiGraphicsExtractor context, Identifier id, int betaListeningValue, int betaListeningValue2, int betaListeningFactor, int betaListeningValue3, float betaListeningLimit, float betaListeningFactor2, float betaListeningFactor3, int betaListeningValue4) {
       if (betaListeningLimit > 0.01F) {
          int iconSize = betaListeningFactor / 2 + 2;
          MatrixPeekUtilsRender.renderMatrixStack(
@@ -1003,7 +1003,7 @@ public class BetaListening implements GlfwListeningApi {
       }
    }
 
-   private void renderAnywayEnable(GuiGraphics context) {
+   private void renderAnywayEnable(GuiGraphicsExtractor context) {
       double anywayEnableValue = Math.max(0.0, Math.min(1.0, this.anywayEnableQuintScissor.getAmount()));
       if (!(anywayEnableValue <= 0.001)) {
          Minecraft instance = Minecraft.getInstance();
@@ -1110,7 +1110,7 @@ public class BetaListening implements GlfwListeningApi {
       this.next.toggle();
    }
 
-   private void renderListeningRenderer(GuiGraphics context, float listeningRendererValue, float editValue) {
+   private void renderListeningRenderer(GuiGraphicsExtractor context, float listeningRendererValue, float editValue) {
       VertexTextureFont fontRenderer = MatrixClient.fontRenderer();
       String listeningRendererText = this.listeningBindFlag ? this.formatTime() : this.formatText();
       boolean listeningRendererFlag = this.isFlagNext() && !this.listeningBindFlag;
@@ -1138,7 +1138,7 @@ public class BetaListening implements GlfwListeningApi {
       return "Keybind already in use";
    }
 
-   private void renderBlatantCaution(GuiGraphics context, int blatantCautionValue, int blatantCautionValue2, int blatantCautionValue3, int blatantCautionLimit, int betaListeningLimit) {
+   private void renderBlatantCaution(GuiGraphicsExtractor context, int blatantCautionValue, int blatantCautionValue2, int blatantCautionValue3, int blatantCautionLimit, int betaListeningLimit) {
       VertexTextureFont fontRenderer = MatrixClient.fontRenderer();
       int blatantCautionValue4 = (int)fontRenderer.getAbcdefghijklmnopqrstuvwxyzBrown();
       int max5 = Math.max(10, Math.min(14, Math.round(blatantCautionValue4 * 0.85F)));
@@ -1239,7 +1239,7 @@ public class BetaListening implements GlfwListeningApi {
       }
    }
 
-   private void renderKeybindAmount(GuiGraphics context, int keybindValue, int keybindValue2, int keybindValue3, int pillLimit, int betaListeningLimit) {
+   private void renderKeybindAmount(GuiGraphicsExtractor context, int keybindValue, int keybindValue2, int keybindValue3, int pillLimit, int betaListeningLimit) {
       boolean keybindFlag = this.next.isEnabled();
       double keybindValue6 = MatrixClearUtils.getAmount();
       double springValue = keybindFlag ? 1.0 : 0.0;
@@ -1291,7 +1291,7 @@ public class BetaListening implements GlfwListeningApi {
       }
    }
 
-   public void renderBlatantCaution(GuiGraphics context) {
+   public void renderBlatantCaution(GuiGraphicsExtractor context) {
       if (this.keybindBindActive) {
          for (BetaListening.SettingComponent settingComponent : this.keybindScissorSettingCompone) {
             settingComponent.render(context);
@@ -1315,7 +1315,7 @@ public class BetaListening implements GlfwListeningApi {
       return this.isNext() ? 0 : 6;
    }
 
-   private void renderKeybindBind(GuiGraphics context, String keybindBindText, int keybindBindValue, int keybindBindValue2) {
+   private void renderKeybindBind(GuiGraphicsExtractor context, String keybindBindText, int keybindBindValue, int keybindBindValue2) {
       VertexTextureFont fontRenderer = MatrixClient.fontRenderer();
       int keybindBindValue3 = (int)fontRenderer.getAbcdefghijklmnopqrstuvwxyzBrown();
       short rendererFontValue = 168;
@@ -1447,7 +1447,7 @@ public class BetaListening implements GlfwListeningApi {
       return this.listeningBindFlag || this.listeningGlfw != null;
    }
 
-   private void renderListeningRenderer(GuiGraphics context, float listeningRendererValue, float f13, float listeningRendererFactor) {
+   private void renderListeningRenderer(GuiGraphicsExtractor context, float listeningRendererValue, float f13, float listeningRendererFactor) {
       long listeningRendererValue3 = System.currentTimeMillis() - this.timeMillis;
       double listeningRendererFactor2 = (0.7 + 0.3 * Math.sin(listeningRendererValue3 / 300.0)) * listeningRendererFactor;
       MatrixClient.fontRenderer().handleForStringFloat("Listening", listeningRendererValue, f13, this.getReleaseRight((int)(255.0 * listeningRendererFactor2)));
@@ -1503,7 +1503,7 @@ public class BetaListening implements GlfwListeningApi {
       }
    }
 
-   private void renderTime(GuiGraphics context, float betaListeningValue, float f13) {
+   private void renderTime(GuiGraphicsExtractor context, float betaListeningValue, float f13) {
       if (this.timeMillis == 0L) {
          this.timeMillis = System.currentTimeMillis();
       }
@@ -1566,7 +1566,7 @@ public class BetaListening implements GlfwListeningApi {
       }
    }
 
-   private void renderBindListening(GuiGraphics context, int bindListeningValue) {
+   private void renderBindListening(GuiGraphicsExtractor context, int bindListeningValue) {
       VertexTextureFont fontRenderer = MatrixClient.fontRenderer();
       int bindKeybindValueOffset = this.bindKeybindValue + 8;
       int round = Math.round(bindListeningValue + fontRenderer.getAbcdefghijklmnopqrstuvwxyzBrown() + 1.0F);
@@ -1675,7 +1675,7 @@ public class BetaListening implements GlfwListeningApi {
       }
    }
 
-   private void renderRendererFont(GuiGraphics context, String rendererFontText, int rendererFontValue, int keybindScissorTotal, int width, boolean rendererFontFlag, boolean rendererFontFlag2) {
+   private void renderRendererFont(GuiGraphicsExtractor context, String rendererFontText, int rendererFontValue, int keybindScissorTotal, int width, boolean rendererFontFlag, boolean rendererFontFlag2) {
       VertexTextureFont fontRenderer = MatrixClient.fontRenderer();
       int rendererFontValue4 = (int)fontRenderer.getAbcdefghijklmnopqrstuvwxyzBrown();
       int f13 = keybindScissorTotal + (15 - rendererFontValue4) / 2;
@@ -1819,7 +1819,7 @@ public class BetaListening implements GlfwListeningApi {
       return arrayList;
    }
 
-   private void renderKeybindBind(GuiGraphics context, int keybindBindValue) {
+   private void renderKeybindBind(GuiGraphicsExtractor context, int keybindBindValue) {
       VertexTextureFont fontRenderer = MatrixClient.fontRenderer();
       fontRenderer.handleForStringFloat("Keybind", this.bindKeybindValue + ConstAmountUtils.getValue() + 4, fontRenderer.getAbcdefghijklmnopqrstuvwxyzBrown(keybindBindValue, 20), new Color(-3947581));
       this.renderListeningRenderer(
@@ -1900,7 +1900,7 @@ public class BetaListening implements GlfwListeningApi {
       return "Listening" + ".".repeat((int)((System.currentTimeMillis() - this.timeMillis) / 400L % 4L));
    }
 
-   private void renderKeybindScissor(GuiGraphics context, int keybindScissorValue, int mouseY, int rendererFontValue, int keybindScissorTotal, int width) {
+   private void renderKeybindScissor(GuiGraphicsExtractor context, int keybindScissorValue, int mouseY, int rendererFontValue, int keybindScissorTotal, int width) {
       int index = 0;
 
       while (index < this.keybindScissorSettingCompone.size()) {
@@ -1958,7 +1958,7 @@ public class BetaListening implements GlfwListeningApi {
       this.updateKeybindListening();
    }
 
-   private void renderRendererFont(GuiGraphics context, int rendererFontValue, int blatantCautionLimit, int betaListeningLimit) {
+   private void renderRendererFont(GuiGraphicsExtractor context, int rendererFontValue, int blatantCautionLimit, int betaListeningLimit) {
       VertexTextureFont fontRenderer = MatrixClient.fontRenderer();
       this.renderBlatantCaution(
          context,
@@ -2218,7 +2218,7 @@ public class BetaListening implements GlfwListeningApi {
       }
    }
 
-   public void renderKeybindBind(GuiGraphics context, int keybindBindValue, int betaListeningLimit, float modulesClearValue) {
+   public void renderKeybindBind(GuiGraphicsExtractor context, int keybindBindValue, int betaListeningLimit, float modulesClearValue) {
       if (this.keybindBindActive) {
          this.blatantCautionText = null;
          if (this.betaListeningActive) {
@@ -2482,7 +2482,7 @@ public class BetaListening implements GlfwListeningApi {
          }
       }
 
-      void render(GuiGraphics context) {
+      void render(GuiGraphicsExtractor context) {
          if (this.betaObject instanceof SearchEdit searchEdit) {
             searchEdit.renderSwitchSelected(context);
          } else if (this.betaObject instanceof PlayersClear playersClear) {
@@ -2527,7 +2527,7 @@ public class BetaListening implements GlfwListeningApi {
          }
       }
 
-      void renderBetaText(GuiGraphics context, int betaValue, int mouseY) {
+      void renderBetaText(GuiGraphicsExtractor context, int betaValue, int mouseY) {
          if (this.betaObject instanceof PressOpen pressOpen) {
             pressOpen.renderPressStart(context, betaValue, mouseY);
          } else if (!(this.betaObject instanceof BetaListening.GroupHeaderComponent)) {

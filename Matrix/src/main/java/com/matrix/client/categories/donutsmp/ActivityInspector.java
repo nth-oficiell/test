@@ -63,7 +63,7 @@ public class ActivityInspector extends Module {
          }
          String placeText = a.chunkX() * 16 + 8 + ", " + (a.chunkZ() * 16 + 8) + " (" + a.players() + (a.players() == 1 ? " player" : " players") + ")";
          if (this.chatSetting.isEnabled() && mc.gui != null) {
-            mc.gui.getChat().addMessage(FakeCoordinates.getLiteral(Component.literal("\u00a78[\u00a7cActivity Inspector\u00a78] \u00a77Activity below chunk \u00a7c" + placeText)));
+            mc.gui.getChat().addClientSystemMessage(FakeCoordinates.getLiteral(Component.literal("\u00a78[\u00a7cActivity Inspector\u00a78] \u00a77Activity below chunk \u00a7c" + placeText)));
          }
          if (this.toastSetting.isEnabled()) {
             DisabledEnabled.getInstance().handleDisabledEnabled("Underground Activity", "X " + placeText, true);

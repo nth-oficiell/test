@@ -12,7 +12,7 @@ import com.matrix.client.render.VertexTextureFont;
 import java.awt.Color;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.DisconnectedScreen;
 import net.minecraft.client.gui.screens.Screen;
@@ -106,7 +106,7 @@ public final class ArrivalScreen extends Screen implements GuiClickApi, ScreenGu
    private Button addDrawableChildDrawableCent;
 
    @Override
-   public void render(GuiGraphics context, int arrivalScreenValue, int arrivalScreenValue2, float arrivalScreenValue3) {
+   public void render(GuiGraphicsExtractor context, int arrivalScreenValue, int arrivalScreenValue2, float arrivalScreenValue3) {
       if (!this.pressedActive) {
          try {
             if (!this.canWidthHeight(context, arrivalScreenValue, arrivalScreenValue2)) {
@@ -131,7 +131,7 @@ public final class ArrivalScreen extends Screen implements GuiClickApi, ScreenGu
       super.render(context, arrivalScreenValue, arrivalScreenValue2, arrivalScreenValue3);
    }
 
-   private void renderTextsIdentifiers(GuiGraphics context, int index, float identifiersValue, float identifiersValue2, float amountFloat) {
+   private void renderTextsIdentifiers(GuiGraphicsExtractor context, int index, float identifiersValue, float identifiersValue2, float amountFloat) {
       MatrixPeekUtilsRender.render(context, identifiersValue, identifiersValue2, amountFloat, 26.0F, 6.0F, 150994943, 352321535);
       float configsLikeValue = identifiersValue2 + 5.0F;
       MatrixPeekUtilsRender.renderMatrixPeek(context, identifiersValue + 6.0F, configsLikeValue, 16.0F, 16.0F, 5.0F, MatrixStackUtilsAmount.getValue(getReleaseRight(), 0.13F));
@@ -146,7 +146,7 @@ public final class ArrivalScreen extends Screen implements GuiClickApi, ScreenGu
       MatrixStackUtilsAmount.handlePushScale(this.titleFormattedTexts[index], scaleValue, MatrixStackUtilsAmount.getAmount(identifiersValue2 + 12.0F, 12.0F, 0.95F), 0.95F, -920587);
    }
 
-   private void renderAmountsCube(GuiGraphics context, float cubeValue, float y, float cubeLimit) {
+   private void renderAmountsCube(GuiGraphicsExtractor context, float cubeValue, float y, float cubeLimit) {
       if (!(cubeLimit <= 0.0F) && !(cubeLimit >= 820.0F)) {
          float cubeFactor = cubeLimit / 820.0F;
          float amountForFloat = MatrixStackUtilsAmount.getAmountForFloat(cubeFactor);
@@ -218,7 +218,7 @@ public final class ArrivalScreen extends Screen implements GuiClickApi, ScreenGu
       }
    }
 
-   private void renderTextAmount(GuiGraphics context, int arrivalScreenValue, int matrixStackValue, int matrixStackLimit, int scaledY) {
+   private void renderTextAmount(GuiGraphicsExtractor context, int arrivalScreenValue, int matrixStackValue, int matrixStackLimit, int scaledY) {
       float arrivalScreenValue5 = arrivalScreenValue + 160.0F;
       float matrixPeekValue = arrivalScreenValue + 18;
       float releaseRightBound = 284.0F;
@@ -278,7 +278,7 @@ public final class ArrivalScreen extends Screen implements GuiClickApi, ScreenGu
       }
    }
 
-   private void renderAmountLanded(GuiGraphics context, float landedValue, float y) {
+   private void renderAmountLanded(GuiGraphicsExtractor context, float landedValue, float y) {
       float matrixLicenseLimit = 22.0F * MatrixStackUtilsAmount.getAmount((this.widthHeightAmount - 110.0F) / 380.0F, 1.7F);
       if (!(matrixLicenseLimit <= 0.25F)) {
          this.render(context, landedValue, y, this.widthHeightAmount - 280.0F);
@@ -382,7 +382,7 @@ public final class ArrivalScreen extends Screen implements GuiClickApi, ScreenGu
       vertices.addVertex(matrix, vertexColorValue4 - vertexColorFactor3 * vertexColorFactor5, vertexColorValue5 - vertexColorFactor4 * vertexColorFactor5, 0.0F).setColor(vertexColorValue6);
    }
 
-   private boolean canWidthHeight(GuiGraphics context, int widthHeightValue, int widthHeightValue2) {
+   private boolean canWidthHeight(GuiGraphicsExtractor context, int widthHeightValue, int widthHeightValue2) {
       MatrixClearUtils.updateTimeAmount();
       MatrixEspUtils.updateFlagTime();
       MatrixClient.fontManager.setMatrixStack(this.matrixStack);
@@ -444,7 +444,7 @@ public final class ArrivalScreen extends Screen implements GuiClickApi, ScreenGu
    }
 
    @Override
-   public void renderBackground(GuiGraphics context, int backgroundValue, int backgroundValue2, float backgroundValue3) {
+   public void renderBackground(GuiGraphicsExtractor context, int backgroundValue, int backgroundValue2, float backgroundValue3) {
    }
 
    public TripStats getTripStats() {
@@ -499,7 +499,7 @@ public final class ArrivalScreen extends Screen implements GuiClickApi, ScreenGu
       }
    }
 
-   private void renderDrawableCentered(GuiGraphics context) {
+   private void renderDrawableCentered(GuiGraphicsExtractor context) {
       try {
          int widthScaled = this.width / 2;
          int drawableCenteredValue = Math.max(8, this.height / 2 - 52);
@@ -517,15 +517,15 @@ public final class ArrivalScreen extends Screen implements GuiClickApi, ScreenGu
          this.addDrawableChildDrawableCent.setPosition(widthScaled + 2, drawableCenteredValue + 66);
          context.fill(0, 0, this.width, this.height, -16052976);
          Font textRenderer = this.font != null ? this.font : Minecraft.getInstance().font;
-         context.drawCenteredString(textRenderer, this.landedStoppedText, widthScaled, drawableCenteredValue, this.landedStoppedFlag ? -8393375 : -1535700);
-         context.drawCenteredString(textRenderer, this.arrivalScreenText, widthScaled, drawableCenteredValue + 18, -920587);
-         context.drawCenteredString(textRenderer, this.drawableCenteredText, widthScaled, drawableCenteredValue + 30, -4932924);
-         context.drawCenteredString(textRenderer, this.centeredTitleText, widthScaled, drawableCenteredValue + 42, -7630437);
+         context.centeredText(textRenderer, this.landedStoppedText, widthScaled, drawableCenteredValue, this.landedStoppedFlag ? -8393375 : -1535700);
+         context.centeredText(textRenderer, this.arrivalScreenText, widthScaled, drawableCenteredValue + 18, -920587);
+         context.centeredText(textRenderer, this.drawableCenteredText, widthScaled, drawableCenteredValue + 30, -4932924);
+         context.centeredText(textRenderer, this.centeredTitleText, widthScaled, drawableCenteredValue + 42, -7630437);
       } catch (Throwable e) {
       }
    }
 
-   private void render(GuiGraphics context, float arrivalScreenValue, float y, float arrivalScreenLimit) {
+   private void render(GuiGraphicsExtractor context, float arrivalScreenValue, float y, float arrivalScreenLimit) {
       if (!(arrivalScreenLimit <= 0.0F) && !(arrivalScreenLimit >= 900.0F)) {
          float ctxScaled = arrivalScreenLimit / 900.0F;
          float arrivalScreenFactor = 1.0F - ctxScaled;
@@ -583,7 +583,7 @@ public final class ArrivalScreen extends Screen implements GuiClickApi, ScreenGu
       }
    }
 
-   private void renderLandedStopped(GuiGraphics context, float landedStoppedValue, float landedStoppedValue2, float matrixStackValue) {
+   private void renderLandedStopped(GuiGraphicsExtractor context, float landedStoppedValue, float landedStoppedValue2, float matrixStackValue) {
       float landedStoppedValue4 = 4.6F * MatrixStackUtilsAmount.getAmount(matrixStackValue, 2.0F);
       if (!(landedStoppedValue4 <= 0.2F)) {
          if (!this.landedStoppedFlag) {
@@ -611,7 +611,7 @@ public final class ArrivalScreen extends Screen implements GuiClickApi, ScreenGu
       }
    }
 
-   private void renderFlaskCube(GuiGraphics context, int flaskCubeValue, int flaskCubeValue2) {
+   private void renderFlaskCube(GuiGraphicsExtractor context, int flaskCubeValue, int flaskCubeValue2) {
       float flaskCubeLimit = MatrixStackUtilsAmount.getAmount3((this.widthHeightAmount - 360.0F) / 760.0F);
       int cardMatrixValue = this.landedStoppedFlag ? getReleaseRight() : -7630437;
       if (flaskCubeLimit > 0.0F) {
@@ -668,7 +668,7 @@ public final class ArrivalScreen extends Screen implements GuiClickApi, ScreenGu
       }
    }
 
-   private void renderWidthHeight(GuiGraphics context) {
+   private void renderWidthHeight(GuiGraphicsExtractor context) {
       MatrixPeekUtilsRender.renderMatrixPeek(context, 0.0F, 0.0F, this.width, this.height, -16184562);
       TwoDidUtils.renderMinPeek(context, 0, 0.0F, 0.0F, this.width, this.height, 0.0F, 1.0F);
    }
@@ -683,7 +683,7 @@ public final class ArrivalScreen extends Screen implements GuiClickApi, ScreenGu
       return MatrixRoundedUtils.getPanelOverlay(MatrixStackUtilsAmount.getValue(arrivalScreenValue5, matrixStackFactor));
    }
 
-   private void renderTitleServers(GuiGraphics context, float titleServersValue, float titleServersValue2, float editCluster, int matrixStackLimit, int scaledY) {
+   private void renderTitleServers(GuiGraphicsExtractor context, float titleServersValue, float titleServersValue2, float editCluster, int matrixStackLimit, int scaledY) {
       float releaseRightBound = (titleServersValue2 - 6.0F) / 2.0F;
       MatrixStackUtilsAmount.getAmount(
          context, this.titleServersHits, this.titleServersAnims, "title", "Title Screen", titleServersValue + releaseRightBound, editCluster, 22.0F, releaseRightBound, matrixStackLimit, scaledY, false, 0.0F, this.titleServersAction

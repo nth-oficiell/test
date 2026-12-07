@@ -1,34 +1,27 @@
 plugins {
-	id 'net.fabricmc.fabric-loom-remap' version "${loom_version}"
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
 }
 
 repositories {
 }
 
-loom {
-	mixin {
-		useLegacyMixinAp = true
-		defaultRefmapName = 'matrix-client-refmap.json'
-		add(sourceSets.main, 'matrix-client-refmap.json')
-	}
-}
+// 26.x is unobfuscated: no mappings, no remapping, no refmap.
 
 dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
-	mappings loom.officialMojangMappings()
-	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
-	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 }
 
 tasks.withType(JavaCompile).configureEach {
-	options.release = 21
+	options.release = 25
 	options.encoding = 'UTF-8'
 	options.compilerArgs << '-Xmaxerrs' << '100000' << '-nowarn'
 }
 
 java {
-	sourceCompatibility = JavaVersion.VERSION_21
-	targetCompatibility = JavaVersion.VERSION_21
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
 }
 
 

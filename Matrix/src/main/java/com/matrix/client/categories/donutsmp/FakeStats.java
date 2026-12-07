@@ -100,8 +100,8 @@ public class FakeStats extends Module {
                MutableComponent append = Component.empty()
                   .append(Component.literal("You have ").withStyle(ChatFormatting.GRAY))
                   .append(Component.literal(formatTexts).withStyle(ChatFormatting.GREEN));
-               mc.player.displayClientMessage(append, false);
-               mc.player.displayClientMessage(append, true);
+               com.matrix.client.compat.CompatMessages.send(mc.player, append, false);
+               com.matrix.client.compat.CompatMessages.send(mc.player, append, true);
                return true;
             }
          }

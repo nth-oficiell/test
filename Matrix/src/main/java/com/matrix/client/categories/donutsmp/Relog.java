@@ -63,7 +63,7 @@ public class Relog extends Module {
    private void sendRelogMessage(String relogMessageText, boolean relogMessageFlag) {
       if (!Notifications.isInstanceBase()) {
          if (mc.player != null) {
-            mc.player.displayClientMessage(Component.literal("\u00a77[Relog]\u00a7r " + relogMessageText), false);
+            com.matrix.client.compat.CompatMessages.send(mc.player, Component.literal("\u00a77[Relog]\u00a7r " + relogMessageText), false);
          }
       } else {
          DisabledEnabled.getInstance().handleDisabledEnabled("Relog Method", relogMessageText, relogMessageFlag);

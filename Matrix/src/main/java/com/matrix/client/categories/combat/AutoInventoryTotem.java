@@ -32,7 +32,7 @@ import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -367,7 +367,7 @@ public class AutoInventoryTotem extends Module {
             arrayList.add(slot2.getItem().copy());
          }
 
-         currentScreenHandler.clicked(autoInventoryLimit, integer, ClickType.SWAP, mc.player);
+         currentScreenHandler.clicked(autoInventoryLimit, integer, ContainerInput.SWAP, mc.player);
          HashGenerator componentHasher = mc.getConnection().decoratedHashOpsGenenerator();
          var int2ObjectOpenHashMap = new Int2ObjectOpenHashMap();
 
@@ -386,7 +386,7 @@ public class AutoInventoryTotem extends Module {
                   currentScreenHandler.getStateId(),
                   (short)autoInventoryLimit,
                   (byte)integer,
-                  ClickType.SWAP,
+                  ContainerInput.SWAP,
                   int2ObjectOpenHashMap,
                   HashedStack.create(currentScreenHandler.getCarried(), componentHasher)
                )
@@ -412,7 +412,7 @@ public class AutoInventoryTotem extends Module {
 
    private void sendChatMessage(String messageLiteralText) {
       if (mc.player != null) {
-         mc.player.displayClientMessage(Component.literal(messageLiteralText), false);
+         com.matrix.client.compat.CompatMessages.send(mc.player, Component.literal(messageLiteralText), false);
       }
    }
 

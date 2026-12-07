@@ -16,7 +16,7 @@ import com.matrix.client.utils.ScissorTgtHandler.Snapshot;
 import com.matrix.client.utils.ScissorTgtHandler.Tone;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
 import com.matrix.client.categories.bots.AutoElytraFinder;
 import com.matrix.client.categories.visuals.ShowHUD;
@@ -84,7 +84,7 @@ public final class TpaStatusCard {
       this.statusText = "";
    }
 
-   private void renderCardContent(GuiGraphics context, int deathsHomeValue, float smoothValue, long dangerPausedValue) {
+   private void renderCardContent(GuiGraphicsExtractor context, int deathsHomeValue, float smoothValue, long dangerPausedValue) {
       VertexTextureFont vertexTexture = NativeHud.getFontRenderer();
       if (vertexTexture != this.lastFontRenderer) {
          this.lastFontRenderer = vertexTexture;
@@ -247,7 +247,7 @@ public final class TpaStatusCard {
       }
    }
 
-   public void renderStatusCard(GuiGraphics context, Snapshot snapshot, int scaledWidthValue, int rocketsBuyBound) {
+   public void renderStatusCard(GuiGraphicsExtractor context, Snapshot snapshot, int scaledWidthValue, int rocketsBuyBound) {
       Minecraft instance = Minecraft.getInstance();
       if (context != null && instance.player != null && snapshot != null) {
          MatrixClient.fontManager.setMatrixStack(this.matrixStack);

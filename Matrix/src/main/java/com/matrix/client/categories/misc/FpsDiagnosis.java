@@ -218,7 +218,7 @@ public final class FpsDiagnosis {
    private static void say(String line) {
       Minecraft client = Minecraft.getInstance();
       if (client.player != null) {
-         client.player.displayClientMessage(Component.literal("\u00a7b[Matrix]\u00a7r " + line), false);
+         com.matrix.client.compat.CompatMessages.send(client.player, Component.literal("\u00a7b[Matrix]\u00a7r " + line), false);
       }
    }
 }

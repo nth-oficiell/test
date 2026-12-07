@@ -15,7 +15,7 @@ import com.matrix.client.render.VertexTextureFont;
 import com.matrix.client.utils.ScissorTgtHandler.Tone;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
 import com.matrix.client.categories.visuals.ShowHUD;
 import com.matrix.client.categories.visuals.SpotifyHUD;
@@ -140,7 +140,7 @@ public final class BloodhoundCard {
       }
    }
 
-   private void renderBloodhoundBest(GuiGraphics context, int bloodhoundBestValue, float smoothValue, long bloodhoundBestValue3) {
+   private void renderBloodhoundBest(GuiGraphicsExtractor context, int bloodhoundBestValue, float smoothValue, long bloodhoundBestValue3) {
       VertexTextureFont vertexTexture = NativeHud.getFontRenderer();
       if (vertexTexture != this.vertexTexture) {
          this.vertexTexture = vertexTexture;
@@ -257,7 +257,7 @@ public final class BloodhoundCard {
       NativeHud.handlePeekPosition(peekPositionValue, matrixStackValue, 4.0F, 4.0F, 2.0F, 0.0F, bloodhoundCardValue3);
    }
 
-   public void renderScaledWidth(GuiGraphics context, Tone tone, String scaledWidthText, int scaledWidthValue, int rocketsBuyBound, int scaledWidthValue3, String scaledWidthText2) {
+   public void renderScaledWidth(GuiGraphicsExtractor context, Tone tone, String scaledWidthText, int scaledWidthValue, int rocketsBuyBound, int scaledWidthValue3, String scaledWidthText2) {
       Minecraft instance = Minecraft.getInstance();
       if (context != null && instance.player != null) {
          MatrixClient.fontManager.setMatrixStack(this.matrixStack);

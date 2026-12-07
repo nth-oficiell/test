@@ -48,7 +48,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.imageio.ImageIO;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 import ai.auth.Module;
@@ -339,7 +339,7 @@ public class SpotifyHUD extends Module {
    }
 
    private void renderRowLyrics(
-      GuiGraphics context, SpotifyHUD.Lyrics.Doc doc2, int rowLyricsLimit, long rowLyricsValue, float rowLyricsValue2, float f13, float rowsWordsValue, float rowLyricsValue5, boolean rowLyricsFlag, VertexTextureFont vertexTextureFont
+      GuiGraphicsExtractor context, SpotifyHUD.Lyrics.Doc doc2, int rowLyricsLimit, long rowLyricsValue, float rowLyricsValue2, float f13, float rowsWordsValue, float rowLyricsValue5, boolean rowLyricsFlag, VertexTextureFont vertexTextureFont
    ) {
       if (!(rowLyricsValue5 < 0.01F) && rowLyricsLimit != Integer.MIN_VALUE) {
          float rowLyricsValue6 = vertexTextureFont.getAbcdefghijklmnopqrstuvwxyzBrown() + 2.0F;
@@ -447,7 +447,7 @@ public class SpotifyHUD extends Module {
       return String.format(Locale.ROOT, "%d:%02d", spotifyHudValue / 60, spotifyHudValue % 60);
    }
 
-   private void renderSpotifyIdentifier(GuiGraphics context, PoseStack matrices, int spotifyIdentifierValue, float scaledWidthDivisor, boolean spotifyIdentifierFlag) {
+   private void renderSpotifyIdentifier(GuiGraphicsExtractor context, PoseStack matrices, int spotifyIdentifierValue, float scaledWidthDivisor, boolean spotifyIdentifierFlag) {
       VertexTextureFont font = HudFontUtils.getLargeFont();
       VertexTextureFont smallFont = HudFontUtils.getSmallFont();
       byte spotifyIdentifierValue3 = 5;
@@ -552,7 +552,7 @@ public class SpotifyHUD extends Module {
       }
    }
 
-   private void renderLyricsHighlighting(GuiGraphics context, int lyricsHighlightingValue, int f2, int bottomFactor, int lyricsHighlightingValue4, VertexTextureFont vertexTextureFont) {
+   private void renderLyricsHighlighting(GuiGraphicsExtractor context, int lyricsHighlightingValue, int f2, int bottomFactor, int lyricsHighlightingValue4, VertexTextureFont vertexTextureFont) {
       SpotifyHUD.Lyrics.Doc doc = this.doc;
       if (doc != null) {
          float lyricsHighlightingFactor = getAmount(this.lyricsCardAmount);
@@ -667,7 +667,7 @@ public class SpotifyHUD extends Module {
       }
    }
 
-   public void renderScaledWidth(GuiGraphics context) {
+   public void renderScaledWidth(GuiGraphicsExtractor context) {
       if (context != null) {
          SpotifyHUD.Cover cover = ATOMIC_REFERENCE.get() == null ? null : ATOMIC_REFERENCE.getAndSet(null);
          if (cover != null) {
@@ -757,7 +757,7 @@ public class SpotifyHUD extends Module {
       }
    }
 
-   private void renderScissorVertex(GuiGraphics context, VertexTextureFont vertexTexture, String text, int scissorVertexValue, int f13, int scissorVertexLimit, int scissorVertexValue3, int editValue, float scaledWidthDivisor, boolean scissorVertexFlag) {
+   private void renderScissorVertex(GuiGraphicsExtractor context, VertexTextureFont vertexTexture, String text, int scissorVertexValue, int f13, int scissorVertexLimit, int scissorVertexValue3, int editValue, float scaledWidthDivisor, boolean scissorVertexFlag) {
       float scissorVertexValue6 = vertexTexture.getAbcdefghijklmnopqrstuvwxyzMatrixfont(text);
       if (scissorVertexValue6 <= scissorVertexLimit) {
          vertexTexture.handleForStringFloat(text, scissorVertexValue, f13, OFF_WHITE);
@@ -843,7 +843,7 @@ public class SpotifyHUD extends Module {
       }
    }
 
-   private void render(GuiGraphics context, int spotifyHudValue, int editValue, int bottomFactor, int maxRadarSize, int iconSize) {
+   private void render(GuiGraphicsExtractor context, int spotifyHudValue, int editValue, int bottomFactor, int maxRadarSize, int iconSize) {
       if (ShowHUD.isFlag()) {
          NativeHud.handle(NativeHud.SPOTIFY_HUD_ID, (float)spotifyHudValue, (float)editValue, (float)bottomFactor, (float)maxRadarSize, 1.0F);
       } else {

@@ -21,7 +21,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.client.Camera;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -163,7 +163,7 @@ public class LootESP extends Module {
       return round << 24 | lootEspValue & 16777215;
    }
 
-   private void renderMatricesAmount(GuiGraphics context, VertexTexturePeek vertexTexturePeek, LootESP.Label label, float matricesDivisor, float matricesValue) {
+   private void renderMatricesAmount(GuiGraphicsExtractor context, VertexTexturePeek vertexTexturePeek, LootESP.Label label, float matricesDivisor, float matricesValue) {
       Vec3 windowFramebuffer = VertexConsumerUtilsVector.getWindowFramebuffer(new Vec3(label.labelAmount, label.matricesAmount + 0.34, label.posZ));
       if (windowFramebuffer != null && !(windowFramebuffer.z <= 0.0) && !(windowFramebuffer.z >= 1.0)) {
          float matricesValue2 = (float)(windowFramebuffer.x / matricesDivisor);
@@ -229,7 +229,7 @@ public class LootESP extends Module {
    public void onRender2D(TickProgress tickProgress) {
       if (this.booleanBase.isEnabled() && !this.labelDropItems.isEmpty() && mc.level != null && mc.player != null) {
          if (mc.screen == null) {
-            GuiGraphics drawContext = tickProgress.drawContext;
+            GuiGraphicsExtractor drawContext = tickProgress.drawContext;
             long nanoTime = System.nanoTime();
             float lootEspValue = this.lastNanoTime == 0L ? 0.016F : Math.min(0.1F, (float)(nanoTime - this.lastNanoTime) / 1.0E9F);
             this.lastNanoTime = nanoTime;

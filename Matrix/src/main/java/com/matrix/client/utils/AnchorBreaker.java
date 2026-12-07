@@ -10,7 +10,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
@@ -155,11 +155,11 @@ public final class AnchorBreaker {
                            if (predicate.test(var4x.getInventory().getItem(screenValue))) {
                               this.client
                                  .gameMode
-                                 .handleInventoryMouseClick(
+                                 .handleContainerInput(
                                     var4x.inventoryMenu.containerId,
                                     HotbarSlotUtils.toScreenSlot(screenValue),
                                     HotbarSlotUtils.requireHotbarSlot(stackPickaxes),
-                                    ClickType.SWAP,
+                                    ContainerInput.SWAP,
                                     var4x
                                  );
                            }

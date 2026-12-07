@@ -13,7 +13,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.IntConsumer;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import com.matrix.client.categories.settings.ClientSounds;
 import com.matrix.client.utils.AmountPreviewUtils;
 import com.matrix.client.utils.MaxMax2;
@@ -104,7 +104,7 @@ public final class PreviewRail {
    }
 
    private void renderDisableScissor(
-      GuiGraphics context, int index, float scissorValue, float matrixScissorLimit, float maxItemWidth, float materialFactor, float matrixLicenseLimit, float matrixStackValue, float scissorBound, boolean scissorFlag, float panelOverlayLimit
+      GuiGraphicsExtractor context, int index, float scissorValue, float matrixScissorLimit, float maxItemWidth, float materialFactor, float matrixLicenseLimit, float matrixStackValue, float scissorBound, boolean scissorFlag, float panelOverlayLimit
    ) {
       float scissorBound2 = this.scissorTable[index];
       float cardMatrixFactor = this.table[index];
@@ -217,7 +217,7 @@ public final class PreviewRail {
       this.crossfadeSuppressed = true;
    }
 
-   private void renderMaxAmount(GuiGraphics context, float previewRailValue, boolean previewRailFlag, float limit) {
+   private void renderMaxAmount(GuiGraphicsExtractor context, float previewRailValue, boolean previewRailFlag, float limit) {
       int previewRailLimit = this.itemCount;
       if (previewRailLimit > 0) {
          float maxItemX = this.nonMaxFlag.maxItemX;
@@ -356,7 +356,7 @@ public final class PreviewRail {
       return this.buttonMin;
    }
 
-   public void renderAmountNon(GuiGraphics context, float nonValue, float rootDivisor, double previewRailValue, double nonValue4) {
+   public void renderAmountNon(GuiGraphicsExtractor context, float nonValue, float rootDivisor, double previewRailValue, double nonValue4) {
       long nanoTime = System.nanoTime();
       float buttonBound = this.lastNanoTimeNon == 0L ? 0.0F : Math.min(0.05F, (float)(nanoTime - this.lastNanoTimeNon) / 1.0E9F);
       this.lastNanoTimeNon = nanoTime;
@@ -445,7 +445,7 @@ public final class PreviewRail {
       }
    }
 
-   private void renderButtonMin(GuiGraphics context, float amount, boolean buttonFlag, long buttonValue, float min) {
+   private void renderButtonMin(GuiGraphicsExtractor context, float amount, boolean buttonFlag, long buttonValue, float min) {
       if (!(amount <= 0.002F)) {
          float cubeKnifeAmount = this.nonMaxFlag.buttonX;
          float cubeSchematicAmount = this.nonMaxFlag.buttonAmount;
@@ -516,7 +516,7 @@ public final class PreviewRail {
       return this.nonMaxFlag;
    }
 
-   private void renderButtonMin(GuiGraphics context, int buttonValue, float panelOverlayLimit, float x2, boolean buttonFlag) {
+   private void renderButtonMin(GuiGraphicsExtractor context, int buttonValue, float panelOverlayLimit, float x2, boolean buttonFlag) {
       this.handleButtonMin(buttonValue, panelOverlayLimit, buttonFlag);
       boolean translatePush = MatrixStackUtilsRelease.canTranslatePush(context, this.buttonMin.getCubeAmount(), this.buttonMin.getCubeSchematic(), x2, 0.0F);
       float panelOverlay = MatrixRoundedUtils.getPanelOverlay(panelOverlayLimit);
@@ -529,7 +529,7 @@ public final class PreviewRail {
       }
    }
 
-   private void renderPreviewClose(GuiGraphics context, boolean previewCloseFlag) {
+   private void renderPreviewClose(GuiGraphicsExtractor context, boolean previewCloseFlag) {
       float closeButtonX = this.nonMaxFlag.closeButtonX;
       float closeButtonY = this.nonMaxFlag.closeButtonY;
       float previewCloseAmount = this.nonMaxFlag.previewCloseAmount;
@@ -577,7 +577,7 @@ public final class PreviewRail {
       }
    }
 
-   private void renderMaxAmount(GuiGraphics context, String previewRailText, float previewRailValue, boolean previewRailFlag, long nanoTime) {
+   private void renderMaxAmount(GuiGraphicsExtractor context, String previewRailText, float previewRailValue, boolean previewRailFlag, long nanoTime) {
       if (!(previewRailValue <= 0.002F)) {
          boolean translatePush = MatrixStackUtilsRelease.canTranslatePush(context, 0.0F, 0.0F, 1.0F, this.nonActive ? 0.0F : AmountPreviewUtils.getAmount4(previewRailValue));
          float panelOverlay = MatrixRoundedUtils.getPanelOverlay(previewRailValue);
@@ -649,7 +649,7 @@ public final class PreviewRail {
       }
    }
 
-   private void renderAmountPreview(GuiGraphics context, float previewLimit, boolean previewFlag) {
+   private void renderAmountPreview(GuiGraphicsExtractor context, float previewLimit, boolean previewFlag) {
       if (!(previewLimit <= 0.002F)) {
          boolean translatePush = MatrixStackUtilsRelease.canTranslatePush(context, 0.0F, 0.0F, 1.0F, this.nonActive ? 0.0F : AmountPreviewUtils.getAmount4(previewLimit));
          float panelOverlay = MatrixRoundedUtils.getPanelOverlay(previewLimit);
@@ -841,7 +841,7 @@ public final class PreviewRail {
    }
 
    private void renderRailPreview(
-      GuiGraphics context, String railPreviewText, float railPreviewValue, float railPreviewBound, float maxItemWidth, float maxItemY, float cubeLimit, float matrixLicenseLimit, float matrixStackValue, float railPreviewFactor, boolean railPreviewFlag, boolean previewRailFlag
+      GuiGraphicsExtractor context, String railPreviewText, float railPreviewValue, float railPreviewBound, float maxItemWidth, float maxItemY, float cubeLimit, float matrixLicenseLimit, float matrixStackValue, float railPreviewFactor, boolean railPreviewFlag, boolean previewRailFlag
    ) {
       if (!(railPreviewBound >= maxItemY + cubeLimit) && !(railPreviewBound + 20.0F <= maxItemY)) {
          float railPreviewLimit = railPreviewFactor * this.railScrollState.getMax(railPreviewBound, railPreviewBound + 20.0F, maxItemY, 6.0F);
@@ -923,7 +923,7 @@ public final class PreviewRail {
       }
    }
 
-   private void renderMinAmount(GuiGraphics context, float previewRailLimit, boolean previewRailFlag, float min) {
+   private void renderMinAmount(GuiGraphicsExtractor context, float previewRailLimit, boolean previewRailFlag, float min) {
       if (!(previewRailLimit <= 0.002F) && !(this.nonMaxFlag.minItemWidth <= 1.0F) && !(this.nonMaxFlag.minItemHeight <= 1.0F)) {
          String nameOffset = this.nonNull.getClass().getName() + "#side";
          if (!keySet.contains(nameOffset)) {
@@ -1033,7 +1033,7 @@ public final class PreviewRail {
       this.crossfadeActive = true;
    }
 
-   private void renderMaxFade(GuiGraphics context, long fadeValue) {
+   private void renderMaxFade(GuiGraphicsExtractor context, long fadeValue) {
       if (!this.fadeActive) {
          this.renderButtonMin(context, this.fadeValue, 1.0F, 1.0F, true);
       } else {

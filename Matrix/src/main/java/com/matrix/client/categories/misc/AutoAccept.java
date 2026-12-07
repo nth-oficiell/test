@@ -82,7 +82,7 @@ public class AutoAccept extends Module {
 
    private void notifyPlayer(String text) {
       if (mc.player != null) {
-         mc.player.displayClientMessage(Component.literal("\u00a7b[AutoAccept]\u00a7r " + text), false);
+         com.matrix.client.compat.CompatMessages.send(mc.player, Component.literal("\u00a7b[AutoAccept]\u00a7r " + text), false);
       }
    }
 }

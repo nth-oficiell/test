@@ -14,7 +14,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ChestMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -168,7 +168,7 @@ public class AutoKit extends Module {
       AbstractContainerMenu handler = mc.player.containerMenu;
       int slot = this.findListingSlot(handler, item);
       if (slot >= 0) {
-         mc.gameMode.handleInventoryMouseClick(handler.containerId, slot, 0, ClickType.PICKUP, mc.player);
+         mc.gameMode.handleContainerInput(handler.containerId, slot, 0, ContainerInput.PICKUP, mc.player);
          if (this.notifications.isEnabled()) {
             this.notifyPlayer("clicked the Quick Buy listing " + item + " - the server confirms the purchase if you can afford it.");
          }
@@ -237,7 +237,7 @@ public class AutoKit extends Module {
 
    private void notifyPlayer(String text) {
       if (mc.player != null) {
-         mc.player.displayClientMessage(Component.literal("\u00a7b[AutoKit]\u00a7r " + text), false);
+         com.matrix.client.compat.CompatMessages.send(mc.player, Component.literal("\u00a7b[AutoKit]\u00a7r " + text), false);
       }
    }
 }

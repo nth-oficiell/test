@@ -47,7 +47,7 @@ public final class AnchorScanner {
       } else if (packet instanceof ClientboundLevelChunkWithLightPacket chunkDataS2CPacket) {
          this.lastScanTick = time;
          if (this.pendingChunks.size() < 4096) {
-            this.pendingChunks.offer(ChunkPos.asLong(chunkDataS2CPacket.getX(), chunkDataS2CPacket.getZ()));
+            this.pendingChunks.offer(ChunkPos.pack(chunkDataS2CPacket.getX(), chunkDataS2CPacket.getZ()));
          }
       }
    }
@@ -82,7 +82,7 @@ public final class AnchorScanner {
                int chunkValue4 = chunkValue2 + j;
                if (world.getChunkSource().getChunkNow(chunkValue3, chunkValue4) != null) {
                   chunkCounter++;
-                  if (this.hashChunk.isChunkScanned(ChunkPos.asLong(chunkValue3, chunkValue4))) {
+                  if (this.hashChunk.isChunkScanned(ChunkPos.pack(chunkValue3, chunkValue4))) {
                      chunkCounter2++;
                   }
                }

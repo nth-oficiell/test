@@ -43,7 +43,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.minecraft.client.KeyMapping;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.DeathScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
@@ -71,7 +71,7 @@ import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -438,11 +438,11 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
                            if (isSafeFood(var2x.getInventory().getItem(stackValue))) {
                               if (!AnchorBreaker.isUsableMiningPickaxe(var2x.getInventory().getItem(elytraAnchorValue))) {
                                  mc.gameMode
-                                    .handleInventoryMouseClick(
+                                    .handleContainerInput(
                                        var2x.inventoryMenu.containerId,
                                        HotbarSlotUtils.toScreenSlot(stackValue),
                                        HotbarSlotUtils.requireHotbarSlot(elytraAnchorValue),
-                                       ClickType.SWAP,
+                                       ContainerInput.SWAP,
                                        var2x
                                     );
                               }
@@ -1170,7 +1170,7 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
       );
    }
 
-   public void renderStatusCard(GuiGraphics context) {
+   public void renderStatusCard(GuiGraphicsExtractor context) {
       if (context != null && this.hunterStatusCard != null && this.showStatusCard.isEnabled() && mc.player != null) {
          long leavingHunterValue = ConnectionTimeUtils.getTimeTimeMillis();
          String leavingHunterText = this.rtpClock.isRequestPending() ? "..." : (this.rtpClock.canSendAt(leavingHunterValue) ? "ready" : (this.rtpClock.getWaitRemainingMs(leavingHunterValue) + 999L) / 1000L + "s");
@@ -1855,7 +1855,7 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
                   DisabledEnabled.getInstance().handleDisabledEnabled("Anchor Hunter", joinWorldText, kind == AnchorHunter.Kind.GOOD);
                } else {
                   if (mc.player != null) {
-                     mc.player.displayClientMessage(Component.literal("\u00a77[Anchor Hunter]\u00a7r " + joinWorldText), false);
+                     com.matrix.client.compat.CompatMessages.send(mc.player, Component.literal("\u00a77[Anchor Hunter]\u00a7r " + joinWorldText), false);
                   }
                }
             }

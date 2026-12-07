@@ -24,7 +24,7 @@ import java.util.function.IntConsumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.resources.Identifier;
 import org.joml.Matrix4f;
@@ -115,7 +115,7 @@ public class PreviewSchematic extends GuiClickScreen {
       return 134.0F;
    }
 
-   private void renderChevronLnext(GuiGraphics context, ButtonMin buttonMin, float chevronLnextValue, float configsLikeValue, float materialFactor, boolean chevronLnextFlag) {
+   private void renderChevronLnext(GuiGraphicsExtractor context, ButtonMin buttonMin, float chevronLnextValue, float configsLikeValue, float materialFactor, boolean chevronLnextFlag) {
       int layersAllValue = this.layerCount;
       if (layersAllValue > 1) {
          String formatLayersAll = this.formatLayersAll();
@@ -158,7 +158,7 @@ public class PreviewSchematic extends GuiClickScreen {
       return lastIndexOf > 0 ? previewSchematicText.substring(0, lastIndexOf) : previewSchematicText;
    }
 
-   private static void render(GuiGraphics context, String previewSchematicText, float previewSchematicValue, float configsLikeValue, float previewSchematicValue3, float materialFactor, int matrixStackValue) {
+   private static void render(GuiGraphicsExtractor context, String previewSchematicText, float previewSchematicValue, float configsLikeValue, float previewSchematicValue3, float materialFactor, int matrixStackValue) {
       MatrixStackUtilsRelease.renderReleaseRight(context, previewSchematicValue, configsLikeValue, previewSchematicValue3, materialFactor, 4.0F, 0.0F, 0.0F);
       MatrixStackUtilsRelease.handle(previewSchematicText, previewSchematicValue + 5.0F, configsLikeValue, materialFactor, 0.7F, matrixStackValue);
    }
@@ -222,7 +222,7 @@ public class PreviewSchematic extends GuiClickScreen {
    }
 
    @Override
-   public void renderCubeSchematic(GuiGraphics context, ButtonMin buttonMin) {
+   public void renderCubeSchematic(GuiGraphicsExtractor context, ButtonMin buttonMin) {
       String formatSchematicsTexts = this.formatSchematicsTexts(buttonMin.selectedIndex);
       PreviewSchematic.Slot gpumeshmap = this.gpuMeshMap.get(formatSchematicsTexts);
       if (gpumeshmap != null && gpumeshmap.gpuBufferHelper != null && gpumeshmap.upload != null) {
@@ -304,7 +304,7 @@ public class PreviewSchematic extends GuiClickScreen {
       }
    }
 
-   private void renderCubePreview(GuiGraphics context, ButtonMin buttonMin) {
+   private void renderCubePreview(GuiGraphicsExtractor context, ButtonMin buttonMin) {
       MatrixStackUtilsRelease.render(
          context,
          buttonMin.cubeKnifeAmount,
@@ -390,7 +390,7 @@ public class PreviewSchematic extends GuiClickScreen {
       return formatConvertedCompile(previewSchematicText, true, false);
    }
 
-   private void renderPartialPreview(GuiGraphics context, ButtonMin buttonMin, boolean partialPreviewFlag) {
+   private void renderPartialPreview(GuiGraphicsExtractor context, ButtonMin buttonMin, boolean partialPreviewFlag) {
       if (this.partialPreviewText != null && this.append != null) {
          float partialPreviewValue = 12.0F;
          float matrixStackValue = MatrixStackUtilsAmount.getAmount(buttonMin.cubeSchematicAmount + 6.0F);
@@ -453,7 +453,7 @@ public class PreviewSchematic extends GuiClickScreen {
       }
    }
 
-   private void renderAmountCube(GuiGraphics context, ButtonMin buttonMin, PreviewSchematic.Slot slot, float cubeValue, float x2) {
+   private void renderAmountCube(GuiGraphicsExtractor context, ButtonMin buttonMin, PreviewSchematic.Slot slot, float cubeValue, float x2) {
       if (!SchemMatrixUtils.isPipelinesCompileSchemMatrixActive()) {
          this.renderCubePreview(context, buttonMin);
       } else if (!(cubeValue <= 0.002F)) {
@@ -688,7 +688,7 @@ public class PreviewSchematic extends GuiClickScreen {
       return this.schematicsSelectedTexts.length >= 2 ? this.schematicsSelectedTexts.length : 0;
    }
 
-   private void render(GuiGraphics context, ButtonMin buttonMin, String previewSchematicText, Identifier id2, float previewSchematicValue, float matrixStackValue, float materialFactor, boolean previewSchematicFlag, Runnable runnable) {
+   private void render(GuiGraphicsExtractor context, ButtonMin buttonMin, String previewSchematicText, Identifier id2, float previewSchematicValue, float matrixStackValue, float materialFactor, boolean previewSchematicFlag, Runnable runnable) {
       float previewSchematicLimit = previewSchematicFlag ? buttonMin.getMin(previewSchematicText, previewSchematicValue, matrixStackValue, 12.0F, materialFactor) : 0.0F;
       if (previewSchematicLimit > 0.01F) {
          MatrixPeekUtilsRender.renderMatrixPeek(context, previewSchematicValue + 1.5F, matrixStackValue + 1.5F, 9.0F, materialFactor - 3.0F, 2.5F, MatrixStackUtilsAmount.getValue(-1, 0.07F * previewSchematicLimit));
@@ -717,7 +717,7 @@ public class PreviewSchematic extends GuiClickScreen {
       }
    }
 
-   private void renderResetView(GuiGraphics context, ButtonMin buttonMin, float viewValue, boolean viewFlag) {
+   private void renderResetView(GuiGraphicsExtractor context, ButtonMin buttonMin, float viewValue, boolean viewFlag) {
       float materialFactor = 13.0F;
       float cubeSchematicValue = 10.0F + (float)Math.ceil(MatrixStackUtilsRelease.getAmount("Reset view", 0.72F)) + 10.0F;
       float buttonValue = MatrixStackUtilsAmount.getAmount(buttonMin.cubeKnifeAmount + buttonMin.cubeSchematicAmount2Cube - 6.0F - cubeSchematicValue);
@@ -994,7 +994,7 @@ public class PreviewSchematic extends GuiClickScreen {
    }
 
    @Override
-   public void renderCubeAmountForDrawContextButtonMin(GuiGraphics context, ButtonMin buttonMin) {
+   public void renderCubeAmountForDrawContextButtonMin(GuiGraphicsExtractor context, ButtonMin buttonMin) {
       TextureImageUtils.renderBackdropZoom(
          context, 0, buttonMin.cubeKnifeAmount, buttonMin.cubeSchematicAmount, buttonMin.cubeSchematicAmount2Cube, buttonMin.cubeSchematicAmount3Cube, buttonMin.renderAmount
       );
@@ -1046,7 +1046,7 @@ public class PreviewSchematic extends GuiClickScreen {
    }
 
    @Override
-   public void renderCubeAmount(GuiGraphics context, ButtonMin buttonMin) {
+   public void renderCubeAmount(GuiGraphicsExtractor context, ButtonMin buttonMin) {
       PreviewSchematic.Slot gpumeshmap = this.gpuMeshMap.get(this.gpuMeshText);
       boolean cubeFlag = gpumeshmap != null && gpumeshmap.gpuBufferHelper != null && gpumeshmap.upload != null && this.isMeshGpuSchematicBuilder();
       float cubeValue = MatrixStackUtilsAmount.getAmount(buttonMin.cubeSchematicAmount + buttonMin.cubeSchematicAmount3Cube - 6.0F - 13.0F);
@@ -1159,7 +1159,7 @@ public class PreviewSchematic extends GuiClickScreen {
       return this.schematicsSelectedText;
    }
 
-   private void renderLoadingSchematic(GuiGraphics context, ButtonMin buttonMin, float loadingSchematicValue) {
+   private void renderLoadingSchematic(GuiGraphicsExtractor context, ButtonMin buttonMin, float loadingSchematicValue) {
       if (!(loadingSchematicValue <= 0.002F)) {
          float panelOverlay = MatrixRoundedUtils.getPanelOverlay(loadingSchematicValue);
 

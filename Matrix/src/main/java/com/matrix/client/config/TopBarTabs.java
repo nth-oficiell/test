@@ -23,7 +23,7 @@ import ai.auth.Module;
 import java.awt.Color;
 import java.util.List;
 import java.util.function.Consumer;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
 
 public class TopBarTabs {
@@ -121,7 +121,7 @@ public class TopBarTabs {
       this.updateTimeClock(this.tabCount);
    }
 
-   public void renderBar(GuiGraphics context, int mouseX, int mouseY, float tickDelta) {
+   public void renderBar(GuiGraphicsExtractor context, int mouseX, int mouseY, float tickDelta) {
       this.hitRegions.update();
       this.updateTimeClock(this.tabCount);
       VertexTextureFont fontRenderer = MatrixClient.fontRenderer();
@@ -185,7 +185,7 @@ public class TopBarTabs {
       return this.panelX + 32.0F;
    }
 
-   private void renderTab(GuiGraphics context, PoseStack matrices, VertexTextureFont vertexTextureFont, int i, int activeIndex, int mouseX, int mouseY, float tickDelta) {
+   private void renderTab(GuiGraphicsExtractor context, PoseStack matrices, VertexTextureFont vertexTextureFont, int i, int activeIndex, int mouseX, int mouseY, float tickDelta) {
       IconsPngType expanditem = this.categories.get(i);
       this.applyStaggerForSlot(1 + i);
       double matrixIdentifierFactor = MatrixClearUtils.getAmount();
@@ -255,7 +255,7 @@ public class TopBarTabs {
       }
    }
 
-   private void renderUnderline(GuiGraphics context, float tickDelta) {
+   private void renderUnderline(GuiGraphicsExtractor context, float tickDelta) {
       int activeIndex = this.categories.indexOf(PngIcons.getInstance().getIconsPngType());
       if (activeIndex >= 0) {
          this.applyStaggerForSlot(1 + activeIndex);
@@ -279,7 +279,7 @@ public class TopBarTabs {
       this.tooltipAlpha = animateToward(this.tooltipAlpha, this.hoveredIndex >= 0 ? 1.0F : 0.0F, this.hoveredIndex >= 0 ? 22.0 : 18.0, matrixIdentifierFactor, 0.004F);
    }
 
-   private void renderHoverTooltip(GuiGraphics context) {
+   private void renderHoverTooltip(GuiGraphicsExtractor context) {
       if (this.hoveredIndex >= 0 && !(this.tooltipAlpha <= 0.004F)) {
          String tooltipText = this.categories.get(this.hoveredIndex).getText();
          float textWidth = MatrixStackUtilsAmount.getAmount3(tooltipText);

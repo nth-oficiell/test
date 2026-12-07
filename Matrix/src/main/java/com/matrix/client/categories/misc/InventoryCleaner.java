@@ -19,7 +19,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import com.matrix.client.utils.CleanerInventoryUtils;
@@ -244,7 +244,7 @@ public class InventoryCleaner extends Module {
                            if (InventoryStackUtilsHandle.canFlagForObject(this)) {
                               try {
                                  int syncId = player2.inventoryMenu.containerId;
-                                 mc.gameMode.handleInventoryMouseClick(syncId, StackEmptyUtilsAbilities.getValue(cursorInventoryValue), 1, ClickType.THROW, player2);
+                                 mc.gameMode.handleContainerInput(syncId, StackEmptyUtilsAbilities.getValue(cursorInventoryValue), 1, ContainerInput.THROW, player2);
                                  this.screenCursor.updateFlag();
                                  this.screenCursor.handleTime(cursorInventoryValue, copy);
                                  this.equalComponents

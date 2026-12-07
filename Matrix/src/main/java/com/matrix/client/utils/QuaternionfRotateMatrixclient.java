@@ -6,7 +6,7 @@ import com.matrix.client.mixins.AccessorInventoryScreen;
 import com.matrix.client.render.MatrixRoundedUtils;
 import java.awt.Color;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import org.joml.Quaternionf;
@@ -32,7 +32,7 @@ public final class QuaternionfRotateMatrixclient {
       }
    }
 
-   public void renderMatrixclientScale(GuiGraphics context, int matrixclientScaleValue, int editValue, int releaseRightLimit, int n4, int matrixclientValue) {
+   public void renderMatrixclientScale(GuiGraphicsExtractor context, int matrixclientScaleValue, int editValue, int releaseRightLimit, int n4, int matrixclientValue) {
       MatrixPeekUtilsRender.renderMatrixStack(context, matrixclientScaleValue, editValue, releaseRightLimit, n4, 6, MatrixRoundedUtils.getPanelOverlay(new Color(255, 255, 255, 18).getRGB()));
       MatrixPeekUtilsRender.renderMatrixStack(context, matrixclientScaleValue + 1, editValue + 1, releaseRightLimit - 2, n4 - 2, 5, MatrixRoundedUtils.getPanelOverlay(new Color(12, 12, 16, 236).getRGB()));
       Minecraft instance = Minecraft.getInstance();

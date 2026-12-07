@@ -12,7 +12,7 @@ import java.awt.Color;
 import java.util.Arrays;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
@@ -146,7 +146,7 @@ public final class NativeHud {
       handlePanelOverlay(nativeHudValue, peekPositionValue, glfwLimit, panelOverlayBound, regionmapRegionTotal, 8.0F * nativeHudValue6, nativeHudValue6, panelOverlayFactor);
    }
 
-   public static void render(GuiGraphics context, float nativeHudValue, float y, float crossLimit, int nativeHudValue4) {
+   public static void render(GuiGraphicsExtractor context, float nativeHudValue, float y, float crossLimit, int nativeHudValue4) {
       handlePeekPosition(nativeHudValue - crossLimit / 2.0F, y - crossLimit / 2.0F, crossLimit, crossLimit, crossLimit / 2.0F, 0.0F, nativeHudValue4);
    }
 
@@ -165,7 +165,7 @@ public final class NativeHud {
       }
    }
 
-   public static boolean canTranslateMatrices(GuiGraphics context, float translateMatricesValue, float y, float x2) {
+   public static boolean canTranslateMatrices(GuiGraphicsExtractor context, float translateMatricesValue, float y, float x2) {
       if (Math.abs(x2 - 1.0F) <= 5.0E-4F) {
          return false;
       } else {
@@ -222,7 +222,7 @@ public final class NativeHud {
       buffer.addVertex(matrix, vertexTextureValue, vertexTextureValue3, 0.0F).setUv(vertexTextureValue5, 0.0F).setColor(vertexTextureValue9, vertexTextureValue10, vertexTextureValue11, vertexTextureValue12);
    }
 
-   public static void renderMatrixMatrices(GuiGraphics context, ItemStack itemStack, float matrixMatricesValue, float matrixMatricesValue2, float topbarBackpackAmount) {
+   public static void renderMatrixMatrices(GuiGraphicsExtractor context, ItemStack itemStack, float matrixMatricesValue, float matrixMatricesValue2, float topbarBackpackAmount) {
       if (itemStack != null && !itemStack.isEmpty()) {
          Matrix3x2fStack matrices = context.pose();
          matrices.pushMatrix();
@@ -243,7 +243,7 @@ public final class NativeHud {
    }
 
    public static float getAmount(
-      GuiGraphics context, float nativeHudValue, float hudScaleValue, float bottomFactor, Identifier id, String nativeHudText, NativeHud.Field field, NativeHud.Pulse pulse, float colorLimit
+      GuiGraphicsExtractor context, float nativeHudValue, float hudScaleValue, float bottomFactor, Identifier id, String nativeHudText, NativeHud.Field field, NativeHud.Pulse pulse, float colorLimit
    ) {
       return getColorAmount(context, nativeHudValue, hudScaleValue, bottomFactor, id, null, nativeHudText, field, pulse, colorLimit);
    }
@@ -282,7 +282,7 @@ public final class NativeHud {
    }
 
    public static float getColorAmount(
-      GuiGraphics context, float colorValue, float hudScaleValue, float bottomFactor, Identifier id, Color color, String colorText, NativeHud.Field field, NativeHud.Pulse pulse, float colorLimit
+      GuiGraphicsExtractor context, float colorValue, float hudScaleValue, float bottomFactor, Identifier id, Color color, String colorText, NativeHud.Field field, NativeHud.Pulse pulse, float colorLimit
    ) {
       float matrixStackValue = hudScaleValue + 6.0F;
       handleColor(colorValue + 6.0F, matrixStackValue, 14.0F, 4.5F, 8.0F, id, color, 1.0F);
@@ -513,7 +513,7 @@ public final class NativeHud {
       handleAmount(field, nativeHudValue, getAmount2(nativeHudValue2, peekPositionFactor, 0.9F), 0.9F, color);
    }
 
-   public static void renderMatrixMatrices(GuiGraphics context, String text, float matrixMatricesValue, float matrixMatricesValue2, float matrixMatricesValue3) {
+   public static void renderMatrixMatrices(GuiGraphicsExtractor context, String text, float matrixMatricesValue, float matrixMatricesValue2, float matrixMatricesValue3) {
       if (text != null && !text.isEmpty() && !(MatrixRoundedUtils.getPanelOverlay() < 0.55F)) {
          int panelOverlay = MatrixRoundedUtils.getPanelOverlay(-1);
          Font textRenderer = Minecraft.getInstance().font;
@@ -521,7 +521,7 @@ public final class NativeHud {
          matrices.pushMatrix();
          matrices.translate(matrixMatricesValue, matrixMatricesValue2);
          matrices.scale(matrixMatricesValue3 / 16.0F, matrixMatricesValue3 / 16.0F);
-         context.drawString(textRenderer, text, 17 - textRenderer.width(text), 9, panelOverlay, true);
+         context.text(textRenderer, text, 17 - textRenderer.width(text), 9, panelOverlay, true);
          matrices.popMatrix();
       }
    }
@@ -590,7 +590,7 @@ public final class NativeHud {
       return nativeHudTable[index];
    }
 
-   public static void renderForDrawContextFloat(GuiGraphics context, float nativeHudValue, float nativeHudValue2, float nativeHudValue3, int nativeHudValue4) {
+   public static void renderForDrawContextFloat(GuiGraphicsExtractor context, float nativeHudValue, float nativeHudValue2, float nativeHudValue3, int nativeHudValue4) {
       handlePeekPosition(getAmount4(nativeHudValue), getAmount4(nativeHudValue2), MatrixPeekUtilsRender.getAmount(), getAmount4(nativeHudValue3), 0.0F, 0.0F, nativeHudValue4);
    }
 
@@ -610,7 +610,7 @@ public final class NativeHud {
       }
    }
 
-   public static void renderPopMatrices(GuiGraphics context, boolean matricesFlag) {
+   public static void renderPopMatrices(GuiGraphicsExtractor context, boolean matricesFlag) {
       if (matricesFlag) {
          context.pose().popMatrix();
          PoseStack matrixStack = MatrixClient.fontManager.getMatrixStack();
@@ -712,7 +712,7 @@ public final class NativeHud {
       return 1.0F - nativeHudFactor * nativeHudFactor * nativeHudFactor;
    }
 
-   public static void renderGuiMatrix(GuiGraphics context, Identifier id, float guiMatrixValue, float guiMatrixValue2, float guiMatrixValue3) {
+   public static void renderGuiMatrix(GuiGraphicsExtractor context, Identifier id, float guiMatrixValue, float guiMatrixValue2, float guiMatrixValue3) {
       if (id != null) {
          int panelOverlay = MatrixRoundedUtils.getPanelOverlay(-1);
          if (panelOverlay >>> 24 >= 8) {
@@ -873,7 +873,7 @@ public final class NativeHud {
       return nativeHudText != null && !nativeHudText.isEmpty() ? getFontRenderer().getAbcdefghijklmnopqrstuvwxyzMatrixfont(nativeHudText) * nativeHudFactor : 0.0F;
    }
 
-   public static void renderForDrawContextFloatInt(GuiGraphics context, float nativeHudValue, float nativeHudValue2, float nativeHudValue3, int nativeHudValue4) {
+   public static void renderForDrawContextFloatInt(GuiGraphicsExtractor context, float nativeHudValue, float nativeHudValue2, float nativeHudValue3, int nativeHudValue4) {
       handlePeekPosition(getAmount4(nativeHudValue), getAmount4(nativeHudValue2), getAmount4(nativeHudValue3), MatrixPeekUtilsRender.getAmount(), 0.0F, 0.0F, nativeHudValue4);
    }
 

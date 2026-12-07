@@ -6,7 +6,7 @@ import com.matrix.client.gui.ButtonBase;
 import com.matrix.client.gui.DisabledEnabled;
 import com.matrix.client.mixins.AccessorClientPlayerInteractionManager;
 import com.matrix.client.utils.IconsPngType;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import ai.auth.Module;
 
 /**
@@ -77,7 +77,7 @@ public class InventoryHealer extends Module {
          return;
       }
 
-      mc.gameMode.handleInventoryMouseClick(mc.player.containerMenu.containerId, -999, 0, ClickType.PICKUP, mc.player);
+      mc.gameMode.handleContainerInput(mc.player.containerMenu.containerId, -999, 0, ContainerInput.PICKUP, mc.player);
       this.repairs++;
    }
 }

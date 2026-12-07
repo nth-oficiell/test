@@ -16,7 +16,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.IntConsumer;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import com.matrix.client.categories.bots.AutoBuilder;
 import ai.auth.ModuleRegistry;
@@ -162,7 +162,7 @@ public final class SideNudgeSchematic extends PreviewSchematic {
       }
    }
 
-   private float getBlocksText(GuiGraphics context, ScannedSkipped scannedSkipped, float blocksValue) {
+   private float getBlocksText(GuiGraphicsExtractor context, ScannedSkipped scannedSkipped, float blocksValue) {
       float sideBuilding = getSideBuilding(context, scannedSkipped, blocksValue, "Building");
       float sideBuildingAmount = scannedSkipped.sideBuildingAmount;
       float sideWalkAmount = scannedSkipped.sideWalkAmount;
@@ -222,7 +222,7 @@ public final class SideNudgeSchematic extends PreviewSchematic {
       }
    }
 
-   private float getSideLook(GuiGraphics context, ScannedSkipped scannedSkipped, float sideLookValue, boolean sideLookFlag) {
+   private float getSideLook(GuiGraphicsExtractor context, ScannedSkipped scannedSkipped, float sideLookValue, boolean sideLookFlag) {
       float sideBuilding = getSideBuilding(context, scannedSkipped, sideLookValue, "Place it");
       float sideBuildingAmount = scannedSkipped.sideBuildingAmount;
       float sideWalkAmount = scannedSkipped.sideWalkAmount;
@@ -341,7 +341,7 @@ public final class SideNudgeSchematic extends PreviewSchematic {
    }
 
    private void renderReleaseRight(
-      GuiGraphics context, ScannedSkipped scannedSkipped, String releaseRightText, float releaseRightValue, float matrixStackValue, float materialFactor, String matrixStackText, String releaseRightText3, boolean releaseRightFlag, IntConsumer intConsumer
+      GuiGraphicsExtractor context, ScannedSkipped scannedSkipped, String releaseRightText, float releaseRightValue, float matrixStackValue, float materialFactor, String matrixStackText, String releaseRightText3, boolean releaseRightFlag, IntConsumer intConsumer
    ) {
       float cardMatrixFactor = releaseRightFlag ? scannedSkipped.getMin(releaseRightText, releaseRightValue, matrixStackValue, materialFactor, 16.0F) : 0.0F;
       MatrixStackUtilsRelease.render(context, releaseRightValue, matrixStackValue, materialFactor, 16.0F, cardMatrixFactor, 0.0F);
@@ -387,7 +387,7 @@ public final class SideNudgeSchematic extends PreviewSchematic {
       }
    }
 
-   private static float getSideBuilding(GuiGraphics context, ScannedSkipped scannedSkipped, float sideBuildingValue, String sideBuildingText) {
+   private static float getSideBuilding(GuiGraphicsExtractor context, ScannedSkipped scannedSkipped, float sideBuildingValue, String sideBuildingText) {
       MatrixStackUtilsAmount.renderRoot(context, sideBuildingText, scannedSkipped.sideBuildingAmount, sideBuildingValue, scannedSkipped.sideWalkAmount);
       return sideBuildingValue + 12.0F + 5.0F;
    }
@@ -427,7 +427,7 @@ public final class SideNudgeSchematic extends PreviewSchematic {
    }
 
    @Override
-   public void renderCubeAmount(GuiGraphics context, ButtonMin buttonMin) {
+   public void renderCubeAmount(GuiGraphicsExtractor context, ButtonMin buttonMin) {
       if (!this.settingsMode) {
          super.renderCubeAmount(context, buttonMin);
       }
@@ -439,7 +439,7 @@ public final class SideNudgeSchematic extends PreviewSchematic {
       }
    }
 
-   private void renderSideTexts(GuiGraphics context, ScannedSkipped scannedSkipped, float sideValue, float matrixStackValue, float sideWalkAmount, boolean sideFlag) {
+   private void renderSideTexts(GuiGraphicsExtractor context, ScannedSkipped scannedSkipped, float sideValue, float matrixStackValue, float sideWalkAmount, boolean sideFlag) {
       MatrixPeekUtilsRender.renderForDrawContextFloat(context, sideValue, matrixStackValue, sideWalkAmount, 16.0F, 5.0F, CardMatrixUtils.getValue7(), CardMatrixUtils.getValueInt());
       float ctxScaled = sideWalkAmount / 3.0F;
       float releaseRightBound = MatrixPeekUtilsRender.getAmount();
@@ -489,7 +489,7 @@ public final class SideNudgeSchematic extends PreviewSchematic {
    }
 
    private void render(
-      GuiGraphics context, ScannedSkipped scannedSkipped, String sideNudgeText, String scannedSkippedText, float sideNudgeValue, float matrixStackValue, float sideWalkAmount, String sideNudgeText3, BooleanSetting booleanBase, Runnable runnable
+      GuiGraphicsExtractor context, ScannedSkipped scannedSkipped, String sideNudgeText, String scannedSkippedText, float sideNudgeValue, float matrixStackValue, float sideWalkAmount, String sideNudgeText3, BooleanSetting booleanBase, Runnable runnable
    ) {
       if (booleanBase != null) {
          float cardMatrixFactor = scannedSkipped.getMin(sideNudgeText, sideNudgeValue, matrixStackValue, sideWalkAmount, 20.0F);
@@ -512,7 +512,7 @@ public final class SideNudgeSchematic extends PreviewSchematic {
          : this.matrixStackHelper != null && this.matrixStackHelper.canAmountGlfw(matrixStackValue, mouseY, glfwValue);
    }
 
-   private float getViewGive(GuiGraphics context, ScannedSkipped scannedSkipped, float viewGiveValue) {
+   private float getViewGive(GuiGraphicsExtractor context, ScannedSkipped scannedSkipped, float viewGiveValue) {
       float sideBuilding = getSideBuilding(context, scannedSkipped, viewGiveValue, "Materials");
       float sideBuildingAmount = scannedSkipped.sideBuildingAmount;
       float sideWalkAmount = scannedSkipped.sideWalkAmount;
@@ -560,7 +560,7 @@ public final class SideNudgeSchematic extends PreviewSchematic {
    }
 
    @Override
-   public void renderCubeSchematic(GuiGraphics context, ButtonMin buttonMin) {
+   public void renderCubeSchematic(GuiGraphicsExtractor context, ButtonMin buttonMin) {
       if (this.settingsMode) {
          if (this.matrixStackHelper != null) {
             this.matrixStackHelper.renderAmountCube(context, buttonMin);
@@ -570,7 +570,7 @@ public final class SideNudgeSchematic extends PreviewSchematic {
       }
    }
 
-   private float getSideRefill(GuiGraphics context, ScannedSkipped scannedSkipped, float sideRefillValue) {
+   private float getSideRefill(GuiGraphicsExtractor context, ScannedSkipped scannedSkipped, float sideRefillValue) {
       float matrixStackValue = getSideBuilding(context, scannedSkipped, sideRefillValue, "While building") - 2.0F;
       float sideBuildingAmount = scannedSkipped.sideBuildingAmount;
       float sideWalkAmount = scannedSkipped.sideWalkAmount;
@@ -622,7 +622,7 @@ public final class SideNudgeSchematic extends PreviewSchematic {
       }
    }
 
-   private void render(GuiGraphics context, ScannedSkipped scannedSkipped, String sideNudgeText, float sideNudgeValue, float sideBuilding, float sideWalkAmount, String identifierText, String matrixStackText, boolean sideNudgeFlag, Runnable runnable) {
+   private void render(GuiGraphicsExtractor context, ScannedSkipped scannedSkipped, String sideNudgeText, float sideNudgeValue, float sideBuilding, float sideWalkAmount, String identifierText, String matrixStackText, boolean sideNudgeFlag, Runnable runnable) {
       float cardMatrixFactor = sideNudgeFlag ? scannedSkipped.getMin(sideNudgeText, sideNudgeValue, sideBuilding, sideWalkAmount, 16.0F) : 0.0F;
       boolean translatePush = MatrixStackUtilsRelease.canTranslatePush(context, sideNudgeValue + sideWalkAmount / 2.0F, sideBuilding + 8.0F, scannedSkipped.getMin(sideNudgeText, 0.05F), 0.0F);
 
@@ -660,7 +660,7 @@ public final class SideNudgeSchematic extends PreviewSchematic {
       return this.buildState == SideNudgeSchematic.State.BUILDING || this.autoBuilder.isEnabled();
    }
 
-   private void renderMinusPlus(GuiGraphics context, ScannedSkipped scannedSkipped, String minusPlusText, float minusPlusValue, float sideBuilding, float sideWalkAmount, boolean minusPlusFlag, boolean sideFlag, Runnable runnable) {
+   private void renderMinusPlus(GuiGraphicsExtractor context, ScannedSkipped scannedSkipped, String minusPlusText, float minusPlusValue, float sideBuilding, float sideWalkAmount, boolean minusPlusFlag, boolean sideFlag, Runnable runnable) {
       float minusPlusLimit = sideFlag ? scannedSkipped.getMin(minusPlusText, minusPlusValue, sideBuilding, sideWalkAmount, 16.0F) : 0.0F;
       if (minusPlusLimit > 0.01F) {
          MatrixPeekUtilsRender.renderMatrixPeek(context, minusPlusValue + 1.5F, sideBuilding + 1.5F, sideWalkAmount - 3.0F, 13.0F, 3.5F, MatrixStackUtilsAmount.getValue(-1, 0.06F * minusPlusLimit));
@@ -808,7 +808,7 @@ public final class SideNudgeSchematic extends PreviewSchematic {
    }
 
    @Override
-   public void renderCubeAmountForDrawContextButtonMin(GuiGraphics context, ButtonMin buttonMin) {
+   public void renderCubeAmountForDrawContextButtonMin(GuiGraphicsExtractor context, ButtonMin buttonMin) {
       if (!this.settingsMode) {
          super.renderCubeAmountForDrawContextButtonMin(context, buttonMin);
       }
@@ -862,7 +862,7 @@ public final class SideNudgeSchematic extends PreviewSchematic {
    }
 
    @Override
-   public void renderSkippedLim(GuiGraphics context, ScannedSkipped scannedSkipped) {
+   public void renderSkippedLim(GuiGraphicsExtractor context, ScannedSkipped scannedSkipped) {
       this.skippedLimAmount = scannedSkipped.skippedLimAmount;
       float max = Math.max(0.0F, this.contentHeight - scannedSkipped.skippedLimAmount);
       if (this.scrollOffset > max) {

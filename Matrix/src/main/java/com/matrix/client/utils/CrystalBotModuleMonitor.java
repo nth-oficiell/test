@@ -31,7 +31,7 @@ public final class CrystalBotModuleMonitor {
             DisabledEnabled.getInstance().handleDisabledEnabled(botCrystalText2 == null ? "Crystal PvP Bot" : botCrystalText2, substringText, false);
             LocalPlayer player = Minecraft.getInstance().player;
             if (player != null) {
-               player.displayClientMessage(Component.literal("[C").withStyle(ChatFormatting.RED).append(Component.literal(substringText).withStyle(ChatFormatting.WHITE)), false);
+               com.matrix.client.compat.CompatMessages.send(player, Component.literal("[C").withStyle(ChatFormatting.RED).append(Component.literal(substringText).withStyle(ChatFormatting.WHITE)), false);
             }
          }
       }

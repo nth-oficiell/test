@@ -6,7 +6,7 @@ import com.matrix.client.render.MatrixAmountUtils;
 import com.matrix.client.render.MatrixEspUtils;
 import java.util.Objects;
 import java.util.Random;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import com.matrix.client.categories.theme.ThemeCustomizer;
 import com.matrix.client.utils.ToxicElectricUtils;
 
@@ -263,7 +263,7 @@ public final class TwoDidUtils {
    private TwoDidUtils() {
    }
 
-   public static void renderMinPeek(GuiGraphics context, int index, float peekValue, float matrixStackValue, float peekBound, float materialFactor, float wrapDegreesBound, float peekFactor) {
+   public static void renderMinPeek(GuiGraphicsExtractor context, int index, float peekValue, float matrixStackValue, float peekBound, float materialFactor, float wrapDegreesBound, float peekFactor) {
       if (!peekActive && index >= 0 && index < peekFields.length && !(peekBound <= 1.0F) && !(materialFactor <= 1.0F)) {
          float peekFactor2 = getAmountTime() * getIntensityOpacity() * peekFactor * MatrixRoundedUtils.panelOverlayAmount;
          if (!(peekFactor2 < 0.003F)) {

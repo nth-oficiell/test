@@ -6,7 +6,7 @@ import com.matrix.client.config.RangeSetting;
 import java.util.concurrent.ThreadLocalRandom;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.Items;
 import ai.auth.Module;
 import com.matrix.client.utils.RefillPotion;
@@ -37,7 +37,7 @@ public class PotionRefill extends Module {
             if (this.getInventoryStack() != -1 && this.iIiRefillPotion.canFlag(this.healthPotAmount)) {
                int splashPotion = EffectStackUtils.getSplashPotion(9, 36, this.booleanBase.isEnabled() ? MobEffects.INSTANT_HEALTH : null);
                if (splashPotion != -1) {
-                  mc.gameMode.handleInventoryMouseClick(inventoryScreen.getMenu().containerId, splashPotion, 0, ClickType.QUICK_MOVE, mc.player);
+                  mc.gameMode.handleContainerInput(inventoryScreen.getMenu().containerId, splashPotion, 0, ContainerInput.QUICK_MOVE, mc.player);
                   this.updateMinmaxPot();
                   this.iIiRefillPotion.updateTime();
                }

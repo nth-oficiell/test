@@ -17,7 +17,7 @@ import com.matrix.client.utils.ScissorTgtHandler.Tone;
 import com.mojang.blaze3d.vertex.PoseStack;
 import java.awt.Color;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
 import com.matrix.client.categories.bots.AutoTpaHere;
 import com.matrix.client.categories.bots.AutoElytraFinder;
@@ -154,7 +154,7 @@ public final class HunterStatusCard {
       }
    }
 
-   public void renderCard(GuiGraphics context, Snapshot snapshot, int scaledWidthValue, int rocketsBuyBound, String scaledWidthText, String scaledWidthText2) {
+   public void renderCard(GuiGraphicsExtractor context, Snapshot snapshot, int scaledWidthValue, int rocketsBuyBound, String scaledWidthText, String scaledWidthText2) {
       Minecraft instance = Minecraft.getInstance();
       if (context != null && instance.player != null && snapshot != null) {
          MatrixClient.fontManager.setMatrixStack(this.matrixStack);
@@ -243,7 +243,7 @@ public final class HunterStatusCard {
       NativeHud.handlePeekPosition(peekPositionValue, matrixStackValue, 4.0F, 4.0F, 2.0F, 0.0F, hunterStatusValue3);
    }
 
-   private void renderCardContent(GuiGraphics context, int hourRtpValue, float smoothValue, long dangerPausedValue) {
+   private void renderCardContent(GuiGraphicsExtractor context, int hourRtpValue, float smoothValue, long dangerPausedValue) {
       VertexTextureFont vertexTexture = NativeHud.getFontRenderer();
       if (vertexTexture != this.cachedFont) {
          this.cachedFont = vertexTexture;

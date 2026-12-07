@@ -5,7 +5,7 @@ import com.matrix.client.gui.MatrixStackUtilsRender;
 import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.Arrays;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
@@ -133,7 +133,7 @@ final class SantaArmUtils {
       child3.zRot = 0.35F;
    }
 
-   private static void renderBoopHehe(GuiGraphics context, int boopHeheValue, int boopHeheLimit, int boopHeheValue2, float boopHeheFactor) {
+   private static void renderBoopHehe(GuiGraphicsExtractor context, int boopHeheValue, int boopHeheLimit, int boopHeheValue2, float boopHeheFactor) {
       if (boopHeheLimit >= 46) {
          int boopHehe = getBoopHehe();
 
@@ -186,7 +186,7 @@ final class SantaArmUtils {
       boopHeheAmounts[0] = boopHeheAmounts[1] = 0.0F;
    }
 
-   static void renderBoopHehe(GuiGraphics context, int boopHeheValue, int santaArmLimit, int boopHeheValue2, int boopHeheBound, int boopHeheValue3) {
+   static void renderBoopHehe(GuiGraphicsExtractor context, int boopHeheValue, int santaArmLimit, int boopHeheValue2, int boopHeheBound, int boopHeheValue3) {
       float boopHeheFactor = RenderMatrixUtilsAmount.frameDeltaSeconds;
       boolean boopHeheFlag = RenderMatrixUtilsAmount.isPipelineFlag() && canFlag(santaArmLimit) && RenderMatrixUtilsAmount.getAmountFlag() > 0.5F;
       float boopHeheValue4 = boopHeheFlag ? 1.0F : 0.0F;
@@ -233,7 +233,7 @@ final class SantaArmUtils {
                   ModelPartUtils.handleIdentifierIdentifiers(instance);
                   modelPart = ModelPartUtils.getModel9();
                   modelBoopHehe = ModelPartUtils.getModel9();
-                  noCull = RenderTypes.entityCutoutNoCull(ModelPartUtils.GINGERBREAD_TEXTURE);
+                  noCull = RenderTypes.entityCutout(ModelPartUtils.GINGERBREAD_TEXTURE);
                }
 
                float boopHeheFactor2 = (float)instance.getWindow().getWidth() / Math.max(1, boopHeheBound);

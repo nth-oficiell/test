@@ -20,9 +20,9 @@ import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.object.chest.ChestModel;
 import net.minecraft.client.renderer.ItemBlockRenderTypes;
 import net.minecraft.client.renderer.Sheets;
-import net.minecraft.client.renderer.block.BlockRenderDispatcher;
-import net.minecraft.client.renderer.block.model.BakedQuad;
-import net.minecraft.client.renderer.block.model.BlockModelPart;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModelDispatcher;
+import net.minecraft.client.resources.model.geometry.BakedQuad;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
 import net.minecraft.client.renderer.blockentity.state.ChestRenderState.ChestMaterialType;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -86,7 +86,7 @@ final class BlockBuffer implements AutoCloseable {
       blockBufferValues[11] = dirOffset;
    }
 
-   private boolean canArray(BlockRenderDispatcher blockRenderManager, ChunkSectionLayer blockRenderLayer, SchemMatrix schemMatrix, BlockPos pos2, BlockState state, BlockBuffer.Context context, int arrayValue) {
+   private boolean canArray(BlockStateModelDispatcher blockRenderManager, ChunkSectionLayer blockRenderLayer, SchemMatrix schemMatrix, BlockPos pos2, BlockState state, BlockBuffer.Context context, int arrayValue) {
       BufferBuilder bufferBuilders = this.getBufferBuilders(blockRenderLayer.ordinal());
       if (this.canMatrixStack(blockRenderManager, bufferBuilders, schemMatrix, pos2, state, context)) {
          return true;
@@ -212,7 +212,7 @@ final class BlockBuffer implements AutoCloseable {
       return ARGB.scaleRGB(rgbScaleValue, rgbScaleValue2);
    }
 
-   private void handleSeedQuads(BufferBuilder buffer, BlockRenderDispatcher blockRenderManager, SchemMatrix schemMatrix, BlockPos pos2, BlockState state, int seedQuadsValue, float wallsThrough) {
+   private void handleSeedQuads(BufferBuilder buffer, BlockStateModelDispatcher blockRenderManager, SchemMatrix schemMatrix, BlockPos pos2, BlockState state, int seedQuadsValue, float wallsThrough) {
       List list;
       try {
          this.random.setSeed(state.getSeed(pos2));
@@ -240,7 +240,7 @@ final class BlockBuffer implements AutoCloseable {
       }
    }
 
-   private void handleUnpackExtra(SchemMatrix schemMatrix, BlockBuffer.Context context, BlockRenderDispatcher blockRenderManager) {
+   private void handleUnpackExtra(SchemMatrix schemMatrix, BlockBuffer.Context context, BlockStateModelDispatcher blockRenderManager) {
       OpacityColorData config = context.config;
       float wallsThrough = config.getWallsThrough();
 
@@ -340,7 +340,7 @@ final class BlockBuffer implements AutoCloseable {
 
    void handleBufferClose(SchemMatrix schemMatrix, BlockBuffer.Context context) {
       Minecraft instance = Minecraft.getInstance();
-      BlockRenderDispatcher blockRenderManager = instance.getBlockRenderer();
+      BlockStateModelDispatcher blockRenderManager = instance.getBlockRenderer();
       this.longOpenHashSet.clear();
       this.intArrayList.clear();
       this.indexCount = 0;
@@ -498,7 +498,7 @@ final class BlockBuffer implements AutoCloseable {
       }
    }
 
-   private boolean canMinSprite(BlockRenderDispatcher blockRenderManager, BufferBuilder buffer, SchemMatrix schemMatrix, BlockPos pos2, BlockState state, BlockBuffer.Context context) {
+   private boolean canMinSprite(BlockStateModelDispatcher blockRenderManager, BufferBuilder buffer, SchemMatrix schemMatrix, BlockPos pos2, BlockState state, BlockBuffer.Context context) {
       TextureAtlasSprite sprite = null;
 
       try {
@@ -648,7 +648,7 @@ final class BlockBuffer implements AutoCloseable {
       return this.bufferBuilder;
    }
 
-   private void handleConfigFluid(SchemMatrix schemMatrix, BlockBuffer.Context context, BlockRenderDispatcher blockRenderManager) {
+   private void handleConfigFluid(SchemMatrix schemMatrix, BlockBuffer.Context context, BlockStateModelDispatcher blockRenderManager) {
       for (int i = 0; i < schemMatrix.hashOpenTable.length; i++) {
          BlockStateType blockStateType = offsetMutableBlockStateTypes[schemMatrix.unpackExtraTable[i]];
          int index = schemMatrix.hashOpenTable[i];
@@ -847,7 +847,7 @@ final class BlockBuffer implements AutoCloseable {
       return Minecraft.getInstance().getAtlasManager().get(Sheets.chooseMaterial(variant, chestType));
    }
 
-   private void handleFluidRender(BlockRenderDispatcher blockRenderManager, BufferBuilder buffer, BlockPos pos2, BlockState state, BlockBuffer.Context context) {
+   private void handleFluidRender(BlockStateModelDispatcher blockRenderManager, BufferBuilder buffer, BlockPos pos2, BlockState state, BlockBuffer.Context context) {
       try {
          blockRenderManager.renderLiquid(pos2, context.view, buffer, state, state.getFluidState());
       } catch (Throwable e) {
@@ -863,7 +863,7 @@ final class BlockBuffer implements AutoCloseable {
       return this.bufferCloseBufferBuilder;
    }
 
-   private boolean canMatrixStack(BlockRenderDispatcher blockRenderManager, BufferBuilder buffer, SchemMatrix schemMatrix, BlockPos pos2, BlockState state, BlockBuffer.Context context) {
+   private boolean canMatrixStack(BlockStateModelDispatcher blockRenderManager, BufferBuilder buffer, SchemMatrix schemMatrix, BlockPos pos2, BlockState state, BlockBuffer.Context context) {
       List list;
       try {
          this.random.setSeed(state.getSeed(pos2));

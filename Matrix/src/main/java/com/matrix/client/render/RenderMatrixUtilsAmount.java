@@ -7,7 +7,7 @@ import com.mojang.blaze3d.vertex.PoseStack.Pose;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.model.geom.ModelPart;
@@ -82,7 +82,7 @@ public final class RenderMatrixUtilsAmount {
    private static RenderType cullEntityRenderLayer;
    private static final float[] DEFAULT_DEPTH_OFFSETS = new float[70];
 
-   public static void renderPipelineFlag(GuiGraphics context, int pipelineValue, int santaArmLimit, int pipelineValue3, int boopHeheBound, int pipelineValue5) {
+   public static void renderPipelineFlag(GuiGraphicsExtractor context, int pipelineValue, int santaArmLimit, int pipelineValue3, int boopHeheBound, int pipelineValue5) {
       if (!pipelineFlag) {
          SantaArmUtils.renderBoopHehe(context, pipelineValue, santaArmLimit, pipelineValue3, boopHeheBound, pipelineValue5);
       }
@@ -366,21 +366,21 @@ public final class RenderMatrixUtilsAmount {
          ModelPartUtils.handleIdentifierIdentifiers(instance);
          playerEntityModel = new PlayerModel(instance.getEntityModels().bakeLayer(ModelLayers.PLAYER), false);
          cullEntityPlayerEntityModel = new PlayerModel(instance.getEntityModels().bakeLayer(ENTITY_MODEL_LAYER), true);
-         noCull = RenderTypes.entityCutoutNoCull(vanilla);
-         cullEntityRenderLayer = RenderTypes.entityCutoutNoCull(vanillaCullEntity);
+         noCull = RenderTypes.entityCutout(vanilla);
+         cullEntityRenderLayer = RenderTypes.entityCutout(vanillaCullEntity);
          modelPartModel = ModelPartUtils.getModel7();
          modelEntityRender = ModelPartUtils.getModel8();
          modelPart = ModelPartUtils.getModel3();
          renderLayers = new RenderType[ModelPartUtils.presentBlueIdentifiers.length];
 
          for (int i = 0; i < renderLayers.length; i++) {
-            renderLayers[i] = RenderTypes.entityCutoutNoCull(ModelPartUtils.presentBlueIdentifiers[i]);
+            renderLayers[i] = RenderTypes.entityCutout(ModelPartUtils.presentBlueIdentifiers[i]);
          }
 
-         entityCutoutNoCullEntityRend = RenderTypes.entityCutoutNoCull(ModelPartUtils.STOCKING_TEXTURE);
-         entityCutoutNoCull = RenderTypes.entityCutoutNoCull(ModelPartUtils.STAR_TEXTURE);
+         entityCutoutNoCullEntityRend = RenderTypes.entityCutout(ModelPartUtils.STOCKING_TEXTURE);
+         entityCutoutNoCull = RenderTypes.entityCutout(ModelPartUtils.STAR_TEXTURE);
          modelCullEntity = ModelPartUtils.getModel5();
-         entityCutoutNoCullCullEntity = RenderTypes.entityCutoutNoCull(ModelPartUtils.MUG_TEXTURE);
+         entityCutoutNoCullCullEntity = RenderTypes.entityCutout(ModelPartUtils.MUG_TEXTURE);
          entityCutout = RenderTypes.entityCutout(ModelPartUtils.BULB_TEXTURE);
          eyes = RenderTypes.eyes(ModelPartUtils.GLOW_TEXTURE);
          handleVisiblePants(PLAYER_ENTITY_RENDER_STATE);
@@ -552,7 +552,7 @@ public final class RenderMatrixUtilsAmount {
       }
    }
 
-   public static void renderPipelineFlag(GuiGraphics context, int pipelineValue, int ctxOffset, float merryFactor, float pipelineValue4) {
+   public static void renderPipelineFlag(GuiGraphicsExtractor context, int pipelineValue, int ctxOffset, float merryFactor, float pipelineValue4) {
       if (!pipelineFlag) {
          PartNeckUtils.renderMerryAmount(context, pipelineValue, ctxOffset, merryFactor, pipelineValue4);
       }

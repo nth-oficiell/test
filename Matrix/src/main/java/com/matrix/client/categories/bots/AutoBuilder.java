@@ -258,7 +258,7 @@ import net.minecraft.world.entity.Relative;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.CrafterMenu;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
@@ -7423,7 +7423,7 @@ public class AutoBuilder extends Module {
 
          this.boardListingValue = boardContentsHash;
          if (n >= 0) {
-            mc.gameMode.handleInventoryMouseClick(mc.player.containerMenu.containerId, n, 0, ClickType.PICKUP, mc.player);
+            mc.gameMode.handleContainerInput(mc.player.containerMenu.containerId, n, 0, ContainerInput.PICKUP, mc.player);
             this.deliveryAwaitingValue = this.moduleTick;
             this.listingWordingValue++;
             this.listingVanishedSet.clear();
@@ -18168,7 +18168,7 @@ public class AutoBuilder extends Module {
             && this.moduleTick - this.deliveryAwaitingValue >= this.searchDialogValue
             && InventoryStackUtilsHandle.canFlagForObject(this)) {
             this.boardScreenScreen = mc.screen;
-            mc.gameMode.handleInventoryMouseClick(mc.player.containerMenu.containerId, n, 0, ClickType.PICKUP, mc.player);
+            mc.gameMode.handleContainerInput(mc.player.containerMenu.containerId, n, 0, ContainerInput.PICKUP, mc.player);
             this.deliveryAwaitingValue = this.moduleTick;
             this.dialogSearchValue = this.moduleTick;
             this.dialogSearchPhase = 1;
@@ -19155,7 +19155,7 @@ public class AutoBuilder extends Module {
          if (n >= 0) {
             if (this.moduleTick - this.deliveryAwaitingValue >= this.searchDialogValue) {
                mc.gameMode
-                  .handleInventoryMouseClick(mc.player.containerMenu.containerId, n, 0, ClickType.PICKUP, mc.player);
+                  .handleContainerInput(mc.player.containerMenu.containerId, n, 0, ContainerInput.PICKUP, mc.player);
                this.deliveryAwaitingValue = this.moduleTick;
                this.enterStateWithRandomDelays(AutoBuilder.State.BUY_VERIFY, "confirmed slot " + n + " - awaiting delivery");
             }
@@ -37095,7 +37095,7 @@ public class AutoBuilder extends Module {
             messageLiteralText = messageLiteralText.substring(0, 1500) + " \u00a78...(+" + (messageLiteralText.length() - 1500) + " chars cut)";
          }
 
-         mc.player.displayClientMessage(Component.literal(messageLiteralText), false);
+         com.matrix.client.compat.CompatMessages.send(mc.player, Component.literal(messageLiteralText), false);
       }
    }
 
@@ -42198,7 +42198,7 @@ public class AutoBuilder extends Module {
       this.containerOpenValue = containerOpenValue;
       this.containerSlotItem = itemStack.getItem();
       this.containerSlotValue = itemStack.getCount();
-      mc.gameMode.handleInventoryMouseClick(screenHandler.containerId, containerOpenValue, 0, ClickType.QUICK_MOVE, mc.player);
+      mc.gameMode.handleContainerInput(screenHandler.containerId, containerOpenValue, 0, ContainerInput.QUICK_MOVE, mc.player);
       this.containerScreenValue = this.moduleTick;
    }
 
@@ -50350,7 +50350,7 @@ public class AutoBuilder extends Module {
                         this.deliveryListingValue = 0;
                         arrivedDeliveryFlag = false;
                         resetBuildFinishedStats();
-                        mc.gameMode.handleInventoryMouseClick(this.buyAutoSyncId, this.optional.slot(), 0, ClickType.PICKUP, mc.player);
+                        mc.gameMode.handleContainerInput(this.buyAutoSyncId, this.optional.slot(), 0, ContainerInput.PICKUP, mc.player);
                         this.deliveryAwaitingValue = this.moduleTick;
                         this.enterStateWithRandomDelays(AutoBuilder.State.BUY_CONFIRM, "clicked listing");
                      }

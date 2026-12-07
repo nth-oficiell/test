@@ -10,7 +10,7 @@ import com.matrix.client.render.VertexTexturePeek;
 import java.util.List;
 import java.util.Locale;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
@@ -67,7 +67,7 @@ public final class BloodhoundRender {
       return clamp << 24 | clampValue & 16777215;
    }
 
-   private void renderTextsAmounts(GuiGraphics context, VertexTexturePeek vertexTexturePeek, Site site, int index, double bloodhoundRenderValue, float bloodhoundRenderValue2, float bloodhoundRenderValue3, float scaledWindowValue, float bloodhoundRenderValue5) {
+   private void renderTextsAmounts(GuiGraphicsExtractor context, VertexTexturePeek vertexTexturePeek, Site site, int index, double bloodhoundRenderValue, float bloodhoundRenderValue2, float bloodhoundRenderValue3, float scaledWindowValue, float bloodhoundRenderValue5) {
       float clamp = Mth.clamp(1.1F - (float)bloodhoundRenderValue / 900.0F, 0.78F, 1.0F);
       float bloodhoundRenderValue6 = 18.0F * clamp;
       float bloodhoundRenderValue7 = 7.0F * clamp;
@@ -222,7 +222,7 @@ public final class BloodhoundRender {
       }
    }
 
-   public void renderScaledWindow(GuiGraphics context, List<Site> list) {
+   public void renderScaledWindow(GuiGraphicsExtractor context, List<Site> list) {
       if (!list.isEmpty()) {
          Minecraft instance = Minecraft.getInstance();
          if (instance.player != null && instance.screen == null) {

@@ -7,7 +7,6 @@ import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderPipeline.Builder;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
-import com.mojang.blaze3d.platform.DepthTestFunction;
 import com.mojang.blaze3d.shaders.UniformType;
 import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.GpuDevice;
@@ -36,7 +35,7 @@ public final class SchemMatrixUtils {
    public static final RenderPipeline build = getTestFunction("schem_preview_solid").withDepthWrite(true).build();
    private static GpuBufferHelper gpuBufferHelper;
    private static TextureTarget simpleFramebuffer;
-   public static final RenderPipeline pipelinePipelinesCompile = getTestFunction("schem_preview_translucent").withBlend(BlendFunction.TRANSLUCENT).withDepthWrite(false).build();
+   public static final RenderPipeline pipelinePipelinesCompile = getTestFunction("schem_preview_translucent").withDepthWrite(false).build();
    public static final RenderPipeline pipelineOrderFramebuffer = RenderPipeline.builder()
       .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/schem_preview_composite"))
       .withVertexShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_schem_composite"))
@@ -44,9 +43,9 @@ public final class SchemMatrixUtils {
       .withVertexFormat(DefaultVertexFormat.POSITION_TEX, Mode.QUADS)
       .withUniform("MatrixSchemComposite", UniformType.UNIFORM_BUFFER)
       .withSampler("Sampler0")
-      .withBlend(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA)
+      
       .withCull(false)
-      .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+      
       .withDepthWrite(false)
       .build();
    private static int cachedSamplerMax;
@@ -237,7 +236,7 @@ public final class SchemMatrixUtils {
          .withUniform("MatrixSchemModel", UniformType.UNIFORM_BUFFER)
          .withSampler("Sampler0")
          .withCull(true)
-         .withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST);
+         ;
    }
 
    public static void handlePipelinesCompile(String pipelinesCompileText, Throwable throwable) {

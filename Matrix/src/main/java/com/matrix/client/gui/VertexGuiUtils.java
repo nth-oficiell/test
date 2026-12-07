@@ -8,7 +8,6 @@ import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.platform.DepthTestFunction;
 import com.mojang.blaze3d.shaders.UniformType;
 import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.GpuDevice;
@@ -94,9 +93,9 @@ public final class VertexGuiUtils {
                .withFragmentShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_gui_color"))
                .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, drawMode2)
                .withUniform("MatrixGui", UniformType.UNIFORM_BUFFER)
-               .withBlend(BlendFunction.TRANSLUCENT)
+               
                .withCull(false)
-               .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+               
                .withDepthWrite(false)
                .build();
             RenderPipelines.register(build);

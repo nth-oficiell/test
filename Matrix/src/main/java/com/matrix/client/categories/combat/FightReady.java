@@ -5,7 +5,7 @@ import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.DoubleSetting;
 import com.matrix.client.gui.TickProgress;
 import com.matrix.client.utils.IconsPngType;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -70,7 +70,7 @@ public class FightReady extends Module {
          return;
       }
 
-      GuiGraphics context = tickProgress.drawContext;
+      GuiGraphicsExtractor context = tickProgress.drawContext;
       boolean ready = this.ready();
       String status = ready ? "READY" : this.totems < this.minTotems.getValue() ? "LOW TOTEMS" : "LOW GAPS";
       int accent = ready ? 0xFF3BE07A : this.totems < this.minTotems.getValue() ? 0xFFE0574B : 0xFFE0B13B;
@@ -79,7 +79,7 @@ public class FightReady extends Module {
       int x = mc.getWindow().getGuiScaledWidth() / 2 - width / 2;
       int y = mc.getWindow().getGuiScaledHeight() - 60;
       context.fill(x, y, x + width, y + 13, 0xCC160B0B);
-      context.drawString(mc.font, status, x + 6, y + 3, accent, false);
-      context.drawString(mc.font, counts, x + 14 + mc.font.width(status), y + 3, 0xFFD7DCE2, false);
+      context.text(mc.font, status, x + 6, y + 3, accent, false);
+      context.text(mc.font, counts, x + 14 + mc.font.width(status), y + 3, 0xFFD7DCE2, false);
    }
 }

@@ -22,7 +22,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.IntConsumer;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.Item;
@@ -131,7 +131,7 @@ public class SchematicMaterials extends GuiClickScreen {
    }
 
    @Override
-   public void renderCubeSchematic(GuiGraphics context, ButtonMin buttonMin) {
+   public void renderCubeSchematic(GuiGraphicsExtractor context, ButtonMin buttonMin) {
       long nanoTime = System.nanoTime();
       boolean cubeSchematicFlag = this.lastThumbsCount != this.thumbsCount;
       this.lastThumbsCount = this.thumbsCount;
@@ -491,7 +491,7 @@ public class SchematicMaterials extends GuiClickScreen {
       }
    }
 
-   private void renderAmountMaterial(GuiGraphics context, long materialValue) {
+   private void renderAmountMaterial(GuiGraphicsExtractor context, long materialValue) {
       MatrixStackUtilsAmount.handlePushScale(this.placedEstimatedText, this.materialAmount + 1.0F, this.firstColumnX - 9.2F, 0.8F, -11117467);
       long time = this.cheapestLiveBounds.getMaxTime(materialValue);
       if (time != this.lastRenderNanos) {
@@ -611,7 +611,7 @@ public class SchematicMaterials extends GuiClickScreen {
       }
    }
 
-   private void renderCubeAmount(GuiGraphics context, ButtonMin buttonMin, long cubeValue, boolean cubeFlag) {
+   private void renderCubeAmount(GuiGraphicsExtractor context, ButtonMin buttonMin, long cubeValue, boolean cubeFlag) {
       float cubeLimit = Math.max(0.0F, this.substringAmount - this.listTopY);
       this.scrollAnimator.handleMaxAmount(this.materialsCostItems.size() * 20.0F, cubeLimit);
       float cubeValue2 = MatrixStackUtilsAmount.getAmount(this.scrollAnimator.getDisplayedScroll());
@@ -890,7 +890,7 @@ public class SchematicMaterials extends GuiClickScreen {
       return MaxMaterialsUtils.getClassForMap(linkedHashMap, linkedHashMap2, linkedHashMap3, hashMap);
    }
 
-   private void renderPriceAmounts(GuiGraphics context, SchematicMaterials.Line line, float priceValue, float rootDivisor, long priceValue3) {
+   private void renderPriceAmounts(GuiGraphicsExtractor context, SchematicMaterials.Line line, float priceValue, float rootDivisor, long priceValue3) {
       HashPopUtils.drawTextRightAligned(this.formatTextsTimes(line, 0, priceValue3), this.priceAmounts[0], priceValue, 0.9F, -7630437);
       float highlightProgress = line.highlightProgress;
       float priceLimit = getAmount((highlightProgress - 0.45F) / 0.55F);
@@ -1042,7 +1042,7 @@ public class SchematicMaterials extends GuiClickScreen {
       }
    }
 
-   private void renderMaterialAmount(GuiGraphics context, ButtonMin buttonMin, boolean materialFlag) {
+   private void renderMaterialAmount(GuiGraphicsExtractor context, ButtonMin buttonMin, boolean materialFlag) {
       float materialValue = MatrixStackUtilsAmount.getAmount(this.searchBarY, 14.0F, 0.72F);
       float materialValue2 = materialValue + 5.9616F;
       boolean materialFlag2 = buttonMin.thumbsActive && buttonMin.cursorY >= this.searchBarY && buttonMin.cursorY <= this.searchBarY + 14.0F + 2.0F;
@@ -1116,7 +1116,7 @@ public class SchematicMaterials extends GuiClickScreen {
       }
    }
 
-   private static void renderMatrixPop(GuiGraphics context, ItemStack itemStack, float matrixPopValue, float hashRegistryValue) {
+   private static void renderMatrixPop(GuiGraphicsExtractor context, ItemStack itemStack, float matrixPopValue, float hashRegistryValue) {
       int matricesMatrixValue = (int)Math.floor(matrixPopValue);
       int floorCtx = (int)Math.floor(hashRegistryValue);
       float matrixPopLimit = matrixPopValue - matricesMatrixValue;
@@ -1191,7 +1191,7 @@ public class SchematicMaterials extends GuiClickScreen {
       return BuyerAppendUtils.getClassForMap(linkedHashMap, linkedHashMap2);
    }
 
-   private void renderAmountCube(GuiGraphics context, SchematicMaterials.Line line, float cubeValue, float panelOverlayLimit, boolean cubeFlag, float rootDivisor, long cubeValue4) {
+   private void renderAmountCube(GuiGraphicsExtractor context, SchematicMaterials.Line line, float cubeValue, float panelOverlayLimit, boolean cubeFlag, float rootDivisor, long cubeValue4) {
       float panelOverlay = MatrixRoundedUtils.getPanelOverlay(panelOverlayLimit);
 
       try {

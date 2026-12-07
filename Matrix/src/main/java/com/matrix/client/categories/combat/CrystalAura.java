@@ -37,7 +37,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Predicate;
 import net.minecraft.client.KeyMapping;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
@@ -1903,7 +1903,7 @@ public class CrystalAura extends Module implements WeaknessGodApi {
    @Override
    protected void onRender2D(TickProgress tickProgress) {
       if (this.centerScreen.isEnabled() && mc.player != null && tickProgress.drawContext != null) {
-         GuiGraphics drawContext = tickProgress.drawContext;
+         GuiGraphicsExtractor drawContext = tickProgress.drawContext;
          int inventoryStack = this.countHotbarCrystals();
          boolean weaknessCrystals = this.isCrystalActionActive();
          int color = weaknessCrystals ? -5635841 : (inventoryStack >= 32 ? -16597446 : (inventoryStack >= 16 ? -1774 : -60396));
@@ -1912,9 +1912,9 @@ public class CrystalAura extends Module implements WeaknessGodApi {
          int width = mc.font.width(valueOf + text);
          int x = drawContext.guiWidth() / 2 - width / 2;
          int y = drawContext.guiHeight() / 2 + 10;
-         drawContext.drawString(mc.font, valueOf, x, y, color);
+         drawContext.text(mc.font, valueOf, x, y, color);
          if (!text.isEmpty()) {
-            drawContext.drawString(mc.font, text, x + mc.font.width(valueOf), y, -43691);
+            drawContext.text(mc.font, text, x + mc.font.width(valueOf), y, -43691);
          }
       }
    }

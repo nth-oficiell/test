@@ -36,10 +36,10 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.StartT
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.Disconnect;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents.AfterEntities;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents.EndExtraction;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents.StartMain;
+import com.matrix.client.compat.WorldRenderEvents;
+import com.matrix.client.compat.WorldRenderEvents.AfterEntities;
+import com.matrix.client.compat.WorldRenderEvents.EndExtraction;
+import com.matrix.client.compat.WorldRenderEvents.StartMain;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AfterInit;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AfterRender;

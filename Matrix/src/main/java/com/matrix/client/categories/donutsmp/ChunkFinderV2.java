@@ -482,8 +482,8 @@ public class ChunkFinderV2 extends Module {
 
          for (LongIterator iterator = longOpenHashSet.iterator(); iterator.hasNext(); index++) {
             long randomLong = iterator.nextLong();
-            long packedFactor = ChunkPos.getX(randomLong) - chunkPos.x;
-            long packedFactor2 = ChunkPos.getZ(randomLong) - chunkPos.z;
+            long packedFactor = ChunkPos.getX(randomLong) - chunkPos.x();
+            long packedFactor2 = ChunkPos.getZ(randomLong) - chunkPos.z();
             this.chunkKeyBuffer[index] = randomLong;
             this.distanceSortBuffer[index] = Math.min(packedFactor * packedFactor + packedFactor2 * packedFactor2, 2147483647L) << 32 | index;
          }
@@ -517,7 +517,7 @@ public class ChunkFinderV2 extends Module {
    }
 
    private static boolean isBeyondChunkRange(long packedValue, ChunkPos chunkPos, int iteratorValue) {
-      return Math.abs(ChunkPos.getX(packedValue) - chunkPos.x) > iteratorValue || Math.abs(ChunkPos.getZ(packedValue) - chunkPos.z) > iteratorValue;
+      return Math.abs(ChunkPos.getX(packedValue) - chunkPos.x()) > iteratorValue || Math.abs(ChunkPos.getZ(packedValue) - chunkPos.z()) > iteratorValue;
    }
 
    private int computePlayerActivityScore(ChunkFinderV2.ChunkAnalysis chunkAnalysis, List<String> list) {
@@ -686,8 +686,8 @@ public class ChunkFinderV2 extends Module {
 
    private void rebuildNearestChunkLists(ChunkPos chunkPos) {
       this.markersDirty = false;
-      this.lastCenterChunkX = chunkPos.x;
-      this.lastCenterChunkZ = chunkPos.z;
+      this.lastCenterChunkX = chunkPos.x();
+      this.lastCenterChunkZ = chunkPos.z();
       this.deepslateSampleCount = this.collectNearestChunks(this.deepslateChunkKeys, chunkPos, this.deepslateChunkSamples);
       this.playerSampleCount = this.collectNearestChunks(this.playerChunkKeys, chunkPos, this.playerChunkSamples);
       this.amethystSampleCount = this.collectNearestChunks(this.amethystChunkKeys, chunkPos, this.amethystChunkSamples);
@@ -696,7 +696,7 @@ public class ChunkFinderV2 extends Module {
       for (int i = 0; i < this.playerSampleCount; i++) {
          int arrayByteValue = this.playerChunkSamples[i << 1];
          int arrayByteValue2 = this.playerChunkSamples[(i << 1) + 1];
-         ChunkFinderV2.ChunkAnalysis long2objectopenhashmap = (ChunkFinderV2.ChunkAnalysis)this.analysisByChunk.get(ChunkPos.asLong(arrayByteValue, arrayByteValue2));
+         ChunkFinderV2.ChunkAnalysis long2objectopenhashmap = (ChunkFinderV2.ChunkAnalysis)this.analysisByChunk.get(ChunkPos.pack(arrayByteValue, arrayByteValue2));
          if (long2objectopenhashmap != null && long2objectopenhashmap.totalWeight > 0.0) {
             this.richSpotX[i] = long2objectopenhashmap.weightedXSum / long2objectopenhashmap.totalWeight;
             this.richSpotZ[i] = long2objectopenhashmap.weightedZSum / long2objectopenhashmap.totalWeight;
@@ -716,7 +716,7 @@ public class ChunkFinderV2 extends Module {
          for (int j = -5; j <= 5; j++) {
             for (int k = -5; k <= 5; k++) {
                ChunkFinderV2.ChunkAnalysis long2objectopenhashmap2 = (ChunkFinderV2.ChunkAnalysis)this.analysisByChunk
-                  .get(ChunkPos.asLong(chunkPos.x + j, chunkPos.z + k));
+                  .get(ChunkPos.pack(chunkPos.x() + j, chunkPos.z() + k));
                if (long2objectopenhashmap2 != null && long2objectopenhashmap2.markerPositions != null) {
                   this.collectedMarkerPositions.addAll(long2objectopenhashmap2.markerPositions);
                   this.collectedMarkerTypes.addAll(long2objectopenhashmap2.markerTypes);
@@ -932,7 +932,7 @@ public class ChunkFinderV2 extends Module {
             if (!formatText.equals("Off") || booleanValue) {
                String format = String.format("ChunkFinder [X %d, Z %d] - %s", chunkPos.getMinBlockX() + 8, chunkPos.getMinBlockZ() + 8, bothFinderText);
                if ((formatText.equals("Chat") || formatText.equals("Both")) && mc.player != null) {
-                  mc.player.displayClientMessage(Component.literal(format), false);
+                  com.matrix.client.compat.CompatMessages.send(mc.player, Component.literal(format), false);
                }
 
                if (formatText.equals("Toast") || formatText.equals("Both")) {
@@ -1261,14 +1261,14 @@ public class ChunkFinderV2 extends Module {
          }
       }
 
-      this.chunkScanner.removeFarChunks(chunkPos.x, chunkPos.z, hashOpenValue);
+      this.chunkScanner.removeFarChunks(chunkPos.x(), chunkPos.z(), hashOpenValue);
    }
 
    private void updateEntitySignals() {
       this.entitySignalsByChunk.clear();
 
       for (Entity entity : FrameSnapshot.entities()) {
-         long long2 = ChunkPos.asLong(entity.getBlockX() >> 4, entity.getBlockZ() >> 4);
+         long long2 = ChunkPos.pack(entity.getBlockX() >> 4, entity.getBlockZ() >> 4);
          ChunkFinderV2.EntitySignals long2objectopenhashmap = (ChunkFinderV2.EntitySignals)this.entitySignalsByChunk.get(long2);
          if (long2objectopenhashmap == null) {
             long2objectopenhashmap = new ChunkFinderV2.EntitySignals();
@@ -1302,7 +1302,7 @@ public class ChunkFinderV2 extends Module {
             chunkAnalysis.droppedItemCount = value;
             chunkAnalysis.polarBearScore = bearPolarValue;
             chunkAnalysis.mobClusterScore = value2;
-            this.evaluateChunkAnalysis(new ChunkPos(longKey), longKey, chunkAnalysis);
+            this.evaluateChunkAnalysis(ChunkPos.unpack(longKey), longKey, chunkAnalysis);
          }
       }
    }
@@ -1338,7 +1338,7 @@ public class ChunkFinderV2 extends Module {
             || this.cobbledEnabled
             || this.rotatedEnabled
             || this.endStoneEnabled) {
-            this.chunkScanner.scanChunks(mc.level, chunkPos.x, chunkPos.z, iIiValue, 60000L, ChunkScanScheduler.getFpsScaledBudgetNanos(700), this::analyzeChunk);
+            this.chunkScanner.scanChunks(mc.level, chunkPos.x(), chunkPos.z(), iIiValue, 60000L, ChunkScanScheduler.getFpsScaledBudgetNanos(700), this::analyzeChunk);
          }
 
          if (++this.cleanupTickCounter >= 100) {
@@ -1346,8 +1346,8 @@ public class ChunkFinderV2 extends Module {
             this.pruneFarChunks(chunkPos);
          }
 
-         if (++this.recomputeTickCounter >= 10 || chunkPos.x != this.lastCenterChunkX || chunkPos.z != this.lastCenterChunkZ) {
-            if (this.markersDirty || chunkPos.x != this.lastCenterChunkX || chunkPos.z != this.lastCenterChunkZ || this.nearbyMarkerCount > 0 || this.shouldShowBlockHighlights()) {
+         if (++this.recomputeTickCounter >= 10 || chunkPos.x() != this.lastCenterChunkX || chunkPos.z() != this.lastCenterChunkZ) {
+            if (this.markersDirty || chunkPos.x() != this.lastCenterChunkX || chunkPos.z() != this.lastCenterChunkZ || this.nearbyMarkerCount > 0 || this.shouldShowBlockHighlights()) {
                this.rebuildNearestChunkLists(chunkPos);
             }
 

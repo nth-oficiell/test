@@ -5,7 +5,7 @@ import com.matrix.client.render.MatrixRoundedUtils;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import com.matrix.client.categories.misc.FakeCoordinates;
 import com.matrix.client.categories.misc.NameProtect;
 import com.matrix.client.categories.settings.Notifications;
@@ -34,7 +34,7 @@ public class DisabledEnabled {
       };
    }
 
-   public void renderScaledWindow(GuiGraphics context) {
+   public void renderScaledWindow(GuiGraphicsExtractor context) {
       this.disabledEnabledItems.removeIf(CrossMatrix::isTimeFlag);
       if (!this.disabledEnabledItems.isEmpty()) {
          if (!Notifications.isInstanceBase()) {

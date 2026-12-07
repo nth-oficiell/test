@@ -18,7 +18,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
 import com.matrix.client.utils.AmountPreviewUtils;
 import com.matrix.client.utils.GlfwListeningApi;
@@ -63,7 +63,7 @@ public final class MatrixStackHelper implements GlfwListeningApi {
       }
    }
 
-   private static void render(GuiGraphics context, MatrixStackHelper.Row row, int matrixStackValue, int mouseY) {
+   private static void render(GuiGraphicsExtractor context, MatrixStackHelper.Row row, int matrixStackValue, int mouseY) {
       Object obj = row.glfwObject;
       if (obj instanceof RenderBeta renderBeta) {
          renderBeta.renderTimeRenderer(context, matrixStackValue, mouseY);
@@ -98,7 +98,7 @@ public final class MatrixStackHelper implements GlfwListeningApi {
       }
    }
 
-   public void renderAmountCube(GuiGraphics context, ButtonMin buttonMin) {
+   public void renderAmountCube(GuiGraphicsExtractor context, ButtonMin buttonMin) {
       this.glfwAmount = buttonMin.cubeKnifeAmount + 10.0F;
       this.cubeSchematicAmount = buttonMin.cubeSchematicAmount2Cube - 20.0F;
       this.panelY = buttonMin.cubeSchematicAmount + 6.0F;
@@ -148,7 +148,7 @@ public final class MatrixStackHelper implements GlfwListeningApi {
       }
    }
 
-   private void renderCubeSchematic(GuiGraphics context, ButtonMin buttonMin, int cubeSchematicValue, int cubeSchematicLimit, float cubeSchematicBound, int round, float panelOverlayLimit, int cubeSchematicValue2, int mouseY) {
+   private void renderCubeSchematic(GuiGraphicsExtractor context, ButtonMin buttonMin, int cubeSchematicValue, int cubeSchematicLimit, float cubeSchematicBound, int round, float panelOverlayLimit, int cubeSchematicValue2, int mouseY) {
       boolean flag = panelOverlayLimit >= 1.0F;
       float amount = flag ? cubeSchematicBound : cubeSchematicBound - Math.round(8.0F * (1.0F - panelOverlayLimit));
 
@@ -310,7 +310,7 @@ public final class MatrixStackHelper implements GlfwListeningApi {
       return matrixStackTotal;
    }
 
-   private void renderAmount(GuiGraphics context, String matrixStackText, float matrixStackValue, float matrixStackBound, boolean matrixStackFlag, float previewFactor) {
+   private void renderAmount(GuiGraphicsExtractor context, String matrixStackText, float matrixStackValue, float matrixStackBound, boolean matrixStackFlag, float previewFactor) {
       float[] ifAbsent = this.matrixStackFloatArrayMap.computeIfAbsent(matrixStackText, matrixStackText2 -> new float[1]);
       ifAbsent[0] = AmountPreviewUtils.getAmount(ifAbsent[0], matrixStackFlag ? 1.0F : 0.0F, matrixStackFlag ? 16.0F : 11.0F, previewFactor, 0.002F);
       float matrixStackLimit = ifAbsent[0];
@@ -459,7 +459,7 @@ public final class MatrixStackHelper implements GlfwListeningApi {
       }
    }
 
-   private void renderAmount(GuiGraphics context, MatrixStackHelper.Row row, float matrixStackValue, float matrixStackLimit, int matrixStackValue2, int mouseY) {
+   private void renderAmount(GuiGraphicsExtractor context, MatrixStackHelper.Row row, float matrixStackValue, float matrixStackLimit, int matrixStackValue2, int mouseY) {
       handle(row, (int)this.glfwAmount, Math.round(row.rowY), (int)this.cubeSchematicAmount);
       if (row.rowY + row.rowHeight >= matrixStackValue && row.rowY <= matrixStackLimit) {
          render(context, row, matrixStackValue2, mouseY);

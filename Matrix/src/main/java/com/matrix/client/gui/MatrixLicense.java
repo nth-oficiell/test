@@ -14,7 +14,7 @@ import com.matrix.client.render.VertexTextureFont;
 import com.mojang.blaze3d.vertex.PoseStack;
 import java.awt.Color;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
@@ -81,7 +81,7 @@ public class MatrixLicense extends Screen implements ScreenGuiApi, GuiClickApi {
       }
    }
 
-   private void renderSecureActivation(GuiGraphics context, float secureActivationValue, float matrixStackValue, long repeatValue) {
+   private void renderSecureActivation(GuiGraphicsExtractor context, float secureActivationValue, float matrixStackValue, long repeatValue) {
       String secureActivationText;
       int secureActivationValue4;
       if (this.activate) {
@@ -128,7 +128,7 @@ public class MatrixLicense extends Screen implements ScreenGuiApi, GuiClickApi {
       return ".".repeat(repeatValue2);
    }
 
-   private void renderXxxxxFocus(GuiGraphics context, int xxxxxFocusValue, int brownValue, int releaseRightBound, int matrixStackLimit, int scaledY) {
+   private void renderXxxxxFocus(GuiGraphicsExtractor context, int xxxxxFocusValue, int brownValue, int releaseRightBound, int matrixStackLimit, int scaledY) {
       VertexTextureFont fontRenderer = MatrixStackUtilsAmount.getFontRenderer();
       boolean xxxxxFocusFlag = !this.activate && MatrixStackUtilsAmount.canFlag(matrixStackLimit, scaledY, xxxxxFocusValue, brownValue, releaseRightBound, 24.0F);
       float releaseRight = MatrixStackUtilsAmount.getReleaseRight(
@@ -179,7 +179,7 @@ public class MatrixLicense extends Screen implements ScreenGuiApi, GuiClickApi {
       this.xxxxxFocusHits.handle(xxxxxFocusValue, brownValue, releaseRightBound, 24.0F, this::updateXxxxxFocus);
    }
 
-   private void renderTime(GuiGraphics context, int matrixLicenseValue, int matrixStackValue, int matrixLicenseDivisor, long matrixLicenseValue4) {
+   private void renderTime(GuiGraphicsExtractor context, int matrixLicenseValue, int matrixStackValue, int matrixLicenseDivisor, long matrixLicenseValue4) {
       float matrixLicenseValue5 = (float)(matrixLicenseValue4 - this.timeMillis);
       float nowOffset = matrixLicenseValue + 150.0F;
       float y = matrixStackValue + matrixLicenseDivisor / 2.0F - 24.0F;
@@ -320,7 +320,7 @@ public class MatrixLicense extends Screen implements ScreenGuiApi, GuiClickApi {
       }
    }
 
-   private void render(GuiGraphics context, String matrixLicenseText, int matrixLicenseValue, float matrixLicenseValue2, float priceValue, float matrixLicenseLimit, String matrixLicenseText2) {
+   private void render(GuiGraphicsExtractor context, String matrixLicenseText, int matrixLicenseValue, float matrixLicenseValue2, float priceValue, float matrixLicenseLimit, String matrixLicenseText2) {
       if (!(matrixLicenseLimit <= 0.002F)) {
          if (matrixLicenseValue == -7630437) {
             float scaleValue = MatrixStackUtilsAmount.getAmount(matrixLicenseValue2 - MatrixStackUtilsAmount.getAmount(matrixLicenseText, 0.82F) / 2.0F);
@@ -340,7 +340,7 @@ public class MatrixLicense extends Screen implements ScreenGuiApi, GuiClickApi {
       }
    }
 
-   private void render(GuiGraphics context, int matrixLicenseValue, int matrixLicenseValue2, boolean matrixLicenseFlag, int matrixStackLimit, int scaledY, long repeatValue) {
+   private void render(GuiGraphicsExtractor context, int matrixLicenseValue, int matrixLicenseValue2, boolean matrixLicenseFlag, int matrixStackLimit, int scaledY, long repeatValue) {
       int x = matrixLicenseValue + 150;
       int xxxxxFocusValue = matrixLicenseValue + 18;
       short releaseRightBound = 264;
@@ -492,7 +492,7 @@ public class MatrixLicense extends Screen implements ScreenGuiApi, GuiClickApi {
    }
 
    @Override
-   public void render(GuiGraphics context, int matrixLicenseValue, int matrixLicenseValue2, float matrixLicenseValue3) {
+   public void render(GuiGraphicsExtractor context, int matrixLicenseValue, int matrixLicenseValue2, float matrixLicenseValue3) {
       MatrixClearUtils.updateTimeAmount();
       MatrixEspUtils.updateFlagTime();
       MatrixClient.fontManager.setMatrixStack(this.matrixStack);
@@ -636,7 +636,7 @@ public class MatrixLicense extends Screen implements ScreenGuiApi, GuiClickApi {
       return matrixLicenseFactor * matrixLicenseFactor * (3.0F - 2.0F * matrixLicenseFactor);
    }
 
-   private void render(GuiGraphics context, String matrixLicenseText, boolean matrixLicenseFlag, float matrixLicenseValue, float matrixLicenseValue2) {
+   private void render(GuiGraphicsExtractor context, String matrixLicenseText, boolean matrixLicenseFlag, float matrixLicenseValue, float matrixLicenseValue2) {
       int matrixStackValue = matrixLicenseFlag ? -12922502 : -1750963;
       float materialFactor = 6.0F;
       float matrixLicenseValue5 = 6.0F;
@@ -707,7 +707,7 @@ public class MatrixLicense extends Screen implements ScreenGuiApi, GuiClickApi {
    }
 
    @Override
-   public void renderBackground(GuiGraphics context, int backgroundValue, int backgroundValue2, float backgroundValue3) {
+   public void renderBackground(GuiGraphicsExtractor context, int backgroundValue, int backgroundValue2, float backgroundValue3) {
    }
 
    @Override

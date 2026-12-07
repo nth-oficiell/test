@@ -12,7 +12,7 @@ import ai.auth.Module;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Camera;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
@@ -193,7 +193,7 @@ public class RoutePlanner extends Module {
          return;
       }
 
-      GuiGraphics context = tickProgress.drawContext;
+      GuiGraphicsExtractor context = tickProgress.drawContext;
       int width = 200;
       int rows = Math.min(6, this.legs.size());
       int height = 16 + rows * 11;
@@ -201,13 +201,13 @@ public class RoutePlanner extends Module {
       int y = 78;
       context.fill(x, y, x + width, y + height, 0xE6160B0B);
       context.fill(x, y, x + width, y + 1, 0xFF3BE0FF);
-      context.drawString(mc.font, "ROUTE", x + 6, y + 5, 0xFF3BE0FF, false);
+      context.text(mc.font, "ROUTE", x + 6, y + 5, 0xFF3BE0FF, false);
       String eta = Math.round(this.total / 4.317) + "s";
-      context.drawString(mc.font, eta, x + width - 6 - mc.font.width(eta), y + 5, 0xFF9AA3AD, false);
+      context.text(mc.font, eta, x + width - 6 - mc.font.width(eta), y + 5, 0xFF9AA3AD, false);
 
       for (int i = 0; i < rows; i++) {
-         context.drawString(mc.font, (i + 1) + ".", x + 6, y + 16 + i * 11, 0xFF9C8F8F, false);
-         context.drawString(mc.font, this.legs.get(i), x + 20, y + 16 + i * 11, 0xFFF2F7FA, false);
+         context.text(mc.font, (i + 1) + ".", x + 6, y + 16 + i * 11, 0xFF9C8F8F, false);
+         context.text(mc.font, this.legs.get(i), x + 20, y + 16 + i * 11, 0xFFF2F7FA, false);
       }
    }
 

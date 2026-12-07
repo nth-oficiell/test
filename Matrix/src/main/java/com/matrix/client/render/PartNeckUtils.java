@@ -7,7 +7,7 @@ import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import com.mojang.blaze3d.vertex.PoseStack;
 import java.time.LocalDate;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.player.PlayerModel;
@@ -240,7 +240,7 @@ final class PartNeckUtils {
       return partNeckValue < partNeckLimit2 && partNeckLimit >= partNeckLimit2;
    }
 
-   private static void renderWelcomeHouse(GuiGraphics context, float welcomeHouseFactor) {
+   private static void renderWelcomeHouse(GuiGraphicsExtractor context, float welcomeHouseFactor) {
       float peekXmasAmount2 = peekXmasAmount;
       if (running && peekXmasAmount2 >= 1.9F && peekXmasAmount2 < 3.3F) {
          float welcomeHouseFactor2 = getAmount(peekXmasAmount2, 1.9F, 3.3F);
@@ -338,7 +338,7 @@ final class PartNeckUtils {
       }
    }
 
-   static void renderMerryAmount(GuiGraphics context, int merryValue, int ctxOffset, float merryFactor, float merryFactor2) {
+   static void renderMerryAmount(GuiGraphicsExtractor context, int merryValue, int ctxOffset, float merryFactor, float merryFactor2) {
       if (!merryActive && !(merryFactor <= 0.003F) && RenderMatrixUtilsAmount.isPipelineFlag() && !(RenderMatrixUtilsAmount.getAmountFlag() < 0.5F)) {
          float boxX2 = boxX;
          float merryBoxY3 = merryBoxY;
@@ -809,9 +809,9 @@ final class PartNeckUtils {
          neckFlag = true;
          ModelPartUtils.handleIdentifierIdentifiers(client);
          anglesPlayerModel = new PartNeckUtils.SantaModel(client.getEntityModels().bakeLayer(ModelLayers.PLAYER));
-         noCull = RenderTypes.entityCutoutNoCull(ModelPartUtils.SANTA_SKIN_TEXTURE);
+         noCull = RenderTypes.entityCutout(ModelPartUtils.SANTA_SKIN_TEXTURE);
          childCullNeck = HatModelUtils.getChild();
-         entityCutoutNoCull = RenderTypes.entityCutoutNoCull(HatModelUtils.getTextureIdentifier(client));
+         entityCutoutNoCull = RenderTypes.entityCutout(HatModelUtils.getTextureIdentifier(client));
          modelPart = ModelPartUtils.getModelModelPart();
 
          for (int i = 0; i < neckHeadModelParts.length; i++) {
@@ -819,8 +819,8 @@ final class PartNeckUtils {
          }
 
          child = neckHeadModelParts[neckHeadModelParts.length - 1].getChild("neck").getChild("head").getChild("nose");
-         entityCutoutNoCullCullNeck = RenderTypes.entityCutoutNoCull(ModelPartUtils.IDENTIFIER);
-         entityCutoutNoCullLegNeck = RenderTypes.entityCutoutNoCull(ModelPartUtils.REINDEER_TEXTURE);
+         entityCutoutNoCullCullNeck = RenderTypes.entityCutout(ModelPartUtils.IDENTIFIER);
+         entityCutoutNoCullLegNeck = RenderTypes.entityCutout(ModelPartUtils.REINDEER_TEXTURE);
          eyes = RenderTypes.eyes(ModelPartUtils.BULB_TEXTURE);
 
          for (PartNeckUtils.SantaPose santaPose : new PartNeckUtils.SantaPose[]{MAX_RENDER_STATE, MIN_RENDER_STATE}) {

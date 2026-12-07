@@ -120,7 +120,7 @@ public class ACAlert extends Module {
       }
 
       if (this.chatToo.isEnabled() && mc.player != null) {
-         mc.player.displayClientMessage(Component.literal((playMessageFlag ? "\u00a7a" : "\u00a7c") + playMessageText + " \u00a77" + playMessageText2 + " \u00a7f" + playMessageText3), false);
+         com.matrix.client.compat.CompatMessages.send(mc.player, Component.literal((playMessageFlag ? "\u00a7a" : "\u00a7c") + playMessageText + " \u00a77" + playMessageText2 + " \u00a7f" + playMessageText3), false);
       }
    }
 

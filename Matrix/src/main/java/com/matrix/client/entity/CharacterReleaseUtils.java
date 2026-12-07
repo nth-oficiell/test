@@ -24,7 +24,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
@@ -121,7 +121,7 @@ public final class CharacterReleaseUtils {
       }
 
       @Override
-      public void render(GuiGraphics context, float elementsPanelValue, float characterReleaseValue13, float characterReleaseValue14) {
+      public void render(GuiGraphicsExtractor context, float elementsPanelValue, float characterReleaseValue13, float characterReleaseValue14) {
          CharacterReleaseUtils.renderElementsPanel(context, elementsPanelValue, characterReleaseValue13);
       }
    };
@@ -149,7 +149,7 @@ public final class CharacterReleaseUtils {
       }
 
       @Override
-      public void render(GuiGraphics context, float overlayPanelValue) {
+      public void render(GuiGraphicsExtractor context, float overlayPanelValue) {
          CharacterReleaseUtils.renderOverlayPanel(context, overlayPanelValue);
       }
 
@@ -267,7 +267,7 @@ public final class CharacterReleaseUtils {
       handlePanelOverlay(characterReleaseValue + characterReleaseValue8, rowTopY + characterReleaseValue8, panelOverlayBound - characterReleaseValue8 * 2.0F, hashHuntBound - characterReleaseValue8 * 2.0F, Math.max(0.0F, characterReleaseValue5 - characterReleaseValue8), characterReleaseValue6);
    }
 
-   private static void renderAmountMode(GuiGraphics context) {
+   private static void renderAmountMode(GuiGraphicsExtractor context) {
       if (!(maxsAmount <= 0.01F)) {
          float panelOverlay = MatrixRoundedUtils.getPanelOverlay(maxsAmount * (1.0F - (panelOverlapping ? 0.75F : 0.6F) * getAmount(subModeProgress)));
 
@@ -956,7 +956,7 @@ public final class CharacterReleaseUtils {
       }
    }
 
-   private static void renderAmountMode(GuiGraphics context, CharacterReleaseUtils.Flyer flyer) {
+   private static void renderAmountMode(GuiGraphicsExtractor context, CharacterReleaseUtils.Flyer flyer) {
       float modeValue = MatrixStackUtilsAmount.getMax(flyer.flightProgress);
       float x2;
       float panelOverlayLimit;
@@ -1089,7 +1089,7 @@ public final class CharacterReleaseUtils {
       }
    }
 
-   private static void renderAmountsAmount(GuiGraphics context) {
+   private static void renderAmountsAmount(GuiGraphicsExtractor context) {
       float characterReleaseValue = getAmount(subModeProgress);
       if (!(characterReleaseValue <= 0.01F)) {
          int releaseRightValue = MatrixEspUtils.releaseRightValue;
@@ -1218,7 +1218,7 @@ public final class CharacterReleaseUtils {
       }
    }
 
-   private static void renderAmountClamp(GuiGraphics context, String clampText, float clampValue, float panelOverlayLimit, int matrixStackValue, int colorsValue) {
+   private static void renderAmountClamp(GuiGraphicsExtractor context, String clampText, float clampValue, float panelOverlayLimit, int matrixStackValue, int colorsValue) {
       if (!(panelOverlayLimit <= 0.01F)) {
          float labelWScaled = clampValue * 0.86F;
          float panelOverlayBound = labelWScaled + 16.0F;
@@ -1281,7 +1281,7 @@ public final class CharacterReleaseUtils {
       }
    }
 
-   private static void renderElementsPanel(GuiGraphics context, float elementsPanelValue, float elementsPanelValue2) {
+   private static void renderElementsPanel(GuiGraphicsExtractor context, float elementsPanelValue, float elementsPanelValue2) {
       if (!modeActive) {
          float panelOverlayAmount = MatrixRoundedUtils.panelOverlayAmount;
 
@@ -1390,7 +1390,7 @@ public final class CharacterReleaseUtils {
       }
    }
 
-   private static void renderOverlayPanel(GuiGraphics context, float overlayPanelValue) {
+   private static void renderOverlayPanel(GuiGraphicsExtractor context, float overlayPanelValue) {
       if (!modeActive) {
          float overlayPanelFactor = getAmount((overlayPanelValue - 0.35F) / 0.65F);
          PoseStack matrixStack = MatrixClient.fontManager.getMatrixStack();
@@ -1611,7 +1611,7 @@ public final class CharacterReleaseUtils {
       return identifier;
    }
 
-   private static void renderReleaseAmount(GuiGraphics context) {
+   private static void renderReleaseAmount(GuiGraphicsExtractor context) {
       if (releaseAmount < 0.0F) {
          releaseAmount = MatrixStackUtilsAmount.getAmount3("Release to add");
          removeTextWidth = MatrixStackUtilsAmount.getAmount3("Release to remove");
@@ -1633,7 +1633,7 @@ public final class CharacterReleaseUtils {
       return characterReleaseFactor * characterReleaseFactor * (3.0F - 2.0F * characterReleaseFactor);
    }
 
-   private static void renderReleaseRight(GuiGraphics context, CharacterReleaseUtils.Element element, float releaseRightValue, float y, float x2, float panelOverlayLimit, float cardMatrixFactor) {
+   private static void renderReleaseRight(GuiGraphicsExtractor context, CharacterReleaseUtils.Element element, float releaseRightValue, float y, float x2, float panelOverlayLimit, float cardMatrixFactor) {
       if (!(panelOverlayLimit <= 0.01F)) {
          float amountsModeScaled = element.getAmountsMode() * 0.92F;
          float panelOverlayBound = 21.0F + amountsModeScaled + 8.0F;
@@ -1657,7 +1657,7 @@ public final class CharacterReleaseUtils {
       }
    }
 
-   private static void renderAmountMode(GuiGraphics context, CharacterReleaseUtils.Element element, float modeLimit, float modeLimit2) {
+   private static void renderAmountMode(GuiGraphicsExtractor context, CharacterReleaseUtils.Element element, float modeLimit, float modeLimit2) {
       float modeValue = 31.0F;
       float panelOverlayBound = 98.0F;
       float modeFlag = element.getModeFlag();
@@ -1785,7 +1785,7 @@ public final class CharacterReleaseUtils {
       }
    }
 
-   public static boolean canModeToggle(GuiGraphics context, float modeToggleValue, boolean modeToggleFlag) {
+   public static boolean canModeToggle(GuiGraphicsExtractor context, float modeToggleValue, boolean modeToggleFlag) {
       MODE_TEXT.updateModeTexts();
       return MODE_TEXT.toggle instanceof NameTags nameTags && nameTags.isEnabled() ? nameTags.canMatrixFont(context, modeToggleValue, modeToggleFlag) : false;
    }

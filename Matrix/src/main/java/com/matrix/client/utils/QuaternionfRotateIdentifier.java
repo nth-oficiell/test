@@ -10,7 +10,7 @@ import com.matrix.client.categories.misc.Capes;
 import com.matrix.client.categories.misc.CustomSkin;
 import com.matrix.client.utils.MatrixSubmitUtils;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.resources.Identifier;
@@ -30,7 +30,7 @@ public final class QuaternionfRotateIdentifier {
       }
    }
 
-   public void renderIdentifierScale(GuiGraphics context, int identifierScaleValue, int matrixStackValue, int identifierScaleValue3, int materialFactor, Identifier identifier) {
+   public void renderIdentifierScale(GuiGraphicsExtractor context, int identifierScaleValue, int matrixStackValue, int identifierScaleValue3, int materialFactor, Identifier identifier) {
       MatrixPeekUtilsRender.renderForDrawContextFloat(context, identifierScaleValue, matrixStackValue, identifierScaleValue3, materialFactor, 6.0F, MatrixRoundedUtils.getPanelOverlay(-334754800), MatrixRoundedUtils.getPanelOverlay(318767103));
       Minecraft instance = Minecraft.getInstance();
       if (instance.player != null) {

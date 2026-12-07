@@ -35,7 +35,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents.Load;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents.Unload;
 import net.minecraft.client.Camera;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.core.BlockPos;
@@ -147,7 +147,7 @@ public class SpawnerFinder extends Module {
       DisabledEnabled.getInstance().handleDisabledEnabled("Spawner Finder", "Remembered spawners forgotten", false);
    }
 
-   private void renderSpawnerRemembered(GuiGraphics context, VertexTexturePeek vertexTexturePeek, float spawnerRememberedDivisor) {
+   private void renderSpawnerRemembered(GuiGraphicsExtractor context, VertexTexturePeek vertexTexturePeek, float spawnerRememberedDivisor) {
       var labelsItems = this.labelsItems;
       if (!labelsItems.isEmpty()) {
          Vec3 cameraPos = mc.gameRenderer.getMainCamera().position();
@@ -341,12 +341,12 @@ public class SpawnerFinder extends Module {
       if (mc.player != null) {
          int chunkClampedLimit = Math.min(this.chunkRadius.getValue(), mc.options.getEffectiveRenderDistance() + 2);
          ChunkPos chunkPos = mc.player.chunkPosition();
-         this.chunkClampedPriorityQueueHel.handlePriorityQueue(chunkPos.x, chunkPos.z);
+         this.chunkClampedPriorityQueueHel.handlePriorityQueue(chunkPos.x(), chunkPos.z());
 
          for (int i = -chunkClampedLimit; i <= chunkClampedLimit; i++) {
             for (int j = -chunkClampedLimit; j <= chunkClampedLimit; j++) {
-               int chunkClampedValue = chunkPos.x + i;
-               int chunkClampedValue2 = chunkPos.z + j;
+               int chunkClampedValue = chunkPos.x() + i;
+               int chunkClampedValue2 = chunkPos.z() + j;
                if (clientWorld.hasChunk(chunkClampedValue, chunkClampedValue2)) {
                   long timeForInt = SpawnerTimeUtils.getTimeForInt(chunkClampedValue, chunkClampedValue2);
                   if (!this.forgetRememberedSet.contains(timeForInt)) {
@@ -561,7 +561,7 @@ public class SpawnerFinder extends Module {
          }
 
          ChunkPos chunkPos = mc.player.chunkPosition();
-         this.chunkClampedPriorityQueueHel.handlePriorityQueue(chunkPos.x, chunkPos.z);
+         this.chunkClampedPriorityQueueHel.handlePriorityQueue(chunkPos.x(), chunkPos.z());
          if (this.scanTickCounter % 100 == 0) {
             this.handleChunkClamped(world);
          }
@@ -616,7 +616,7 @@ public class SpawnerFinder extends Module {
    protected void onRender2D(TickProgress tickProgress) {
       if (this.labels.isEnabled()) {
          if (mc.level != null && mc.player != null && mc.screen == null) {
-            GuiGraphics drawContext = tickProgress.drawContext;
+            GuiGraphicsExtractor drawContext = tickProgress.drawContext;
             PoseStack matrixStack = new PoseStack();
             MatrixClient.fontManager.setMatrixStack(matrixStack);
             MatrixPeekUtilsRender.handleMatrixStack(matrixStack);
@@ -647,7 +647,7 @@ public class SpawnerFinder extends Module {
       }
    }
 
-   private void renderLabelsSpawner(GuiGraphics context, VertexTexturePeek vertexTexturePeek, SpawnerFinder.Label label, float labelsSpawnerValue, float labelsSpawnerValue2) {
+   private void renderLabelsSpawner(GuiGraphicsExtractor context, VertexTexturePeek vertexTexturePeek, SpawnerFinder.Label label, float labelsSpawnerValue, float labelsSpawnerValue2) {
       Spawner next = label.next;
       float clamp = Mth.clamp(1.12F - (float)label.spawnerAmount / 96.0F, 0.72F, 1.0F);
       float materialFactor = 18.0F * clamp;

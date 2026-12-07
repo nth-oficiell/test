@@ -92,7 +92,7 @@ final class HashOpenAlloc {
 
       for (int i = 0; i < memAllocLimit; i++) {
          for (int j = 0; j < memAllocLimit; j++) {
-            ChunkHash.Column column = (ChunkHash.Column)long2ObjectOpenHashMap.get(ChunkPos.asLong(packedX * memAllocLimit + i, packedZ * memAllocLimit + j));
+            ChunkHash.Column column = (ChunkHash.Column)long2ObjectOpenHashMap.get(ChunkPos.pack(packedX * memAllocLimit + i, packedZ * memAllocLimit + j));
             if (column != null) {
                for (FluidStateHelper.Result result : column.vertexs) {
                   if (result != null) {
@@ -120,7 +120,7 @@ final class HashOpenAlloc {
 
          for (int k = 0; k < memAllocLimit; k++) {
             for (int m = 0; m < memAllocLimit; m++) {
-               ChunkHash.Column chunkHashColumn = (ChunkHash.Column)long2ObjectOpenHashMap.get(ChunkPos.asLong(packedX * memAllocLimit + k, packedZ * memAllocLimit + m));
+               ChunkHash.Column chunkHashColumn = (ChunkHash.Column)long2ObjectOpenHashMap.get(ChunkPos.pack(packedX * memAllocLimit + k, packedZ * memAllocLimit + m));
                if (chunkHashColumn != null) {
                   for (FluidStateHelper.Result result2 : chunkHashColumn.vertexs) {
                      if (result2 != null) {

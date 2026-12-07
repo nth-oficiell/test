@@ -172,7 +172,7 @@ public final class McCells implements Cells {
    }
 
    private LevelChunk getCachedChunk(int chunkHashValue, int chunkHashValue2) {
-      long long2 = ChunkPos.asLong(chunkHashValue, chunkHashValue2);
+      long long2 = ChunkPos.pack(chunkHashValue, chunkHashValue2);
       LevelChunk long2objectopenhashmap = (LevelChunk)this.chunkCache.get(long2);
       if (long2objectopenhashmap == null && !this.chunkCache.containsKey(long2)) {
          long2objectopenhashmap = this.world.getChunkSource().getChunkNow(chunkHashValue, chunkHashValue2);

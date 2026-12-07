@@ -4,14 +4,14 @@ import com.matrix.client.render.MatrixRoundedUtils;
 import com.matrix.client.render.MatrixStackUtilsAmount;
 import com.matrix.client.render.VertexConsumerUtilsAmounts;
 import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 public final class MatrixStackUtilsRender {
 
    private MatrixStackUtilsRender() {
    }
 
-   public static void renderTranslatePop(GuiGraphics context, String translatePopText, float x, float y, float translatePopFactor, float translatePopValue, boolean translatePopFlag, float x2) {
+   public static void renderTranslatePop(GuiGraphicsExtractor context, String translatePopText, float x, float y, float translatePopFactor, float translatePopValue, boolean translatePopFlag, float x2) {
       if (!(translatePopValue <= 0.01F) && translatePopText != null && !translatePopText.isEmpty()) {
          float translatePopValue2 = MatrixStackUtilsAmount.getAmount(translatePopText, translatePopFactor);
          float translatePopValue3 = MatrixStackUtilsAmount.getFontRenderer().getAbcdefghijklmnopqrstuvwxyzBrown() * translatePopFactor;

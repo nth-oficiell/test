@@ -159,7 +159,7 @@ public final class ChunkScanScheduler {
                   chunkCounter++;
                   int chunkValue5 = chunkValue + this.spiralOffsets[index];
                   int chunkValue6 = chunkValue2 + this.spiralOffsets[index + 1];
-                  long long2 = ChunkPos.asLong(chunkValue5, chunkValue6);
+                  long long2 = ChunkPos.pack(chunkValue5, chunkValue6);
                   if (this.scannedAtMs.get(long2) == Long.MIN_VALUE) {
                      LevelChunk worldChunk = chunkManager.getChunkNow(chunkValue5, chunkValue6);
                      if (worldChunk != null) {
@@ -186,7 +186,7 @@ public final class ChunkScanScheduler {
                      chunkCounter2++;
                      int chunkValue7 = chunkValue + this.spiralOffsets[index2];
                      int chunkValue8 = chunkValue2 + this.spiralOffsets[index2 + 1];
-                     long long3 = ChunkPos.asLong(chunkValue7, chunkValue8);
+                     long long3 = ChunkPos.pack(chunkValue7, chunkValue8);
                      long long2longopenhashmap = this.scannedAtMs.get(long3);
                      if (long2longopenhashmap == Long.MIN_VALUE || currentMillis - long2longopenhashmap >= time2) {
                         LevelChunk worldChunk2 = chunkManager.getChunkNow(chunkValue7, chunkValue8);
@@ -244,7 +244,7 @@ public final class ChunkScanScheduler {
    }
 
    public void shortenRescanDelay(int hashPutValue, int hashPutValue2, long hashPutValue3) {
-      long long2 = ChunkPos.asLong(hashPutValue, hashPutValue2);
+      long long2 = ChunkPos.pack(hashPutValue, hashPutValue2);
       long long2longopenhashmap = this.scannedAtMs.get(long2);
       if (long2longopenhashmap != Long.MIN_VALUE) {
          long hashPutValue4 = System.currentTimeMillis() + hashPutValue3 - this.lastScanTimeMs;
@@ -262,7 +262,7 @@ public final class ChunkScanScheduler {
    }
 
    public void forgetChunkAt(int hashChunkValue, int hashChunkValue2) {
-      this.forgetChunk(ChunkPos.asLong(hashChunkValue, hashChunkValue2));
+      this.forgetChunk(ChunkPos.pack(hashChunkValue, hashChunkValue2));
    }
 
    @FunctionalInterface

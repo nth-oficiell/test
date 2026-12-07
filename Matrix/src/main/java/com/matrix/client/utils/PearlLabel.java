@@ -6,7 +6,7 @@ import com.matrix.client.render.CardMatrixUtils;
 import com.matrix.client.render.VertexTextureFont;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.awt.Color;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import com.matrix.client.utils.GhostPlayerGeometry;
 import com.matrix.client.utils.PearlMath;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -46,7 +46,7 @@ public final class PearlLabel {
       return total;
    }
 
-   public static void renderColorRenderer(GuiGraphics context, float x, float y, float scale, String label, String valueText, float progress, int color) {
+   public static void renderColorRenderer(GuiGraphicsExtractor context, float x, float y, float scale, String label, String valueText, float progress, int color) {
       VertexTextureFont fontRenderer = MatrixClient.fontRenderer();
       float textScale = 0.9F * scale;
       float sScale = 0.8F * scale;

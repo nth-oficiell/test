@@ -29,7 +29,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -224,7 +224,7 @@ public class AutoAuctionFlipper extends Module {
             }
          } else {
             mc.gameMode
-               .handleInventoryMouseClick(mc.player.containerMenu.containerId, rootSlot, 0, ClickType.PICKUP, mc.player);
+               .handleContainerInput(mc.player.containerMenu.containerId, rootSlot, 0, ContainerInput.PICKUP, mc.player);
             this.lastActionTick = this.tickCount;
             this.pageIndex++;
             this.enterState(AutoAuctionFlipper.State.SCAN);
@@ -519,7 +519,7 @@ public class AutoAuctionFlipper extends Module {
 
    private void sendFlipMessage(String messageLiteralText) {
       if (mc.player != null) {
-         mc.player.displayClientMessage(Component.literal(messageLiteralText), false);
+         com.matrix.client.compat.CompatMessages.send(mc.player, Component.literal(messageLiteralText), false);
       }
    }
 
@@ -619,7 +619,7 @@ public class AutoAuctionFlipper extends Module {
          }
 
          if (rootSlot >= 0 && rootSlot < clickPickupLimit) {
-            mc.gameMode.handleInventoryMouseClick(currentScreenHandler.containerId, rootSlot, 0, ClickType.PICKUP, mc.player);
+            mc.gameMode.handleContainerInput(currentScreenHandler.containerId, rootSlot, 0, ContainerInput.PICKUP, mc.player);
             return true;
          } else {
             return false;
@@ -1120,11 +1120,11 @@ public class AutoAuctionFlipper extends Module {
                } else if (InventoryStackUtilsHandle.canFlagForObject(this)) {
                   int freeHotbarSlot = this.findFreeHotbarSlot();
                   mc.gameMode
-                     .handleInventoryMouseClick(
+                     .handleContainerInput(
                         mc.player.inventoryMenu.containerId,
                         HotbarSlotUtils.toScreenSlot(maximumListingsValue),
                         HotbarSlotUtils.requireHotbarSlot(freeHotbarSlot),
-                        ClickType.SWAP,
+                        ContainerInput.SWAP,
                         mc.player
                      );
                   this.resellHotbarSlot = freeHotbarSlot;
@@ -1171,7 +1171,7 @@ public class AutoAuctionFlipper extends Module {
                   this.inventoryCountBeforeBuy = this.countInventoryItem(this.targetFlipItem);
                   alreadyBoughtSeen = false;
                   this.confirmKeyStep = 0;
-                  mc.gameMode.handleInventoryMouseClick(this.boardSyncId, this.currentCandidate.slot(), 0, ClickType.PICKUP, mc.player);
+                  mc.gameMode.handleContainerInput(this.boardSyncId, this.currentCandidate.slot(), 0, ContainerInput.PICKUP, mc.player);
                   this.lastActionTick = this.tickCount;
                   this.enterState(AutoAuctionFlipper.State.CONFIRM);
                } else {

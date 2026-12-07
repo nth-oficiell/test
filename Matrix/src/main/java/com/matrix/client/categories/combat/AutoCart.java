@@ -13,7 +13,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
 import net.minecraft.world.entity.vehicle.minecart.MinecartTNT;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ClipContext;
@@ -102,7 +102,7 @@ public class AutoCart extends Module {
             int inventoryStack = this.findItemSlot(Items.TNT_MINECART, 9, 36);
             if (inventoryStack != -1) {
                mc.gameMode
-                  .handleInventoryMouseClick(mc.player.containerMenu.containerId, inventoryStack, minecartTntLimit, ClickType.SWAP, mc.player);
+                  .handleContainerInput(mc.player.containerMenu.containerId, inventoryStack, minecartTntLimit, ContainerInput.SWAP, mc.player);
             }
          }
       }

@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map.Entry;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import org.joml.Matrix3x2fStack;
@@ -126,7 +126,7 @@ public class PlayersClear {
       this.friendListBase.handleForString(friendText);
    }
 
-   private void renderOfflineTrash(GuiGraphics context, PlayersClear.RowM rowM, String offlineTrashText, float offlineTrashValue, float configsLikeValue, float materialFactor, float offlineTrashLimit, int matrixStackLimit, int mouseY) {
+   private void renderOfflineTrash(GuiGraphicsExtractor context, PlayersClear.RowM rowM, String offlineTrashText, float offlineTrashValue, float configsLikeValue, float materialFactor, float offlineTrashLimit, int matrixStackLimit, int mouseY) {
       VertexTextureFont fontRenderer = MatrixStackUtilsAmount.getFontRenderer();
       if (offlineTrashLimit > 0.004F) {
          MatrixPeekUtilsRender.renderMatrixPeek(
@@ -224,7 +224,7 @@ public class PlayersClear {
       }
    }
 
-   public void render(GuiGraphics context, int playersClearValue, int mouseY) {
+   public void render(GuiGraphicsExtractor context, int playersClearValue, int mouseY) {
       this.renderFriendsPlayers(context, playersClearValue, mouseY);
       this.updateTimeText();
    }
@@ -308,7 +308,7 @@ public class PlayersClear {
       }
    }
 
-   private void renderFlagArm(GuiGraphics context) {
+   private void renderFlagArm(GuiGraphicsExtractor context) {
       this.updateScaledMouse();
       float armLimit = getAmount(this.nanoTimeFocusHint, this.thumbActive);
       if (this.thumbActive && armLimit >= 1.0F) {
@@ -507,7 +507,7 @@ public class PlayersClear {
       return GLFW.glfwGetMouseButton(Minecraft.getInstance().getWindow().handle(), 0) == 1;
    }
 
-   private void renderArmFlash(GuiGraphics context) {
+   private void renderArmFlash(GuiGraphicsExtractor context) {
       this.updateScaledMouse();
       float armFlashLimit = getAmount(this.nanoTimeFlashArm, this.flashArmFlag);
       if (this.flashArmFlag && armFlashLimit >= 1.0F) {
@@ -581,7 +581,7 @@ public class PlayersClear {
       }
    }
 
-   private void renderBarThumb(GuiGraphics context, int barThumbValue, int barThumbLimit, int w, int matrixStackLimit, int mouseY) {
+   private void renderBarThumb(GuiGraphicsExtractor context, int barThumbValue, int barThumbLimit, int w, int matrixStackLimit, int mouseY) {
       long nanoTime = System.nanoTime();
       this.focusModeEntrance.isTimeFlag();
       int focusmodeitemsSize = this.focusModeItems.size();
@@ -730,7 +730,7 @@ public class PlayersClear {
       this.friendsPlayersAnims.handle("clear:arm", 0.0F);
    }
 
-   private static void render(GuiGraphics context, String playersClearText, float playersClearValue, float sideBuildingValue, float sideWalkAmount, float panelOverlayLimit) {
+   private static void render(GuiGraphicsExtractor context, String playersClearText, float playersClearValue, float sideBuildingValue, float sideWalkAmount, float panelOverlayLimit) {
       if (!(panelOverlayLimit <= 0.002F)) {
          float panelOverlay = MatrixRoundedUtils.getPanelOverlay(panelOverlayLimit);
 
@@ -754,7 +754,7 @@ public class PlayersClear {
    }
 
    private void renderOnlineDots(
-      GuiGraphics context, MatrixStackUtilsAmount.Hits hits, PlayersClear.Shown shown, String onlineDotsText, int onlineDotsValue, int vectorTransformValue, int identifierText, int matrixStackLimit, int mouseY
+      GuiGraphicsExtractor context, MatrixStackUtilsAmount.Hits hits, PlayersClear.Shown shown, String onlineDotsText, int onlineDotsValue, int vectorTransformValue, int identifierText, int matrixStackLimit, int mouseY
    ) {
       VertexTextureFont fontRenderer = MatrixStackUtilsAmount.getFontRenderer();
       Runnable runnable = () -> this.handleTextTime(shown.name());
@@ -774,7 +774,7 @@ public class PlayersClear {
       );
    }
 
-   private void renderRowAmount(GuiGraphics context, PlayersClear.RowM rowM, float rowValue, float rowBound, float identifierText, int barThumbLimit, int rowValue4, int mouseY, long nanoTime) {
+   private void renderRowAmount(GuiGraphicsExtractor context, PlayersClear.RowM rowM, float rowValue, float rowBound, float identifierText, int barThumbLimit, int rowValue4, int mouseY, long nanoTime) {
       float rowLimit = 0.0F;
       boolean rowFlag = true;
       boolean matrixScissorActive2 = true;
@@ -894,7 +894,7 @@ public class PlayersClear {
       }
    }
 
-   private void renderFriendsPlayers(GuiGraphics context, int friendsPlayersValue, int mouseY) {
+   private void renderFriendsPlayers(GuiGraphicsExtractor context, int friendsPlayersValue, int mouseY) {
       long nanoTime = System.nanoTime();
       if (this.lastNanoTimeFriendsPlayers != 0L && nanoTime - this.lastNanoTimeFriendsPlayers > 400000000L) {
          this.clearIcons.update();
@@ -1127,7 +1127,7 @@ public class PlayersClear {
       return (Minecraft.getInstance().getWindow().getGuiScaledWidth() - scaledWidthValue) / 2;
    }
 
-   private void renderHintClear(GuiGraphics context, int hintClearValue, int scaledHeight) {
+   private void renderHintClear(GuiGraphicsExtractor context, int hintClearValue, int scaledHeight) {
       VertexTextureFont fontRenderer = MatrixStackUtilsAmount.getFontRenderer();
       int matrixStackLimit = this.thumbActive ? -4000 : this.scaledX;
       int scaledY = this.scaledY;
@@ -1282,7 +1282,7 @@ public class PlayersClear {
       return playersClearLimit < playersClearLimit2 ? playersClearLimit2 : (playersClearLimit > playersClearValue ? playersClearValue : playersClearLimit);
    }
 
-   private boolean canVectorTransform(GuiGraphics context, int vectorTransformValue) {
+   private boolean canVectorTransform(GuiGraphicsExtractor context, int vectorTransformValue) {
       Matrix3x2fStack matrices = context.pose();
       float vectorTransformValue2 = this.empty + this.playersUserValue / 2.0F;
 
@@ -1327,7 +1327,7 @@ public class PlayersClear {
       this.friendsSearchValue = friendsSearchValue;
    }
 
-   public void renderFlashCopied(GuiGraphics context) {
+   public void renderFlashCopied(GuiGraphicsExtractor context) {
       if (this.clipboard != null) {
          this.renderArmFlash(context);
       }
@@ -1377,7 +1377,7 @@ public class PlayersClear {
       this.lastNanoTime = System.nanoTime();
    }
 
-   private void renderScaledWidth(GuiGraphics context, int scaledWidthValue, int scaledHeight, int materialFactor, int scaledWidthValue4, float matrixStackValue, boolean scaledWidthFlag, Runnable runnable) {
+   private void renderScaledWidth(GuiGraphicsExtractor context, int scaledWidthValue, int scaledHeight, int materialFactor, int scaledWidthValue4, float matrixStackValue, boolean scaledWidthFlag, Runnable runnable) {
       Window window = Minecraft.getInstance().getWindow();
       MatrixStackUtilsAmount.render(context, window.getGuiScaledWidth(), window.getGuiScaledHeight(), 0.56F * MatrixStackUtilsAmount.getAmountFloat(matrixStackValue, scaledWidthFlag));
       boolean translatePush = MatrixStackUtilsAmount.canTranslatePush(context, scaledWidthValue + materialFactor / 2.0F, scaledHeight + scaledWidthValue4 / 2.0F, MatrixStackUtilsAmount.getAmount(matrixStackValue, scaledWidthFlag));
@@ -1397,7 +1397,7 @@ public class PlayersClear {
       this.focusHintClearEdit.updateTime();
    }
 
-   private void renderFlashArm(GuiGraphics context, int flashArmValue, int scaledHeight, String flashArmText) {
+   private void renderFlashArm(GuiGraphicsExtractor context, int flashArmValue, int scaledHeight, String flashArmText) {
       VertexTextureFont fontRenderer = MatrixStackUtilsAmount.getFontRenderer();
       int flashArmValue3 = this.flashArmFlag ? -4000 : this.scaledX;
       int scaledY = this.scaledY;
@@ -1453,7 +1453,7 @@ public class PlayersClear {
       );
    }
 
-   private float getClearAll(GuiGraphics context, float playersClearValue, int matrixStackLimit, int mouseY) {
+   private float getClearAll(GuiGraphicsExtractor context, float playersClearValue, int matrixStackLimit, int mouseY) {
       float materialFactor = 18.0F;
       float releaseRightValue = playersClearValue - materialFactor;
       float matrixStackValue = this.friendsTabsValue + (22.0F - materialFactor) / 2.0F;

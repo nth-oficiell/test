@@ -14,7 +14,7 @@ import com.matrix.client.render.IcoGenUtils;
 import com.matrix.client.render.VertexTextureFont;
 import java.awt.Color;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
 import com.matrix.client.categories.bots.AutoTpaHere;
 import com.matrix.client.categories.bots.AutoElytraFinder;
@@ -156,7 +156,7 @@ public final class PilotStatusCard {
       }
    }
 
-   public void renderStatusCard(GuiGraphics context, PilotStatus pilotStatus) {
+   public void renderStatusCard(GuiGraphicsExtractor context, PilotStatus pilotStatus) {
       if (!this.renderFailed && context != null) {
          Minecraft instance = Minecraft.getInstance();
          if (instance != null && instance.player != null && instance.getWindow() != null) {
@@ -206,7 +206,7 @@ public final class PilotStatusCard {
       this.destinationText = "";
    }
 
-   private void renderWithHudScale(GuiGraphics context, Minecraft client, PilotStatus pilotStatus) {
+   private void renderWithHudScale(GuiGraphicsExtractor context, Minecraft client, PilotStatus pilotStatus) {
       MatrixClient.fontManager.setMatrixStack(this.matrixStack);
       MatrixPeekUtilsRender.handleMatrixStack(this.matrixStack);
       double scaleFactor = client.getWindow().getGuiScale();
@@ -539,7 +539,7 @@ public final class PilotStatusCard {
       return iliIiiliiiii != null && iliIiiliiiii.isEnabled();
    }
 
-   private void renderCardContent(GuiGraphics context, int rocketsElytraValue, float smoothValue, long pilotStatusValue) {
+   private void renderCardContent(GuiGraphicsExtractor context, int rocketsElytraValue, float smoothValue, long pilotStatusValue) {
       float rocketsElytraValue4 = 7.0F;
       float rocketsElytraValue5 = 4.0F;
       float rocketsElytraValue6 = 15.0F;

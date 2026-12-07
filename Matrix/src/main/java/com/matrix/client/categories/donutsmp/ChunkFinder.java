@@ -431,7 +431,7 @@ public class ChunkFinder extends Module {
 
    private long getZeroedSectionMask(int sectionZeroedValue, int sectionZeroedValue2) {
       try {
-         ChunkLightSnapshot chunkLightSnapshot = LightPacketCache.INSTANCE.sectionsCoordChunkLightSnaps.get(ChunkPos.asLong(sectionZeroedValue, sectionZeroedValue2));
+         ChunkLightSnapshot chunkLightSnapshot = LightPacketCache.INSTANCE.sectionsCoordChunkLightSnaps.get(ChunkPos.pack(sectionZeroedValue, sectionZeroedValue2));
          if (chunkLightSnapshot == null) {
             return 0L;
          } else {
@@ -1287,28 +1287,28 @@ public class ChunkFinder extends Module {
          int startZ = chunkPos2.getMinBlockZ();
          int chunkConfidenceValue = startX + 16;
          int chunkConfidenceValue2 = startZ + 16;
-         if (!hashSet.contains(new ChunkPos(chunkPos2.x, chunkPos2.z - 1))) {
+         if (!hashSet.contains(new ChunkPos(chunkPos2.x(), chunkPos2.z() - 1))) {
             ints[chunkConfidenceCounter++] = startX;
             ints[chunkConfidenceCounter++] = startZ;
             ints[chunkConfidenceCounter++] = chunkConfidenceValue;
             ints[chunkConfidenceCounter++] = startZ;
          }
 
-         if (!hashSet.contains(new ChunkPos(chunkPos2.x, chunkPos2.z + 1))) {
+         if (!hashSet.contains(new ChunkPos(chunkPos2.x(), chunkPos2.z() + 1))) {
             ints[chunkConfidenceCounter++] = startX;
             ints[chunkConfidenceCounter++] = chunkConfidenceValue2;
             ints[chunkConfidenceCounter++] = chunkConfidenceValue;
             ints[chunkConfidenceCounter++] = chunkConfidenceValue2;
          }
 
-         if (!hashSet.contains(new ChunkPos(chunkPos2.x - 1, chunkPos2.z))) {
+         if (!hashSet.contains(new ChunkPos(chunkPos2.x() - 1, chunkPos2.z()))) {
             ints[chunkConfidenceCounter++] = startX;
             ints[chunkConfidenceCounter++] = startZ;
             ints[chunkConfidenceCounter++] = startX;
             ints[chunkConfidenceCounter++] = chunkConfidenceValue2;
          }
 
-         if (!hashSet.contains(new ChunkPos(chunkPos2.x + 1, chunkPos2.z))) {
+         if (!hashSet.contains(new ChunkPos(chunkPos2.x() + 1, chunkPos2.z()))) {
             ints[chunkConfidenceCounter++] = chunkConfidenceValue;
             ints[chunkConfidenceCounter++] = startZ;
             ints[chunkConfidenceCounter++] = chunkConfidenceValue;
@@ -1352,7 +1352,7 @@ public class ChunkFinder extends Module {
 
    private void queueChunkScan(ChunkPos chunkPos) {
       if (this.isEnabled()) {
-         this.chunkLoadQueue.forgetChunkAt(chunkPos.x, chunkPos.z);
+         this.chunkLoadQueue.forgetChunkAt(chunkPos.x(), chunkPos.z());
       }
    }
 
@@ -1384,7 +1384,7 @@ public class ChunkFinder extends Module {
 
          this.scanMinHeight = value;
          this.scanMaxHeight = minForInt2;
-         this.chunkLoadQueue.scanChunks(mc.level, chunkPos.x, chunkPos.z, hashChunkValue, 30000L, ChunkScanScheduler.getFpsScaledBudgetNanos(800), this::scanChunkEvidence);
+         this.chunkLoadQueue.scanChunks(mc.level, chunkPos.x(), chunkPos.z(), hashChunkValue, 30000L, ChunkScanScheduler.getFpsScaledBudgetNanos(800), this::scanChunkEvidence);
          this.tickCounter++;
          if (this.tickCounter % 10 == 0) {
             long timeMillis = System.currentTimeMillis();
@@ -1392,7 +1392,7 @@ public class ChunkFinder extends Module {
             this.chunkCache.keySet().removeIf(playerChunk -> {
                int var4x = (int)(playerChunk & 4294967295L);
                int var5x = (int)(playerChunk >> 32);
-               boolean var6x = Math.abs(var4x - chunkPos.x) > nowMsOffset || Math.abs(var5x - chunkPos.z) > nowMsOffset;
+               boolean var6x = Math.abs(var4x - chunkPos.x()) > nowMsOffset || Math.abs(var5x - chunkPos.z()) > nowMsOffset;
                if (var6x) {
                   this.activeChunkKeys.remove(playerChunk);
                   this.rebuildPending = true;
@@ -1400,10 +1400,10 @@ public class ChunkFinder extends Module {
 
                return var6x;
             });
-            this.chunkLoadQueue.removeFarChunks(chunkPos.x, chunkPos.z, nowMsOffset);
+            this.chunkLoadQueue.removeFarChunks(chunkPos.x(), chunkPos.z(), nowMsOffset);
             if (timeMillis - this.lastStateCleanupMs > 30000L) {
                this.lastStateCleanupMs = timeMillis;
-               int purgeDistantAndStale = this.stateBlockTracker.purgeDistantAndStale(timeMillis, chunkPos.x, chunkPos.z, hashChunkValue + 24);
+               int purgeDistantAndStale = this.stateBlockTracker.purgeDistantAndStale(timeMillis, chunkPos.x(), chunkPos.z(), hashChunkValue + 24);
             }
 
             if (timeMillis - this.lastBlockChangeCheckMs > 2000L) {
@@ -1413,7 +1413,7 @@ public class ChunkFinder extends Module {
                if (timeFlag > 0) {
                   for (int i = -1; i <= 1; i++) {
                      for (int j = -1; j <= 1; j++) {
-                        this.chunkLoadQueue.forgetChunkAt(chunkPos.x + i, chunkPos.z + j);
+                        this.chunkLoadQueue.forgetChunkAt(chunkPos.x() + i, chunkPos.z() + j);
                      }
                   }
 
@@ -1754,7 +1754,7 @@ public class ChunkFinder extends Module {
 
    private long getNormalSectionMask(int sectionStatussValue, int sectionStatussValue2) {
       try {
-         ChunkLightSnapshot chunkLightSnapshot = LightPacketCache.INSTANCE.sectionsCoordChunkLightSnaps.get(ChunkPos.asLong(sectionStatussValue, sectionStatussValue2));
+         ChunkLightSnapshot chunkLightSnapshot = LightPacketCache.INSTANCE.sectionsCoordChunkLightSnaps.get(ChunkPos.pack(sectionStatussValue, sectionStatussValue2));
          if (chunkLightSnapshot == null) {
             return 0L;
          } else {

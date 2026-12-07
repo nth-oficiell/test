@@ -9,7 +9,7 @@ import ai.auth.Module;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.ItemStack;
 
@@ -138,14 +138,14 @@ public class FarmReport extends Module {
          return;
       }
 
-      GuiGraphics context = tickProgress.drawContext;
+      GuiGraphicsExtractor context = tickProgress.drawContext;
       int width = 176;
       int height = 62;
       int x = 6;
       int y = mc.getWindow().getGuiScaledHeight() - height - 6;
       context.fill(x, y, x + width, y + height, 0xE6160B0B);
       context.fill(x, y, x + width, y + 1, 0xFF147A3C);
-      context.drawString(mc.font, "FARM", x + 6, y + 5, 0xFF7CD992, false);
+      context.text(mc.font, "FARM", x + 6, y + 5, 0xFF7CD992, false);
       long seconds = Math.max(0L, (System.currentTimeMillis() - this.startMs) / 1000L);
       String time = seconds < 3600L
          ? seconds / 60L + "m " + String.format("%02d", seconds % 60L) + "s"
@@ -158,8 +158,8 @@ public class FarmReport extends Module {
       this.cell(context, x + 6, y + 44, "Loot", Integer.toString(this.loot));
    }
 
-   private void cell(GuiGraphics context, int x, int y, String label, String value) {
-      context.drawString(mc.font, label, x, y, 0xFFA39A8E, false);
-      context.drawString(mc.font, value, x + 42, y, 0xFFF2F7FA, false);
+   private void cell(GuiGraphicsExtractor context, int x, int y, String label, String value) {
+      context.text(mc.font, label, x, y, 0xFFA39A8E, false);
+      context.text(mc.font, value, x + 42, y, 0xFFF2F7FA, false);
    }
 }

@@ -13,7 +13,7 @@ import com.matrix.client.render.VertexTexturePeek;
 import java.util.List;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
@@ -109,7 +109,7 @@ public final class HunterMarks {
       }
    }
 
-   public void renderTargetLabel(GuiGraphics context, BlockPos pos, String scaledWidthText, String matrixclientText) {
+   public void renderTargetLabel(GuiGraphicsExtractor context, BlockPos pos, String scaledWidthText, String matrixclientText) {
       if (!this.disabled && context != null && pos != null) {
          Minecraft instance = Minecraft.getInstance();
          if (instance.player != null && instance.screen == null) {

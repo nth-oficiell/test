@@ -10,7 +10,7 @@ import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -103,7 +103,7 @@ public class TrapRadar extends Module {
             String who = this.nearbyPlayer(pos(last));
             mc.gui
                .getChat()
-               .addMessage(
+               .addClientSystemMessage(
                   Component.literal("§8[§cTrap Radar§8] §7" + (this.placed.size() >= 3 ? "§cTRAP §7" : "") + last.direction + " · " + name(last.block) + (who == null ? "" : " · " + who))
                );
          }
@@ -176,7 +176,7 @@ public class TrapRadar extends Module {
          return;
       }
 
-      GuiGraphics context = tickProgress.drawContext;
+      GuiGraphicsExtractor context = tickProgress.drawContext;
       int width = 210;
       int rows = Math.min(3, this.placed.size());
       int height = 16 + rows * 11;
@@ -186,9 +186,9 @@ public class TrapRadar extends Module {
       int accent = trap ? 0xFFE0574B : 0xFFE0B13B;
       context.fill(x, y, x + width, y + height, 0xE6160B0B);
       context.fill(x, y, x + width, y + 1, accent);
-      context.drawString(mc.font, trap ? "TRAP" : "BLOCK PLACED", x + 6, y + 5, accent, false);
+      context.text(mc.font, trap ? "TRAP" : "BLOCK PLACED", x + 6, y + 5, accent, false);
       String count = this.placed.size() + "×";
-      context.drawString(mc.font, count, x + width - 6 - mc.font.width(count), y + 5, 0xFF9C8F8F, false);
+      context.text(mc.font, count, x + width - 6 - mc.font.width(count), y + 5, 0xFF9C8F8F, false);
 
       int i = 0;
 
@@ -199,7 +199,7 @@ public class TrapRadar extends Module {
 
          String who = this.nearbyPlayer(placed.pos);
          String line = placed.direction + " · " + name(placed.block) + (who == null ? "" : " · " + who);
-         context.drawString(mc.font, line, x + 6, y + 16 + i * 11, 0xFFF2F7FA, false);
+         context.text(mc.font, line, x + 6, y + 16 + i * 11, 0xFFF2F7FA, false);
          i++;
       }
    }

@@ -16,7 +16,7 @@ import java.util.Arrays;
 import net.minecraft.client.AttackIndicatorStatus;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.fog.FogRenderer.FogMode;
 import net.minecraft.world.entity.HumanoidArm;
@@ -86,7 +86,7 @@ public final class HotbarHud {
    }
 
    private static void renderHotbarMatrix(
-      GuiGraphics context,
+      GuiGraphicsExtractor context,
       DeltaTracker renderTickCounter,
       Minecraft client,
       LocalPlayer player,
@@ -332,7 +332,7 @@ public final class HotbarHud {
       return ShowHUD.getTotemsHotbar() - hotbarHudValue <= 1 ? hotbarAmount7Hotbar : 0.0F;
    }
 
-   private static void renderScaledWidth(GuiGraphics context, DeltaTracker renderTickCounter, Minecraft client, LocalPlayer player) {
+   private static void renderScaledWidth(GuiGraphicsExtractor context, DeltaTracker renderTickCounter, Minecraft client, LocalPlayer player) {
       long nanoTime = System.nanoTime();
       int value = ShowHUD.getTotemsHotbar();
       boolean scaledWidthFlag = lastNanoTime == 0L || value != hotbarHudValue && value != hotbarHudValue + 1;
@@ -379,7 +379,7 @@ public final class HotbarHud {
       }
    }
 
-   public static boolean canInstanceFlag(GuiGraphics context, DeltaTracker renderTickCounter) {
+   public static boolean canInstanceFlag(GuiGraphicsExtractor context, DeltaTracker renderTickCounter) {
       if (!hotbarHudActive && context != null && renderTickCounter != null) {
          Minecraft instance = Minecraft.getInstance();
          LocalPlayer player = instance.player;
@@ -503,7 +503,7 @@ public final class HotbarHud {
       }
    }
 
-   private static void renderTranslateMatrix(GuiGraphics context, Minecraft client, ItemStack stack, float translateMatrixValue, float translateMatrixValue2, float barColorFactor, float translateMatrixValue4, boolean translateMatrixFlag) {
+   private static void renderTranslateMatrix(GuiGraphicsExtractor context, Minecraft client, ItemStack stack, float translateMatrixValue, float translateMatrixValue2, float barColorFactor, float translateMatrixValue4, boolean translateMatrixFlag) {
       Matrix3x2fStack matrices = context.pose();
       matrices.pushMatrix();
 

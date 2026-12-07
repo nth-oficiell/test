@@ -9,7 +9,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.DispenserMenu;
 import net.minecraft.world.item.ItemStack;
 import ai.auth.Module;
@@ -80,7 +80,7 @@ public class GamblingRigger extends Module {
    }
 
    private void clickSlot(Player player, int clickSlotValue, int clickSlotValue2, ClickType slotActionType) {
-      mc.gameMode.handleInventoryMouseClick(this.syncId, clickSlotValue, clickSlotValue2, slotActionType, player);
+      mc.gameMode.handleContainerInput(this.syncId, clickSlotValue, clickSlotValue2, slotActionType, player);
    }
 
    public void startExtraction(int riggerChatValue) {
@@ -211,22 +211,22 @@ public class GamblingRigger extends Module {
 
    private void sendChatFeedback(String messageLiteralText) {
       if (this.chatFeedback.isEnabled() && mc.player != null) {
-         mc.player.displayClientMessage(Component.literal(messageLiteralText), false);
+         com.matrix.client.compat.CompatMessages.send(mc.player, Component.literal(messageLiteralText), false);
       }
    }
 
    private void performMove(Player player, int[] pickupCursorValues) {
       AbstractContainerMenu currentScreenHandler = player.containerMenu;
       if (pickupCursorValues[0] == 1) {
-         this.clickSlot(player, pickupCursorValues[1], 0, ClickType.QUICK_MOVE);
+         this.clickSlot(player, pickupCursorValues[1], 0, ContainerInput.QUICK_MOVE);
       } else {
-         this.clickSlot(player, pickupCursorValues[1], 0, ClickType.PICKUP);
+         this.clickSlot(player, pickupCursorValues[1], 0, ContainerInput.PICKUP);
          if (!currentScreenHandler.getCarried().isEmpty()) {
-            this.clickSlot(player, pickupCursorValues[2], 0, ClickType.PICKUP);
+            this.clickSlot(player, pickupCursorValues[2], 0, ContainerInput.PICKUP);
          }
 
          if (!currentScreenHandler.getCarried().isEmpty()) {
-            this.clickSlot(player, pickupCursorValues[1], 0, ClickType.PICKUP);
+            this.clickSlot(player, pickupCursorValues[1], 0, ContainerInput.PICKUP);
          }
       }
    }

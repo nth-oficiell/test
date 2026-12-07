@@ -157,7 +157,7 @@ public class Xray extends Module {
          for (int x = px - range; x <= px + range; x++) {
             for (int z = pz - range; z <= pz + range; z++) {
                if (level.hasChunk(x, z)) {
-                  this.scheduleScan(ChunkPos.asLong(x, z));
+                  this.scheduleScan(ChunkPos.pack(x, z));
                }
             }
          }

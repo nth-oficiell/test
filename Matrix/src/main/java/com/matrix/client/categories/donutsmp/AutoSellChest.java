@@ -19,7 +19,7 @@ import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ChestMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -99,7 +99,7 @@ public class AutoSellChest extends Module {
                   LocalPlayer var4x = mc.player;
                   if (var4x != null && mc.gameMode != null && var4x.containerMenu == genericContainerScreenHandle && genericContainerScreenHandle.containerId == syncId) {
                      if (rowsSlotsValue2 < genericContainerScreenHandle.slots.size() && this.isNewInventoryItemSlot(genericContainerScreenHandle.getSlot(rowsSlotsValue2), var4x)) {
-                        mc.gameMode.handleInventoryMouseClick(syncId, rowsSlotsValue2, 0, ClickType.QUICK_MOVE, var4x);
+                        mc.gameMode.handleContainerInput(syncId, rowsSlotsValue2, 0, ContainerInput.QUICK_MOVE, var4x);
                      }
                   }
                });
@@ -200,7 +200,7 @@ public class AutoSellChest extends Module {
    private void sendStatusMessage(String sellChestText, boolean sellChestFlag) {
       if (!Notifications.isInstanceBase()) {
          if (mc.player != null) {
-            mc.player.displayClientMessage(Component.literal("\u00a77[Auto Sell Chest]\u00a7r " + sellChestText), false);
+            com.matrix.client.compat.CompatMessages.send(mc.player, Component.literal("\u00a77[Auto Sell Chest]\u00a7r " + sellChestText), false);
          }
       } else {
          DisabledEnabled.getInstance().handleDisabledEnabled("Auto Sell Chest", sellChestText, sellChestFlag);
@@ -296,7 +296,7 @@ public class AutoSellChest extends Module {
             this.scheduleAction(() -> {
                LocalPlayer var3x = mc.player;
                if (var3x != null && mc.gameMode != null && var3x.containerMenu == genericContainerScreenHandle && genericContainerScreenHandle.containerId == syncId) {
-                  mc.gameMode.handleInventoryMouseClick(syncId, sellPane, 0, ClickType.PICKUP, var3x);
+                  mc.gameMode.handleContainerInput(syncId, sellPane, 0, ContainerInput.PICKUP, var3x);
                }
             });
          }
@@ -404,7 +404,7 @@ public class AutoSellChest extends Module {
                   LocalPlayer var3x = mc.player;
                   if (var3x != null && mc.gameMode != null && var3x.containerMenu == genericContainerScreenHandle && genericContainerScreenHandle.containerId == syncId) {
                      if (rowsSlotValue < genericContainerScreenHandle.slots.size() && !genericContainerScreenHandle.getSlot(rowsSlotValue).getItem().isEmpty()) {
-                        mc.gameMode.handleInventoryMouseClick(syncId, rowsSlotValue, 0, ClickType.QUICK_MOVE, var3x);
+                        mc.gameMode.handleContainerInput(syncId, rowsSlotValue, 0, ContainerInput.QUICK_MOVE, var3x);
                      }
                   }
                });

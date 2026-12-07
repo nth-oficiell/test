@@ -76,7 +76,7 @@ public class WeatherNotifier extends Module {
          boolean equals = "Action Bar".equals(formatText);
          MutableComponent literal = Component.literal("\u00a7d[Matrix] \u00a7f" + notificationBarText + " \u2014 " + substringText);
          if (mc.player != null) {
-            mc.player.displayClientMessage(literal, equals);
+            com.matrix.client.compat.CompatMessages.send(mc.player, literal, equals);
          }
       }
 

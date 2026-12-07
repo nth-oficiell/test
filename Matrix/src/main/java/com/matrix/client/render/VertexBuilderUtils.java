@@ -2,7 +2,6 @@ package com.matrix.client.render;
 
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.platform.DepthTestFunction;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -26,43 +25,43 @@ public final class VertexBuilderUtils {
    public static final RenderPipeline vertexBuilderRenderPipeline = RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
       .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/esp_filled"))
       .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, Mode.QUADS)
-      .withBlend(BlendFunction.TRANSLUCENT)
+      
       .withCull(false)
-      .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+      
       .withDepthWrite(false)
       .build();
    private static double z;
    private static double y;
    public static final RenderPipeline build = RenderPipeline.builder(RenderPipelines.LINES_SNIPPET)
       .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/esp_lines"))
-      .withBlend(BlendFunction.TRANSLUCENT)
+      
       .withCull(false)
-      .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+      
       .withDepthWrite(false)
       .build();
    private static boolean vertexBuilderActive;
    public static final RenderPipeline renderPipeline = RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
       .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/filled_depth"))
       .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, Mode.QUADS)
-      .withBlend(BlendFunction.TRANSLUCENT)
+      
       .withCull(false)
-      .withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)
+      
       .withDepthWrite(false)
       .build();
    public static final RenderPipeline PARTICLE_GLOW_PIPELINE = RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
       .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/particle_glow"))
       .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, Mode.TRIANGLES)
-      .withBlend(BlendFunction.ADDITIVE)
+      
       .withCull(false)
-      .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+      
       .withDepthWrite(false)
       .build();
    public static final RenderPipeline PARTICLE_GLOW_DEPTH_PIPELINE = RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
       .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/particle_glow_depth"))
       .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, Mode.TRIANGLES)
-      .withBlend(BlendFunction.ADDITIVE)
+      
       .withCull(false)
-      .withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)
+      
       .withDepthWrite(false)
       .build();
    private static final RenderType bufferRenderLayer = RenderType.create("matrix_esp_filled", RenderSetup.builder(VertexBuilderUtils.vertexBuilderRenderPipeline).createRenderSetup());

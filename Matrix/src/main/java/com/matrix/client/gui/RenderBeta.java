@@ -5,7 +5,7 @@ import com.matrix.client.config.BooleanSetting;
 import com.matrix.client.render.CardMatrixUtils;
 import com.matrix.client.render.MatrixEspUtils;
 import java.awt.Color;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import com.matrix.client.categories.theme.ThemeCustomizer;
 import com.matrix.client.utils.QuintBounceType;
 import com.matrix.client.utils.QuintScissor;
@@ -29,11 +29,11 @@ public class RenderBeta {
       }
    }
 
-   private void render(GuiGraphics context, int betaValue, int betaValue2, int iconSize, int cardMatrixValue) {
+   private void render(GuiGraphicsExtractor context, int betaValue, int betaValue2, int iconSize, int cardMatrixValue) {
       MatrixPeekUtilsRender.renderMatrixStack(context, betaValue - iconSize, betaValue2 - iconSize, iconSize * 2, iconSize * 2, iconSize, cardMatrixValue);
    }
 
-   private void renderReleaseRight(GuiGraphics context, double releaseRightValue, double releaseRightLimit) {
+   private void renderReleaseRight(GuiGraphicsExtractor context, double releaseRightValue, double releaseRightLimit) {
       double cardMatrixFactor = getAmount(releaseRightValue);
       byte releaseRightValue3 = 5;
       int releaseRightValue4 = this.boxX + this.betaValue - 4 - releaseRightValue3;
@@ -54,7 +54,7 @@ public class RenderBeta {
       return betaLimit >= betaValue && betaLimit <= this.boxX + this.betaValue && mouseY >= this.rendererValue && mouseY <= this.rendererValue + this.releaseRightValue;
    }
 
-   public void renderTimeRenderer(GuiGraphics context, int rendererValue, int mouseY) {
+   public void renderTimeRenderer(GuiGraphicsExtractor context, int rendererValue, int mouseY) {
       MatrixClient.fontRenderer()
          .handleForStringFloat(
             this.next.getSettingName(), this.boxX + 4, MatrixClient.fontRenderer().getAbcdefghijklmnopqrstuvwxyzBrown(this.rendererValue, this.releaseRightValue), new Color(-3947581)
@@ -108,7 +108,7 @@ public class RenderBeta {
       return this.releaseRightValue;
    }
 
-   private void render(GuiGraphics context, double betaValue, double releaseRightLimit) {
+   private void render(GuiGraphicsExtractor context, double betaValue, double releaseRightLimit) {
       RenderPillUtils.render(context, this.boxX + this.betaValue, this.rendererValue, this.releaseRightValue, 4, betaValue, releaseRightLimit);
    }
 }

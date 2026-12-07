@@ -3,7 +3,6 @@ package com.matrix.client.utils;
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderPipeline.Builder;
-import com.mojang.blaze3d.platform.DepthTestFunction;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
@@ -31,30 +30,30 @@ public final class PearlGhost {
       getWithCull("pearl_ghost_depth")
          .withoutBlend()
          .withColorWrite(false)
-         .withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)
+         
          .withDepthWrite(true)
          .build()
    );
    public static final RenderPipeline register = RenderPipelines.register(
       getWithCull("pearl_ghost_color")
-         .withBlend(BlendFunction.TRANSLUCENT)
-         .withDepthTestFunction(DepthTestFunction.EQUAL_DEPTH_TEST)
+         
+         
          .withDepthWrite(false)
          .build()
    );
    public static final RenderPipeline renderPipeline = RenderPipelines.register(
       getWithCull("pearl_ghost_occluded")
-         .withBlend(BlendFunction.TRANSLUCENT)
-         .withDepthTestFunction(DepthTestFunction.GREATER_DEPTH_TEST)
+         
+         
          .withDepthWrite(false)
          .build()
    );
    public static final RenderPipeline BAND_PIPELINE = RenderPipelines.register(
-      getDepthWrite("pearl_ghost_band").withBlend(BlendFunction.LIGHTNING).withCull(true).build()
+      getDepthWrite("pearl_ghost_band").withCull(true).build()
    );
    private static BufferSource immediate;
    public static final RenderPipeline PAD_PIPELINE = RenderPipelines.register(
-      getDepthWrite("pearl_ghost_pad").withBlend(BlendFunction.TRANSLUCENT).withCull(false).withDepthBias(-1.0F, -10.0F).build()
+      getDepthWrite("pearl_ghost_pad").withCull(false).withDepthBias(-1.0F, -10.0F).build()
    );
    private static final Function<Identifier, RenderType> pearlGhostFunction = Util.memoize(texture -> getSamplerBuild("matrix_pearl_ghost_depth", pearlGhostRenderPipeline, texture));
    private static final Function<Identifier, RenderType> function = Util.memoize(texture -> getSamplerBuild("matrix_pearl_ghost_color", register, texture));
@@ -193,7 +192,7 @@ public final class PearlGhost {
       return RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
          .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/" + depthWriteText))
          .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, Mode.QUADS)
-         .withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)
+         
          .withDepthWrite(false);
    }
 

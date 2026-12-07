@@ -5,7 +5,7 @@ import com.matrix.client.config.IntegerSetting;
 import com.matrix.client.inventory.InventoryStackUtilsHandle;
 import ai.auth.Module;
 import com.matrix.client.utils.IconsPngType;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 
@@ -40,7 +40,7 @@ public class AutoTotem extends Module {
                if (InventoryStackUtilsHandle.canFlagForObject(this)) {
                   try {
                      mc.gameMode
-                        .handleInventoryMouseClick(mc.player.containerMenu.containerId, toContainerSlot(inventoryPlayer), 40, ClickType.SWAP, mc.player);
+                        .handleContainerInput(mc.player.containerMenu.containerId, toContainerSlot(inventoryPlayer), 40, ContainerInput.SWAP, mc.player);
                   } finally {
                      InventoryStackUtilsHandle.handle(this);
                   }

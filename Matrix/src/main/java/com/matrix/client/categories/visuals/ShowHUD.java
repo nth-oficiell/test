@@ -58,7 +58,7 @@ import java.util.Set;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
@@ -272,7 +272,7 @@ public class ShowHUD extends Module {
    private String cloudPersonText;
    private int coordsRadarCount;
    private boolean keybindsKeyboardActive;
-   private GuiGraphics drawContext;
+   private GuiGraphicsExtractor drawContext;
    private long lastNanoTimeBuild;
    private float elementY;
    private final float[] hotbarHeights;
@@ -601,7 +601,7 @@ public class ShowHUD extends Module {
       return this.alphabeticalCategory;
    }
 
-   private void renderLerpUuid(GuiGraphics context, int lerpUuidValue, int fieldsCheckedValue, long nanoTime) {
+   private void renderLerpUuid(GuiGraphicsExtractor context, int lerpUuidValue, int fieldsCheckedValue, long nanoTime) {
       boolean lerpUuidFlag = this.radarLerpUuid.isEnabled() && mc.level != null;
       if (this.lerpUuidPop.canTimeAmount(lerpUuidFlag, ssaPerfgraphCount) && mc.level != null) {
          int maxRadarSize = this.getMaxRadarSize();
@@ -729,7 +729,7 @@ public class ShowHUD extends Module {
       return nPot.durationActive != nPot2.durationActive ? !nPot.durationActive : nPot.duration > nPot2.duration;
    }
 
-   private void renderFieldsChecked(GuiGraphics context, int fieldsCheckedValue) {
+   private void renderFieldsChecked(GuiGraphicsExtractor context, int fieldsCheckedValue) {
       if (this.fieldsCheckedPop.canTimeAmount(this.coordinates.isEnabled(), ssaPerfgraphCount)) {
          int pilotElytraValue = (int)Math.floor(FakeCoordinates.getX(mc.player.getX()));
          int floor3 = (int)Math.floor(mc.player.getY());
@@ -900,7 +900,7 @@ public class ShowHUD extends Module {
       }
    }
 
-   public void renderScaledMatrices(GuiGraphics drawContext) {
+   public void renderScaledMatrices(GuiGraphicsExtractor drawContext) {
       this.scaledMatricesActive = this.dragEditor.isEnabled() && this.isEnabled() && mc.screen instanceof ChatScreen;
       this.drawContext = drawContext;
       if (!this.scaledMatricesActive && this.scaledMatricesWasActive) {
@@ -1120,7 +1120,7 @@ public class ShowHUD extends Module {
       this.handleHudHotbar(hudHotbarText, Math.round(hudHotbarValue2 / 0.05F + hudHotbarValue) * 0.05F);
    }
 
-   private boolean canAmountPop(GuiGraphics context, float popValue, float popValue2, long nanoTime) {
+   private boolean canAmountPop(GuiGraphicsExtractor context, float popValue, float popValue2, long nanoTime) {
       VertexTexturePeek vertexTexture = getVertexTexture();
       boolean matrixclientFlag = vertexTexture.isMatrixclientFlag();
       if (this.popPop.canTimeAmount(this.performance.isEnabled() && matrixclientFlag, ssaPerfgraphCount) && matrixclientFlag) {
@@ -1238,7 +1238,7 @@ public class ShowHUD extends Module {
       }
    }
 
-   private void renderModulesKeybinds(GuiGraphics context, int modulesKeybindsValue, int fieldsCheckedValue) {
+   private void renderModulesKeybinds(GuiGraphicsExtractor context, int modulesKeybindsValue, int fieldsCheckedValue) {
       this.modulesFlag = false;
       var timeEnum = this.getTimeEnum();
       int max = Math.max(4, (int)((fieldsCheckedValue - 6.0F - 30.0F - 5.0F - 64.0F) / 13.5F));
@@ -1459,7 +1459,7 @@ public class ShowHUD extends Module {
       return String.format("%.0f", hudValue);
    }
 
-   private void renderFieldsTotems(GuiGraphics context, int fieldsTotemsValue) {
+   private void renderFieldsTotems(GuiGraphicsExtractor context, int fieldsTotemsValue) {
       LocalPlayer player = mc.player;
       boolean fieldsTotemsFlag = this.vitalsCard.isEnabled()
          && mc.gameMode != null
@@ -1569,12 +1569,12 @@ public class ShowHUD extends Module {
       }
    }
 
-   private static void render(GuiGraphics context, float hudValue, float configsLikeValue, float glfwLimit, float experienceProgressLimit) {
+   private static void render(GuiGraphicsExtractor context, float hudValue, float configsLikeValue, float glfwLimit, float experienceProgressLimit) {
       float hudValue5 = MatrixPeekUtilsRender.getAmount();
       MatrixPeekUtilsRender.renderMatrixPeek(context, getAmount5(hudValue), Math.round(configsLikeValue) + hudValue5, 0.5F, Math.round(glfwLimit) - hudValue5 * 2.0F, getValue(721420287, experienceProgressLimit));
    }
 
-   private float getTextsStaff(GuiGraphics context, float staffValue, float nativeHudValue) {
+   private float getTextsStaff(GuiGraphicsExtractor context, float staffValue, float nativeHudValue) {
       float staffValue3 = 18.0F;
       float staffValue4 = 4.0F;
       float staffValue5 = 6.0F;
@@ -1669,7 +1669,7 @@ public class ShowHUD extends Module {
       return potionsStaffTotal - potionsStaffValue;
    }
 
-   private static void render(GuiGraphics context, float hudValue, float configsLikeValue, float glfwLimit, float hudValue4, float hudValue5, int cardMatrixValue) {
+   private static void render(GuiGraphicsExtractor context, float hudValue, float configsLikeValue, float glfwLimit, float hudValue4, float hudValue5, int cardMatrixValue) {
       MatrixPeekUtilsRender.renderMatrixStack(
          context, Math.round(hudValue), Math.round(configsLikeValue), Math.max(0, Math.round(glfwLimit)), Math.max(0, Math.round(hudValue4)), Math.max(0, Math.round(hudValue5)), cardMatrixValue
       );
@@ -1755,7 +1755,7 @@ public class ShowHUD extends Module {
       }
    }
 
-   private void renderSmoothAmount(GuiGraphics context, int smoothValue, int fieldsCheckedValue, long nanoTime) {
+   private void renderSmoothAmount(GuiGraphicsExtractor context, int smoothValue, int fieldsCheckedValue, long nanoTime) {
       LivingEntity livingEntity = this.entity;
       boolean smoothFlag = this.smoothQuintScissor.getTargetAmount() > 0.5 && livingEntity != null;
       if (livingEntity != null && livingEntity != this.livingEntity) {
@@ -1985,7 +1985,7 @@ public class ShowHUD extends Module {
       }
    }
 
-   private static void renderIconText(GuiGraphics context, VertexTexturePeek vertexTexturePeek, ShowHUD.H2Seg h2Seg, float iconValue, float hudScaleValue, float iconValue3, float experienceProgressLimit, float iconValue5) {
+   private static void renderIconText(GuiGraphicsExtractor context, VertexTexturePeek vertexTexturePeek, ShowHUD.H2Seg h2Seg, float iconValue, float hudScaleValue, float iconValue3, float experienceProgressLimit, float iconValue5) {
       float iconValue6 = 8.0F * iconValue5;
       float peekPositionFactor = 9.0F * iconValue5;
       float iconValue8 = 5.0F * iconValue5;
@@ -2229,7 +2229,7 @@ public class ShowHUD extends Module {
       }
    }
 
-   private float getMatrixBrand(GuiGraphics context, int matrixBrandValue, int fieldsCheckedValue) {
+   private float getMatrixBrand(GuiGraphicsExtractor context, int matrixBrandValue, int fieldsCheckedValue) {
       boolean booleanValue = this.brandScaledMatrices.isEnabled();
       float matrixBrandFactor = 21.0F;
       float matrixBrand = this.matrixBrandSmooth.getAmountForFloat(booleanValue && !this.canHudOffsets("brand") ? matrixBrandFactor * this.getHudScale() + 6.0F : 0.0F, this.frameDeltaSeconds, 0.08F);
@@ -2258,7 +2258,7 @@ public class ShowHUD extends Module {
       }
    }
 
-   private static void render(GuiGraphics context, Identifier id, float hudValue, float roundOffset, float peekPositionFactor, int hudValue4) {
+   private static void render(GuiGraphicsExtractor context, Identifier id, float hudValue, float roundOffset, float peekPositionFactor, int hudValue4) {
       MatrixPeekUtilsIdentifier.handle(hudValue, roundOffset, peekPositionFactor, peekPositionFactor, id, new Color(hudValue4, true), MatrixPeekUtilsRender.getMatrixStack());
    }
 
@@ -2293,7 +2293,7 @@ public class ShowHUD extends Module {
       }
    }
 
-   private void renderPersonOnline(GuiGraphics context, int personOnlineValue, long nanoTime) {
+   private void renderPersonOnline(GuiGraphicsExtractor context, int personOnlineValue, long nanoTime) {
       if (this.staffList == null) {
          this.staffList = (StaffList)ModuleRegistry.getModule(StaffList.class);
       }
@@ -2454,7 +2454,7 @@ public class ShowHUD extends Module {
       this.leftRightAmount = NativeHud.getAmount4(Math.max(leftRightBound, Math.min(wrapDegreesBound, fieldsCheckedValue - maxRadarSize - leftRightBound)));
    }
 
-   private void renderShieldAmounts(GuiGraphics context, int shieldValue, int fieldsCheckedValue, float matrixBrand) {
+   private void renderShieldAmounts(GuiGraphicsExtractor context, int shieldValue, int fieldsCheckedValue, float matrixBrand) {
       float shieldFactor = 1.0F - (float)Math.exp(-this.frameDeltaSeconds / 0.06F);
       float shieldFactor2 = 1.0F - (float)Math.exp(-this.frameDeltaSeconds / 0.12F);
       float shieldTotal = 0.0F;
@@ -2865,7 +2865,7 @@ public class ShowHUD extends Module {
       }
    }
 
-   private void renderCoordsRadar(GuiGraphics context, int coordsRadarValue, int fieldsCheckedValue) {
+   private void renderCoordsRadar(GuiGraphicsExtractor context, int coordsRadarValue, int fieldsCheckedValue) {
       if (mc.player != null) {
          long nanoTime = System.nanoTime();
          this.frameDeltaSeconds = this.lastNanoTimeCoordsRadar == 0L ? 0.016F : Math.min(0.05F, (float)(nanoTime - this.lastNanoTimeCoordsRadar) / 1.0E9F);
@@ -3016,7 +3016,7 @@ public class ShowHUD extends Module {
       return duration < 0 || duration > 72000;
    }
 
-   private void renderAmountBuild(GuiGraphics context, int buildValue) {
+   private void renderAmountBuild(GuiGraphicsExtractor context, int buildValue) {
       if (this.buildPop.canTimeAmount(this.quartBuild.getTargetAmount() > 0.5, ssaPerfgraphCount)) {
          VertexTextureFont fontRenderer = NativeHud.getFontRenderer();
          if (fontRenderer != this.vertexTextureOnlineStaff) {
@@ -3093,7 +3093,7 @@ public class ShowHUD extends Module {
       }
    }
 
-   private void renderAmountScroll(GuiGraphics context) {
+   private void renderAmountScroll(GuiGraphicsExtractor context) {
       boolean hasText = this.popupText != null;
       if (hasText) {
          this.scrollText = this.popupText;
@@ -3541,7 +3541,7 @@ public class ShowHUD extends Module {
       }
    }
 
-   public static float getAmount(GuiGraphics context, float hudValue, float glfwLimit, float regionmapRegionBound, float regionmapRegionTotal, String hudText) {
+   public static float getAmount(GuiGraphicsExtractor context, float hudValue, float glfwLimit, float regionmapRegionBound, float regionmapRegionTotal, String hudText) {
       render(context, hudValue, glfwLimit, regionmapRegionBound, regionmapRegionTotal, 7.0F, -671088640);
       if (hudText == null) {
          return glfwLimit + 14.5F;
@@ -3963,7 +3963,7 @@ public class ShowHUD extends Module {
       hotbarTotemsCount++;
    }
 
-   private void renderColorAmounts(GuiGraphics context, int index, float colorValue, float colorValue2, float colorValue3, long nanoTime, boolean colorFlag) {
+   private void renderColorAmounts(GuiGraphicsExtractor context, int index, float colorValue, float colorValue2, float colorValue3, long nanoTime, boolean colorFlag) {
       float colorBound = colorFlag ? this.scrollTable[index] : 0.0F;
       float times = this.getTimesForIntLong(index, nanoTime);
       float rocketsElytraBound = Math.max(0.0F, times);
@@ -4142,7 +4142,7 @@ public class ShowHUD extends Module {
       return Math.abs(hudValue - 1.0F) < 0.065F ? 1.0F : Math.round(hudValue / 0.05F) * 0.05F;
    }
 
-   private float getBackpackTopbar(GuiGraphics context, float backpackTopbarValue, float backpackTopbarValue2, long nanoTime) {
+   private float getBackpackTopbar(GuiGraphicsExtractor context, float backpackTopbarValue, float backpackTopbarValue2, long nanoTime) {
       boolean booleanValue = this.booleanBase.isEnabled();
       float backpackTopbarFactor = this.getMax();
       float backpackTopbar = (backpackTopbarFactor * this.getHudScale() + 6.0F) * this.resourcesVisibilitySmooth.getMax(booleanValue && !this.canHudOffsets("resources") ? 1.0F : 0.0F, this.frameDeltaSeconds, 0.08F, 0.002F);
@@ -4396,7 +4396,7 @@ public class ShowHUD extends Module {
       return new QuintScissor(QuintBounceType.QUART_OUT, 260, 0.0);
    }
 
-   private void renderCoordsRadar(GuiGraphics context, int index, long coordsRadarValue, boolean coordsRadarFlag, float coordsRadarBound) {
+   private void renderCoordsRadar(GuiGraphicsExtractor context, int index, long coordsRadarValue, boolean coordsRadarFlag, float coordsRadarBound) {
       String coordsRadarText = this.clone[index];
       this.inventoryResourcesValues[index] = -1;
       switch (coordsRadarText) {
@@ -4483,7 +4483,7 @@ public class ShowHUD extends Module {
       }
    }
 
-   private void renderDragReset(GuiGraphics context, double dragResetValue, double dragResetValue2) {
+   private void renderDragReset(GuiGraphicsExtractor context, double dragResetValue, double dragResetValue2) {
       int releaseRight = NativeHud.getReleaseRight();
       float dragResetValue3 = MatrixPeekUtilsRender.getAmount();
       float dragResetBound = this.getAmount();
@@ -4573,7 +4573,7 @@ public class ShowHUD extends Module {
       }
    }
 
-   private static void render(GuiGraphics context, VertexTexturePeek vertexTexturePeek, ShowHUD.H2Seg h2Seg, float hudValue, float hudScaleValue, float hudValue3, float experienceProgressLimit) {
+   private static void render(GuiGraphicsExtractor context, VertexTexturePeek vertexTexturePeek, ShowHUD.H2Seg h2Seg, float hudValue, float hudScaleValue, float hudValue3, float experienceProgressLimit) {
       renderIconText(context, vertexTexturePeek, h2Seg, hudValue, hudScaleValue, hudValue3, experienceProgressLimit, 1.0F);
    }
 
@@ -4725,7 +4725,7 @@ public class ShowHUD extends Module {
       return perfgraphSsaLimit >= 0L && perfgraphSsaLimit >= ssaPerfgraphCount - 1L;
    }
 
-   private static void render(GuiGraphics context, VertexTexturePeek vertexTexturePeek, int hudValue, float glfwLimit, float hudScaleValue, ShowHUD.H2Seg[] h2Segs, float[] hudValues, int hudLimit, float configsLikeValue, Pop pop2) {
+   private static void render(GuiGraphicsExtractor context, VertexTexturePeek vertexTexturePeek, int hudValue, float glfwLimit, float hudScaleValue, ShowHUD.H2Seg[] h2Segs, float[] hudValues, int hudLimit, float configsLikeValue, Pop pop2) {
       float panelOverlay = MatrixRoundedUtils.getPanelOverlay(pop2.getPopProgress());
       boolean translateMatrices = NativeHud.canTranslateMatrices(context, glfwLimit + configsLikeValue / 2.0F, hudScaleValue + 10.0F, pop2.getAmount());
 
@@ -4899,7 +4899,7 @@ public class ShowHUD extends Module {
       return 10.0F;
    }
 
-   private void renderScrollResize(GuiGraphics context) {
+   private void renderScrollResize(GuiGraphicsExtractor context) {
       long nanoTime = System.nanoTime();
       if (!this.hudScales) {
          this.hudScales = true;
@@ -4959,7 +4959,7 @@ public class ShowHUD extends Module {
       }
    }
 
-   private void renderAmountTime(GuiGraphics context, int hudValue, int fieldsCheckedValue) {
+   private void renderAmountTime(GuiGraphicsExtractor context, int hudValue, int fieldsCheckedValue) {
       double hudValue3 = this.quartBuild.getAmount();
       if (!(hudValue3 < 0.005)) {
          float amount = CardStatusUtilsActive.getAmount();
@@ -4982,7 +4982,7 @@ public class ShowHUD extends Module {
       }
    }
 
-   private float getBarInventory(GuiGraphics context, float barInventoryValue, float barInventoryValue2) {
+   private float getBarInventory(GuiGraphicsExtractor context, float barInventoryValue, float barInventoryValue2) {
       boolean booleanValue = this.inventoryCard.isEnabled();
       float hudFactor = this.getAmount3();
       float barInventoryFactor = this.getAmount2();
@@ -5075,7 +5075,7 @@ public class ShowHUD extends Module {
       }
    }
 
-   private float getTopbarCloud(GuiGraphics context, float topbarCloudValue, float topbarCloudValue2, long nanoTime) {
+   private float getTopbarCloud(GuiGraphicsExtractor context, float topbarCloudValue, float topbarCloudValue2, long nanoTime) {
       VertexTexturePeek vertexTexture = getVertexTexture();
       boolean matrixclientFlag = vertexTexture.isMatrixclientFlag();
       this.topbarPerfFlag = matrixclientFlag && this.canCloudPerson(vertexTexture, nanoTime);
@@ -5301,7 +5301,7 @@ public class ShowHUD extends Module {
       }
    }
 
-   private float getPerformancePerfgraph(GuiGraphics context, float performancePerfgraphValue, float performancePerfgraphValue2, long nanoTime) {
+   private float getPerformancePerfgraph(GuiGraphicsExtractor context, float performancePerfgraphValue, float performancePerfgraphValue2, long nanoTime) {
       boolean booleanValue = this.performanceCard.isEnabled();
       float hudFactor = 156.0F;
       float performancePerfgraphFactor = 68.0F;
@@ -5466,7 +5466,7 @@ public class ShowHUD extends Module {
       }
    }
 
-   private float getFlaskPotions(GuiGraphics context, float flaskPotionsValue, float flaskPotionsValue2, long nanoTime) {
+   private float getFlaskPotions(GuiGraphicsExtractor context, float flaskPotionsValue, float flaskPotionsValue2, long nanoTime) {
       if (this.lastNanoTimeFlaskPotions == 0L || nanoTime - this.lastNanoTimeFlaskPotions >= 50000000L) {
          this.lastNanoTimeFlaskPotions = nanoTime;
          this.handleEffectAmplifier(this.potionsScaledMatrices.isEnabled());
@@ -5573,7 +5573,7 @@ public class ShowHUD extends Module {
       }
    }
 
-   private float getKeybindsKeyboard(GuiGraphics context, float keybindsKeyboardValue, float keybindsKeyboardValue2) {
+   private float getKeybindsKeyboard(GuiGraphicsExtractor context, float keybindsKeyboardValue, float keybindsKeyboardValue2) {
       boolean booleanValue = this.keybindsCard.isEnabled();
       var list = ModuleRegistry.getModules();
       long time = booleanValue ? -7046029254386353131L : 0L;
@@ -5933,7 +5933,7 @@ public class ShowHUD extends Module {
       }
    }
 
-   private void render(GuiGraphics context) {
+   private void render(GuiGraphicsExtractor context) {
       Module iliIiiliiiii = ModuleRegistry.getModule(RegionMap.class);
       if (iliIiiliiiii instanceof RegionMap regionMap && iliIiiliiiii.isEnabled()) {
          regionMap.renderScaledWindow(context);
@@ -6094,7 +6094,7 @@ public class ShowHUD extends Module {
       };
    }
 
-   private void renderTimerCooldowns(GuiGraphics context, float timerCooldownsValue, float timerCooldownsValue2, long nanoTime) {
+   private void renderTimerCooldowns(GuiGraphicsExtractor context, float timerCooldownsValue, float timerCooldownsValue2, long nanoTime) {
       if (this.lastNanoTimeTimerCooldowns == 0L || nanoTime - this.lastNanoTimeTimerCooldowns >= 50000000L) {
          this.lastNanoTimeTimerCooldowns = nanoTime;
          this.updateTimerCooldowns();

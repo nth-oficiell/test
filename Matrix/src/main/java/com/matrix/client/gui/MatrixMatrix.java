@@ -9,7 +9,7 @@ import com.matrix.client.render.VertexConsumerUtilsAmount;
 import com.matrix.client.render.VertexTexturePeek;
 import java.awt.Color;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import org.joml.Matrix4f;
@@ -56,7 +56,7 @@ public class MatrixMatrix {
    private static final SoundEvent soundEvent = SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("matrixclient", "introsound"));
    private boolean introsoundInitialized;
 
-   public void renderScissorMatrix(GuiGraphics context, int scissorMatrixValue, int randomValue, int introsoundFactor, int hashHuntBound, int wrapDegreesBound) {
+   public void renderScissorMatrix(GuiGraphicsExtractor context, int scissorMatrixValue, int randomValue, int introsoundFactor, int hashHuntBound, int wrapDegreesBound) {
       if (this.matrixActive) {
          MatrixClient.fontManager.setMatrixStack(this.matrixStack);
          MatrixPeekUtilsRender.handleMatrixStack(this.matrixStack);

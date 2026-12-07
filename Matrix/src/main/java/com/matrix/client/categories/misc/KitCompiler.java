@@ -10,7 +10,7 @@ import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -97,7 +97,7 @@ public class KitCompiler extends Module {
       int target = plan[0];
       int source = plan[1];
       mc.gameMode
-         .handleInventoryMouseClick(player.inventoryMenu.containerId, HotbarSlotUtils.toScreenSlot(source), target, ClickType.SWAP, player);
+         .handleContainerInput(player.inventoryMenu.containerId, HotbarSlotUtils.toScreenSlot(source), target, ContainerInput.SWAP, player);
       this.clicks++;
       this.delay = 2;
    }

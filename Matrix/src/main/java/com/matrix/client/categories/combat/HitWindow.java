@@ -5,7 +5,7 @@ import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.DoubleSetting;
 import com.matrix.client.gui.TickProgress;
 import com.matrix.client.utils.IconsPngType;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
@@ -73,7 +73,7 @@ public class HitWindow extends Module {
          return;
       }
 
-      GuiGraphics context = tickProgress.drawContext;
+      GuiGraphicsExtractor context = tickProgress.drawContext;
       int centerX = mc.getWindow().getGuiScaledWidth() / 2;
       int centerY = mc.getWindow().getGuiScaledHeight() / 2;
       int width = 44;
@@ -87,14 +87,14 @@ public class HitWindow extends Module {
          context.fill(x, y, x + fill, y + height, this.open ? 0xFF3BE07A : 0xFFE0B13B);
          if (this.open) {
             String text = "HIT";
-            context.drawString(
+            context.text(
                mc.font, text, centerX - mc.font.width(text) / 2, centerY - 20, 0xFF3BE07A, true
             );
          }
 
          if (this.pingText.isEnabled()) {
             String text = this.ping + "ms";
-            context.drawString(mc.font, text, x + width + 4, y - 3, 0xFF9C8F8F, false);
+            context.text(mc.font, text, x + width + 4, y - 3, 0xFF9C8F8F, false);
          }
       }
    }

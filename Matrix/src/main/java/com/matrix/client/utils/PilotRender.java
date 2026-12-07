@@ -14,7 +14,7 @@ import java.awt.Color;
 import java.util.Arrays;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
@@ -134,7 +134,7 @@ public final class PilotRender {
       }
    }
 
-   private void renderOffscreenArrow(GuiGraphics context, VertexTextureFont vertexTextureFont, float pilotRenderValue, float scaledHeight, long nanoTime) {
+   private void renderOffscreenArrow(GuiGraphicsExtractor context, VertexTextureFont vertexTextureFont, float pilotRenderValue, float scaledHeight, long nanoTime) {
       float angle = Float.isNaN(this.markerAngleRadians) ? (float) (Math.PI / 2) : this.markerAngleRadians;
       float cos = (float)Math.cos(angle);
       float sin = (float)Math.sin(angle);
@@ -351,7 +351,7 @@ public final class PilotRender {
       }
    }
 
-   public void renderHud(GuiGraphics context, float scaledWidthValue, PilotRender.Scene scene) {
+   public void renderHud(GuiGraphicsExtractor context, float scaledWidthValue, PilotRender.Scene scene) {
       if (!this.hudRenderFailed && context != null && scene != null) {
          Minecraft instance = Minecraft.getInstance();
          if (instance.player != null && instance.level != null && instance.gameRenderer != null) {
@@ -454,7 +454,7 @@ public final class PilotRender {
    }
 
    private void renderOnscreenMarker(
-      GuiGraphics context, VertexTextureFont vertexTextureFont, float colorValue, float colorValue2, float clamp, float pilotRenderLimit, float pilotRenderValue, float scaledHeight, boolean colorFlag, long nanoTime
+      GuiGraphicsExtractor context, VertexTextureFont vertexTextureFont, float colorValue, float colorValue2, float clamp, float pilotRenderLimit, float pilotRenderValue, float scaledHeight, boolean colorFlag, long nanoTime
    ) {
       float colorFactor = 0.9F * clamp;
       float pilotRenderFactor = 0.8F * clamp;
@@ -629,7 +629,7 @@ public final class PilotRender {
       }
    }
 
-   private void renderDestinationHud(GuiGraphics context, Minecraft client, PilotRender.Scene scene, float pilotRenderDivisor, float pilotRenderValue, float scaledHeight) {
+   private void renderDestinationHud(GuiGraphicsExtractor context, Minecraft client, PilotRender.Scene scene, float pilotRenderDivisor, float pilotRenderValue, float scaledHeight) {
       long nanoTime = System.nanoTime();
       float pilotRenderValue3 = this.lastHudNanoTime == 0L ? 0.016F : Math.min(0.1F, (float)(nanoTime - this.lastHudNanoTime) / 1.0E9F);
       this.lastHudNanoTime = nanoTime;

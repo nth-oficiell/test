@@ -21,25 +21,25 @@ public final class ChunkDidnUtils {
       int filterValue = Math.max(2, Module.mc.options.getEffectiveRenderDistance()) + 3;
       int filterFactor = filterValue * 2 + 1;
       ChunkPos chunkPos = Module.mc.player.chunkPosition();
-      ChunkPos chunkPos2 = new ChunkPos(chunkPos.x - filterValue, chunkPos.z - filterValue);
-      ChunkPos chunkPos3 = new ChunkPos(chunkPos.x + filterValue, chunkPos.z + filterValue);
+      ChunkPos chunkPos2 = new ChunkPos(chunkPos.x() - filterValue, chunkPos.z() - filterValue);
+      ChunkPos chunkPos3 = new ChunkPos(chunkPos.x() + filterValue, chunkPos.z() + filterValue);
       return Stream.<ChunkPos>iterate(chunkPos2, min -> {
             int var3x = min.x;
             int var4x = min.z;
-            if (++var3x > chunkPos3.x) {
-               var3x = chunkPos2.x;
+            if (++var3x > chunkPos3.x()) {
+               var3x = chunkPos2.x();
                var4x++;
             }
 
-            if (var4x > chunkPos3.z) {
+            if (var4x > chunkPos3.z()) {
                throw new IllegalStateException("Stream limit didn't work.");
             } else {
                return new ChunkPos(var3x, var4x);
             }
          })
          .limit((long)filterFactor * filterFactor)
-         .filter(chunkPos4 -> Module.mc.level.hasChunk(chunkPos4.x, chunkPos4.z))
-         .map(chunkPos5 -> Module.mc.level.getChunk(chunkPos5.x, chunkPos5.z))
+         .filter(chunkPos4 -> Module.mc.level.hasChunk(chunkPos4.x(), chunkPos4.z()))
+         .map(chunkPos5 -> Module.mc.level.getChunk(chunkPos5.x(), chunkPos5.z()))
          .filter(Objects::nonNull);
    }
 

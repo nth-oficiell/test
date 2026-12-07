@@ -23,7 +23,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.multiplayer.ServerData;
@@ -51,7 +51,7 @@ import net.minecraft.world.entity.projectile.FireworkRocketEntity;
 import net.minecraft.world.entity.projectile.ShulkerBullet;
 import net.minecraft.world.food.FoodData;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.ShulkerBoxMenu;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
@@ -736,7 +736,7 @@ public class AutoElytraFinder extends Module {
                            }
 
                            if (this.tickCounter % 4 == 0) {
-                              mc.gameMode.handleInventoryMouseClick(this.syncId, slotStack, 0, ClickType.QUICK_MOVE, mc.player);
+                              mc.gameMode.handleContainerInput(this.syncId, slotStack, 0, ContainerInput.QUICK_MOVE, mc.player);
                            }
 
                            if (this.getTicksSincePurchaseStart() > 300) {
@@ -866,7 +866,7 @@ public class AutoElytraFinder extends Module {
                      int slotsSlot = this.findPlayerSlotInScreen(this::isUnusedPlainElytra);
                      if (slotsSlot >= 0) {
                         mc.gameMode
-                           .handleInventoryMouseClick(mc.player.containerMenu.containerId, slotsSlot, 0, ClickType.QUICK_MOVE, mc.player);
+                           .handleContainerInput(mc.player.containerMenu.containerId, slotsSlot, 0, ContainerInput.QUICK_MOVE, mc.player);
                      }
 
                      if (this.getTicksSincePurchaseStart() > 200) {
@@ -975,7 +975,7 @@ public class AutoElytraFinder extends Module {
                      int playerSlotInScreen = this.findPlayerSlotInScreen(this::isShulkerBoxOfOnlyElytra);
                      if (playerSlotInScreen >= 0) {
                         mc.gameMode
-                           .handleInventoryMouseClick(mc.player.containerMenu.containerId, playerSlotInScreen, 0, ClickType.QUICK_MOVE, mc.player);
+                           .handleContainerInput(mc.player.containerMenu.containerId, playerSlotInScreen, 0, ContainerInput.QUICK_MOVE, mc.player);
                      }
 
                      if (this.getTicksSincePurchaseStart() > 200) {
@@ -1639,7 +1639,7 @@ public class AutoElytraFinder extends Module {
             if (!formatText.equals("Off") || kind == AutoElytraFinder.Kind.STOP) {
                if (formatText.equals("Chat")) {
                   if (mc.player != null) {
-                     mc.player.displayClientMessage(Component.literal("\u00a77[Elytra Finder]\u00a7r " + collectedElytraText), false);
+                     com.matrix.client.compat.CompatMessages.send(mc.player, Component.literal("\u00a77[Elytra Finder]\u00a7r " + collectedElytraText), false);
                   }
                } else {
                   DisabledEnabled.getInstance().handleDisabledEnabled("Elytra Finder", collectedElytraText, kind == AutoElytraFinder.Kind.GOOD);
@@ -1791,11 +1791,11 @@ public class AutoElytraFinder extends Module {
                      if (mc.player != null && mc.player.containerMenu == mc.player.inventoryMenu) {
                         if (predicate.test(mc.player.getInventory().getItem(playerValue))) {
                            mc.gameMode
-                              .handleInventoryMouseClick(
+                              .handleContainerInput(
                                  mc.player.inventoryMenu.containerId,
                                  HotbarSlotUtils.toScreenSlot(playerValue),
                                  HotbarSlotUtils.requireHotbarSlot(this.getFreeHotbarSlot()),
-                                 ClickType.SWAP,
+                                 ContainerInput.SWAP,
                                  mc.player
                               );
                         }
@@ -4612,7 +4612,7 @@ public class AutoElytraFinder extends Module {
       return Math.max(4, this.minFireworkCountSetting.getValue());
    }
 
-   public void renderStatusElytra(GuiGraphics context) {
+   public void renderStatusElytra(GuiGraphicsExtractor context) {
       if (this.statusCard.isEnabled()) {
          this.elytraStatusCard.renderCard(context, this.elytraStatus);
       }

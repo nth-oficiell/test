@@ -9,7 +9,7 @@ import com.matrix.client.utils.IconsPngType;
 import net.minecraft.client.gui.screens.inventory.CraftingScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
@@ -131,7 +131,7 @@ public class AutoCraft extends Module {
       for (int i = 10; i < handler.slots.size(); i++) {
          ItemStack stack = handler.getSlot(i).getItem();
          if (stack.is(Items.BONE)) {
-            mc.gameMode.handleInventoryMouseClick(handler.containerId, i, 0, ClickType.QUICK_MOVE, mc.player);
+            mc.gameMode.handleContainerInput(handler.containerId, i, 0, ContainerInput.QUICK_MOVE, mc.player);
          }
       }
    }
@@ -139,7 +139,7 @@ public class AutoCraft extends Module {
    private void takeResult(CraftingMenu handler) {
       ItemStack result = handler.getSlot(0).getItem();
       if (!result.isEmpty() && result.is(Items.BONE_BLOCK)) {
-         mc.gameMode.handleInventoryMouseClick(handler.containerId, 0, 0, ClickType.QUICK_MOVE, mc.player);
+         mc.gameMode.handleContainerInput(handler.containerId, 0, 0, ContainerInput.QUICK_MOVE, mc.player);
       }
    }
 
@@ -191,7 +191,7 @@ public class AutoCraft extends Module {
 
    private void notifyPlayer(String text) {
       if (mc.player != null) {
-         mc.player.displayClientMessage(Component.literal("\u00a7b[AutoCraft]\u00a7r " + text), false);
+         com.matrix.client.compat.CompatMessages.send(mc.player, Component.literal("\u00a7b[AutoCraft]\u00a7r " + text), false);
       }
    }
 }

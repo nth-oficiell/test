@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.regex.Pattern;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.Connection;
@@ -163,7 +163,7 @@ public final class Bloodhound extends Module {
       return 55;
    }
 
-   public void renderStatusCard(GuiGraphics context) {
+   public void renderStatusCard(GuiGraphicsExtractor context) {
       if (context != null && mc.player != null && !mc.options.hideGui && this.showStatusCard.isEnabled()) {
          this.bloodhoundCard
             .renderScaledWidth(
@@ -496,7 +496,7 @@ public final class Bloodhound extends Module {
 
    private void sendChatMessage(String messageLiteralText) {
       if (mc.player != null) {
-         mc.player.displayClientMessage(Component.literal("\u00a77[\u00a7cBloodhound\u00a77]\u00a7r " + messageLiteralText), false);
+         com.matrix.client.compat.CompatMessages.send(mc.player, Component.literal("\u00a77[\u00a7cBloodhound\u00a77]\u00a7r " + messageLiteralText), false);
       }
    }
 

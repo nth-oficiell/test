@@ -12,7 +12,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.ItemBlockRenderTypes;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.MultiBufferSource.BufferSource;
-import net.minecraft.client.renderer.block.BlockRenderDispatcher;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModelDispatcher;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -22,7 +22,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Direction.Axis;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.level.BlockAndTintGetter;
+import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.world.level.ColorResolver;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Blocks;
@@ -70,7 +70,7 @@ public final class BlockWaveRenderer {
    private int[] blockStateIds;
    private final MutableBlockPos mutableMutable;
 
-   private boolean canMatrixStack(BlockRenderDispatcher blockRenderManager, BlockState blockStateBlock, BlockPos pos2, float y) {
+   private boolean canMatrixStack(BlockStateModelDispatcher blockRenderManager, BlockState blockStateBlock, BlockPos pos2, float y) {
       this.random.setSeed(blockStateBlock.getSeed(pos2));
       List parts = blockRenderManager.getBlockModel(blockStateBlock).collectParts(this.random);
       if (parts.isEmpty()) {
@@ -286,7 +286,7 @@ public final class BlockWaveRenderer {
    }
 
    private boolean canRecorderMesh(ClientLevel world, BlockWaveRenderer.Slot slot) {
-      BlockRenderDispatcher blockRenderManager = Minecraft.getInstance().getBlockRenderer();
+      BlockStateModelDispatcher blockRenderManager = Minecraft.getInstance().getBlockRenderer();
       if (blockRenderManager == null) {
          return false;
       } else {

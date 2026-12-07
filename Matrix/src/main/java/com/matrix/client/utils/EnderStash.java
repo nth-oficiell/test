@@ -13,7 +13,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -165,7 +165,7 @@ public final class EnderStash {
                         if (isFillerBlock(var2x.getInventory().getItem(screenValue))) {
                            this.client
                               .gameMode
-                              .handleInventoryMouseClick(var2x.inventoryMenu.containerId, HotbarSlotUtils.toScreenSlot(screenValue), 1, ClickType.THROW, var2x);
+                              .handleContainerInput(var2x.inventoryMenu.containerId, HotbarSlotUtils.toScreenSlot(screenValue), 1, ContainerInput.THROW, var2x);
                         }
                      }
                   },
@@ -277,7 +277,7 @@ public final class EnderStash {
                      if (slotsSlot >= 0 && findContainerSlot(currentScreenHandler, ItemStack::isEmpty) >= 0) {
                         if (this.currentTick - this.lastInteractTick >= 4L) {
                            this.lastInteractTick = this.currentTick;
-                           this.client.gameMode.handleInventoryMouseClick(currentScreenHandler.containerId, slotsSlot, 0, ClickType.QUICK_MOVE, player);
+                           this.client.gameMode.handleContainerInput(currentScreenHandler.containerId, slotsSlot, 0, ContainerInput.QUICK_MOVE, player);
                         }
                         break;
                      }
@@ -424,11 +424,11 @@ public final class EnderStash {
                         if (predicate.test(var4x.getInventory().getItem(screenValue))) {
                            this.client
                               .gameMode
-                              .handleInventoryMouseClick(
+                              .handleContainerInput(
                                  var4x.inventoryMenu.containerId,
                                  HotbarSlotUtils.toScreenSlot(screenValue),
                                  HotbarSlotUtils.requireHotbarSlot(stackPickaxes),
-                                 ClickType.SWAP,
+                                 ContainerInput.SWAP,
                                  var4x
                               );
                         }

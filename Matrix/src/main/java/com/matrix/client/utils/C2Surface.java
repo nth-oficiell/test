@@ -1,7 +1,6 @@
 package com.matrix.client.utils;
 
 import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.platform.DepthTestFunction;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat.Mode;
 import java.util.HashMap;
@@ -23,7 +22,7 @@ public final class C2Surface {
          .withSampler("Sampler2")
          .withVertexFormat(DefaultVertexFormat.NEW_ENTITY, Mode.QUADS)
          .withCull(false)
-         .withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)
+         
          .withDepthWrite(true)
          .build()
    );
@@ -51,10 +50,10 @@ public final class C2Surface {
          } catch (RuntimeException e) {
             cutoutCullActive = true;
             System.err.println("[C" + e);
-            return RenderTypes.entityCutoutNoCull(id);
+            return RenderTypes.entityCutout(id);
          }
       } else {
-         return RenderTypes.entityCutoutNoCull(id);
+         return RenderTypes.entityCutout(id);
       }
    }
 

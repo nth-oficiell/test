@@ -29,7 +29,7 @@ import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import net.minecraft.world.inventory.ChestMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import com.matrix.client.categories.bots.AutoTpaHere;
 import com.matrix.client.utils.HomeHop;
@@ -114,7 +114,7 @@ public class SilentHome extends Module {
       if (silentHomeText != null) {
          if (!Notifications.isInstanceBase()) {
             if (mc.player != null) {
-               mc.player.displayClientMessage(Component.literal("\u00a77[Silent Home]\u00a7r " + silentHomeText), false);
+               com.matrix.client.compat.CompatMessages.send(mc.player, Component.literal("\u00a77[Silent Home]\u00a7r " + silentHomeText), false);
             }
          } else {
             DisabledEnabled.getInstance().handleDisabledEnabled("Silent Home", silentHomeText, silentHomeFlag);
@@ -294,7 +294,7 @@ public class SilentHome extends Module {
                         if (mc.player != null
                            && mc.gameMode != null
                            && mc.player.containerMenu.containerId == syncId) {
-                           mc.gameMode.handleInventoryMouseClick(syncId, rowsSlotValue, 0, ClickType.PICKUP, mc.player);
+                           mc.gameMode.handleContainerInput(syncId, rowsSlotValue, 0, ContainerInput.PICKUP, mc.player);
                         }
                      },
                      false

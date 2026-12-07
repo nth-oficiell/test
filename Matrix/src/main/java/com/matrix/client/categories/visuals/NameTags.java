@@ -28,7 +28,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.Gui;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -143,7 +143,7 @@ public class NameTags extends Module {
          + 7.0F;
    }
 
-   private void renderEffectDuration(NameTags.Tag tag, PoseStack matrices, GuiGraphics context, VertexTextureFont vertexTextureFont, boolean effectDurationFlag) {
+   private void renderEffectDuration(NameTags.Tag tag, PoseStack matrices, GuiGraphicsExtractor context, VertexTextureFont vertexTextureFont, boolean effectDurationFlag) {
       float effectDurationValue = tag.stacksTable[1];
       float effectDurationValue2 = tag.effectDurationTable[1];
       float effectDurationAmount = tag.effectDurationAmount;
@@ -661,7 +661,7 @@ public class NameTags extends Module {
       }
    }
 
-   private void renderMatrixPop(GuiGraphics context, ItemStack stack2, float matrixPopValue, float matrixPopValue2, float matrixPopValue3) {
+   private void renderMatrixPop(GuiGraphicsExtractor context, ItemStack stack2, float matrixPopValue, float matrixPopValue2, float matrixPopValue3) {
       if (!this.matrixFontActive && stack2 != null && !stack2.isEmpty()) {
          this.effectDurationActive = true;
          Matrix3x2fStack matrices = context.pose();
@@ -708,7 +708,7 @@ public class NameTags extends Module {
       }
    }
 
-   public boolean canMatrixFont(GuiGraphics context, float matrixFontValue, boolean matrixFontFlag) {
+   public boolean canMatrixFont(GuiGraphicsExtractor context, float matrixFontValue, boolean matrixFontFlag) {
       if (mc.level != null && mc.player != null && this.isEnabled()) {
          long timeMillis = System.currentTimeMillis();
          float nameTagsFactor = this.timeMillis != 0L && timeMillis - this.timeMillis <= 400L ? Math.min(0.1F, (float)(timeMillis - this.timeMillis) / 1000.0F) : 0.0F;
@@ -774,7 +774,7 @@ public class NameTags extends Module {
       }
    }
 
-   private void renderStacksTexts(NameTags.Tag tag, PoseStack matrices, GuiGraphics context, VertexTextureFont vertexTextureFont, boolean stacksFlag) {
+   private void renderStacksTexts(NameTags.Tag tag, PoseStack matrices, GuiGraphicsExtractor context, VertexTextureFont vertexTextureFont, boolean stacksFlag) {
       float stacksValue = tag.stacksTable[2];
       float stacksValue2 = tag.effectDurationTable[2];
       float effectDurationAmount = tag.effectDurationAmount;
@@ -1211,7 +1211,7 @@ public class NameTags extends Module {
       }
    }
 
-   private void renderSignalText(NameTags.Tag tag, PoseStack matrices, GuiGraphics context, VertexTextureFont vertexTextureFont, boolean signalFlag) {
+   private void renderSignalText(NameTags.Tag tag, PoseStack matrices, GuiGraphicsExtractor context, VertexTextureFont vertexTextureFont, boolean signalFlag) {
       NameTags.Anim ifAbsent = tag.ifAbsent;
       float signalValue = tag.stacksTable[0];
       float signalValue2 = tag.effectDurationTable[0];
@@ -1308,7 +1308,7 @@ public class NameTags extends Module {
       }
    }
 
-   private void renderAmountsMatrices(NameTags.Tag tag, int matricesValue, PoseStack matrices, GuiGraphics context) {
+   private void renderAmountsMatrices(NameTags.Tag tag, int matricesValue, PoseStack matrices, GuiGraphicsExtractor context) {
       float effectDurationAmount = tag.effectDurationAmount;
       float x = tag.screenX;
       VertexTextureFont vertexTexture = MatrixClient.fontManager.getLargeFont();

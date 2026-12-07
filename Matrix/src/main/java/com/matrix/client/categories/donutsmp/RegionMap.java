@@ -15,7 +15,7 @@ import com.matrix.client.render.VertexTextureFont;
 import com.matrix.client.render.VertexTexturePeek;
 import com.matrix.client.categories.visuals.ShowHUD.HudScale;
 import java.awt.Color;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import com.matrix.client.categories.misc.FakeCoordinates;
 import com.matrix.client.utils.HudFontUtils;
 import com.matrix.client.categories.visuals.ShowHUD;
@@ -198,7 +198,7 @@ public class RegionMap extends Module {
       this.renderScaledWindow(tickProgress.drawContext);
    }
 
-   private void renderRegionMapPanel(GuiGraphics context, int regionmapRegionValue, int scaledHeight, float regionmapRegionDivisor, float rocketsElytraBound) {
+   private void renderRegionMapPanel(GuiGraphicsExtractor context, int regionmapRegionValue, int scaledHeight, float regionmapRegionDivisor, float rocketsElytraBound) {
       int ceil3 = (int)Math.ceil(LEGEND_NAMES.length / 2.0);
       float nativeHudValue = 1.0F / Math.max(0.05F, rocketsElytraBound);
       int round5 = 15;
@@ -449,7 +449,7 @@ public class RegionMap extends Module {
       return new double[]{clampForDouble(regionCounter), clampForDouble(regionLimit)};
    }
 
-   public void renderScaledWindow(GuiGraphics context) {
+   public void renderScaledWindow(GuiGraphicsExtractor context) {
       if (mc.player != null && mc.level != null) {
          if (context != null) {
             PoseStack matrixStack = new PoseStack();

@@ -17,7 +17,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.IntConsumer;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import org.joml.Matrix4f;
 import com.matrix.client.categories.visuals.SwordInspect;
@@ -290,7 +290,7 @@ public class KnifePreview extends GuiClickScreen {
    }
 
    @Override
-   public void renderCubeAmountForDrawContextButtonMin(GuiGraphics context, ButtonMin buttonMin) {
+   public void renderCubeAmountForDrawContextButtonMin(GuiGraphicsExtractor context, ButtonMin buttonMin) {
       TextureImageUtils.renderBackdropZoom(
          context, 0, buttonMin.cubeKnifeAmount, buttonMin.cubeSchematicAmount, buttonMin.cubeSchematicAmount2Cube, buttonMin.cubeSchematicAmount3Cube, buttonMin.renderAmount
       );
@@ -427,7 +427,7 @@ public class KnifePreview extends GuiClickScreen {
    }
 
    @Override
-   public void renderCubeAmount(GuiGraphics context, ButtonMin buttonMin) {
+   public void renderCubeAmount(GuiGraphicsExtractor context, ButtonMin buttonMin) {
       int index = this.previewRail.getFadeValue();
       if (index >= 0 && index < this.loadingModelRandomButterflys.length) {
          KnifePreview.Track track = this.loadingModelRandomButterflys[index];
@@ -484,7 +484,7 @@ public class KnifePreview extends GuiClickScreen {
       this.updateThumbsStage();
    }
 
-   private void renderAmountCube(GuiGraphics context, ButtonMin buttonMin, KnifePreview.Track track) {
+   private void renderAmountCube(GuiGraphicsExtractor context, ButtonMin buttonMin, KnifePreview.Track track) {
       float cubeValue = 14.0F;
       float matrixPeekValue = buttonMin.cubeKnifeAmount + cubeValue;
       float cubeValue3 = buttonMin.cubeKnifeAmount + buttonMin.cubeSchematicAmount2Cube - cubeValue;
@@ -537,7 +537,7 @@ public class KnifePreview extends GuiClickScreen {
    }
 
    @Override
-   public void renderCubeSchematic(GuiGraphics context, ButtonMin buttonMin) {
+   public void renderCubeSchematic(GuiGraphicsExtractor context, ButtonMin buttonMin) {
       int index = buttonMin.selectedIndex;
       if (index >= 0 && index < this.loadingModelRandomButterflys.length) {
          KnifePreview.Track track = this.loadingModelRandomButterflys[index];
@@ -631,7 +631,7 @@ public class KnifePreview extends GuiClickScreen {
    }
 
    @Override
-   public void renderThumbsInspects(GuiGraphics context, int thumbsInspectsFactor, float thumbsInspectsValue, float peekPositionFactor, float bufferSamplerValue) {
+   public void renderThumbsInspects(GuiGraphicsExtractor context, int thumbsInspectsFactor, float thumbsInspectsValue, float peekPositionFactor, float bufferSamplerValue) {
       if (!thumbsInspectsActive && this.thumbs.getMinMinMaxTextureSize() > 0 && !(this.thumbsFadeAlpha <= 0.002F)) {
          int maxInspectsButterflyItems = this.getMaxInspectsButterflyItems();
          if (this.thumbs.getMinMinMaxTextureSize() >= maxInspectsButterflyItems * this.inspectsButterflyItems.size()) {

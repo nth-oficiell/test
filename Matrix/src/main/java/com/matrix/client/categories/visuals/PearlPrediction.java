@@ -24,7 +24,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import net.minecraft.client.Camera;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
@@ -457,7 +457,7 @@ public class PearlPrediction extends Module {
    public void onRender2D(TickProgress tickProgress) {
       if (!this.pearlPredictionTrackList.isEmpty() && mc.level != null && mc.player != null) {
          if (mc.screen == null && !mc.options.hideGui) {
-            GuiGraphics drawContext = tickProgress.drawContext;
+            GuiGraphicsExtractor drawContext = tickProgress.drawContext;
             MatrixClient.fontManager.setMatrixStack(this.matrixStack);
             MatrixPeekUtilsRender.handleMatrixStack(this.matrixStack);
             double scaleFactor = mc.getWindow().getGuiScale();
@@ -625,7 +625,7 @@ public class PearlPrediction extends Module {
       track.pathPointCount = value;
    }
 
-   private void renderAmountClamp(GuiGraphics context, PearlPrediction.Track track) {
+   private void renderAmountClamp(GuiGraphicsExtractor context, PearlPrediction.Track track) {
       float panelOverlay = MatrixRoundedUtils.getPanelOverlay(track.visibility * track.thicknessAmount);
 
       try {

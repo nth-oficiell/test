@@ -12,7 +12,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.network.protocol.game.ServerboundSelectTradePacket;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.MerchantMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -111,14 +111,14 @@ public final class MerchantTrader {
                      return MerchantTrader.Result.RUNNING;
                   }
 
-                  CLIENT.gameMode.handleInventoryMouseClick(this.syncId, 2, 0, ClickType.PICKUP, CLIENT.player);
+                  CLIENT.gameMode.handleContainerInput(this.syncId, 2, 0, ContainerInput.PICKUP, CLIENT.player);
                   this.pickupTargetSlot = fullValue;
                   this.lastActionTick = this.tickCounter;
                   this.enterPhase(MerchantTrader.Phase.PLACE);
                   return MerchantTrader.Result.RUNNING;
                }
 
-               CLIENT.gameMode.handleInventoryMouseClick(this.syncId, 2, 0, ClickType.QUICK_MOVE, CLIENT.player);
+               CLIENT.gameMode.handleContainerInput(this.syncId, 2, 0, ContainerInput.QUICK_MOVE, CLIENT.player);
                this.lastActionTick = this.tickCounter;
                this.enterPhase(MerchantTrader.Phase.VERIFY);
                return MerchantTrader.Result.RUNNING;
@@ -132,7 +132,7 @@ public final class MerchantTrader {
             if (!cursorStack.isEmpty() && this.matchesOfferOutput(cursorStack, this.currentTrade)) {
                int unconfirmedReadiedLimit = canStackIntoSlot(merchantScreenHandler, this.pickupTargetSlot, cursorStack) ? this.pickupTargetSlot : this.findInventorySlotFor(merchantScreenHandler, cursorStack);
                if (unconfirmedReadiedLimit >= 0) {
-                  CLIENT.gameMode.handleInventoryMouseClick(this.syncId, unconfirmedReadiedLimit, 0, ClickType.PICKUP, CLIENT.player);
+                  CLIENT.gameMode.handleContainerInput(this.syncId, unconfirmedReadiedLimit, 0, ContainerInput.PICKUP, CLIENT.player);
                }
             }
 
@@ -165,7 +165,7 @@ public final class MerchantTrader {
                if (merchantScreenHandler.getCarried().isEmpty() && this.getPhaseElapsedTicks() <= this.verifyTimeoutTicks) {
                   int predicateSlots = this.findDropSlot(this.currentTrade);
                   if (predicateSlots >= 0) {
-                     CLIENT.gameMode.handleInventoryMouseClick(this.syncId, predicateSlots, 1, ClickType.THROW, CLIENT.player);
+                     CLIENT.gameMode.handleContainerInput(this.syncId, predicateSlots, 1, ContainerInput.THROW, CLIENT.player);
                      this.lastActionTick = this.tickCounter;
                      return MerchantTrader.Result.RUNNING;
                   }
@@ -511,7 +511,7 @@ public final class MerchantTrader {
                } else {
                   int slotsSlot = this.findInventorySlotFor(instanceScreen, cursorStack);
                   if (slotsSlot >= 0 && ++this.cursorStashAttempts <= 3) {
-                     CLIENT.gameMode.handleInventoryMouseClick(this.syncId, slotsSlot, 0, ClickType.PICKUP, CLIENT.player);
+                     CLIENT.gameMode.handleContainerInput(this.syncId, slotsSlot, 0, ContainerInput.PICKUP, CLIENT.player);
                      this.delayStartTick = this.tickCounter;
                      this.enterPhase(MerchantTrader.Phase.DELAY);
                      return MerchantTrader.Result.RUNNING;

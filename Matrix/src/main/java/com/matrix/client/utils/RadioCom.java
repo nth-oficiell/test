@@ -19,7 +19,7 @@ import java.awt.Color;
 import java.net.URI;
 import java.util.List;
 import java.util.Locale;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import org.joml.Matrix3x2fStack;
 
 public class RadioCom {
@@ -58,7 +58,7 @@ public class RadioCom {
       return 37.5F;
    }
 
-   private void renderPlayRadio(GuiGraphics context, RadioCom.Card card, float playRadioValue, float amountMax, float linkComingBound, float playRadioLimit, boolean playRadioFlag, int matrixStackLimit, int scaledY) {
+   private void renderPlayRadio(GuiGraphicsExtractor context, RadioCom.Card card, float playRadioValue, float amountMax, float linkComingBound, float playRadioLimit, boolean playRadioFlag, int matrixStackLimit, int scaledY) {
       float playRadioBound = this.playlistsReloadAnims.getAmount(card.radioMatrixText, playRadioFlag && MatrixStackUtilsAmount.canFlag(matrixStackLimit, scaledY, playRadioValue, amountMax, 18.0F, 18.0F));
       float cardMatrixFactor = Math.max(linkComingBound * 0.55F, playRadioBound);
       int cardMatrixValue = MatrixStackUtilsAmount.getValue(MatrixEspUtils.releaseRightValue, 0.92F);
@@ -102,7 +102,7 @@ public class RadioCom {
       return 28 + Math.round(this.stationsPlaylistsAmount);
    }
 
-   private static void renderReleaseRight(GuiGraphics context, VertexTextureFont vertexTextureFont, RadioCom.Card card, float releaseRightValue, float matrixStackValue) {
+   private static void renderReleaseRight(GuiGraphicsExtractor context, VertexTextureFont vertexTextureFont, RadioCom.Card card, float releaseRightValue, float matrixStackValue) {
       String mc = card.playlistStation.mc();
       if (!mc.isEmpty() && PlayerSkinResolver.getSkinTextures(mc) != null) {
          MatrixStackUtilsAmount.renderReleaseRight(context, mc, releaseRightValue, matrixStackValue, 24.0F);
@@ -126,12 +126,12 @@ public class RadioCom {
       }
    }
 
-   private static void renderPopMatrices(GuiGraphics context) {
+   private static void renderPopMatrices(GuiGraphicsExtractor context) {
       context.pose().popMatrix();
       MatrixPeekUtilsRender.getMatrixStack().popPose();
    }
 
-   private static void renderTranslatePush(GuiGraphics context, float x, float translatePushValue, float x2, float translatePushValue2) {
+   private static void renderTranslatePush(GuiGraphicsExtractor context, float x, float translatePushValue, float x2, float translatePushValue2) {
       PoseStack matrixStack = MatrixPeekUtilsRender.getMatrixStack();
       matrixStack.pushPose();
       matrixStack.translate(x, translatePushValue + translatePushValue2, 0.0F);
@@ -145,7 +145,7 @@ public class RadioCom {
    }
 
    private void renderLinkComing(
-      GuiGraphics context, VertexTextureFont vertexTextureFont, RadioCom.Card card, int linkComingValue, int linkComingValue2, int materialFactor, float linkComingBound, int matrixStackLimit, int scaledY, double airFactor
+      GuiGraphicsExtractor context, VertexTextureFont vertexTextureFont, RadioCom.Card card, int linkComingValue, int linkComingValue2, int materialFactor, float linkComingBound, int matrixStackLimit, int scaledY, double airFactor
    ) {
       RadioStationRegistry.Station playlistStation = card.playlistStation;
       boolean url = playlistStation.hasUrl();
@@ -249,7 +249,7 @@ public class RadioCom {
       }
    }
 
-   private static void renderAirAmounts(GuiGraphics context, float airValue, float matrixStackValue, double airFactor) {
+   private static void renderAirAmounts(GuiGraphicsExtractor context, float airValue, float matrixStackValue, double airFactor) {
       int airValue3 = CardMatrixUtils.getValue(MatrixEspUtils.releaseRightValue, -1, 0.22);
       float airValue4 = matrixStackValue + 11.0F - 1.5F;
       float airFactor2 = MatrixStackUtilsAmount.getAmount(3.5F);
@@ -355,7 +355,7 @@ public class RadioCom {
       }
    }
 
-   private static void renderReleaseRight(GuiGraphics context, float releaseRightValue, float releaseRightValue2, float materialFactor, float linkComingBound, float releaseRightLimit) {
+   private static void renderReleaseRight(GuiGraphicsExtractor context, float releaseRightValue, float releaseRightValue2, float materialFactor, float linkComingBound, float releaseRightLimit) {
       int matrixStackValue = CardMatrixUtils.getValue(
          CardMatrixUtils.getValue(CardMatrixUtils.getValue4(), -1, 0.025 + 0.04 * linkComingBound), MatrixEspUtils.releaseRightValue, 0.07 * releaseRightLimit
       );
@@ -367,7 +367,7 @@ public class RadioCom {
       MatrixPeekUtilsRender.renderForDrawContextFloat(context, releaseRightValue, releaseRightValue2, materialFactor, 64.0F, 7.0F, matrixStackValue, releaseRightValue6);
    }
 
-   public void renderPlaylistsReload(GuiGraphics context, int playlistsReloadValue, int mouseY) {
+   public void renderPlaylistsReload(GuiGraphicsExtractor context, int playlistsReloadValue, int mouseY) {
       this.updatePlaylistsFounder();
       this.playlistsReloadHits.update();
       float stationsPlaylistsAmount = this.getPlaylistsFounder();

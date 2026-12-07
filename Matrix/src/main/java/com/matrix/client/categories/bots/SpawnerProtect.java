@@ -521,7 +521,7 @@ public class SpawnerProtect extends Module {
 
    private void sendChatFeedback(String hudGameText) {
       if (this.chatFeedback.isEnabled() && mc.gui != null) {
-         mc.gui.getChat().addMessage(FakeCoordinates.getLiteral(Component.literal("\u00a78[\u00a7bSpawnerProtect\u00a78] \u00a77" + hudGameText)));
+         mc.gui.getChat().addClientSystemMessage(FakeCoordinates.getLiteral(Component.literal("\u00a78[\u00a7bSpawnerProtect\u00a78] \u00a77" + hudGameText)));
       }
    }
 

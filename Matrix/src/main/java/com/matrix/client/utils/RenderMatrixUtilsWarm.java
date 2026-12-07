@@ -89,7 +89,7 @@ public final class RenderMatrixUtilsWarm {
                   boolean customSubmitFlag2 = customSubmitValue3 >>> 24 < 255;
                   RenderType renderLayer2 = customSubmitFlag
                      ? RenderTypes.outline(matrixclientTexture)
-                     : (customSubmitFlag2 ? RenderTypes.entityTranslucent(matrixclientTexture) : RenderTypes.entityCutoutNoCull(matrixclientTexture));
+                     : (customSubmitFlag2 ? RenderTypes.entityTranslucent(matrixclientTexture) : RenderTypes.entityCutout(matrixclientTexture));
                   matrixStack.pushPose();
 
                   boolean customSubmit;
@@ -280,7 +280,7 @@ public final class RenderMatrixUtilsWarm {
                         matrixStack.translate(-classMatrixclientWarm.personCustomTable[3 * vectorEmitValue], -classMatrixclientWarm.personCustomTable[3 * vectorEmitValue + 1], -classMatrixclientWarm.personCustomTable[3 * vectorEmitValue + 2]);
                         orderedRenderCommandQueue.submitCustomGeometry(
                            matrixStack,
-                           RenderTypes.entityCutoutNoCull(matrixclientTexture),
+                           RenderTypes.entityCutout(matrixclientTexture),
                            (entry, arm) -> handleVectorEmit(brainrotTurn, classMatrixclientWarm, ifAbsent, vectorEmitValue, entry, arm, -1, personCustomValue, OverlayTexture.NO_OVERLAY)
                         );
                      } finally {

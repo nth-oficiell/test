@@ -24,7 +24,7 @@ import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import com.matrix.client.categories.settings.ClientSounds;
 import ai.auth.Module;
 import com.matrix.client.utils.ConstAmountUtils;
@@ -102,7 +102,7 @@ public final class BotTgt {
    private float fadeStartAmount;
    private static final int UNUSED_ONE = 1;
 
-   private void renderPvpBot(GuiGraphics context, MinecraftBotUtils.Slot slot2, float pvpBotValue, float downloadCommunityValue, float w, float segmentSlider) {
+   private void renderPvpBot(GuiGraphicsExtractor context, MinecraftBotUtils.Slot slot2, float pvpBotValue, float downloadCommunityValue, float w, float segmentSlider) {
       CpxVillagerData look = slot2.look();
       byte pvpBotValue5 = 8;
       int constValue = (int)w;
@@ -151,7 +151,7 @@ public final class BotTgt {
       this.matrixRender.updateMatricesCpxStandbyDanger();
    }
 
-   private static void renderPopMatrices(GuiGraphics context, float matricesValue) {
+   private static void renderPopMatrices(GuiGraphicsExtractor context, float matricesValue) {
       if (matricesValue != 0.0F) {
          context.pose().popMatrix();
          MatrixPeekUtilsRender.getMatrixStack().popPose();
@@ -188,7 +188,7 @@ public final class BotTgt {
       betaListening.handleTextAmount(tagline, toneHintValue);
    }
 
-   private void renderScissorDisable(GuiGraphics context, float scissorDisableValue, float peekPositionFactor, float matricesCpxBound, float hashHuntBound, CpxVillagerData cpxVillagerData, boolean scissorDisableFlag, Snapshot snapshot) {
+   private void renderScissorDisable(GuiGraphicsExtractor context, float scissorDisableValue, float peekPositionFactor, float matricesCpxBound, float hashHuntBound, CpxVillagerData cpxVillagerData, boolean scissorDisableFlag, Snapshot snapshot) {
       boolean scissorDisableFlag2 = this.scissorDisableAmount >= 0.0F;
       if (scissorDisableFlag2) {
          context.enableScissor(
@@ -233,7 +233,7 @@ public final class BotTgt {
       }
    }
 
-   public void renderMatrixScissor(GuiGraphics context) {
+   public void renderMatrixScissor(GuiGraphicsExtractor context) {
       BetaListening betaListening = this.getBetaListening();
       boolean matrixScissorFlag = betaListening != null && betaListening.isFlagTime();
       if (matrixScissorFlag) {
@@ -248,7 +248,7 @@ public final class BotTgt {
       return this.betaListeningBetaListeningLi;
    }
 
-   private void renderAmountTgt(GuiGraphics context, float tgtValue, float peekPositionFactor, CpxVillagerData cpxVillagerData, long nanoTime) {
+   private void renderAmountTgt(GuiGraphicsExtractor context, float tgtValue, float peekPositionFactor, CpxVillagerData cpxVillagerData, long nanoTime) {
       float tgtLimit = getAmount(this.tgtValue, nanoTime, 150.0F);
       if (tgtLimit >= 1.0F) {
          this.tgtValue = 0L;
@@ -387,7 +387,7 @@ public final class BotTgt {
       }
    }
 
-   public void renderMaxTime(GuiGraphics context, int botTgtValue, int botTgtValue2, int constValue, int botTgtValue4, int botTgtValue5, int heightValue, float modulesClearValue) {
+   public void renderMaxTime(GuiGraphicsExtractor context, int botTgtValue, int botTgtValue2, int constValue, int botTgtValue4, int botTgtValue5, int heightValue, float modulesClearValue) {
       long nanoTime = System.nanoTime();
       boolean timeFlag = this.matrixScissorEntrance.isTimeFlag();
       this.updateMaxUtility();
@@ -455,7 +455,7 @@ public final class BotTgt {
       this.panelFadeProgress = max;
    }
 
-   private void renderMatrix(GuiGraphics context, float matrixValue, float peekPositionFactor) {
+   private void renderMatrix(GuiGraphicsExtractor context, float matrixValue, float peekPositionFactor) {
       double releaseRightBound = 0.025F + 0.06F * this.matrixRender.getCrystalsAmount();
       int valueForIntFloat = CardMatrixUtils.getValue(
          CardMatrixUtils.getReleaseRight(releaseRightBound), MatrixStackUtilsAmount.getValue(-1750963, (float)releaseRightBound), 0.5 * this.matrixRender.getMatricesCpxStandbyDanger().getAmount()
@@ -463,7 +463,7 @@ public final class BotTgt {
       MatrixPeekUtilsRender.renderMatrixPeekForDrawContextFloat(context, matrixValue + 43.0F, peekPositionFactor + 84.0F, 80.0F, 152.0F, 40.0F, valueForIntFloat, 32.0F, 1.0F);
    }
 
-   private void renderAmount(GuiGraphics context, float botTgtValue, float peekPositionFactor, float w) {
+   private void renderAmount(GuiGraphicsExtractor context, float botTgtValue, float peekPositionFactor, float w) {
       if (!(this.fadeOutAlpha <= 0.01F) && !(this.scissorDisableAmount < 0.0F)) {
          float fontOffset = MatrixPeekUtilsRender.getAmount();
          float amountMax = MatrixStackUtilsAmount.getAmount(peekPositionFactor + ConstAmountUtils.getAmount(this.scissorDisableAmount) - 1.0F);
@@ -504,7 +504,7 @@ public final class BotTgt {
       }
    }
 
-   private static void renderMatricesTranslate(GuiGraphics context, float y) {
+   private static void renderMatricesTranslate(GuiGraphicsExtractor context, float y) {
       if (y != 0.0F) {
          MatrixPeekUtilsRender.getMatrixStack().pushPose();
          MatrixPeekUtilsRender.getMatrixStack().translate(0.0F, y, 0.0F);
@@ -593,7 +593,7 @@ public final class BotTgt {
       }
    }
 
-   private void renderMatrixScissor(GuiGraphics context, int matrixScissorValue, int heightValue, long nanoTime) {
+   private void renderMatrixScissor(GuiGraphicsExtractor context, int matrixScissorValue, int heightValue, long nanoTime) {
       Rect stage = this.matrixScissorColumns.stage();
       float totemsValue = this.matrixScissorValue + stage.x();
       float peekPositionFactor = this.panelY + stage.y();
@@ -725,7 +725,7 @@ public final class BotTgt {
       return (long)(botTgtValue * 1000000.0);
    }
 
-   private void renderMatrixAmount(GuiGraphics context, int matrixValue, int heightValue) {
+   private void renderMatrixAmount(GuiGraphicsExtractor context, int matrixValue, int heightValue) {
       Rect rail = this.matrixScissorColumns.rail();
       float matrixReleaseValue = this.matrixScissorValue + rail.x();
       float peekPositionFactor = this.panelY + rail.y();
@@ -813,7 +813,7 @@ public final class BotTgt {
       }
    }
 
-   private void renderBotsAmount(GuiGraphics context, int botsValue, int heightValue, float modulesClearValue, long nanoTime) {
+   private void renderBotsAmount(GuiGraphicsExtractor context, int botsValue, int heightValue, float modulesClearValue, long nanoTime) {
       Rect inspector = this.matrixScissorColumns.inspector();
       float matrixReleaseValue = this.matrixScissorValue + inspector.x();
       float downloadCommunityValue = this.panelY + inspector.y();
@@ -926,7 +926,7 @@ public final class BotTgt {
       }
    }
 
-   private static void render(GuiGraphics context, float botTgtValue, float matrixReleaseValue, float peekPositionFactor, float w, float n4) {
+   private static void render(GuiGraphicsExtractor context, float botTgtValue, float matrixReleaseValue, float peekPositionFactor, float w, float n4) {
       float panelOverlay = MatrixRoundedUtils.getPanelOverlay(botTgtValue);
 
       try {

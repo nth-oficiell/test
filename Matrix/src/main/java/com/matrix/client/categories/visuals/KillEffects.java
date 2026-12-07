@@ -7,7 +7,7 @@ import com.matrix.client.config.DoubleSetting;
 import com.matrix.client.gui.TickProgress;
 import com.matrix.client.utils.IconsPngType;
 import com.matrix.client.utils.KillTracker;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundEvents;
@@ -118,7 +118,7 @@ public class KillEffects extends Module {
       }
 
       float fade = Math.min(1.0F, remaining / 450.0F);
-      GuiGraphics context = tickProgress.drawContext;
+      GuiGraphicsExtractor context = tickProgress.drawContext;
       int screenWidth = mc.getWindow().getGuiScaledWidth();
       int screenHeight = mc.getWindow().getGuiScaledHeight();
       String label = this.combo > 1 ? "KILL x" + this.combo : "KILL";
@@ -131,7 +131,7 @@ public class KillEffects extends Module {
       context.fill(
          centerX - textWidth / 2 - 8, centerY - 2, centerX + textWidth / 2 + 8, centerY + 16, (alpha << 24) | 1118481
       );
-      context.drawString(
+      context.text(
          mc.font,
          label,
          centerX - textWidth / 2,

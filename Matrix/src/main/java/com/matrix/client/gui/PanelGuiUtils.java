@@ -7,7 +7,6 @@ import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.platform.DepthTestFunction;
 import com.mojang.blaze3d.shaders.UniformType;
 import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.RenderPass;
@@ -35,9 +34,9 @@ public final class PanelGuiUtils {
       .withVertexFormat(DefaultVertexFormat.EMPTY, Mode.TRIANGLES)
       .withUniform("MatrixGui3dPanel", UniformType.UNIFORM_BUFFER)
       .withSampler("Sampler0")
-      .withBlend(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA)
+      
       .withCull(false)
-      .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+      
       .withDepthWrite(false)
       .build();
    private static int samplerPanelCount;

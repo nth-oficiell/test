@@ -11,7 +11,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
@@ -109,7 +109,7 @@ public class CheatDetector extends Module {
          value.warned = true;
          mc.gui
             .getChat()
-            .addMessage(Component.literal("§8[§cCheat Detector§8] §7" + player.getName().getString() + " §c" + score + "% §7suspect · " + this.reasons(value)));
+            .addClientSystemMessage(Component.literal("§8[§cCheat Detector§8] §7" + player.getName().getString() + " §c" + score + "% §7suspect · " + this.reasons(value)));
       }
    }
 
@@ -154,14 +154,14 @@ public class CheatDetector extends Module {
 
       rows.sort(Comparator.comparingInt(entry -> -this.score(entry.getValue())));
       int count = Math.min(5, rows.size());
-      GuiGraphics context = tickProgress.drawContext;
+      GuiGraphicsExtractor context = tickProgress.drawContext;
       int width = 210;
       int height = 16 + count * 11;
       int x = mc.getWindow().getGuiScaledWidth() - width - 6;
       int y = 170;
       context.fill(x, y, x + width, y + height, 0xE6160B0B);
       context.fill(x, y, x + width, y + 1, 0xFFE0574B);
-      context.drawString(mc.font, "SUSPECTS", x + 6, y + 5, 0xFFE0574B, false);
+      context.text(mc.font, "SUSPECTS", x + 6, y + 5, 0xFFE0574B, false);
 
       for (int i = 0; i < count; i++) {
          Map.Entry<String, Data> entry = rows.get(i);
@@ -171,10 +171,10 @@ public class CheatDetector extends Module {
          }
 
          int rowY = y + 16 + i * 11;
-         context.drawString(mc.font, name, x + 6, rowY, 0xFFF2F7FA, false);
+         context.text(mc.font, name, x + 6, rowY, 0xFFF2F7FA, false);
          String percent = this.score(entry.getValue()) + "%";
-         context.drawString(mc.font, percent, x + 86, rowY, 0xFFE0574B, false);
-         context.drawString(mc.font, this.reasons(entry.getValue()), x + 116, rowY, 0xFF9C8F8F, false);
+         context.text(mc.font, percent, x + 86, rowY, 0xFFE0574B, false);
+         context.text(mc.font, this.reasons(entry.getValue()), x + 116, rowY, 0xFF9C8F8F, false);
       }
    }
 

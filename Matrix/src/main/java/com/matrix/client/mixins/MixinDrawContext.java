@@ -1,7 +1,7 @@
 package com.matrix.client.mixins;
 
 import com.matrix.client.render.MatrixWindowUtils;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import com.matrix.client.categories.misc.NameProtect;
 
-@Mixin({GuiGraphics.class})
+@Mixin({GuiGraphicsExtractor.class})
 public class MixinDrawContext {
    @Inject(
       method = {"method_44379(IIII)V"},

@@ -207,7 +207,7 @@ public class SkinChanger extends Module {
          DisabledEnabled.getInstance().handleDisabledEnabled(titleText, subtitleText, goodFlag);
          Minecraft instance = Minecraft.getInstance();
          if (instance != null && instance.player != null) {
-            instance.gui.getChat().addMessage(FakeCoordinates.getLiteral(Component.literal("\u00a78[\u00a7dSkin Changer\u00a78] \u00a77" + subtitleText)));
+            instance.gui.getChat().addClientSystemMessage(FakeCoordinates.getLiteral(Component.literal("\u00a78[\u00a7dSkin Changer\u00a78] \u00a77" + subtitleText)));
          }
       } catch (Throwable ignored) {
       }

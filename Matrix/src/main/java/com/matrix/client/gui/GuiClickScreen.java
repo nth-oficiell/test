@@ -6,8 +6,8 @@ import com.mojang.blaze3d.platform.Window;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.matrix.client.render.MatrixEspUtils;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.render.state.GuiRenderState;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
@@ -19,7 +19,7 @@ public abstract class GuiClickScreen extends Screen implements ScreenGuiApi, Gui
    private boolean guiClickActive;
    private boolean guiActive;
    private boolean screenClientActive;
-   private GuiGraphics drawContext;
+   private GuiGraphicsExtractor drawContext;
    private boolean hasInitialized;
    protected final PreviewRail previewRail;
    private final GuiRenderState guiRenderState;
@@ -33,7 +33,7 @@ public abstract class GuiClickScreen extends Screen implements ScreenGuiApi, Gui
    }
 
    @Override
-   public void render(GuiGraphics context, int guiClickValue, int guiClickValue2, float guiValue) {
+   public void render(GuiGraphicsExtractor context, int guiClickValue, int guiClickValue2, float guiValue) {
       if (!this.screenClientActive && !this.guiActive) {
          this.handleRenderGui(guiValue);
          MatrixClient.fontManager.setMatrixStack(this.matrixStack);
@@ -108,7 +108,7 @@ public abstract class GuiClickScreen extends Screen implements ScreenGuiApi, Gui
 
          try {
             if (this.drawContext == null) {
-               this.drawContext = new GuiGraphics(this.minecraft, this.guiRenderState, -10000, -10000);
+               this.drawContext = new GuiGraphicsExtractor(this.minecraft, this.guiRenderState, -10000, -10000);
             }
 
             this.guiRenderState.reset();
@@ -124,7 +124,7 @@ public abstract class GuiClickScreen extends Screen implements ScreenGuiApi, Gui
    }
 
    @Override
-   public void renderBackground(GuiGraphics context, int backgroundValue, int backgroundValue2, float backgroundValue3) {
+   public void renderBackground(GuiGraphicsExtractor context, int backgroundValue, int backgroundValue2, float backgroundValue3) {
    }
 
    private void updateScreenClient() {

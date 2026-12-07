@@ -23,7 +23,7 @@ import com.matrix.client.render.VertexTexturePeek;
 import java.awt.Color;
 import java.util.List;
 import java.util.function.Consumer;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
 import org.joml.Matrix4f;
 import com.matrix.client.categories.misc.NameProtect;
@@ -114,7 +114,7 @@ public class SidebarPanel {
    private int lastTooltipIndex;
    private final String[] rowAnimIds;
 
-   private void renderActiveRowHighlight(GuiGraphics context, int index) {
+   private void renderActiveRowHighlight(GuiGraphicsExtractor context, int index) {
       if (index >= 0) {
          this.applyStaggerForSlot(this.staggerSlots[index]);
          if (!(this.entranceAlpha <= 0.002F)) {
@@ -174,7 +174,7 @@ public class SidebarPanel {
       return TwoDidUtils.getValue(CardMatrixUtils.getValue(CardMatrixUtils.getValue9(), MatrixEspUtils.releaseRightValue, 0.08));
    }
 
-   public void renderPanel(GuiGraphics context, int logoProfileValue, int heightValue, float modulesClearValue) {
+   public void renderPanel(GuiGraphicsExtractor context, int logoProfileValue, int heightValue, float modulesClearValue) {
       if (this.interactive) {
          VertexTextureFont fontRenderer = MatrixClient.fontRenderer();
          PoseStack matrixStack = MatrixPeekUtilsRender.getMatrixStack();
@@ -223,7 +223,7 @@ public class SidebarPanel {
       }
    }
 
-   private void renderCollapsedBadgeDot(GuiGraphics context, int index, float releaseValue, float y, float releaseValue3, float cardMatrixFactor) {
+   private void renderCollapsedBadgeDot(GuiGraphicsExtractor context, int index, float releaseValue, float y, float releaseValue3, float cardMatrixFactor) {
       float panelOverlayLimit = this.badgeAlphas[index] * this.revealProgress;
       if (!(panelOverlayLimit <= 0.01F) && this.badgeTexts[index] != null) {
          boolean translatePush = MatrixStackUtilsAmount.canTranslatePush(context, releaseValue, y, this.rowAnims.getTime(this.badgeAnimIds[index], 0.0F));
@@ -275,7 +275,7 @@ public class SidebarPanel {
       );
    }
 
-   private void renderDivider(GuiGraphics context, float logoProfileValue, int logoProfileValue2, float logoProfileFactor) {
+   private void renderDivider(GuiGraphicsExtractor context, float logoProfileValue, int logoProfileValue2, float logoProfileFactor) {
       this.applyStaggerForSlot(logoProfileValue2);
       float matrixStackFactor = this.entranceAlpha * logoProfileFactor;
       if (!(matrixStackFactor <= 0.002F)) {
@@ -291,7 +291,7 @@ public class SidebarPanel {
       }
    }
 
-   private void renderProfileCard(GuiGraphics context, VertexTextureFont vertexTextureFont, PoseStack matrices, int profileLogoValue, int scaledY, double matrixIdentifierFactor) {
+   private void renderProfileCard(GuiGraphicsExtractor context, VertexTextureFont vertexTextureFont, PoseStack matrices, int profileLogoValue, int scaledY, double matrixIdentifierFactor) {
       this.applyStaggerForSlot(this.finalStaggerSlot);
       float logoValueOffset = this.panelX + 8;
       float materialFactor = this.currentWidth - 16;
@@ -409,7 +409,7 @@ public class SidebarPanel {
       }
    }
 
-   private void renderPanelBackground(GuiGraphics context, int index) {
+   private void renderPanelBackground(GuiGraphicsExtractor context, int index) {
       boolean logoRoundFlag = false;
       if (index >= 0) {
          this.applyStaggerForSlot(this.staggerSlots[index]);
@@ -477,7 +477,7 @@ public class SidebarPanel {
       MatrixStackUtilsAmount.handlePushScale("v2.0.1", matrixValue + 0.5F, MatrixStackUtilsAmount.getAmount(y * 2.0F - matrixValue4 - 9.43F), 0.82F, -11117467);
    }
 
-   public void renderCollapsedTooltip(GuiGraphics context, boolean logoProfileFlag, float logoProfileBound) {
+   public void renderCollapsedTooltip(GuiGraphicsExtractor context, boolean logoProfileFlag, float logoProfileBound) {
       if (this.interactive) {
          long nanoTime = System.nanoTime();
          double logoProfileValue = MatrixClearUtils.getAmount();
@@ -647,7 +647,7 @@ public class SidebarPanel {
       return this.interactive && button == 0 && this.hitRegions.canAnimsPress(logoProfileValue, heightAmount);
    }
 
-   private void renderCategoryRow(GuiGraphics context, VertexTextureFont vertexTextureFont, PoseStack matrices, int value, int logoProfileValue, int logoProfileLimit, int heightValue, double matrixIdentifierFactor) {
+   private void renderCategoryRow(GuiGraphicsExtractor context, VertexTextureFont vertexTextureFont, PoseStack matrices, int value, int logoProfileValue, int logoProfileLimit, int heightValue, double matrixIdentifierFactor) {
       IconsPngType expanditem = this.categories.get(value);
       int logoValueOffset = this.panelX + 8;
       int maxItemWidth = this.currentWidth - 16;
@@ -938,7 +938,7 @@ public class SidebarPanel {
       this.revealProgress = smoothStep((this.profile - 0.55F) / 0.45F);
    }
 
-   private float renderBadgePill(GuiGraphics context, int index, float textsAmounts, int logoProfileValue, float cardMatrixFactor, float logoProfileValue3) {
+   private float renderBadgePill(GuiGraphicsExtractor context, int index, float textsAmounts, int logoProfileValue, float cardMatrixFactor, float logoProfileValue3) {
       float panelOverlayLimit = this.badgeAlphas[index];
       String logoProfileText = this.badgeTexts[index];
       if (!(panelOverlayLimit <= 0.01F) && logoProfileText != null) {
@@ -977,7 +977,7 @@ public class SidebarPanel {
       return isGeneralCategory(iconsPngType) ? "GENERAL" : "MODULES";
    }
 
-   private void renderLogoHeader(GuiGraphics context, PoseStack matrices, int logoValue, int scaledY, double matrixIdentifierFactor) {
+   private void renderLogoHeader(GuiGraphicsExtractor context, PoseStack matrices, int logoValue, int scaledY, double matrixIdentifierFactor) {
       this.applyStaggerForSlot(0);
       float logoProfile = this.getLogoIconX();
       float roundOffset = this.panelY + 15;

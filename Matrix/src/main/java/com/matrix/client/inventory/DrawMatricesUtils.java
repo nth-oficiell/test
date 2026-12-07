@@ -1,12 +1,12 @@
 package com.matrix.client.inventory;
 
 import com.matrix.client.render.MatrixRoundedUtils;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.item.ItemStack;
 
 public final class DrawMatricesUtils {
 
-   public static void renderMatricesMatrix(GuiGraphics context, ItemStack itemStack, int matricesMatrixValue, int floorCtx, int matricesMatrixValue3) {
+   public static void renderMatricesMatrix(GuiGraphicsExtractor context, ItemStack itemStack, int matricesMatrixValue, int floorCtx, int matricesMatrixValue3) {
       float panelOverlay = MatrixRoundedUtils.getPanelOverlay();
       if (panelOverlay >= 0.999F) {
          context.renderItem(itemStack, matricesMatrixValue, floorCtx);
@@ -28,14 +28,14 @@ public final class DrawMatricesUtils {
       }
    }
 
-   public static void renderFill(GuiGraphics context, int x12, int y12, int x22, int y22, int matricesValue) {
+   public static void renderFill(GuiGraphicsExtractor context, int x12, int y12, int x22, int y22, int matricesValue) {
       int panelOverlay = MatrixRoundedUtils.getPanelOverlay(matricesValue);
       if (panelOverlay >>> 24 != 0) {
          context.fill(x12, y12, x22, y22, panelOverlay);
       }
    }
 
-   public static void renderGradientFill(GuiGraphics context, int x12, int y12, int x22, int y22, int gradientFillValue, int panelOverlayValue) {
+   public static void renderGradientFill(GuiGraphicsExtractor context, int x12, int y12, int x22, int y22, int gradientFillValue, int panelOverlayValue) {
       int panelOverlay = MatrixRoundedUtils.getPanelOverlay(gradientFillValue);
       int panelOverlay2 = MatrixRoundedUtils.getPanelOverlay(panelOverlayValue);
       if (panelOverlay >>> 24 != 0 || panelOverlay2 >>> 24 != 0) {
@@ -43,7 +43,7 @@ public final class DrawMatricesUtils {
       }
    }
 
-   public static void render(GuiGraphics context, ItemStack itemStack, int matricesValue, int floorCtx) {
+   public static void render(GuiGraphicsExtractor context, ItemStack itemStack, int matricesValue, int floorCtx) {
       renderMatricesMatrix(context, itemStack, matricesValue, floorCtx, 16);
    }
 

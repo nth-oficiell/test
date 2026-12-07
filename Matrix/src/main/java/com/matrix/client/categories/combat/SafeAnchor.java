@@ -1435,7 +1435,7 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
    private void notifyUser(String safeAnchorText) {
       if (!Notifications.isInstanceBase()) {
          if (mc.player != null) {
-            mc.player.displayClientMessage(Component.literal("\u00a77[Safe Anchor]\u00a7r " + safeAnchorText), false);
+            com.matrix.client.compat.CompatMessages.send(mc.player, Component.literal("\u00a77[Safe Anchor]\u00a7r " + safeAnchorText), false);
          }
       } else {
          DisabledEnabled.getInstance().handleDisabledEnabled("SafeAnchor", safeAnchorText, false);

@@ -15,7 +15,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import net.minecraft.client.Camera;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.LivingEntity;
@@ -154,7 +154,7 @@ public class CrystalField extends Module {
          return;
       }
 
-      GuiGraphics context = tickProgress.drawContext;
+      GuiGraphicsExtractor context = tickProgress.drawContext;
       int count = Math.min(this.rows.getValue(), this.spots.size());
       int width = 206;
       int height = 16 + count * 11;
@@ -162,12 +162,12 @@ public class CrystalField extends Module {
       int y = 250;
       context.fill(x, y, x + width, y + height, 0xE6160B0B);
       context.fill(x, y, x + width, y + 1, 0xFF3BE0FF);
-      context.drawString(mc.font, "CRYSTAL FIELD", x + 6, y + 5, 0xFF3BE0FF, false);
+      context.text(mc.font, "CRYSTAL FIELD", x + 6, y + 5, 0xFF3BE0FF, false);
       String target = this.spots.get(0).name;
       if (target.isEmpty()) {
          target = "no target";
       }
-      context.drawString(mc.font, target, x + width - 6 - mc.font.width(target), y + 5, 0xFF9C8F8F, false);
+      context.text(mc.font, target, x + width - 6 - mc.font.width(target), y + 5, 0xFF9C8F8F, false);
 
       for (int i = 0; i < count; i++) {
          Spot spot = this.spots.get(i);
@@ -175,9 +175,9 @@ public class CrystalField extends Module {
          String hit = String.format("%.1f", spot.enemy);
          String self = String.format("%.1f self", spot.self);
          String distance = Math.round(mc.player.position().distanceTo(spot.center)) + "m";
-         context.drawString(mc.font, hit, x + 6, rowY, 0xFFE0574B, false);
-         context.drawString(mc.font, self, x + 34, rowY, 0xFF9C8F8F, false);
-         context.drawString(mc.font, distance, x + width - 6 - mc.font.width(distance), rowY, 0xFFA39A8E, false);
+         context.text(mc.font, hit, x + 6, rowY, 0xFFE0574B, false);
+         context.text(mc.font, self, x + 34, rowY, 0xFF9C8F8F, false);
+         context.text(mc.font, distance, x + width - 6 - mc.font.width(distance), rowY, 0xFFA39A8E, false);
       }
    }
 

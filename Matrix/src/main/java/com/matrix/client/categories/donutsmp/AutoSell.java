@@ -11,7 +11,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ChestMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -86,7 +86,7 @@ public class AutoSell extends Module {
          for (int i = sellSlotValue; i < slotsSize; i++) {
             ItemStack stack = screenHandler.getSlot(i).getItem();
             if (!stack.isEmpty() && this.isItemAllowed(stack.getItem())) {
-               mc.gameMode.handleInventoryMouseClick(screenHandler.containerId, i, 0, ClickType.QUICK_MOVE, mc.player);
+               mc.gameMode.handleContainerInput(screenHandler.containerId, i, 0, ContainerInput.QUICK_MOVE, mc.player);
                this.soldStackCount++;
                this.sell = this.delaySetting.getValue();
                this.resetNudgeTimer();
@@ -97,9 +97,9 @@ public class AutoSell extends Module {
 
       if (sellStained >= 0) {
          if (this.soldStackCount > 0) {
-            mc.gameMode.handleInventoryMouseClick(screenHandler.containerId, sellStained, 0, ClickType.PICKUP, mc.player);
+            mc.gameMode.handleContainerInput(screenHandler.containerId, sellStained, 0, ContainerInput.PICKUP, mc.player);
             if (this.notifications.isEnabled()) {
-               mc.player.displayClientMessage(Component.literal("\u00a7b[AutoSell]\u00a7r sold " + this.soldStackCount + " stack(s)."), false);
+               com.matrix.client.compat.CompatMessages.send(mc.player, Component.literal("\u00a7b[AutoSell]\u00a7r sold " + this.soldStackCount + " stack(s)."), false);
             }
 
             this.soldStackCount = 0;

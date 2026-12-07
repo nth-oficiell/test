@@ -71,7 +71,7 @@ public class NetheriteFinder extends Module {
                      + (int)((debrisBox.minY() + debrisBox.maxY()) / 2.0)
                      + " "
                      + (int)((debrisBox.minZ() + debrisBox.maxZ()) / 2.0);
-               mc.player.displayClientMessage(Component.literal("\u00a7aAncient Debris found! \u00a7f" + debrisAncientText), false);
+               com.matrix.client.compat.CompatMessages.send(mc.player, Component.literal("\u00a7aAncient Debris found! \u00a7f" + debrisAncientText), false);
                debrisAncientCounter++;
             }
          }
@@ -249,8 +249,8 @@ public class NetheriteFinder extends Module {
                   int iIiValue = mc.options.renderDistance().get();
                   ChunkPos chunkPos = mc.player.chunkPosition();
 
-                  for (int i = chunkPos.x - iIiValue; i <= chunkPos.x + iIiValue; i++) {
-                     for (int j = chunkPos.z - iIiValue; j <= chunkPos.z + iIiValue; j++) {
+                  for (int i = chunkPos.x() - iIiValue; i <= chunkPos.x() + iIiValue; i++) {
+                     for (int j = chunkPos.z() - iIiValue; j <= chunkPos.z() + iIiValue; j++) {
                         if (mc.level.hasChunk(i, j)) {
                            arrayList.add(mc.level.getChunk(i, j));
                         }
@@ -400,7 +400,7 @@ public class NetheriteFinder extends Module {
    }
 
    private static boolean isAirOrLava(Map<Long, LevelChunk> map, int x2, int y2, int z2) {
-      LevelChunk worldChunk = (LevelChunk)map.get(ChunkPos.asLong(x2 >> 4, z2 >> 4));
+      LevelChunk worldChunk = (LevelChunk)map.get(ChunkPos.pack(x2 >> 4, z2 >> 4));
       if (worldChunk == null) {
          return false;
       } else {

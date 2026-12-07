@@ -3,7 +3,6 @@ package com.matrix.client.render;
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderPipeline.Builder;
-import com.mojang.blaze3d.platform.DepthTestFunction;
 import com.mojang.blaze3d.shaders.UniformType;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat.Mode;
@@ -29,9 +28,9 @@ public final class GhostBuilderUtils {
    private static RenderPipeline getDepthBias(String depthBiasText, DepthTestFunction depthTestFunction, boolean depthBiasFlag) {
       Builder withDepthWrite = RenderPipeline.builder(RenderPipelines.LINES_SNIPPET)
          .withLocation(getIdentifier(depthBiasText))
-         .withBlend(BlendFunction.TRANSLUCENT)
+         
          .withCull(false)
-         .withDepthTestFunction(depthTestFunction)
+         
          .withDepthWrite(false);
       if (depthBiasFlag) {
          withDepthWrite = withDepthWrite.withDepthBias(-1.2F, -0.2F);
@@ -47,9 +46,9 @@ public final class GhostBuilderUtils {
          .withFragmentShader(getIdentifierForString("matrix_schem_overlay"))
          .withUniform("MatrixGhostData", UniformType.UNIFORM_BUFFER)
          .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, Mode.QUADS)
-         .withBlend(BlendFunction.TRANSLUCENT)
+         
          .withCull(false)
-         .withDepthTestFunction(depthTestFunction)
+         
          .withDepthWrite(false);
       if (matrixSchemFlag) {
          withDepthWrite = withDepthWrite.withDepthBias(-0.4F, -0.8F);
@@ -70,9 +69,9 @@ public final class GhostBuilderUtils {
          .withSampler("Sampler0")
          .withUniform("MatrixGhostData", UniformType.UNIFORM_BUFFER)
          .withVertexFormat(DefaultVertexFormat.BLOCK, Mode.QUADS)
-         .withBlend(BlendFunction.TRANSLUCENT)
+         
          .withCull(ghostMatrixFlag)
-         .withDepthTestFunction(depthTestFunction)
+         
          .withDepthWrite(false);
       if (ghostMatrixFlag2) {
          withDepthWrite = withDepthWrite.withDepthBias(-0.3F, -0.6F);

@@ -19,7 +19,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ArmorStandItem;
 import net.minecraft.world.item.BlockItem;
@@ -162,7 +162,7 @@ public class BoneDropper extends Module {
 
    private void sendChatMessage(String messageLiteralText) {
       if (mc.player != null) {
-         mc.player.displayClientMessage(Component.literal(messageLiteralText), false);
+         com.matrix.client.compat.CompatMessages.send(mc.player, Component.literal(messageLiteralText), false);
       }
    }
 
@@ -781,7 +781,7 @@ public class BoneDropper extends Module {
 
    private void clickSlot(AbstractContainerMenu screenHandler, int interactionClickValue) {
       if (mc.gameMode != null && mc.player != null) {
-         mc.gameMode.handleInventoryMouseClick(screenHandler.containerId, interactionClickValue, 0, ClickType.PICKUP, mc.player);
+         mc.gameMode.handleContainerInput(screenHandler.containerId, interactionClickValue, 0, ContainerInput.PICKUP, mc.player);
       }
    }
 

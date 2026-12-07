@@ -1,7 +1,7 @@
 package com.matrix.client.mixins;
 
 import com.matrix.client.config.MenuBackgrounds;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -15,7 +15,7 @@ public abstract class MixinScreenPanoramaBackground {
       at = {@At("HEAD")},
       cancellable = true
    )
-   private void matrix$matrixMenuBackground(GuiGraphics context, float delta, CallbackInfo callbackInfo) {
+   private void matrix$matrixMenuBackground(GuiGraphicsExtractor context, float delta, CallbackInfo callbackInfo) {
       if (MenuBackgrounds.canReplace()) {
          MenuBackgrounds.draw(context, 1.0F);
          callbackInfo.cancel();

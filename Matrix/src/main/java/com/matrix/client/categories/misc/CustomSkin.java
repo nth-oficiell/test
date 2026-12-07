@@ -13,7 +13,7 @@ import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
@@ -46,7 +46,7 @@ public class CustomSkin extends Module implements RotateQuaternionfApi {
    );
 
    @Override
-   public void renderQuaternionfRotate(GuiGraphics context, int quaternionfRotateValue, int editValue, int releaseRightLimit, int n4) {
+   public void renderQuaternionfRotate(GuiGraphicsExtractor context, int quaternionfRotateValue, int editValue, int releaseRightLimit, int n4) {
       this.quaternionfRotateQuaternionf.renderAmountScale(context, quaternionfRotateValue, editValue, releaseRightLimit, n4, this.getFloorMod());
    }
 

@@ -12,7 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -128,7 +128,7 @@ public final class ClampMatrixUtils {
    private static float offsetX;
    private static boolean toggleHandled;
    private static int button = -1;
-   private static GuiGraphics drawContext;
+   private static GuiGraphicsExtractor drawContext;
 
    public static void handleClampMatrix(ClampMatrixUtils.Panel panel) {
       PANELS.remove(panel);
@@ -307,7 +307,7 @@ public final class ClampMatrixUtils {
       }
    }
 
-   public static void renderPanelsAmount(GuiGraphics context) {
+   public static void renderPanelsAmount(GuiGraphicsExtractor context) {
       if (!PANELS.isEmpty() && FramebufferSimpleUtils.isCompositeBegin() && !(panelsFrameAmount <= 0.0F)) {
          ClampMatrixUtils.Panel panel = null;
          boolean panelsFlag = false;
@@ -849,7 +849,7 @@ public final class ClampMatrixUtils {
 
          PanelGuiUtils.handleSamplerPanel(framebuffer3);
          lastActiveFrameIndex = frameCount;
-         GuiGraphics context = drawContext;
+         GuiGraphicsExtractor context = drawContext;
          drawContext = null;
          if (context != null) {
             if (contextActive) {
@@ -1075,7 +1075,7 @@ public final class ClampMatrixUtils {
       }
    }
 
-   public static void renderFlag(GuiGraphics context, float clampMatrixValue) {
+   public static void renderFlag(GuiGraphicsExtractor context, float clampMatrixValue) {
       if (!overlayShown && isInstanceScreen()) {
          try {
             MatrixRoundedUtils.update();
@@ -1481,7 +1481,7 @@ public final class ClampMatrixUtils {
       }
    }
 
-   public static void renderContextDraw(GuiGraphics context) {
+   public static void renderContextDraw(GuiGraphicsExtractor context) {
       drawContext = context;
    }
 
@@ -1706,7 +1706,7 @@ public final class ClampMatrixUtils {
       default void handle(double overlayValue, double overlayValue2, int panelsClampValue) {
       }
 
-      void render(GuiGraphics context, float overlayValue);
+      void render(GuiGraphicsExtractor context, float overlayValue);
 
       default boolean canFlag(double overlayValue, double scaleY) {
          return false;
@@ -1758,7 +1758,7 @@ public final class ClampMatrixUtils {
          return false;
       }
 
-      public void render(GuiGraphics context, float panelValue, float panelValue2, float panelValue3) {
+      public void render(GuiGraphicsExtractor context, float panelValue, float panelValue2, float panelValue3) {
       }
 
       public boolean canFlag(float panelValue, float panelValue2, int panelsClampValue, double clampValue, double panelValue5) {

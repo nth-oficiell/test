@@ -6,7 +6,6 @@ import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.platform.DepthTestFunction;
 import com.mojang.blaze3d.shaders.UniformType;
 import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.RenderPass;
@@ -22,14 +21,14 @@ import java.util.OptionalInt;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents.Load;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents.Unload;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents.EndExtraction;
+import com.matrix.client.compat.WorldRenderEvents.WorldRenderContext;
+import com.matrix.client.compat.WorldRenderEvents;
+import com.matrix.client.compat.WorldRenderEvents.EndExtraction;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.culling.Frustum;
-import net.minecraft.client.renderer.state.SkyRenderState;
+import net.minecraft.client.renderer.state.level.SkyRenderState;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.dimension.DimensionType.Skybox;
 import net.minecraft.world.level.material.FogType;
@@ -56,9 +55,9 @@ public final class WaterMatrixUtils {
       .withSampler("Sampler0")
       .withSampler("Sampler2")
       .withVertexFormat(FluidStateHelper.lightNormal, Mode.QUADS)
-      .withBlend(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA)
+      
       .withCull(false)
-      .withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)
+      
       .withDepthWrite(false)
       .withDepthBias(-1.0F, -2.0F)
       .build();

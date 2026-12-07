@@ -6,7 +6,7 @@ import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import com.matrix.client.utils.HotbarSlotUtils;
@@ -193,11 +193,11 @@ public final class StackInventorySwap {
          } else {
             this.instanceStack
                .gameMode
-               .handleInventoryMouseClick(
+               .handleContainerInput(
                   this.instanceStack.player.inventoryMenu.containerId,
                   HotbarSlotUtils.toScreenSlot(this.inventoryStackStack),
                   HotbarSlotUtils.requireHotbarSlot(this.damageableSelected),
-                  ClickType.SWAP,
+                  ContainerInput.SWAP,
                   this.instanceStack.player
                );
          }

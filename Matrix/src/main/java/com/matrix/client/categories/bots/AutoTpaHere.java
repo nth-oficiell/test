@@ -21,7 +21,7 @@ import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.Predicate;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.events.ContainerEventHandler;
@@ -117,7 +117,7 @@ public class AutoTpaHere extends Module implements ScissorTgtHandler {
       }
    }
 
-   public void renderStatusCard(GuiGraphics context) {
+   public void renderStatusCard(GuiGraphicsExtractor context) {
       if (context != null && mc.player != null) {
          this.tpaStatusCard.renderStatusCard(context, this.menuSnapshot, this.tpaFlow.getDiedOnceCount(), this.tpaFlow.getValue());
       }

@@ -3,7 +3,6 @@ package com.matrix.client.render;
 import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.platform.DepthTestFunction;
 import com.mojang.blaze3d.platform.DestFactor;
 import com.mojang.blaze3d.platform.SourceFactor;
 import com.mojang.blaze3d.shaders.UniformType;
@@ -30,8 +29,8 @@ public final class SamplerBuilderUtils {
          .withSampler("Sampler0")
          .withVertexShader(getIdentifier("kawase_down"))
          .withFragmentShader(getIdentifier("kawase_down"))
-         .withBlend(SamplerBuilderUtils.BLEND_FUNCTION)
-         .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+         
+         
          .withDepthWrite(false)
          .withCull(false)
          .withVertexFormat(DefaultVertexFormat.EMPTY, Mode.TRIANGLES)
@@ -44,8 +43,8 @@ public final class SamplerBuilderUtils {
          .withSampler("Sampler0")
          .withVertexShader(getIdentifier("kawase_up"))
          .withFragmentShader(getIdentifier("kawase_up"))
-         .withBlend(BLEND_FUNCTION)
-         .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+         
+         
          .withDepthWrite(false)
          .withCull(false)
          .withVertexFormat(DefaultVertexFormat.EMPTY, Mode.TRIANGLES)
@@ -60,8 +59,8 @@ public final class SamplerBuilderUtils {
          .withSampler("MaskSampler")
          .withVertexShader(getIdentifier("hand_fire"))
          .withFragmentShader(getIdentifier("hand_fire"))
-         .withBlend(SamplerBuilderUtils.BLEND_FUNCTION)
-         .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+         
+         
          .withDepthWrite(false)
          .withCull(false)
          .withVertexFormat(DefaultVertexFormat.EMPTY, Mode.TRIANGLES)
@@ -77,8 +76,8 @@ public final class SamplerBuilderUtils {
          .withSampler("MaskSampler")
          .withVertexShader(getIdentifier("hand_trail"))
          .withFragmentShader(getIdentifier("hand_trail"))
-         .withBlend(SamplerBuilderUtils.BLEND_FUNCTION)
-         .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+         
+         
          .withDepthWrite(false)
          .withCull(false)
          .withVertexFormat(DefaultVertexFormat.EMPTY, Mode.TRIANGLES)
@@ -94,8 +93,8 @@ public final class SamplerBuilderUtils {
          .withSampler("DepthAfterSampler")
          .withVertexShader(getIdentifier("mask_diff"))
          .withFragmentShader(getIdentifier("mask_diff"))
-         .withBlend(SamplerBuilderUtils.BLEND_FUNCTION)
-         .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+         
+         
          .withDepthWrite(false)
          .withCull(false)
          .withVertexFormat(DefaultVertexFormat.EMPTY, Mode.TRIANGLES)
@@ -109,8 +108,8 @@ public final class SamplerBuilderUtils {
          .withSampler("MaskSampler")
          .withVertexShader(getIdentifier("hand_outline"))
          .withFragmentShader(getIdentifier("hand_outline"))
-         .withBlend(SamplerBuilderUtils.BLEND_FUNCTION)
-         .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+         
+         
          .withDepthWrite(false)
          .withCull(false)
          .withVertexFormat(DefaultVertexFormat.EMPTY, Mode.TRIANGLES)
@@ -132,8 +131,8 @@ public final class SamplerBuilderUtils {
             .withUniform("ShaderFogData", UniformType.UNIFORM_BUFFER)
             .withVertexShader(getIdentifier("shader_fog"))
             .withFragmentShader(getIdentifier(identifierText))
-            .withBlend(BlendFunction.TRANSLUCENT)
-            .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+            
+            
             .withDepthWrite(false)
             .withCull(false)
             .withVertexFormat(DefaultVertexFormat.EMPTY, Mode.TRIANGLES)

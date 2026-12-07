@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import com.matrix.client.categories.donutsmp.FakeStats;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.Gui;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.world.scores.Objective;
@@ -23,7 +23,7 @@ public class MixinScoreboardFakeStats {
       method = {"method_1757(Lnet/minecraft/class_332;Lnet/minecraft/class_266;)V"},
       at = {@At("HEAD")}
    )
-   private void matrix_beginSidebar(GuiGraphics drawContext, Objective scoreboardObjective, CallbackInfo callbackInfo) {
+   private void matrix_beginSidebar(GuiGraphicsExtractor drawContext, Objective scoreboardObjective, CallbackInfo callbackInfo) {
       FakeStats fs = fakeStats();
       if (fs != null) {
          fs.resetLineCounters();

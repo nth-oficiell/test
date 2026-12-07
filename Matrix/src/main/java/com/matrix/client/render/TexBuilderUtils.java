@@ -2,7 +2,6 @@ package com.matrix.client.render;
 
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.platform.DepthTestFunction;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat.Mode;
 import java.util.function.Function;
@@ -20,9 +19,9 @@ public final class TexBuilderUtils {
          .withVertexShader("core/position_tex_color")
          .withFragmentShader("core/position_tex_color")
          .withSampler("Sampler0")
-         .withBlend(BlendFunction.LIGHTNING)
+         
          .withDepthWrite(false)
-         .withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)
+         
          .withCull(false)
          .withVertexFormat(DefaultVertexFormat.POSITION_TEX_COLOR, Mode.QUADS)
          .build()
@@ -36,9 +35,9 @@ public final class TexBuilderUtils {
          .withVertexShader("core/position_tex_color")
          .withFragmentShader("core/position_tex_color")
          .withSampler("Sampler0")
-         .withBlend(BlendFunction.LIGHTNING)
+         
          .withDepthWrite(false)
-         .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+         
          .withCull(false)
          .withVertexFormat(DefaultVertexFormat.POSITION_TEX_COLOR, Mode.QUADS)
          .build()

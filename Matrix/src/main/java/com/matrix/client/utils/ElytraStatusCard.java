@@ -15,7 +15,7 @@ import com.matrix.client.render.VertexTextureFont;
 import com.matrix.client.render.VertexTexturePeek;
 import java.awt.Color;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
 import com.matrix.client.categories.visuals.ShowHUD;
 import com.matrix.client.categories.visuals.SpotifyHUD;
@@ -91,7 +91,7 @@ public final class ElytraStatusCard {
       return elytraStatusValue < 999.5 ? Math.round(elytraStatusValue) : 1000000L + Math.round(elytraStatusValue / 100.0);
    }
 
-   public void renderCard(GuiGraphics context, ElytraStatus elytraStatus) {
+   public void renderCard(GuiGraphicsExtractor context, ElytraStatus elytraStatus) {
       Minecraft instance = Minecraft.getInstance();
       if (context != null && instance.player != null) {
          if (elytraStatus == null) {
@@ -158,7 +158,7 @@ public final class ElytraStatusCard {
       return vertexTexturePeek == null ? NativeHud.getAmount3(elytraStatusText, 0.9F) : vertexTexturePeek.getMatrixclientAmounts(elytraStatusText, 12.0F);
    }
 
-   private void renderCheckedRockets(GuiGraphics context, int checkedRocketsValue, float checkedRocketsValue2, long nanoTime) {
+   private void renderCheckedRockets(GuiGraphicsExtractor context, int checkedRocketsValue, float checkedRocketsValue2, long nanoTime) {
       VertexTextureFont vertexTexture = NativeHud.getFontRenderer();
       if (vertexTexture != this.vertexTexture) {
          this.vertexTexture = vertexTexture;

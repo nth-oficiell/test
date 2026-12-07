@@ -6,7 +6,7 @@ import com.matrix.client.render.MatrixRoundedUtils;
 import com.matrix.client.render.MatrixEspUtils;
 import com.matrix.client.render.VertexTextureFont;
 import java.awt.Color;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import com.matrix.client.utils.PaletteBase;
 import com.matrix.client.utils.ToxicElectricUtils;
 
@@ -53,7 +53,7 @@ public class ThemeWhole {
       return Math.abs(target - eased) < 0.0015F ? target : eased;
    }
 
-   public void renderPaletteWhole(GuiGraphics context, int panelX, int panelY) {
+   public void renderPaletteWhole(GuiGraphicsExtractor context, int panelX, int panelY) {
       this.panelX = panelX;
       this.releaseRightValue = panelY;
       int instance = ToxicElectricUtils.getInstance();
@@ -100,7 +100,7 @@ public class ThemeWhole {
       return this.getRendererFont() + 7 + 22;
    }
 
-   private void renderReleaseRight(GuiGraphics context, VertexTextureFont vertexTextureFont, int index, int releaseRightValue, int releaseRightValue2, int texturesIconsFactor, int releaseRightValue4, int releaseRightValue5, boolean releaseRightFlag, float releaseRightBound) {
+   private void renderReleaseRight(GuiGraphicsExtractor context, VertexTextureFont vertexTextureFont, int index, int releaseRightValue, int releaseRightValue2, int texturesIconsFactor, int releaseRightValue4, int releaseRightValue5, boolean releaseRightFlag, float releaseRightBound) {
       ToxicElectricUtils.Palette palette = ToxicElectricUtils.getCrimson()[index];
       float glfwLimit = releaseRightValue2 + (1.0F - releaseRightBound) * 10.0F;
       boolean canFlag2 = canFlag(this.panelX, this.releaseRightValue, releaseRightValue - 2, Math.round(glfwLimit) - 2, texturesIconsFactor + 4, releaseRightValue4 + 4);

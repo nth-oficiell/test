@@ -13,7 +13,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
@@ -300,11 +300,11 @@ public final class PearlHop {
                               if (!AnchorBreaker.isUsableMiningPickaxe(var3x.getInventory().getItem(elytraAnchorValue))) {
                                  this.client
                                     .gameMode
-                                    .handleInventoryMouseClick(
+                                    .handleContainerInput(
                                        var3x.inventoryMenu.containerId,
                                        HotbarSlotUtils.toScreenSlot(stackValue),
                                        HotbarSlotUtils.requireHotbarSlot(elytraAnchorValue),
-                                       ClickType.SWAP,
+                                       ContainerInput.SWAP,
                                        var3x
                                     );
                               }

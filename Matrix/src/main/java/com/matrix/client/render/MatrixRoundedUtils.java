@@ -7,7 +7,6 @@ import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.platform.DepthTestFunction;
 import com.mojang.blaze3d.shaders.UniformType;
 import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.GpuDevice;
@@ -45,9 +44,9 @@ public final class MatrixRoundedUtils {
       .withFragmentShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_ambient"))
       .withVertexFormat(DefaultVertexFormat.POSITION, Mode.QUADS)
       .withUniform("MatrixAmbient", UniformType.UNIFORM_BUFFER)
-      .withBlend(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA)
+      
       .withCull(false)
-      .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+      
       .withDepthWrite(false)
       .build();
    public static final RenderPipeline buildCrosshairFramebuffer = RenderPipeline.builder()
@@ -56,9 +55,9 @@ public final class MatrixRoundedUtils {
       .withFragmentShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_crosshair"))
       .withVertexFormat(DefaultVertexFormat.POSITION, Mode.QUADS)
       .withUniform("MatrixCrosshair", UniformType.UNIFORM_BUFFER)
-      .withBlend(BlendFunction.TRANSLUCENT)
+      
       .withCull(false)
-      .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+      
       .withDepthWrite(false)
       .build();
    private static float matrixRoundedBoundRectRounded;
@@ -70,9 +69,9 @@ public final class MatrixRoundedUtils {
       .withFragmentShader(Identifier.fromNamespaceAndPath("matrixclient", "core/rounded_rect"))
       .withVertexFormat(DefaultVertexFormat.POSITION, Mode.QUADS)
       .withUniform("MatrixRoundedRect", UniformType.UNIFORM_BUFFER)
-      .withBlend(BlendFunction.TRANSLUCENT)
+      
       .withCull(false)
-      .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+      
       .withDepthWrite(false)
       .build();
    private static int indexCount;
@@ -83,9 +82,9 @@ public final class MatrixRoundedUtils {
       .withFragmentShader(Identifier.fromNamespaceAndPath("matrixclient", "core/rounded_rect_glow"))
       .withVertexFormat(DefaultVertexFormat.POSITION, Mode.QUADS)
       .withUniform("MatrixRoundedRectGlow", UniformType.UNIFORM_BUFFER)
-      .withBlend(BlendFunction.TRANSLUCENT)
+      
       .withCull(false)
-      .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+      
       .withDepthWrite(false)
       .build();
    public static final RenderPipeline build = RenderPipeline.builder()
@@ -95,9 +94,9 @@ public final class MatrixRoundedUtils {
       .withVertexFormat(DefaultVertexFormat.POSITION_TEX_COLOR, Mode.QUADS)
       .withUniform("MatrixTextured", UniformType.UNIFORM_BUFFER)
       .withSampler("Sampler0")
-      .withBlend(BlendFunction.TRANSLUCENT)
+      
       .withCull(false)
-      .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+      
       .withDepthWrite(false)
       .build();
    public static final RenderPipeline buildTextureColor = RenderPipeline.builder()
@@ -107,9 +106,9 @@ public final class MatrixRoundedUtils {
       .withVertexFormat(DefaultVertexFormat.POSITION_TEX_COLOR, Mode.QUADS)
       .withUniform("MatrixRoundedTex", UniformType.UNIFORM_BUFFER)
       .withSampler("Sampler0")
-      .withBlend(BlendFunction.TRANSLUCENT)
+      
       .withCull(false)
-      .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+      
       .withDepthWrite(false)
       .build();
    private static int pendingScissorCount;
@@ -122,9 +121,9 @@ public final class MatrixRoundedUtils {
       .withVertexFormat(DefaultVertexFormat.POSITION_TEX_COLOR, Mode.QUADS)
       .withUniform("MatrixMsdf", UniformType.UNIFORM_BUFFER)
       .withSampler("Sampler0")
-      .withBlend(BlendFunction.TRANSLUCENT)
+      
       .withCull(false)
-      .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+      
       .withDepthWrite(false)
       .build();
    private static int bufferCloseCount;

@@ -4,7 +4,6 @@ import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.platform.DepthTestFunction;
 import com.mojang.blaze3d.shaders.UniformType;
 import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.GpuDevice;
@@ -35,9 +34,9 @@ public final class FlameMatrixUtils {
       .withFragmentShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_flame"))
       .withVertexFormat(DefaultVertexFormat.POSITION, Mode.QUADS)
       .withUniform("MatrixFlame", UniformType.UNIFORM_BUFFER)
-      .withBlend(BlendFunction.TRANSLUCENT)
+      
       .withCull(false)
-      .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+      
       .withDepthWrite(false)
       .build();
    private static GpuBuffer deviceCreate;

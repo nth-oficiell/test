@@ -8,7 +8,7 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Objects;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import com.matrix.client.categories.misc.NameProtect;
 import com.matrix.client.utils.IconsPngType;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -83,7 +83,7 @@ public class HelloTime {
       }
    }
 
-   public void renderAmountTime(GuiGraphics context, int helloValue, int heightValue, float modulesClearValue) {
+   public void renderAmountTime(GuiGraphicsExtractor context, int helloValue, int heightValue, float modulesClearValue) {
       if (this.helloActive) {
          VertexTextureFont fontRenderer = MatrixClient.fontRenderer();
          long nanoTime = System.nanoTime();

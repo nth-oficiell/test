@@ -72,7 +72,7 @@ public class AnchorMacro extends Module implements WeaknessGodApi {
       if (Notifications.isInstanceBase()) {
          DisabledEnabled.getInstance().handleDisabledEnabled("AnchorMacro", macroAnchorText, false);
       } else if (mc.player != null) {
-         mc.player.displayClientMessage(Component.literal("\u00a77[Anchor Macro]\u00a7r " + macroAnchorText), false);
+         com.matrix.client.compat.CompatMessages.send(mc.player, Component.literal("\u00a77[Anchor Macro]\u00a7r " + macroAnchorText), false);
       }
    }
 

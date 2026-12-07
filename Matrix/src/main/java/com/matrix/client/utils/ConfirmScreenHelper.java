@@ -17,7 +17,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -199,7 +199,7 @@ public final class ConfirmScreenHelper {
          }
 
          if (rootSlot >= 0 && rootSlot < clickLimit) {
-            CLIENT.gameMode.handleInventoryMouseClick(currentScreenHandler.containerId, rootSlot, 0, ClickType.PICKUP, CLIENT.player);
+            CLIENT.gameMode.handleContainerInput(currentScreenHandler.containerId, rootSlot, 0, ContainerInput.PICKUP, CLIENT.player);
             return true;
          } else {
             return false;
@@ -358,7 +358,7 @@ public final class ConfirmScreenHelper {
                this.confirmButtonSlot = confirmButtonValue;
                this.boughtListingValue = this.getInstanceInventory();
                boughtMoneyFlag = false;
-               CLIENT.gameMode.handleInventoryMouseClick(this.syncId, confirmButtonValue, 0, ClickType.PICKUP, CLIENT.player);
+               CLIENT.gameMode.handleContainerInput(this.syncId, confirmButtonValue, 0, ContainerInput.PICKUP, CLIENT.player);
                this.boughtScreenValue = this.boughtTimedCount;
                this.setPhase(ConfirmScreenHelper.Phase.CONFIRM);
             }

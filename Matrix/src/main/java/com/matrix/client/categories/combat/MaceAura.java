@@ -10,7 +10,7 @@ import com.matrix.client.utils.IconsPngType;
 import com.matrix.client.world.MathClampUtils;
 import ai.auth.Module;
 import java.util.List;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -424,7 +424,7 @@ public class MaceAura extends Module {
          return;
       }
 
-      GuiGraphics context = tickProgress.drawContext;
+      GuiGraphicsExtractor context = tickProgress.drawContext;
       boolean smash = this.smashReady();
       String name = this.target == null ? "" : " · " + this.target.getName().getString();
       String text = "MACE · " + this.state + name;
@@ -432,6 +432,6 @@ public class MaceAura extends Module {
       int x = mc.getWindow().getGuiScaledWidth() / 2 - width / 2;
       int y = mc.getWindow().getGuiScaledHeight() - 76;
       context.fill(x, y, x + width, y + 13, 0xCC160B0B);
-      context.drawString(mc.font, text, x + 6, y + 3, smash ? 0xFF3BE07A : 0xFFE0B13B, false);
+      context.text(mc.font, text, x + 6, y + 3, smash ? 0xFF3BE07A : 0xFFE0B13B, false);
    }
 }

@@ -9,7 +9,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import java.awt.Color;
 import java.util.ArrayDeque;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import com.matrix.client.categories.visuals.ShowHUD;
 
 public final class AcBanner {
@@ -154,7 +154,7 @@ public final class AcBanner {
       return acBannerValue + acBannerValue2 / 2.0F - 8.28F * acBannerValue3;
    }
 
-   public static void renderScaledWindow(GuiGraphics context) {
+   public static void renderScaledWindow(GuiGraphicsExtractor context) {
       if (pollFirst != null && context != null) {
          long max = System.nanoTime();
          float millis = (float)(max - nanoTime2Poll) / 1000000.0F;

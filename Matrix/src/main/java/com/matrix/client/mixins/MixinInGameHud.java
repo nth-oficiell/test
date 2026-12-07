@@ -16,7 +16,7 @@ import com.matrix.client.utils.HotbarHud;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.entity.Entity;
 import com.matrix.client.categories.visuals.ShowHUD;
 import ai.auth.Module;
@@ -32,7 +32,7 @@ public class MixinInGameHud {
       method = {"method_1753(Lnet/minecraft/class_332;Lnet/minecraft/class_9779;)V"},
       cancellable = true
    )
-   private void onRender(GuiGraphics context, DeltaTracker renderTickCounter, CallbackInfo callbackInfo) {
+   private void onRender(GuiGraphicsExtractor context, DeltaTracker renderTickCounter, CallbackInfo callbackInfo) {
       ShowHUD.updateTotemsHotbar();
       if (ScreenSoundsUtils.isScreenGuiApiOpen()) {
          ClampMatrixUtils.renderFlag(context, renderTickCounter.getGameTimeDeltaPartialTick(false));
@@ -54,7 +54,7 @@ public class MixinInGameHud {
       method = {"method_55802(Lnet/minecraft/class_332;Lnet/minecraft/class_9779;)V"},
       cancellable = true
    )
-   private void onRenderChat(GuiGraphics drawContext, DeltaTracker renderTickCounter, CallbackInfo callbackInfo) {
+   private void onRenderChat(GuiGraphicsExtractor drawContext, DeltaTracker renderTickCounter, CallbackInfo callbackInfo) {
       if (ScreenSoundsUtils.isGuiClickApiOpen()) {
          callbackInfo.cancel();
       }
@@ -65,7 +65,7 @@ public class MixinInGameHud {
       cancellable = true,
       method = {"method_55803(Lnet/minecraft/class_332;Lnet/minecraft/class_9779;)V", "method_70837(Lnet/minecraft/class_332;Lnet/minecraft/class_9779;)V", "method_55800(Lnet/minecraft/class_332;Lnet/minecraft/class_9779;)V", "method_55801(Lnet/minecraft/class_332;Lnet/minecraft/class_9779;)V", "method_55804(Lnet/minecraft/class_332;Lnet/minecraft/class_9779;)V"}
    )
-   private void onRenderServerHudLayer(GuiGraphics drawContext, DeltaTracker renderTickCounter, CallbackInfo callbackInfo) {
+   private void onRenderServerHudLayer(GuiGraphicsExtractor drawContext, DeltaTracker renderTickCounter, CallbackInfo callbackInfo) {
       if (ScreenSoundsUtils.isGuiClickApiOpen()) {
          callbackInfo.cancel();
       }
@@ -76,7 +76,7 @@ public class MixinInGameHud {
       method = {"method_1736(Lnet/minecraft/class_332;Lnet/minecraft/class_9779;)V"},
       cancellable = true
    )
-   private void onRenderCrosshair(GuiGraphics drawContext, DeltaTracker renderTickCounter, CallbackInfo callbackInfo) {
+   private void onRenderCrosshair(GuiGraphicsExtractor drawContext, DeltaTracker renderTickCounter, CallbackInfo callbackInfo) {
       if (Minecraft.getInstance().screen != null || CustomCrosshair.isFlag()) {
          callbackInfo.cancel();
       }
@@ -98,7 +98,7 @@ public class MixinInGameHud {
       method = {"method_1765(Lnet/minecraft/class_332;Lnet/minecraft/class_9779;)V"},
       cancellable = true
    )
-   private void onRenderStatusEffectOverlay(GuiGraphics drawContext, DeltaTracker renderTickCounter, CallbackInfo callbackInfo) {
+   private void onRenderStatusEffectOverlay(GuiGraphicsExtractor drawContext, DeltaTracker renderTickCounter, CallbackInfo callbackInfo) {
       Module m = ModuleRegistry.getModule(ShowHUD.class);
       if (m != null && m.isEnabled()) {
          callbackInfo.cancel();
@@ -110,7 +110,7 @@ public class MixinInGameHud {
       method = {"method_1735(Lnet/minecraft/class_332;Lnet/minecraft/class_1297;)V"},
       cancellable = true
    )
-   private void onRenderVignetteOverlay(GuiGraphics drawContext, Entity entity, CallbackInfo callbackInfo) {
+   private void onRenderVignetteOverlay(GuiGraphicsExtractor drawContext, Entity entity, CallbackInfo callbackInfo) {
       Module m = ModuleRegistry.getModule(ShowHUD.class);
       if (m != null && m.isEnabled()) {
          callbackInfo.cancel();
@@ -123,7 +123,7 @@ public class MixinInGameHud {
       require = 0,
       method = {"method_1759(Lnet/minecraft/class_332;Lnet/minecraft/class_9779;)V"}
    )
-   private void matrixCustomHotbar(GuiGraphics context, DeltaTracker renderTickCounter, CallbackInfo callbackInfo) {
+   private void matrixCustomHotbar(GuiGraphicsExtractor context, DeltaTracker renderTickCounter, CallbackInfo callbackInfo) {
       if (ShowHUD.isSpectatorHidden() && HotbarHud.canInstanceFlag(context, renderTickCounter)) {
          callbackInfo.cancel();
       }
@@ -135,7 +135,7 @@ public class MixinInGameHud {
       cancellable = true,
       require = 0
    )
-   private void matrixHideStatusBars(GuiGraphics drawContext, CallbackInfo callbackInfo) {
+   private void matrixHideStatusBars(GuiGraphicsExtractor drawContext, CallbackInfo callbackInfo) {
       if (ShowHUD.isKeybindsLevel()) {
          callbackInfo.cancel();
       }
@@ -158,7 +158,7 @@ public class MixinInGameHud {
       method = {"method_1749(Lnet/minecraft/class_332;)V"},
       require = 0
    )
-   private void matrixLiftHeldItemTooltip(GuiGraphics drawContext, CallbackInfo callbackInfo) {
+   private void matrixLiftHeldItemTooltip(GuiGraphicsExtractor drawContext, CallbackInfo callbackInfo) {
       this.matrixLiftText(drawContext);
    }
 
@@ -167,7 +167,7 @@ public class MixinInGameHud {
       method = {"method_1749(Lnet/minecraft/class_332;)V"},
       require = 0
    )
-   private void matrixDropHeldItemTooltip(GuiGraphics drawContext, CallbackInfo callbackInfo) {
+   private void matrixDropHeldItemTooltip(GuiGraphicsExtractor drawContext, CallbackInfo callbackInfo) {
       this.matrixDropText(drawContext);
    }
 
@@ -176,7 +176,7 @@ public class MixinInGameHud {
       require = 0,
       method = {"method_55800(Lnet/minecraft/class_332;Lnet/minecraft/class_9779;)V"}
    )
-   private void matrixLiftOverlayMessage(GuiGraphics drawContext, DeltaTracker renderTickCounter, CallbackInfo callbackInfo) {
+   private void matrixLiftOverlayMessage(GuiGraphicsExtractor drawContext, DeltaTracker renderTickCounter, CallbackInfo callbackInfo) {
       if (!ScreenSoundsUtils.isGuiClickApiOpen()) {
          this.matrixLiftText(drawContext);
       }
@@ -187,12 +187,12 @@ public class MixinInGameHud {
       require = 0,
       method = {"method_55800(Lnet/minecraft/class_332;Lnet/minecraft/class_9779;)V"}
    )
-   private void matrixDropOverlayMessage(GuiGraphics drawContext, DeltaTracker renderTickCounter, CallbackInfo callbackInfo) {
+   private void matrixDropOverlayMessage(GuiGraphicsExtractor drawContext, DeltaTracker renderTickCounter, CallbackInfo callbackInfo) {
       this.matrixDropText(drawContext);
    }
 
    @Unique
-   private void matrixLiftText(GuiGraphics drawContext) {
+   private void matrixLiftText(GuiGraphicsExtractor drawContext) {
       Minecraft mc = Minecraft.getInstance();
       float lift = ShowHUD.getMax(mc.gameMode != null && mc.gameMode.canHurtPlayer());
       if (!(lift <= 0.0F)) {
@@ -203,7 +203,7 @@ public class MixinInGameHud {
    }
 
    @Unique
-   private void matrixDropText(GuiGraphics drawContext) {
+   private void matrixDropText(GuiGraphicsExtractor drawContext) {
       if (this.matrixTextLifted) {
          this.matrixTextLifted = false;
          drawContext.pose().popMatrix();

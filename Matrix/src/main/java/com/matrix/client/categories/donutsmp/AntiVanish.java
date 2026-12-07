@@ -126,7 +126,7 @@ public final class AntiVanish extends Module {
       if (nearbyText.alert()) {
          String substring = NameProtect.getSubstring(nearbyText.subject());
          String substringText = substring + " - " + nearbyText.detail() + " (confidence " + nearbyText.score() + ")";
-         mc.player.displayClientMessage(Component.literal("\u00a78[\u00a7cAntiVanish\u00a78] \u00a7f" + substringText), false);
+         com.matrix.client.compat.CompatMessages.send(mc.player, Component.literal("\u00a78[\u00a7cAntiVanish\u00a78] \u00a7f" + substringText), false);
          DisabledEnabled.getInstance().handleDisabledEnabled("AntiVanish", substringText, false);
          mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.ELDER_GUARDIAN_CURSE, 1.0F, 1.0F));
       }

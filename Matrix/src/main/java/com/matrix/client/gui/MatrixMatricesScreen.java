@@ -25,7 +25,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
@@ -270,7 +270,7 @@ public class MatrixMatricesScreen extends Screen implements ScreenGuiApi, GuiCli
       }
    }
 
-   private void renderClientMatrix(GuiGraphics context, int clientMatrixValue, int randomValue, float peekFactor) {
+   private void renderClientMatrix(GuiGraphicsExtractor context, int clientMatrixValue, int randomValue, float peekFactor) {
       int peekValue = clientMatrixValue + this.clientMatrixValue + 12;
       int peekBound = 620 - this.clientMatrixValue - 18;
       int matrixStackValue = randomValue + 6 + TOPBAR_FULL;
@@ -304,7 +304,7 @@ public class MatrixMatricesScreen extends Screen implements ScreenGuiApi, GuiCli
    }
 
    @Override
-   public void renderBackground(GuiGraphics context, int backgroundValue, int backgroundValue2, float backgroundValue3) {
+   public void renderBackground(GuiGraphicsExtractor context, int backgroundValue, int backgroundValue2, float backgroundValue3) {
    }
 
    private void updateMax() {
@@ -419,7 +419,7 @@ public class MatrixMatricesScreen extends Screen implements ScreenGuiApi, GuiCli
       }
    }
 
-   private void renderAmountMax(GuiGraphics context, int matrixMatricesValue, int matrixMatricesValue2, int constValue, int matrixMatricesValue4, int matrixMatricesLimit, int heightValue) {
+   private void renderAmountMax(GuiGraphicsExtractor context, int matrixMatricesValue, int matrixMatricesValue2, int constValue, int matrixMatricesValue4, int matrixMatricesLimit, int heightValue) {
       int[] amountMax = this.getAmountMax(matrixMatricesValue, matrixMatricesValue2, constValue, matrixMatricesValue4);
       if (amountMax == null) {
          this.scrollbarFadeProgress = 0.0;
@@ -625,7 +625,7 @@ public class MatrixMatricesScreen extends Screen implements ScreenGuiApi, GuiCli
       }
    }
 
-   private void renderMatricesTranslate(GuiGraphics context, float y) {
+   private void renderMatricesTranslate(GuiGraphicsExtractor context, float y) {
       this.matrixStack.pushPose();
       this.matrixStack.translate(0.0F, y, 0.0F);
       context.pose().pushMatrix();
@@ -870,7 +870,7 @@ public class MatrixMatricesScreen extends Screen implements ScreenGuiApi, GuiCli
    }
 
    @Override
-   public void render(GuiGraphics context, int matrixMatricesValue, int heightValue, float modulesClearValue) {
+   public void render(GuiGraphicsExtractor context, int matrixMatricesValue, int heightValue, float modulesClearValue) {
       MatrixRoundedUtils.update();
 
       try {
@@ -1006,7 +1006,7 @@ public class MatrixMatricesScreen extends Screen implements ScreenGuiApi, GuiCli
       }));
    }
 
-   private void renderMatrixMatrices(GuiGraphics context, int matrixMatricesValue, int heightValue, float modulesClearValue) {
+   private void renderMatrixMatrices(GuiGraphicsExtractor context, int matrixMatricesValue, int heightValue, float modulesClearValue) {
       long nanoTime = System.nanoTime();
       int samplerMatrixCount = DynMappableUtils.samplerMatrixCount;
       MatrixClearUtils.updateTimeAmount();
@@ -1376,7 +1376,7 @@ public class MatrixMatricesScreen extends Screen implements ScreenGuiApi, GuiCli
       }
    }
 
-   private void renderPopMatrix(GuiGraphics context) {
+   private void renderPopMatrix(GuiGraphicsExtractor context) {
       context.pose().popMatrix();
       this.matrixStack.popPose();
    }

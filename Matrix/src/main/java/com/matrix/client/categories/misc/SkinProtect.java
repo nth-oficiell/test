@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.PlayerModelType;
@@ -92,7 +92,7 @@ public class SkinProtect extends Module implements RotateQuaternionfApi {
    }
 
    @Override
-   public void renderQuaternionfRotate(GuiGraphics context, int quaternionfRotateValue, int editValue, int releaseRightLimit, int n4) {
+   public void renderQuaternionfRotate(GuiGraphicsExtractor context, int quaternionfRotateValue, int editValue, int releaseRightLimit, int n4) {
       this.quaternionfRotateQuaternionf.renderMatrixclientScale(context, quaternionfRotateValue, editValue, releaseRightLimit, n4, this.skinShuffleValue);
    }
 

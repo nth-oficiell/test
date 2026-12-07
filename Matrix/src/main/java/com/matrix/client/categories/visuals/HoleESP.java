@@ -348,10 +348,10 @@ public class HoleESP extends Module {
             ChunkPos chunkPos = mc.player.chunkPosition();
             int iIiValue = this.getMax();
             this.updateHashFast();
-            this.hashChunk.scanChunks(world, chunkPos.x, chunkPos.z, iIiValue, 30000L, ChunkScanScheduler.getFpsScaledBudgetNanos(450), this::handleScansMax);
+            this.hashChunk.scanChunks(world, chunkPos.x(), chunkPos.z(), iIiValue, 30000L, ChunkScanScheduler.getFpsScaledBudgetNanos(450), this::handleScansMax);
             if (++this.iIiCount >= 40) {
                this.iIiCount = 0;
-               this.handleLinesQuads(chunkPos.x, chunkPos.z, iIiValue);
+               this.handleLinesQuads(chunkPos.x(), chunkPos.z(), iIiValue);
             }
 
             this.updateFlag();

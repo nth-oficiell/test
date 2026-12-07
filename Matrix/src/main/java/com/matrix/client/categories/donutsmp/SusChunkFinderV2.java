@@ -101,7 +101,7 @@ public class SusChunkFinderV2 extends Module {
          DisabledEnabled.getInstance().handleDisabledEnabled("Base Chunk Found!", "X " + bx + ", Z " + bz, true);
       }
       if (this.chatSetting.isEnabled() && mc.gui != null) {
-         mc.gui.getChat().addMessage(FakeCoordinates.getLiteral(Component.literal("\u00a78[\u00a7eSusChunkFinderV2\u00a78] \u00a77Golden chunk found at \u00a7eX " + bx + "\u00a77, \u00a7eZ " + bz)));
+         mc.gui.getChat().addClientSystemMessage(FakeCoordinates.getLiteral(Component.literal("\u00a78[\u00a7eSusChunkFinderV2\u00a78] \u00a77Golden chunk found at \u00a7eX " + bx + "\u00a77, \u00a7eZ " + bz)));
       }
       if (this.soundSetting.isEnabled() && mc.player != null) {
          mc.player.playSound(SoundEvents.PLAYER_LEVELUP, 0.6F, 1.2F);
@@ -113,7 +113,7 @@ public class SusChunkFinderV2 extends Module {
       this.beams.clear();
       if (mc.gui != null) {
          int size = DonutBaseStore.size();
-         mc.gui.getChat().addMessage(Component.literal(size == 0 ? "\u00a78[\u00a7eSusChunkFinderV2\u00a78] \u00a77Waiting for base data from the server..." : "\u00a78[\u00a7eSusChunkFinderV2\u00a78] \u00a77" + size + " base chunk" + (size == 1 ? "" : "s") + " known."));
+         mc.gui.getChat().addClientSystemMessage(Component.literal(size == 0 ? "\u00a78[\u00a7eSusChunkFinderV2\u00a78] \u00a77Waiting for base data from the server..." : "\u00a78[\u00a7eSusChunkFinderV2\u00a78] \u00a77" + size + " base chunk" + (size == 1 ? "" : "s") + " known."));
       }
    }
 

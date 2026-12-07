@@ -199,7 +199,7 @@ public class FakePay extends Module {
    private void showFakeLine(String hudGameText) {
       if (mc.gui != null) {
          Component literal = FakeCoordinates.getLiteral(Component.literal(hudGameText));
-         mc.gui.getChat().addMessage(literal);
+         mc.gui.getChat().addClientSystemMessage(literal);
          if (this.showOverHotbar.isEnabled()) {
             mc.gui.setOverlayMessage(literal, false);
          }

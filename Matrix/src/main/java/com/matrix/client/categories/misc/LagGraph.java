@@ -7,7 +7,7 @@ import com.matrix.client.utils.IconsPngType;
 import ai.auth.Module;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.PlayerInfo;
 
 /**
@@ -84,7 +84,7 @@ public class LagGraph extends Module {
          return;
       }
 
-      GuiGraphics context = tickProgress.drawContext;
+      GuiGraphicsExtractor context = tickProgress.drawContext;
       int width = 150;
       int height = 54;
       int x = mc.getWindow().getGuiScaledWidth() - width - 6;
@@ -92,9 +92,9 @@ public class LagGraph extends Module {
       context.fill(x, y, x + width, y + height, 0xE6160B0B);
       context.fill(x, y, x + width, y + 1, 0xFF8B7CF6);
       int ping = this.pings.get(this.pings.size() - 1);
-      context.drawString(mc.font, "LAG", x + 6, y + 5, 0xFF8B7CF6, false);
+      context.text(mc.font, "LAG", x + 6, y + 5, 0xFF8B7CF6, false);
       String value = ping + "ms · " + this.stallTotal + " stalls";
-      context.drawString(mc.font, value, x + width - 6 - mc.font.width(value), y + 5, 0xFF9AA3AD, false);
+      context.text(mc.font, value, x + width - 6 - mc.font.width(value), y + 5, 0xFF9AA3AD, false);
 
       int graphY = y + 20;
       int graphHeight = 22;
@@ -115,6 +115,6 @@ public class LagGraph extends Module {
          }
       }
 
-      context.drawString(mc.font, "60s", x + 6, y + height - 11, 0xFF6E6862, false);
+      context.text(mc.font, "60s", x + 6, y + height - 11, 0xFF6E6862, false);
    }
 }

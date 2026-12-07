@@ -110,7 +110,7 @@ public class SusChunkFinder extends Module {
          DisabledEnabled.getInstance().handleDisabledEnabled("Sus Area Detected", "around X " + bx + ", Z " + bz, true);
       }
       if (this.chatSetting.isEnabled() && mc.gui != null) {
-         mc.gui.getChat().addMessage(FakeCoordinates.getLiteral(Component.literal("\u00a78[\u00a7cSus Chunk Finder\u00a78] \u00a77Sus area around \u00a7cX " + bx + "\u00a77, \u00a7cZ " + bz)));
+         mc.gui.getChat().addClientSystemMessage(FakeCoordinates.getLiteral(Component.literal("\u00a78[\u00a7cSus Chunk Finder\u00a78] \u00a77Sus area around \u00a7cX " + bx + "\u00a77, \u00a7cZ " + bz)));
       }
       if (this.soundSetting.isEnabled() && mc.player != null) {
          mc.player.playSound(SoundEvents.PLAYER_LEVELUP, 0.6F, 0.8F);
@@ -122,7 +122,7 @@ public class SusChunkFinder extends Module {
       this.beams.clear();
       if (mc.gui != null) {
          int size = DonutBaseStore.size();
-         mc.gui.getChat().addMessage(Component.literal("\u00a78[\u00a7cSus Chunk Finder\u00a78] \u00a77" + size + " sus area" + (size == 1 ? "" : "s") + " known."));
+         mc.gui.getChat().addClientSystemMessage(Component.literal("\u00a78[\u00a7cSus Chunk Finder\u00a78] \u00a77" + size + " sus area" + (size == 1 ? "" : "s") + " known."));
       }
    }
 

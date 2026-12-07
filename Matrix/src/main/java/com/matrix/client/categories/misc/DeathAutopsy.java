@@ -7,7 +7,7 @@ import com.matrix.client.utils.IconsPngType;
 import ai.auth.Module;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
@@ -138,7 +138,7 @@ public class DeathAutopsy extends Module {
             this.pops,
             last.isEmpty() ? "" : " · §f" + last
          );
-         mc.gui.getChat().addMessage(Component.literal("§8[§cAutopsie§8] " + summary));
+         mc.gui.getChat().addClientSystemMessage(Component.literal("§8[§cAutopsie§8] " + summary));
       }
    }
 
@@ -152,7 +152,7 @@ public class DeathAutopsy extends Module {
          return;
       }
 
-      GuiGraphics context = tickProgress.drawContext;
+      GuiGraphicsExtractor context = tickProgress.drawContext;
       int width = 214;
       int rows = Math.min(8, this.frozen.size());
       int height = 30 + rows * 11;
@@ -160,15 +160,15 @@ public class DeathAutopsy extends Module {
       int y = 80;
       context.fill(x, y, x + width, y + height, 0xE6160B0B);
       context.fill(x, y, x + width, y + 1, 0xFFE0574B);
-      context.drawString(mc.font, "AUTOPSIE", x + 6, y + 5, 0xFFE0574B, false);
+      context.text(mc.font, "AUTOPSIE", x + 6, y + 5, 0xFFE0574B, false);
       String summary = String.format("%d coups · %.1f dmg · %d pop", this.hits, this.damage, this.pops);
-      context.drawString(mc.font, summary, x + width - 6 - mc.font.width(summary), y + 5, 0xFF9AA3AD, false);
-      context.drawString(mc.font, "5 dernières secondes", x + 6, y + 17, 0xFF9C8F8F, false);
+      context.text(mc.font, summary, x + width - 6 - mc.font.width(summary), y + 5, 0xFF9AA3AD, false);
+      context.text(mc.font, "5 dernières secondes", x + 6, y + 17, 0xFF9C8F8F, false);
 
       for (int i = 0; i < rows; i++) {
          Event event = this.frozen.get(this.frozen.size() - rows + i);
          String time = String.format("%.1fs", (event.ms - this.deathAt) / 1000.0);
-         context.drawString(mc.font, time, x + 6, y + 30 + i * 11, 0xFF9C8F8F, false);
+         context.text(mc.font, time, x + 6, y + 30 + i * 11, 0xFF9C8F8F, false);
          String text;
          int color;
          switch (event.type) {
@@ -185,7 +185,7 @@ public class DeathAutopsy extends Module {
                color = 0xFFF2C14E;
          }
 
-         context.drawString(mc.font, text, x + 48, y + 30 + i * 11, color, false);
+         context.text(mc.font, text, x + 48, y + 30 + i * 11, color, false);
       }
    }
 

@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.IntConsumer;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import com.matrix.client.categories.misc.CustomCrosshair;
 
@@ -93,7 +93,7 @@ public class CrosshairPreview extends GuiClickScreen {
    }
 
    @Override
-   public void renderCubeSchematic(GuiGraphics context, ButtonMin buttonMin) {
+   public void renderCubeSchematic(GuiGraphicsExtractor context, ButtonMin buttonMin) {
       int index = buttonMin.selectedIndex;
       if (index >= 0 && index < this.enumSchematics.size()) {
          float cubeSchematicFactor = Math.max(0.05F, this.currentZoomScale) * this.getFactorScale();
@@ -124,13 +124,13 @@ public class CrosshairPreview extends GuiClickScreen {
    }
 
    @Override
-   public void renderThumbsInspects(GuiGraphics context, int i, float thumbsInspectsValue, float configsLikeValue, float backdropZoomDivisor) {
+   public void renderThumbsInspects(GuiGraphicsExtractor context, int i, float thumbsInspectsValue, float configsLikeValue, float backdropZoomDivisor) {
       this.renderPreviewCrosshair(context, thumbsInspectsValue, configsLikeValue, backdropZoomDivisor, backdropZoomDivisor, 5.0F);
       float dynamicFactor = Math.min(1.5F, backdropZoomDivisor * 0.36F / Math.max(1.0F, this.cubeSchematicTable[i]));
       this.handleDynamic(this.enumSchematics.get(i), thumbsInspectsValue + backdropZoomDivisor / 2.0F, configsLikeValue + backdropZoomDivisor / 2.0F, dynamicFactor, 0.0F);
    }
 
-   private void renderPreviewCrosshair(GuiGraphics context, float previewCrosshairValue, float configsLikeValue, float materialFactor, float backdropZoomDivisor, float matrixLicenseLimit) {
+   private void renderPreviewCrosshair(GuiGraphicsExtractor context, float previewCrosshairValue, float configsLikeValue, float materialFactor, float backdropZoomDivisor, float matrixLicenseLimit) {
       float previewCrosshairLimit = this.backdropDynamicValuePreviewC < 0 ? 1.0F : (float)(System.nanoTime() - this.lastNanoTime) / 1000000.0F / 240.0F;
       if (previewCrosshairLimit >= 1.0F) {
          this.backdropDynamicValuePreviewC = -1;
@@ -151,7 +151,7 @@ public class CrosshairPreview extends GuiClickScreen {
    }
 
    @Override
-   public void renderCubeAmountForDrawContextButtonMin(GuiGraphics context, ButtonMin buttonMin) {
+   public void renderCubeAmountForDrawContextButtonMin(GuiGraphicsExtractor context, ButtonMin buttonMin) {
       int cubeValue = Math.max(0, this.previewRail.getFadeValue());
       float cubeSchematic = this.getCubeSchematic(cubeValue, buttonMin);
       if (this.targetZoomScale < 0.0F) {

@@ -13,7 +13,7 @@ import com.matrix.client.world.ClampMath;
 import com.matrix.client.world.MathClampUtils;
 import java.util.concurrent.ThreadLocalRandom;
 import net.minecraft.client.Options;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -192,8 +192,8 @@ public class Scaffold extends Module implements WeaknessGodApi {
       if (this.blockCount.isEnabled() && mc.player != null && tickProgress.drawContext != null) {
          int stackGod = this.getStackGod(mc.player);
          int scaffoldValue = stackGod >= 32 ? -16597446 : (stackGod >= 16 ? -1774 : -60396);
-         GuiGraphics drawContext = tickProgress.drawContext;
-         drawContext.drawCenteredString(
+         GuiGraphicsExtractor drawContext = tickProgress.drawContext;
+         drawContext.centeredText(
             mc.font, Integer.toString(stackGod), drawContext.guiWidth() / 2, drawContext.guiHeight() / 2 + 10, scaffoldValue
          );
       }

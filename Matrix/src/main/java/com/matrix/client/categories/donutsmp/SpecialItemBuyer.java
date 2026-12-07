@@ -36,7 +36,7 @@ import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -955,7 +955,7 @@ public class SpecialItemBuyer extends Module {
    }
 
    private void clickSlot(int clickPopupValue) {
-      mc.gameMode.handleInventoryMouseClick(mc.player.containerMenu.containerId, clickPopupValue, 0, ClickType.PICKUP, mc.player);
+      mc.gameMode.handleContainerInput(mc.player.containerMenu.containerId, clickPopupValue, 0, ContainerInput.PICKUP, mc.player);
       this.lastActionTick = this.tickCounter;
    }
 
@@ -1030,7 +1030,7 @@ public class SpecialItemBuyer extends Module {
 
    private void sendChatMessage(String messageLiteralText) {
       if (mc.player != null) {
-         mc.player.displayClientMessage(Component.literal(messageLiteralText), false);
+         com.matrix.client.compat.CompatMessages.send(mc.player, Component.literal(messageLiteralText), false);
       }
    }
 

@@ -164,7 +164,7 @@ public class SusChunkESP extends Module {
          for (int x = center.x - radius; x <= center.x + radius; x++) {
             for (int z = center.z - radius; z <= center.z + radius; z++) {
                if (isLoaded(mc.level, x, z)) {
-                  this.enqueue(ChunkPos.asLong(x, z));
+                  this.enqueue(ChunkPos.pack(x, z));
                }
             }
          }
@@ -312,7 +312,7 @@ public class SusChunkESP extends Module {
    private static void forArea(int cx, int cz, int r, java.util.function.LongConsumer action) {
       for (int dx = -r; dx <= r; dx++) {
          for (int dz = -r; dz <= r; dz++) {
-            action.accept(ChunkPos.asLong(cx + dx, cz + dz));
+            action.accept(ChunkPos.pack(cx + dx, cz + dz));
          }
       }
    }
@@ -538,7 +538,7 @@ public class SusChunkESP extends Module {
 
       for (int dx = -reach; dx <= reach; dx++) {
          for (int dz = -reach; dz <= reach; dz++) {
-            if ((dx != 0 || dz != 0) && field.get(ChunkPos.asLong(cx + dx, cz + dz)) > value) {
+            if ((dx != 0 || dz != 0) && field.get(ChunkPos.pack(cx + dx, cz + dz)) > value) {
                return false;
             }
          }
@@ -552,7 +552,7 @@ public class SusChunkESP extends Module {
 
       for (int dx = -1; dx <= 1; dx++) {
          for (int dz = -1; dz <= 1; dz++) {
-            if ((dx != 0 || dz != 0) && this.scannedChunks.contains(ChunkPos.asLong(cx + dx, cz + dz))) {
+            if ((dx != 0 || dz != 0) && this.scannedChunks.contains(ChunkPos.pack(cx + dx, cz + dz))) {
                count++;
             }
          }

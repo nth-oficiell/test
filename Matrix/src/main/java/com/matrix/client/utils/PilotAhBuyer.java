@@ -22,7 +22,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.Fireworks;
@@ -272,7 +272,7 @@ public final class PilotAhBuyer {
                this.recentChatPurchases.clear();
                this.confirmKeyStep = 0;
                this.confirmAttemptCount = 0;
-               this.client.gameMode.handleInventoryMouseClick(this.syncId, this.selectedListing.slot(), 0, ClickType.PICKUP, this.client.player);
+               this.client.gameMode.handleContainerInput(this.syncId, this.selectedListing.slot(), 0, ContainerInput.PICKUP, this.client.player);
                this.markActionTick();
                this.enterPhase(PilotAhBuyer.Phase.CONFIRM);
             } else {
@@ -802,7 +802,7 @@ public final class PilotAhBuyer {
                            int pageSlot = this.findNextPageSlot();
                            if (pageSlot >= 0) {
                               this.pageContentHash = this.computePageContentHash();
-                              this.client.gameMode.handleInventoryMouseClick(this.syncId, pageSlot, 0, ClickType.PICKUP, this.client.player);
+                              this.client.gameMode.handleContainerInput(this.syncId, pageSlot, 0, ContainerInput.PICKUP, this.client.player);
                               this.markActionTick();
                               this.pagesTurned++;
                               this.statusMessage = "Next page (" + (this.pagesTurned + 1) + ")";
@@ -1174,7 +1174,7 @@ public final class PilotAhBuyer {
       if (slotValue < 0) {
          return false;
       } else {
-         this.client.gameMode.handleInventoryMouseClick(currentScreenHandler.containerId, slotValue, 0, ClickType.PICKUP, this.client.player);
+         this.client.gameMode.handleContainerInput(currentScreenHandler.containerId, slotValue, 0, ContainerInput.PICKUP, this.client.player);
          return true;
       }
    }

@@ -5,7 +5,7 @@ import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 import com.matrix.client.utils.AmountPreviewUtils;
@@ -35,7 +35,7 @@ public final class TextureImageUtils {
       }
    }
 
-   public static void renderBackdropZoom(GuiGraphics context, int index, float backdropZoomValue, float configsLikeValue, float materialFactor, float backdropZoomDivisor, float matrixLicenseLimit) {
+   public static void renderBackdropZoom(GuiGraphicsExtractor context, int index, float backdropZoomValue, float configsLikeValue, float materialFactor, float backdropZoomDivisor, float matrixLicenseLimit) {
       if (!(materialFactor <= 0.0F) && !(backdropZoomDivisor <= 0.0F)) {
          index = getValue(index);
          int matrixStackValue = GrassDarkUtils.backdropZoomValues[index];

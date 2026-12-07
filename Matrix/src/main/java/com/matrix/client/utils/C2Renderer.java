@@ -221,6 +221,6 @@ public final class C2Renderer {
    }
 
    static RenderType getNoCull(C2Assets.Loaded loaded) {
-      return loaded.specular() != null ? C2Surface.getCutoutCull(loaded.texture(), loaded.specular()) : RenderTypes.entityCutoutNoCull(loaded.texture());
+      return loaded.specular() != null ? C2Surface.getCutoutCull(loaded.texture(), loaded.specular()) : RenderTypes.entityCutout(loaded.texture());
    }
 }
