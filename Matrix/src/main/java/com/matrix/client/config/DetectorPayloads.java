@@ -237,7 +237,7 @@ public final class DetectorPayloads {
       }
    }
 
-   /** Sends one chunk of the Auto Builder schematic paste (matrixclient:paste). */
+   /** Sends one chunk of the Auto PipelineBuilder schematic paste (matrixclient:paste). */
    public static void sendPaste(byte[] message) {
       if (!helloReceived) {
          return;

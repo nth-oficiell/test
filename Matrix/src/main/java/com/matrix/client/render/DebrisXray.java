@@ -103,7 +103,7 @@ public final class DebrisXray {
          List parts = model2.collectParts(RandomSource.create(42L));
          int xrayNetheriteTotal = 0;
 
-         for (BlockModelPart blockModelPart : (Iterable<net.minecraft.client.renderer.block.dispatch.BlockStateModelPart>) (parts)) {
+         for (BlockStateModelPart blockModelPart : (Iterable<net.minecraft.client.renderer.block.dispatch.BlockStateModelPart>) (parts)) {
             for (Direction direction : xrayNetheriteDirections) {
                xrayNetheriteTotal += blockModelPart.getQuads(direction).size();
             }
@@ -112,10 +112,10 @@ public final class DebrisXray {
          float[] xrayNetheriteAmounts2 = new float[xrayNetheriteTotal * 4 * 6];
          int xrayNetheriteCounter = 0;
 
-         for (BlockModelPart blockModelPart2 : (Iterable<net.minecraft.client.renderer.block.dispatch.BlockStateModelPart>) (parts)) {
+         for (BlockStateModelPart blockModelPart2 : (Iterable<net.minecraft.client.renderer.block.dispatch.BlockStateModelPart>) (parts)) {
             for (Direction xrayNetheriteDirectionsItem : xrayNetheriteDirections) {
                for (BakedQuad bakedQuad : blockModelPart2.getQuads(xrayNetheriteDirectionsItem)) {
-                  float xrayNetheriteValue = bakedQuad.shade() && bakedQuad.direction() != null ? xrayNetheriteTable[bakedQuad.direction().ordinal()] : 1.0F;
+                  float xrayNetheriteValue = true && bakedQuad.direction() != null ? xrayNetheriteTable[bakedQuad.direction().ordinal()] : 1.0F;
 
                   for (int i = 0; i < 4; i++) {
                      Vector3fc position = bakedQuad.position(i);

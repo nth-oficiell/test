@@ -38,7 +38,7 @@ import ai.auth.Module;
 public final class MatrixRoundedUtils {
    private static boolean matrixRoundedActive;
    private static GpuSampler sampler;
-   public static final RenderPipeline buildValid = RenderPipeline.builder()
+   public static final RenderPipeline buildValid = com.matrix.client.compat.PipelineBuilder.builder()
       .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/ambient"))
       .withVertexShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_ambient"))
       .withFragmentShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_ambient"))
@@ -49,7 +49,7 @@ public final class MatrixRoundedUtils {
       
       .withDepthWrite(false)
       .build();
-   public static final RenderPipeline buildCrosshairFramebuffer = RenderPipeline.builder()
+   public static final RenderPipeline buildCrosshairFramebuffer = com.matrix.client.compat.PipelineBuilder.builder()
       .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/crosshair"))
       .withVertexShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_crosshair"))
       .withFragmentShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_crosshair"))
@@ -63,7 +63,7 @@ public final class MatrixRoundedUtils {
    private static float matrixRoundedBoundRectRounded;
    private static GpuTextureView attachmentView;
    private static float boundScale;
-   public static final RenderPipeline buildRectRounded = RenderPipeline.builder()
+   public static final RenderPipeline buildRectRounded = com.matrix.client.compat.PipelineBuilder.builder()
       .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/rounded_rect"))
       .withVertexShader(Identifier.fromNamespaceAndPath("matrixclient", "core/rounded_rect"))
       .withFragmentShader(Identifier.fromNamespaceAndPath("matrixclient", "core/rounded_rect"))
@@ -76,7 +76,7 @@ public final class MatrixRoundedUtils {
       .build();
    private static int indexCount;
    private static float matrixRoundedBound2RectRounded;
-   public static final RenderPipeline rectRoundedRenderPipeline = RenderPipeline.builder()
+   public static final RenderPipeline rectRoundedRenderPipeline = com.matrix.client.compat.PipelineBuilder.builder()
       .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/rounded_rect_glow"))
       .withVertexShader(Identifier.fromNamespaceAndPath("matrixclient", "core/rounded_rect_glow"))
       .withFragmentShader(Identifier.fromNamespaceAndPath("matrixclient", "core/rounded_rect_glow"))
@@ -87,7 +87,7 @@ public final class MatrixRoundedUtils {
       
       .withDepthWrite(false)
       .build();
-   public static final RenderPipeline build = RenderPipeline.builder()
+   public static final RenderPipeline build = com.matrix.client.compat.PipelineBuilder.builder()
       .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/textured"))
       .withVertexShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_textured"))
       .withFragmentShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_textured"))
@@ -99,7 +99,7 @@ public final class MatrixRoundedUtils {
       
       .withDepthWrite(false)
       .build();
-   public static final RenderPipeline buildTextureColor = RenderPipeline.builder()
+   public static final RenderPipeline buildTextureColor = com.matrix.client.compat.PipelineBuilder.builder()
       .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/textured_rounded"))
       .withVertexShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_textured_rounded"))
       .withFragmentShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_textured_rounded"))
@@ -114,7 +114,7 @@ public final class MatrixRoundedUtils {
    private static int pendingScissorCount;
    private static GpuTextureView attachmentView4SamplerView;
    private static GpuSampler samplerSamplerLinear;
-   public static final RenderPipeline buildMsdfMatrix = RenderPipeline.builder()
+   public static final RenderPipeline buildMsdfMatrix = com.matrix.client.compat.PipelineBuilder.builder()
       .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/msdf_text"))
       .withVertexShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_msdf_text"))
       .withFragmentShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_msdf_text"))

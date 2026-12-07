@@ -170,7 +170,7 @@ public final class CommunityConfigClient {
 
    private static CommunityConfigClient.HttpResponse sendHttpClientRequest(String applicationJsonText, String applicationJsonText2, JsonObject json, boolean applicationJsonFlag) {
       try {
-         Builder header = HttpRequest.newBuilder(URI.create(LicenseRuntime.apiBase + applicationJsonText2))
+         PipelineBuilder header = HttpRequest.newBuilder(URI.create(LicenseRuntime.apiBase + applicationJsonText2))
             .timeout(Duration.ofMillis(8000L))
             .header("Accept", "application/json");
          if (applicationJsonFlag) {

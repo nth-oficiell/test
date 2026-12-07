@@ -2,7 +2,7 @@ package com.matrix.client.render;
 
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.pipeline.RenderPipeline.Builder;
+import com.matrix.client.compat.PipelineBuilder;
 import com.mojang.blaze3d.shaders.UniformType;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat.Mode;
@@ -52,7 +52,7 @@ public final class BuilderSchemUtils {
       return Identifier.fromNamespaceAndPath("matrixclient", "core/" + identifierText);
    }
 
-   private static Builder getVertexFormat(String vertexFormatText) {
+   private static PipelineBuilder getVertexFormat(String vertexFormatText) {
       return RenderPipeline.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
          .withLocation(getIdentifier(vertexFormatText))
          .withVertexShader(getIdentifierForString("matrix_schem_lit"))

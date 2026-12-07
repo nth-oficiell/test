@@ -34,7 +34,7 @@ public final class TeamJoinUtils {
             + (snapshot.detail().isEmpty() ? "" : " (team: " + snapshot.detail() + ")")
             + " - move it back or press Join again";
          case ALONE_IN_ROOM -> "Nobody else is on" + (teamJoinText.isEmpty() ? " this code" : teamJoinText) + " yet";
-         case READY_BUILDER_OFF -> snapshot.builders() + " in the team - turn Auto Builder on to build";
+         case READY_BUILDER_OFF -> snapshot.builders() + " in the team - turn Auto PipelineBuilder on to build";
          case BUILDING -> (snapshot.hostName().isEmpty() ? "" : "Host " + snapshot.hostName() + ". ") + snapshot.builders() + " builder" + (snapshot.builders() == 1 ? "" : "s");
          case ENDED -> snapshot.detail().isEmpty() ? "Session ended. Press Host or Join" : "Session ended: " + snapshot.detail();
       };

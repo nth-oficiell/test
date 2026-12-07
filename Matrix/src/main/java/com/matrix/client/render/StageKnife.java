@@ -54,7 +54,7 @@ public final class StageKnife {
    private int minMinMaxTextureSize;
    private final PoseStack matrixStack = new PoseStack();
    private static GpuSampler sampler;
-   public static final RenderPipeline build = RenderPipeline.builder()
+   public static final RenderPipeline build = com.matrix.client.compat.PipelineBuilder.builder()
       .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/knife_stage"))
       .withVertexShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_knife_stage"))
       .withFragmentShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_knife_stage"))

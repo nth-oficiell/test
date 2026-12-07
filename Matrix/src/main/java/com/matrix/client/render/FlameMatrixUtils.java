@@ -28,7 +28,7 @@ import com.matrix.client.utils.MinimalSharpUtils;
 
 public final class FlameMatrixUtils {
    private static GpuBuffer gpuBuffer;
-   public static final RenderPipeline build = RenderPipeline.builder()
+   public static final RenderPipeline build = com.matrix.client.compat.PipelineBuilder.builder()
       .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/flame"))
       .withVertexShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_flame"))
       .withFragmentShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_flame"))

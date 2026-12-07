@@ -27,7 +27,7 @@ import org.lwjgl.system.MemoryUtil;
 public final class PanelGuiUtils {
    private static GpuSampler sampler;
    private static boolean shaderCompileFlag;
-   public static final RenderPipeline build = RenderPipeline.builder()
+   public static final RenderPipeline build = com.matrix.client.compat.PipelineBuilder.builder()
       .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/gui3d_panel"))
       .withVertexShader(Identifier.fromNamespaceAndPath("matrixclient", "core/gui3d_panel"))
       .withFragmentShader(Identifier.fromNamespaceAndPath("matrixclient", "core/gui3d_panel"))

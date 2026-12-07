@@ -173,19 +173,19 @@ final class AmbBaked {
          if (!(tintBound < -0.35F)) {
             Direction face = bakedQuad.direction();
             int index = face == null ? 1 : face.ordinal();
-            int tintValue10 = bakedQuad.isTinted() ? blockColors.getColor(blockState, null, null, bakedQuad.tintIndex()) : -1;
+            int tintValue10 = bakedQuad.materialInfo().isTinted() ? blockColors.getColor(blockState, null, null, bakedQuad.materialInfo().tintIndex()) : -1;
             float tintFactor13 = 1.0F;
             float tintFactor14 = 1.0F;
             float tintFactor15 = 1.0F;
-            if (bakedQuad.isTinted() && tintValue10 != -1) {
+            if (bakedQuad.materialInfo().isTinted() && tintValue10 != -1) {
                tintFactor13 = (tintValue10 >> 16 & 0xFF) / 255.0F;
                tintFactor14 = (tintValue10 >> 8 & 0xFF) / 255.0F;
                tintFactor15 = (tintValue10 & 0xFF) / 255.0F;
             }
 
-            float tintFactor16 = bakedQuad.shade() ? tintTable[index] : 1.0F;
-            boolean tintFlag3 = tintFlag && canFlameLit(bakedQuad.sprite());
-            if (offsetQuadsFlag && bakedQuad.shade() && face != null && !tintFlag3) {
+            float tintFactor16 = true ? tintTable[index] : 1.0F;
+            boolean tintFlag3 = tintFlag && canFlameLit(bakedQuad.materialInfo().sprite());
+            if (offsetQuadsFlag && true && face != null && !tintFlag3) {
                this.handleAmountsOffset(face, offsetValue, y, z);
             } else {
                for (int k = 0; k < 4; k++) {
@@ -233,7 +233,7 @@ final class AmbBaked {
    }
 
    private void handleOffsetQuads(
-      BlockModelShaper blockModels, BlockColors blockColors, List<BlockModelPart> list, BlockState blockState, float offsetQuadsValue, float valueInt, float valueForLong, int x, int y, int z, boolean offsetQuadsFlag
+      BlockModelShaper blockModels, BlockColors blockColors, List<BlockStateModelPart> list, BlockState blockState, float offsetQuadsValue, float valueInt, float valueForLong, int x, int y, int z, boolean offsetQuadsFlag
    ) {
       if (blockState.getRenderShape() == RenderShape.MODEL) {
          BlockStateModel model = blockModels.getBlockModel(blockState);
@@ -241,7 +241,7 @@ final class AmbBaked {
          model.collectParts(RandomSource.create(blockState.getSeed(new BlockPos(x, y, z))), list);
          boolean tintFlag = blockState.getLightEmission() > 0;
 
-         for (BlockModelPart blockModelPart : list) {
+         for (BlockStateModelPart blockModelPart : list) {
             for (Direction direction : Direction.values()) {
                if (!offsetQuadsFlag || !this.stateDefault.canOpaqueCube(x + direction.getStepX(), y + direction.getStepY(), z + direction.getStepZ())) {
                   for (BakedQuad bakedQuad : blockModelPart.getQuads(direction)) {

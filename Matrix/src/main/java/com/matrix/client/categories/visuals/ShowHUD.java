@@ -3629,7 +3629,7 @@ public class ShowHUD extends Module {
       super("Show HUD", IconsPngType.VISUAL);
       this.performance = new BooleanSetting("Performance", "FPS & Ping", true);
       this.clockScaledMatrices = new BooleanSetting("Clock", "Subtle clock", true);
-      this.buildProgress = new BooleanSetting("Build Progress", "Auto Builder completion bar under the clock", true);
+      this.buildProgress = new BooleanSetting("Build Progress", "Auto PipelineBuilder completion bar under the clock", true);
       this.coordinates = new BooleanSetting("Coordinates", "XYZ display", true);
       this.potionsScaledMatrices = new BooleanSetting("Potions", "Status-effect widget", true);
       this.effectIcons = new BooleanSetting("Effect Icons", "Show effect icons", true);

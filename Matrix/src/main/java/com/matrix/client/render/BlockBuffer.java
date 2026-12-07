@@ -231,7 +231,7 @@ final class BlockBuffer implements AutoCloseable {
       int round = Math.round(255.0F);
 
       for (int i = 0; i < list.size(); i++) {
-         BlockModelPart blockModelPart = (BlockModelPart)list.get(i);
+         BlockStateModelPart blockModelPart = (BlockStateModelPart)list.get(i);
          this.handlePosition(buffer, blockModelPart.getQuads(null), positionValue, seedQuadsValue4, seedQuadsValue5, seedQuadsValue6, seedQuadsValue7, seedQuadsValue8, round, wallsThrough);
 
          for (Direction direction : offsetMutableDirections) {
@@ -682,9 +682,9 @@ final class BlockBuffer implements AutoCloseable {
       }
    }
 
-   private static boolean canQuads(List<BlockModelPart> list) {
+   private static boolean canQuads(List<BlockStateModelPart> list) {
       for (int i = 0; i < list.size(); i++) {
-         BlockModelPart part = (BlockModelPart)list.get(i);
+         BlockStateModelPart part = (BlockStateModelPart)list.get(i);
          if (!part.getQuads(null).isEmpty()) {
             return true;
          }

@@ -4,7 +4,7 @@ import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.pipeline.RenderPipeline.Builder;
+import com.matrix.client.compat.PipelineBuilder;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.shaders.UniformType;
@@ -36,7 +36,7 @@ public final class SchemMatrixUtils {
    private static GpuBufferHelper gpuBufferHelper;
    private static TextureTarget simpleFramebuffer;
    public static final RenderPipeline pipelinePipelinesCompile = getTestFunction("schem_preview_translucent").withDepthWrite(false).build();
-   public static final RenderPipeline pipelineOrderFramebuffer = RenderPipeline.builder()
+   public static final RenderPipeline pipelineOrderFramebuffer = com.matrix.client.compat.PipelineBuilder.builder()
       .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/schem_preview_composite"))
       .withVertexShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_schem_composite"))
       .withFragmentShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_schem_composite"))
@@ -227,8 +227,8 @@ public final class SchemMatrixUtils {
       }
    }
 
-   private static Builder getTestFunction(String functionText) {
-      return RenderPipeline.builder()
+   private static PipelineBuilder getTestFunction(String functionText) {
+      return com.matrix.client.compat.PipelineBuilder.builder()
          .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/" + functionText))
          .withVertexShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_schem_model"))
          .withFragmentShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_schem_model"))

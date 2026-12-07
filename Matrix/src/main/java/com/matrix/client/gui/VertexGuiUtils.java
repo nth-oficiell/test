@@ -87,7 +87,7 @@ public final class VertexGuiUtils {
       return PIPELINE_CACHE.computeIfAbsent(
          drawMode,
          drawMode2 -> {
-            RenderPipeline build = RenderPipeline.builder()
+            RenderPipeline build = com.matrix.client.compat.PipelineBuilder.builder()
                .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/gui_color_" + drawMode2.name().toLowerCase()))
                .withVertexShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_gui_color"))
                .withFragmentShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_gui_color"))

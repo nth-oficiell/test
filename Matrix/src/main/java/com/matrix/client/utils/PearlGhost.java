@@ -2,7 +2,7 @@ package com.matrix.client.utils;
 
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.pipeline.RenderPipeline.Builder;
+import com.matrix.client.compat.PipelineBuilder;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
@@ -188,7 +188,7 @@ public final class PearlGhost {
       }
    }
 
-   private static Builder getDepthWrite(String depthWriteText) {
+   private static PipelineBuilder getDepthWrite(String depthWriteText) {
       return RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
          .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/" + depthWriteText))
          .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, Mode.QUADS)
@@ -207,7 +207,7 @@ public final class PearlGhost {
       return pearlGhostFactor * pearlGhostFactor * (3.0F - 2.0F * pearlGhostFactor);
    }
 
-   private static Builder getWithCull(String withCullText) {
+   private static PipelineBuilder getWithCull(String withCullText) {
       return RenderPipeline.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
          .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/" + withCullText))
          .withVertexShader("core/position_tex_color")

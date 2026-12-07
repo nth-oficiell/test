@@ -145,7 +145,7 @@ public class NameProtect extends Module {
          hashSet.add(profileGameText.toLowerCase(Locale.ROOT));
       }
 
-      Builder builder = new Builder();
+      PipelineBuilder builder = new Builder();
       if ((profileGameValue & 2) != 0) {
          for (int i = 0; i < linkedHash.size(); i++) {
             String youText = (String)linkedHash.get(i);
@@ -267,7 +267,7 @@ public class NameProtect extends Module {
       return playersNetworkValue * 65537 + playersNetworkValue2;
    }
 
-   private void handleHideFriend(Builder builder, String friendText, String username, Set<String> set) {
+   private void handleHideFriend(PipelineBuilder builder, String friendText, String username, Set<String> set) {
       if (ProtectTexts.canFlag(friendText) && !YouUtils.canFlag(friendText, username) && !builder.has(friendText)) {
          String lowerCase = friendText.toLowerCase(Locale.ROOT);
          if (!set.contains(lowerCase)) {

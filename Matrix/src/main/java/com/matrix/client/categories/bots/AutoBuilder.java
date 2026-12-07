@@ -2909,7 +2909,7 @@ public class AutoBuilder extends Module {
          boolean flag = this.multiLeaving.isHostMulti8();
          if (flag && !this.teamLiveFlag) {
             DisabledEnabled.getInstance()
-               .handleDisabledEnabled("Multiplayer", this.isEnabled() ? "Team session live" : "Team session live - turn Auto Builder on to build", true);
+               .handleDisabledEnabled("Multiplayer", this.isEnabled() ? "Team session live" : "Team session live - turn Auto PipelineBuilder on to build", true);
          }
 
          this.teamLiveFlag = flag;
@@ -4289,7 +4289,7 @@ public class AutoBuilder extends Module {
       this.handleReportedUnsolvable(
          "temp refill failed: " + dirtPutText,
          "Missing dirt (put dirt in the hotbar)",
-         "\u00a7cAuto Builder paused:\u00a7r out of dirt - refill failed (" + dirtPutText + "). Add DIRT to the hotbar (dirt-only temporary access)."
+         "\u00a7cAuto PipelineBuilder paused:\u00a7r out of dirt - refill failed (" + dirtPutText + "). Add DIRT to the hotbar (dirt-only temporary access)."
       );
    }
 
@@ -7924,7 +7924,7 @@ public class AutoBuilder extends Module {
 
                if (this.moduleTick - this.builderStuckValue > 600) {
                   this.builderStuckValue = this.moduleTick;
-                  DisabledEnabled.getInstance().handleDisabledEnabled("Auto Builder stuck", n5 + " block(s) can't be reached - see chat", false);
+                  DisabledEnabled.getInstance().handleDisabledEnabled("Auto PipelineBuilder stuck", n5 + " block(s) can't be reached - see chat", false);
                }
             }
          }
@@ -8196,7 +8196,7 @@ public class AutoBuilder extends Module {
                               this.handleReportedUnsolvable(
                                  "missing dirt (constructive access)",
                                  "Missing dirt (put dirt in the hotbar)",
-                                 "\u00a7cAuto Builder paused:\u00a7r constructive access requires DIRT; add dirt and re-enable."
+                                 "\u00a7cAuto PipelineBuilder paused:\u00a7r constructive access requires DIRT; add dirt and re-enable."
                               );
                            } else {
                               this.selectHotbarSlot(n);
@@ -9057,7 +9057,7 @@ public class AutoBuilder extends Module {
                   this.handleReportedUnsolvable(
                      "directional state repair exhausted",
                      "Directional block still has the wrong facing",
-                     "\u00a7cAuto Builder paused:\u00a7r refused to accept wrong facing at " + this.currentTargetPos.toShortString() + "."
+                     "\u00a7cAuto PipelineBuilder paused:\u00a7r refused to accept wrong facing at " + this.currentTargetPos.toShortString() + "."
                   );
                   return;
                }
@@ -10415,7 +10415,7 @@ public class AutoBuilder extends Module {
       );
       this.multiplayer = new BooleanSetting(
          "Multiplayer",
-         "Build the same schematic together with friends. Everyone loads the same schematic at the same spot, enters the same Team Code and turns this on - the work is split automatically once Auto Builder runs",
+         "Build the same schematic together with friends. Everyone loads the same schematic at the same spot, enters the same Team Code and turns this on - the work is split automatically once Auto PipelineBuilder runs",
          false
       );
       this.sessionMode = new EnumSetting(
@@ -10816,7 +10816,7 @@ public class AutoBuilder extends Module {
       this.staffDetectRange = new DoubleSetting("Staff Detect Range", "How close a staff member must be to trigger the stop (blocks)", 48.0, 8.0, 128.0, 1.0);
       this.logoffDelay = new DoubleSetting("Logoff Delay", "Seconds to wait after stopping before logging off", 5.0, 0.0, 30.0, 0.5);
       this.logoffMessage = new StringBase(
-         "Logoff Message", "Shown on the disconnect screen when the staff-nearby safety logs you off", "Auto Builder Stopped - Staff Nearby"
+         "Logoff Message", "Shown on the disconnect screen when the staff-nearby safety logs you off", "Auto PipelineBuilder Stopped - Staff Nearby"
       );
       this.syncId = -1;
       this.containerScreenValue = -100000;
@@ -30455,7 +30455,7 @@ public class AutoBuilder extends Module {
                            this.handleReportedUnsolvable(
                               "trapped with no recovery",
                               "Paused: no access route from current position",
-                              "\u00a7cAuto Builder paused:\u00a7r pocket recovery is exhausted ("
+                              "\u00a7cAuto PipelineBuilder paused:\u00a7r pocket recovery is exhausted ("
                                  + exhaustedIterations.formatIterationSummary()
                                  + "). Move me and re-enable."
                            );
@@ -30477,7 +30477,7 @@ public class AutoBuilder extends Module {
                      this.handleReportedUnsolvable(
                         "trapped with no recovery",
                         "Paused: no access route from current position",
-                        "\u00a7cAuto Builder paused:\u00a7r no path to any stand/column from here and nothing of ours in reach to mine. Move me and re-enable."
+                        "\u00a7cAuto PipelineBuilder paused:\u00a7r no path to any stand/column from here and nothing of ours in reach to mine. Move me and re-enable."
                      );
                      return true;
                   }
@@ -35603,7 +35603,7 @@ public class AutoBuilder extends Module {
                         this.handleReportedUnsolvable(
                            "missing dirt (temporary access)",
                            "Missing dirt (put dirt in the hotbar)",
-                           "\u00a7cAuto Builder paused:\u00a7r out of dirt - add DIRT to the hotbar (Auto Builder uses dirt only for temporary access)."
+                           "\u00a7cAuto PipelineBuilder paused:\u00a7r out of dirt - add DIRT to the hotbar (Auto PipelineBuilder uses dirt only for temporary access)."
                         );
                      }
                   } else {
@@ -36562,7 +36562,7 @@ public class AutoBuilder extends Module {
                   this.handleReportedUnsolvable(
                      "completion mission: unsolvable tail",
                      "Paused: last blocks unreachable - see chat",
-                     "\u00a7cAuto Builder paused:\u00a7r observer output "
+                     "\u00a7cAuto PipelineBuilder paused:\u00a7r observer output "
                         + blockPos.toShortString()
                         + " never settled - its observer kept pulsing for "
                         + n5
@@ -36629,7 +36629,7 @@ public class AutoBuilder extends Module {
                   )
                 {
                   StringBuilder stringBuilder = new StringBuilder(
-                     "\u00a7cAuto Builder paused:\u00a7r the executor rejected every planned pose (3\u00d7 each at this geometry) for: "
+                     "\u00a7cAuto PipelineBuilder paused:\u00a7r the executor rejected every planned pose (3\u00d7 each at this geometry) for: "
                   );
 
                   for (long l6 : this.completionMissionMap.keySet()) {
@@ -38411,7 +38411,7 @@ public class AutoBuilder extends Module {
             this.handleReportedUnsolvable(
                "missing dirt (service access)",
                "Missing dirt (put dirt in the hotbar)",
-               "\u00a7cAuto Builder paused:\u00a7r "
+               "\u00a7cAuto PipelineBuilder paused:\u00a7r "
                   + n
                   + " access family/families need temporary blocks (dirt) for a connection - put dirt in the hotbar (or mark a restock chest) and resume"
             );
@@ -40347,13 +40347,13 @@ public class AutoBuilder extends Module {
                      this.handleReportedUnsolvable(
                         "missing climb-step material",
                         "Missing material for climb step",
-                        "\u00a7cAuto Builder paused:\u00a7r missing the schematic block needed to extend this column."
+                        "\u00a7cAuto PipelineBuilder paused:\u00a7r missing the schematic block needed to extend this column."
                      );
                   } else {
                      this.handleReportedUnsolvable(
                         "missing dirt (temporary access)",
                         "Missing dirt (put dirt in the hotbar)",
-                        "\u00a7cAuto Builder paused:\u00a7r out of dirt - add DIRT to the hotbar (Auto Builder uses dirt only for temporary access)."
+                        "\u00a7cAuto PipelineBuilder paused:\u00a7r out of dirt - add DIRT to the hotbar (Auto PipelineBuilder uses dirt only for temporary access)."
                      );
                   }
                } else {
@@ -42286,9 +42286,9 @@ public class AutoBuilder extends Module {
                      this.handleReportedUnsolvable(
                         "starving: no food",
                         "Out of food",
-                        "\u00a7cAuto Builder paused:\u00a7r hunger "
+                        "\u00a7cAuto PipelineBuilder paused:\u00a7r hunger "
                            + foodLevel2
-                           + "/20 and no food in your inventory - add food, then turn Auto Builder back on (it stops before you starve)"
+                           + "/20 and no food in your inventory - add food, then turn Auto PipelineBuilder back on (it stops before you starve)"
                      );
                      return true;
                   } else {
@@ -44367,7 +44367,7 @@ public class AutoBuilder extends Module {
                                                                                                 this.handleReportedUnsolvable(
                                                                                                    "directional state repair exhausted",
                                                                                                    "Directional block still has the wrong facing",
-                                                                                                   "\u00a7cAuto Builder paused:\u00a7r exact six-way facing could not be repaired at "
+                                                                                                   "\u00a7cAuto PipelineBuilder paused:\u00a7r exact six-way facing could not be repaired at "
                                                                                                       + pos.toShortString()
                                                                                                       + "."
                                                                                                 );
@@ -46683,7 +46683,7 @@ public class AutoBuilder extends Module {
                                                                                                                      this.handleReportedUnsolvable(
                                                                                                                         "no constructive access sequence",
                                                                                                                         "Paused: no constructive access sequence",
-                                                                                                                        "\u00a7cAuto Builder paused:\u00a7r "
+                                                                                                                        "\u00a7cAuto PipelineBuilder paused:\u00a7r "
                                                                                                                            + (
                                                                                                                               proof.untriedOptionExists()
                                                                                                                                  ? "recovery context budget spent ("
@@ -46877,7 +46877,7 @@ public class AutoBuilder extends Module {
                                                                                                                this.handleReportedUnsolvable(
                                                                                                                   "completion mission: unsolvable tail",
                                                                                                                   "Paused: last block(s) in the wrong state - see chat",
-                                                                                                                  "\u00a7cAuto Builder paused:\u00a7r nothing is left to place - only block(s) in the wrong state remain (see the [StateExact] / [BlockState] lines above)."
+                                                                                                                  "\u00a7cAuto PipelineBuilder paused:\u00a7r nothing is left to place - only block(s) in the wrong state remain (see the [StateExact] / [BlockState] lines above)."
                                                                                                                );
                                                                                                             } else {
                                                                                                                this.updatePressedOptions2();
@@ -48629,7 +48629,7 @@ public class AutoBuilder extends Module {
                this.logDebugMessage("\u00a7e[CompletionMission]\u00a7r unsolvable in the 4-block plan window - one re-plan over 8 blocks before any pause");
             } else if (stepsCompletionFlag) {
                StringBuilder stringBuilder = new StringBuilder(
-                  "\u00a7cAuto Builder paused:\u00a7r the last " + blockers.unsolved().size() + " block(s) cannot be placed from any reachable pose: "
+                  "\u00a7cAuto PipelineBuilder paused:\u00a7r the last " + blockers.unsolved().size() + " block(s) cannot be placed from any reachable pose: "
                );
                int n3 = 0;
                int size4 = blockers.blockers().size();

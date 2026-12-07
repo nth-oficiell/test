@@ -102,11 +102,11 @@ public final class BakedQuadUtils {
          } else {
             LayeredQuadBuffer unfinishedSink4 = info2.seedQuadsActive ? layeredQuadBuffer : unfinishedSink;
             scratch.random.setSeed(info2.defaultState.getSeed(scratch.mutable.set(seedQuadsValue, seedQuadsValue2, seedQuadsValue3)));
-            scratch.seedQuadsBlockModelPartList.clear();
-            info2.model.collectParts(scratch.random, scratch.seedQuadsBlockModelPartList);
+            scratch.seedQuadsBlockStateModelPartList.clear();
+            info2.model.collectParts(scratch.random, scratch.seedQuadsBlockStateModelPartList);
 
-            for (int i = 0; i < scratch.seedQuadsBlockModelPartList.size(); i++) {
-               BlockModelPart blockModelPart = scratch.seedQuadsBlockModelPartList.get(i);
+            for (int i = 0; i < scratch.seedQuadsBlockStateModelPartList.size(); i++) {
+               BlockStateModelPart blockModelPart = scratch.seedQuadsBlockStateModelPartList.get(i);
                boolean seedQuadsFlag = info2.luminance == 0 && blockModelPart.useAmbientOcclusion();
 
                for (int j = 0; j < 6; j++) {
@@ -342,11 +342,11 @@ public final class BakedQuadUtils {
             LayeredQuadBuffer unfinishedSink3 = info2.seedQuadsActive ? layeredQuadBuffer : unfinishedSink;
             if (!Block.shouldRenderFace(info2.defaultState, arrayInstance.defaultState, Direction.UP)) {
                scratch.random.setSeed(info2.defaultState.getSeed(scratch.mutable.set(seedDefaultValue, seedDefaultValue2, seedDefaultValue3)));
-               scratch.seedQuadsBlockModelPartList.clear();
-               info2.model.collectParts(scratch.random, scratch.seedQuadsBlockModelPartList);
+               scratch.seedQuadsBlockStateModelPartList.clear();
+               info2.model.collectParts(scratch.random, scratch.seedQuadsBlockStateModelPartList);
 
-               for (int i = 0; i < scratch.seedQuadsBlockModelPartList.size(); i++) {
-                  List quads = scratch.seedQuadsBlockModelPartList.get(i).getQuads(Direction.UP);
+               for (int i = 0; i < scratch.seedQuadsBlockStateModelPartList.size(); i++) {
+                  List quads = scratch.seedQuadsBlockStateModelPartList.get(i).getQuads(Direction.UP);
 
                   for (int j = 0; j < quads.size(); j++) {
                      handleAmountsShade(prepared, info2, (BakedQuad)quads.get(j), seedDefaultValue, seedDefaultValue2, seedDefaultValue3, false, unfinishedSink3, scratch);
@@ -427,9 +427,9 @@ public final class BakedQuadUtils {
          handle(scratch.shadeFloats, 1, 3);
       }
 
-      int modelQuadValue = bakedQuad.isTinted() ? info2.getColorDefault(bakedQuad.tintIndex(), prepared.modelsColorsData.colors()) : 16777215;
-      float shadeFactor = bakedQuad.shade() ? ModelQuadUtils.getAmounts(index) : 1.0F;
-      if (shadeFlag && bakedQuad.shade()) {
+      int modelQuadValue = bakedQuad.materialInfo().isTinted() ? info2.getColorDefault(bakedQuad.materialInfo().tintIndex(), prepared.modelsColorsData.colors()) : 16777215;
+      float shadeFactor = true ? ModelQuadUtils.getAmounts(index) : 1.0F;
+      if (shadeFlag && true) {
          handleAmounts(prepared, index, shadeValue, shadeValue2, shadeValue3, scratch);
       } else {
          for (int j = 0; j < 4; j++) {
@@ -583,7 +583,7 @@ public final class BakedQuadUtils {
          try {
             random.setSeed(42L);
 
-            for (BlockModelPart blockModelPart : blockStateModel.collectParts(random)) {
+            for (BlockStateModelPart blockModelPart : blockStateModel.collectParts(random)) {
                if (!blockModelPart.getQuads(null).isEmpty()) {
                   return true;
                }
@@ -975,7 +975,7 @@ public final class BakedQuadUtils {
       final float[][] scratchFloats;
       int invocationCount;
       final float[] scratchTable;
-      final List<BlockModelPart> seedQuadsBlockModelPartList = new ArrayList<>();
+      final List<BlockStateModelPart> seedQuadsBlockStateModelPartList = new ArrayList<>();
 
       private Scratch() {
          this.mutable = new MutableBlockPos();

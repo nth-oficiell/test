@@ -2,7 +2,7 @@ package com.matrix.client.render;
 
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.pipeline.RenderPipeline.Builder;
+import com.matrix.client.compat.PipelineBuilder;
 import com.mojang.blaze3d.shaders.UniformType;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat.Mode;
@@ -26,7 +26,7 @@ public final class GhostBuilderUtils {
    }
 
    private static RenderPipeline getDepthBias(String depthBiasText, DepthTestFunction depthTestFunction, boolean depthBiasFlag) {
-      Builder withDepthWrite = RenderPipeline.builder(RenderPipelines.LINES_SNIPPET)
+      PipelineBuilder withDepthWrite = RenderPipeline.builder(RenderPipelines.LINES_SNIPPET)
          .withLocation(getIdentifier(depthBiasText))
          
          .withCull(false)
@@ -40,7 +40,7 @@ public final class GhostBuilderUtils {
    }
 
    private static RenderPipeline getMatrixSchem(String matrixSchemText, DepthTestFunction depthTestFunction, boolean matrixSchemFlag) {
-      Builder withDepthWrite = RenderPipeline.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
+      PipelineBuilder withDepthWrite = RenderPipeline.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
          .withLocation(getIdentifier(matrixSchemText))
          .withVertexShader(getIdentifierForString("matrix_schem_overlay"))
          .withFragmentShader(getIdentifierForString("matrix_schem_overlay"))
@@ -62,7 +62,7 @@ public final class GhostBuilderUtils {
    }
 
    private static RenderPipeline getGhostMatrix(String ghostMatrixText, DepthTestFunction depthTestFunction, boolean ghostMatrixFlag, boolean ghostMatrixFlag2) {
-      Builder withDepthWrite = RenderPipeline.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
+      PipelineBuilder withDepthWrite = RenderPipeline.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
          .withLocation(getIdentifier(ghostMatrixText))
          .withVertexShader(getIdentifierForString("matrix_schem_ghost"))
          .withFragmentShader(getIdentifierForString("matrix_schem_ghost"))
