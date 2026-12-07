@@ -7,6 +7,7 @@ import com.matrix.client.config.DetectorPayloads;
 import com.matrix.client.config.DiscordRichPresence;
 import com.matrix.client.config.LegacyConfigMigration;
 import com.matrix.client.config.ModuleConfigAutosave;
+import com.matrix.client.config.StartupGuard;
 import com.matrix.client.config.ClientFonts;
 import com.matrix.client.config.KeybindSetting;
 import com.matrix.client.entity.ClientThreadUtils;
@@ -125,6 +126,8 @@ public class MatrixClient implements ClientModInitializer {
 
    public void onInitializeClient() {
       LegacyConfigMigration.run();
+      // Before anything can crash: claim this start, so the next launch knows whether it finished.
+      StartupGuard.recordStart(UpdateChecker.getCurrentVersion());
       LicenseRuntime.initialize();
       DonutPayloads.register();
       DetectorPayloads.initialize();
@@ -138,6 +141,16 @@ public class MatrixClient implements ClientModInitializer {
       DiscordRichPresence.startPresenceUpdates();
       ClientLifecycleEvents.CLIENT_STOPPING.register((ClientStopping)client -> ModuleConfigAutosave.saveNow());
       ClientLifecycleEvents.CLIENT_STOPPING.register((ClientStopping)client -> DiscordRichPresence.shutdownPresence());
+      // A clean stop proves the jar works, even when the session was shorter than the tick guard.
+      ClientLifecycleEvents.CLIENT_STOPPING.register((ClientStopping)client -> StartupGuard.markHealthy());
+      ClientTickEvents.END_CLIENT_TICK.register((EndTick)client -> {
+         if (StartupGuard.tick()) {
+            UpdateChecker startedChecker = (UpdateChecker)ModuleRegistry.getModule(UpdateChecker.class);
+            if (startedChecker != null) {
+               startedChecker.recoverFromFailedStart();
+            }
+         }
+      });
       ClientPlayConnectionEvents.DISCONNECT.register((Disconnect)(client, handler) -> BlockStateHelper.updateHashOpen());
       ClientPlayConnectionEvents.DISCONNECT.register((Disconnect)(handler, client) -> {
          if (ModuleRegistry.getModule(AutoBuilder.class) instanceof AutoBuilder autoBuilder) {

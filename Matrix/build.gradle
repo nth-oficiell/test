@@ -74,8 +74,10 @@ tasks.register('updateManifest') {
 		}
 		file('update.json').text = """{
   "version": "${project.version}",
+  "minecraft": "${minecraft_version}",
   "url": "https://github.com/${repositoryOwner}/${repositoryName}/releases",
   "jar": "https://raw.githubusercontent.com/${repositoryOwner}/${repositoryName}/refs/heads/${repositoryBranch}/dist/${releaseJarName}",
+  "size": ${target.length()},
   "sha256": "${sha256}"
 }
 """

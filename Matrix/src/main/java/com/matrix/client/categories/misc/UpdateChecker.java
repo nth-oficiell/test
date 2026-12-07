@@ -6,6 +6,7 @@ import com.google.gson.JsonParser;
 import com.matrix.client.config.BooleanSetting;
 import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.ModuleConfigAutosave;
+import com.matrix.client.config.StartupGuard;
 import com.matrix.client.config.UpdateBackup;
 import com.matrix.client.gui.ButtonBase;
 import com.matrix.client.gui.DisabledEnabled;
@@ -37,6 +38,8 @@ public class UpdateChecker extends Module {
    private volatile boolean latestVersionLoaded = false;
    private volatile String latestVersion = null;
    private volatile String latestJarUrl = null;
+   private volatile long latestJarBytes = 0L;
+   private volatile String latestMinecraft = null;
    private volatile boolean latestVersionWasNew = false;
    private volatile boolean latestVersionWasNewNotified = false;
    private volatile boolean latestVersionWasInstalled = false;
@@ -99,6 +102,8 @@ public class UpdateChecker extends Module {
          String version = json.has("version") ? json.get("version").getAsString() : "";
          String jarUrl = json.has("jar") ? json.get("jar").getAsString() : "";
          String expectedSha256 = json.has("sha256") ? json.get("sha256").getAsString() : "";
+         long expectedBytes = json.has("size") && json.get("size").isJsonPrimitive() ? json.get("size").getAsLong() : 0L;
+         String manifestMinecraft = json.has("minecraft") ? json.get("minecraft").getAsString().trim() : "";
          if (version.isBlank()) {
             return;
          }
@@ -110,13 +115,21 @@ public class UpdateChecker extends Module {
 
          this.latestVersion = version;
          this.latestJarUrl = jarUrl;
+         this.latestJarBytes = expectedBytes;
+         this.latestMinecraft = manifestMinecraft;
          // Only a strictly newer version is an update: a manifest rolled back to an older build
          // must not replace a newer local jar.
          this.latestVersionWasNew = UpdatePolicy.isNewer(version, getCurrentVersion());
          this.latestVersionLoaded = true;
 
          if (this.latestVersionWasNew && !this.latestVersionWasInstalled && this.autoInstall.isEnabled() && !jarUrl.isBlank()) {
-            this.installUpdate(jarUrl, version, expectedSha256);
+            if (!this.manifestFitsThisGame()) {
+               // A jar built for another Minecraft version would only break the launch.
+               this.latestVersionWasNew = false;
+               this.handleFailure("Update " + version + " targets Minecraft " + this.latestMinecraft + " \u2014 you run " + getGameVersion());
+            } else {
+               this.installUpdate(jarUrl, version, expectedSha256, expectedBytes);
+            }
          }
       } finally {
          this.checking = false;
@@ -154,7 +167,7 @@ public class UpdateChecker extends Module {
       return null;
    }
 
-   private void installUpdate(String jarUrl, String version, String expectedSha256) {
+   private void installUpdate(String jarUrl, String version, String expectedSha256, long expectedBytes) {
       Path tempFile = null;
 
       try {
@@ -176,6 +189,13 @@ public class UpdateChecker extends Module {
          if (response.statusCode() != 200 || !Files.isRegularFile(tempFile) || Files.size(tempFile) < MIN_JAR_BYTES || !UpdatePolicy.hasZipMagic(tempFile)) {
             Files.deleteIfExists(tempFile);
             this.handleFailure("Update download failed (HTTP " + response.statusCode() + ")");
+            return;
+         }
+
+         if (expectedBytes > 0 && Files.size(tempFile) != expectedBytes) {
+            long actual = Files.size(tempFile);
+            Files.deleteIfExists(tempFile);
+            this.handleFailure("Update download has the wrong size (" + actual + " bytes, expected " + expectedBytes + ")");
             return;
          }
 
@@ -314,21 +334,31 @@ public class UpdateChecker extends Module {
          return;
       }
 
+      if (this.prepareRollback(previous)) {
+         this.handleSuccess(
+            "Rollback Ready",
+            "Matrix " + UpdateBackup.versionOf(previous) + " will load on the next launch \u2014 Auto Install is off"
+         );
+      } else {
+         this.handleFailure("Close the game, then it will roll back on the next launch");
+      }
+   }
+
+   /** Puts the previous jar back in mods and turns Auto Install off; false when mods/ is locked. */
+   private boolean prepareRollback(Path previous) {
+      Path modsDir = FabricLoader.getInstance().getGameDir().resolve("mods");
+      Path target = modsDir.resolve("Matrix-" + UpdateBackup.versionOf(previous) + ".jar");
       try {
          Files.createDirectories(modsDir);
          Files.copy(previous, target, StandardCopyOption.REPLACE_EXISTING);
          if (!this.removeOldModJar()) {
             Files.deleteIfExists(target);
-            this.handleFailure("Close the game, then it will roll back on the next launch");
-            return;
+            return false;
          }
 
          // Auto Install would immediately put the newer jar back, so the choice is made explicit.
          this.autoInstall.handle(false);
-         this.handleSuccess(
-            "Rollback Ready",
-            "Matrix " + UpdateBackup.versionOf(previous) + " will load on the next launch \u2014 Auto Install is off"
-         );
+         return true;
       } catch (Exception e) {
          System.err.println("[UpdateChecker] rollback failed: " + e.getMessage());
          try {
@@ -336,8 +366,40 @@ public class UpdateChecker extends Module {
          } catch (Exception ignore) {
          }
 
-         this.handleFailure("Rollback could not be prepared");
+         return false;
       }
+   }
+
+   /** Called once a start has proven itself: undoes a start that never got there. */
+   public void recoverFromFailedStart() {
+      if (!StartupGuard.lastStartFailed() || !getCurrentVersion().equals(StartupGuard.failedStartVersion())) {
+         return;
+      }
+
+      Path previous = UpdateBackup.newestJarBackup(getCurrentVersion());
+      if (previous == null) {
+         this.handleFailure("Matrix " + getCurrentVersion() + " did not start last time, and no previous jar is available");
+         return;
+      }
+
+      if (this.prepareRollback(previous)) {
+         this.handleFailure(
+            "Matrix "
+               + getCurrentVersion()
+               + " did not start last time \u2014 "
+               + UpdateBackup.versionOf(previous)
+               + " is back in mods, restart the game"
+         );
+      } else {
+         this.handleFailure("Matrix " + getCurrentVersion() + " did not start last time, but mods/ is locked");
+      }
+   }
+
+   /** A manifest that names another Minecraft version is not installable here. */
+   private boolean manifestFitsThisGame() {
+      String manifest = this.latestMinecraft;
+      String running = getGameVersion();
+      return manifest == null || manifest.isBlank() || "?".equals(running) || manifest.equals(running);
    }
 
    private void handleSuccess(String title, String text) {
@@ -349,6 +411,17 @@ public class UpdateChecker extends Module {
    private void handleFailure(String toastText) {
       if (this.toastSetting.isEnabled()) {
          DisabledEnabled.getInstance().handleDisabledEnabled("Updater", toastText, false);
+      }
+   }
+
+   public static String getGameVersion() {
+      try {
+         return FabricLoader.getInstance()
+            .getModContainer("minecraft")
+            .map(mod -> mod.getMetadata().getVersion().getFriendlyString())
+            .orElse("?");
+      } catch (Throwable e) {
+         return "?";
       }
    }
 

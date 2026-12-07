@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Matrix Client {{version}} — Téléchargement pour Minecraft 1.21.11</title>
-<meta name="description" content="Télécharge Matrix Client {{version}}, client utilitaire Fabric pour Minecraft 1.21.11. Installation en 3 étapes, prérequis et vérification du fichier.">
+<title>Matrix Client {{version}} — Téléchargement pour Minecraft {{minecraft}}</title>
+<meta name="description" content="Télécharge Matrix Client {{version}}, client utilitaire Fabric pour Minecraft {{minecraft}}. Installation en 3 étapes, prérequis et vérification du fichier.">
 <meta name="theme-color" content="#070510">
 <link rel="icon" type="image/png" href="assets/matrix_logo.png">
 <link rel="preload" as="image" href="assets/matrix_logo.png">
@@ -32,8 +32,8 @@
     <div class="grid-bg" aria-hidden="true"></div>
     <div class="hero-inner">
       <img class="hero-logo" src="assets/matrix_logo.png" alt="Logo Matrix Client" width="92" height="92" decoding="async" fetchpriority="high">
-      <span class="pill"><span class="dot"></span> Version {{version}} · Fabric · Minecraft 1.21.11</span>
-      <h1>Matrix Client<br><span class="grad">pour Minecraft 1.21.11</span></h1>
+      <span class="pill"><span class="dot"></span> Version {{version}} · Fabric · Minecraft {{minecraft}}</span>
+      <h1>Matrix Client<br><span class="grad">pour Minecraft {{minecraft}}</span></h1>
       <p class="lead">
         Client utilitaire Fabric complet, prêt à installer. Un seul fichier <code>.jar</code> à glisser
         dans ton dossier <code>mods</code> : c'est tout.
@@ -48,8 +48,8 @@
 
       <dl class="meta">
         <div><dt>Fichier</dt><dd>matrix-client-{{version}}.jar</dd></div>
-        <div><dt>Taille</dt><dd>25,4 Mo</dd></div>
-        <div><dt>Version du jeu</dt><dd>1.21.11</dd></div>
+        <div><dt>Taille</dt><dd>{{size}}</dd></div>
+        <div><dt>Version du jeu</dt><dd>{{minecraft}}</dd></div>
         <div><dt>Chargeur</dt><dd>Fabric</dd></div>
       </dl>
     </div>
@@ -67,7 +67,7 @@
         </span>
         <div class="file-info">
           <strong>matrix-client-{{version}}.jar</strong>
-          <span>25,4 Mo · JAR Fabric · Minecraft 1.21.11 · Client uniquement</span>
+          <span>{{size}} · JAR Fabric · Minecraft {{minecraft}} · Client uniquement</span>
         </div>
         <a class="btn btn-primary btn-sm" href="{{jarUrl}}" download rel="noopener">Télécharger</a>
       </div>
@@ -95,11 +95,11 @@
       </article>
       <article class="card">
         <h3>Fabric API</h3>
-        <p>Obligatoire. Récupère la version correspondant à Minecraft 1.21.11 et place-la aussi dans <code>mods</code>.</p>
+        <p>Obligatoire. Récupère la version correspondant à Minecraft {{minecraft}} et place-la aussi dans <code>mods</code>.</p>
       </article>
       <article class="card">
         <h3>Java 21</h3>
-        <p>Minecraft 1.21.11 tourne sous Java 21 ou plus récent. Un Java trop ancien empêchera le mod de se lancer.</p>
+        <p>Minecraft {{minecraft}} tourne sous Java 21 ou plus récent. Un Java trop ancien empêchera le mod de se lancer.</p>
       </article>
     </div>
   </section>
@@ -111,8 +111,8 @@
       <li>
         <div class="step-num">1</div>
         <div>
-          <h3>Installe Fabric pour 1.21.11</h3>
-          <p>Lance l'installeur Fabric depuis <span class="mono">fabricmc.net/use</span>, choisis la version du jeu <strong>1.21.11</strong> puis « Install ».</p>
+          <h3>Installe Fabric pour {{minecraft}}</h3>
+          <p>Lance l'installeur Fabric depuis <span class="mono">fabricmc.net/use</span>, choisis la version du jeu <strong>{{minecraft}}</strong> puis « Install ».</p>
         </div>
       </li>
       <li>
@@ -131,18 +131,20 @@
         <div class="step-num">3</div>
         <div>
           <h3>Glisse les fichiers et lance le jeu</h3>
-          <p>Place <span class="mono">matrix-client-{{version}}.jar</span> et <span class="mono">fabric-api</span> dans le dossier, puis démarre Minecraft avec le profil <strong>fabric-loader-1.21.11</strong>.</p>
+          <p>Place <span class="mono">matrix-client-{{version}}.jar</span> et <span class="mono">fabric-api</span> dans le dossier, puis démarre Minecraft avec le profil <strong>fabric-loader-{{minecraft}}</strong>.</p>
         </div>
       </li>
     </ol>
-    <p class="note">Astuce : si le jeu plante au démarrage, supprime les autres mods pour isoler le problème, puis vérifie que ta version de Fabric API correspond bien à 1.21.11.</p>
+    <p class="note">Astuce : si le jeu plante au démarrage, supprime les autres mods pour isoler le problème, puis vérifie que ta version de Fabric API correspond bien à {{minecraft}}.</p>
   </section>
 
   <!-- NOUVEAUTES -->
   <section id="nouveautes" class="section">
     <h2>Nouveautés depuis la 2.0.1</h2>
-    <p class="section-sub">La {{version}} sauvegarde tes réglages avant chaque mise à jour et garde l'ancien jar pour un retour arrière, en plus de la récupération de l'ancien dossier de config et du contrôle Schematic Info.</p>
+    <p class="section-sub">La {{version}} sauvegarde tes réglages avant chaque mise à jour, garde l'ancien jar pour un retour arrière — y compris après un démarrage raté — en plus de la récupération de l'ancien dossier de config et du contrôle Schematic Info.</p>
     <ul class="changelog">
+      <li><strong>Démarrage raté</strong> détecté : le jar précédent revient dans <span class="mono">mods</span> tout seul au lancement suivant, Auto Install coupé.</li>
+      <li><strong>Manifeste vérifié</strong> la page et l'updater refusent un jar dont la taille, le SHA ou la version Minecraft ne correspondent pas.</li>
       <li><strong>Sauvegarde</strong> avant chaque mise à jour, les réglages et presets partent dans <span class="mono">config/matrixclient/backups</span> (les 5 dernières), avec un bouton <em>Restore Settings</em>.</li>
       <li><strong>Retour arrière</strong> l'ancien jar est conservé : <em>Rollback Jar</em> le remet dans <span class="mono">mods</span> et coupe Auto Install pour éviter la boucle.</li>
       <li><strong>Config</strong> l'ancien dossier est récupéré au premier lancement (réglages et schematics) sans écraser le nouveau, puis l'ancien est parqué en <span class="mono">*.migrated</span>.</li>
@@ -165,11 +167,11 @@
     <h2>Questions fréquentes</h2>
     <details>
       <summary>Le jeu plante ou le mod n'apparaît pas, que faire ?</summary>
-      <p>Vérifie trois choses : tu lances bien le profil Fabric 1.21.11 (et non le profil vanilla), Fabric API est présent dans <code>mods</code>, et ton Java est en version 21 ou plus. Regarde aussi le fichier <code>logs/latest.log</code> pour identifier le mod en cause.</p>
+      <p>Vérifie trois choses : tu lances bien le profil Fabric {{minecraft}} (et non le profil vanilla), Fabric API est présent dans <code>mods</code>, et ton Java est en version 21 ou plus. Regarde aussi le fichier <code>logs/latest.log</code> pour identifier le mod en cause.</p>
     </details>
     <details>
       <summary>Est-ce compatible avec Forge ou NeoForge ?</summary>
-      <p>Non. Matrix {{version}} est compilé pour Fabric uniquement (Minecraft 1.21.11). Il ne se chargera pas sous Forge ou NeoForge.</p>
+      <p>Non. Matrix {{version}} est compilé pour Fabric uniquement (Minecraft {{minecraft}}). Il ne se chargera pas sous Forge ou NeoForge.</p>
     </details>
     <details>
       <summary>Ça marche en multijoueur ?</summary>
@@ -184,7 +186,7 @@
 </main>
 
 <footer>
-  <p>Page de téléchargement non officielle pour <strong>Matrix Client {{version}}</strong> (Minecraft 1.21.11). Mod créé par Matrix. Minecraft est une marque de Mojang Studios, non affiliée à cette page.</p>
+  <p>Page de téléchargement non officielle pour <strong>Matrix Client {{version}}</strong> (Minecraft {{minecraft}}). Mod créé par Matrix. Minecraft est une marque de Mojang Studios, non affiliée à cette page.</p>
 </footer>
 
 <script>
