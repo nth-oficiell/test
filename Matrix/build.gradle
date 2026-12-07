@@ -35,6 +35,7 @@ java {
 // Fabric rejects any mod resource whose path is not lowercase ("Invalid path in mod resource-pack"),
 // so a build fails on one instead of shipping a jar that spams the log on every resource reload.
 processResources {
+	inputs.property('version', project.version)
 	doFirst {
 		def rootPath = file('src/main/resources').absolutePath.replace('\\', '/') + '/'
 		def offenders = fileTree('src/main/resources/assets').files
@@ -44,6 +45,21 @@ processResources {
 			.sort()
 		if (offenders) {
 			throw new GradleException("resource paths must be lowercase (Fabric rejects them): ${offenders}")
+		}
+	}
+	doLast {
+		// The mod metadata is what the game and the updater read as "installed version": it must
+		// never disagree with the version this build publishes.
+		def metadata = new File(destinationDir, 'fabric.mod.json')
+		if (!metadata.isFile()) {
+			throw new GradleException("fabric.mod.json is missing from the processed resources")
+		}
+		def text = metadata.text
+		if (text.contains('${version}')) {
+			metadata.text = text.replace('${version}', project.version.toString())
+		}
+		if (!metadata.text.contains('"version":"' + project.version + '"')) {
+			throw new GradleException("fabric.mod.json does not carry version ${project.version}")
 		}
 	}
 }
@@ -102,6 +118,19 @@ tasks.register('updateManifest') {
 		releaseDir.mkdirs()
 		target.bytes = bytes
 		def sha256 = java.security.MessageDigest.getInstance('SHA-256').digest(bytes).encodeHex().toString()
+		def jarFile = new java.util.jar.JarFile(target)
+		try {
+			def entry = jarFile.getEntry('fabric.mod.json')
+			if (entry == null) {
+				throw new GradleException("${target.name} has no fabric.mod.json")
+			}
+			def metadata = new groovy.json.JsonSlurper().parse(jarFile.getInputStream(entry))
+			if (metadata.version?.toString() != project.version.toString()) {
+				throw new GradleException("${target.name} reports version ${metadata.version}, expected ${project.version}")
+			}
+		} finally {
+			jarFile.close()
+		}
 
 		// Builds already published for other Minecraft versions are kept (entry and jar) so building
 		// 26.3 tomorrow cannot silently unlist the 1.21.11 download.

@@ -5,14 +5,19 @@ Client utilitaire Minecraft Fabric (1.21.11 ; paste serveur 1.21.11 et 26.2) —
 **Versions de Minecraft** : `1.21.11` est livrée (jar ci-dessous). `26.1`, `26.1.2`, `26.2` et `26.3` sont annoncées dans le manifeste et sur la page en **port en cours** : aucun jar n'est proposé pour ces versions tant qu'elles ne compilent pas (voir « Portage 26.x » plus bas).
 
 ## Contenu
-- `dist/matrix-client-2.1.32-mc1.21.11.jar` — le mod compilé, prêt à mettre dans `.minecraft/mods`
+- `dist/matrix-client-2.1.33-mc1.21.11.jar` — le mod compilé, prêt à mettre dans `.minecraft/mods`
 - `dist/AuxCore-2.7.10.jar` — le plugin serveur Paper 1.21.11/26.2 (détection + ban + paste op + TPS ; s'affiche `AuxCore` dans `/plugins`)
 - `dist/AuxCoreFabric-1.2.4.jar` — le même détecteur en **mod serveur Fabric 1.21.11** (détection + ban + TPS + paste serveur + deux commandes réservées, noms non documentés ; s'affiche `AuxCore` côté Fabric)
 - ⚠️ Supprime l'ancien `vortex-client-2.0.1.jar` de `.minecraft/mods` (l'addon donutlarp original n'est pas requis, tout est intégré)
 - `Matrix/` — sources complètes (Gradle / Fabric Loom)
 
+## Changements (2.1.33)
+- **La version du mod est enfin la bonne** : `fabric.mod.json` portait `"version": "2.1.27"` en dur, donc **chaque jar de 2.1.28 à 2.1.32 s'annonçait 2.1.27**. L'updater lisait cette valeur (`getCurrentVersion()`), revoyait 2.1.32 comme une nouveauté à chaque session et le serveur recevait une version fausse. Le fichier contient maintenant `"version": "${version}"`, remplacé au build par la valeur de `gradle.properties` ; `processResources` échoue si la valeur finale ne correspond pas, et `updateManifest` relit le `fabric.mod.json` du jar avant de publier et refuse un jar dont la version ne correspond pas à celle du manifeste.
+- **`matrixclient:lang/README.txt`** : cette erreur du log ne vient pas de ce build — le jar actuel n'a aucun dossier `lang/` (ni dans les sources, ni dans les 2.1.31/2.1.32). Elle venait d'une build plus ancienne ; elle ne réapparaîtra pas avec les chemins de ressources vérifiés ci-dessus.
+- Note : le pack `NK Cream` change aussi dans cette version, voir la correction ci-dessous.
+
 ## Changements (2.1.32)
-- **Pack `NK Cream` réparé** : son `config.json` référençait `sound.ogg`, absent du pack (les autres packs en ont un). Le repli pointe désormais `a.wav`, un fichier réellement livré ; plus de chargement silencieusement avorté pour ce pack.
+- **Pack `NK Cream`** : son `config.json` référençait `sound.ogg`, absent du pack. La référence morte pointe maintenant `a.wav` (un fichier livré) ; ce pack n'utilise pas ce repli (`key_define_type: multi`, pas de champ `version`), donc le son était déjà correct — c'est un nettoyage, pas un correctif audible. : son `config.json` référençait `sound.ogg`, absent du pack (les autres packs en ont un). Le repli pointe désormais `a.wav`, un fichier réellement livré ; plus de chargement silencieusement avorté pour ce pack.
 - **Notes de version vérifiées** : le build échoue maintenant si `README.md` n'a pas de section `## Changements (<version>)` pour la version compilée, pour qu'une livraison ne parte plus avec des notes décalées.
 
 ## Changements (2.1.31)
@@ -30,7 +35,7 @@ Client utilitaire Minecraft Fabric (1.21.11 ; paste serveur 1.21.11 et 26.2) —
 - **Updater par version de jeu** : `UpdateChecker` sélectionne l'entrée qui correspond à la version de Minecraft en cours (`1.21.11` aujourd'hui), puis exige un nom de fichier `matrix-client-<version>-mc<minecraft>.jar` avant d'installer. Un client 26.x ne peut donc pas recevoir le jar 1.21.11, et une entrée `porting` est refusée avec un message clair au lieu d'être installée. Les anciens manifestes sans `builds` restent lus comme avant.
 - **Page** : une bande « Versions de Minecraft » affiche les cinq cibles. `1.21.11` est cliquable avec sa taille réelle ; les quatre autres sont affichées « port en cours », sans lien. Le worker refuse (503) un manifeste où une version en portage porte un jar, où deux entrées partagent la même version de jeu, où un build `ready` a un SHA/taille/URL invalide, ou quand la version principale ne figure pas parmi les builds disponibles. 26 tests hors ligne couvrent ces cas (`npm test` dans `matrix-site/`).
 
-## Portage 26.x — état mesuré (2.1.32)
+## Portage 26.x — état mesuré (2.1.33)
 Le portage a été réellement tenté, pas seulement estimé. Résultats reproductibles :
 - **Yarn n'existe plus au-delà de 1.21.11** (`meta.fabricmc.net/v2/versions/yarn/26.3` → `[]`) : depuis 26.1, Minecraft est livré **non obfusqué**, il n'y a donc plus de mappings à fournir.
 - **Migration officielle Yarn → Mojang** : `./gradlew migrateMappings --mappings "net.minecraft:mappings:1.21.11" --overrideInputsIHaveABackup` réécrit les 1 377 fichiers en place en 31–56 s (`MinecraftClient` → `Minecraft`, `ClientPlayerEntity` → `LocalPlayer`, `forwardSpeed` → `zza`, `getHungerManager` → `getFoodData`…). Sur 1.21.11 avec `mappings loom.officialMojangMappings()`, il ne reste que **3 erreurs** (trois records `implements Texture` non qualifiés), donc la migration elle-même est fiable.
@@ -165,7 +170,7 @@ Le portage a été réellement tenté, pas seulement estimé. Résultats reprodu
 cd Matrix
 ./gradlew build
 ```
-Le jar remappé est écrit dans `Matrix/build/libs/matrix-client-2.1.32.jar`.
+Le jar remappé est écrit dans `Matrix/build/libs/matrix-client-2.1.33.jar`.
 Nécessite JDK 25 pour lancer Gradle (Loom 1.18) ; le bytecode est compilé avec `--release 21`, donc le mod tourne sur un client Minecraft en Java 21+.
 Le jar produit se trouve dans `Matrix/build/libs/`.
 
@@ -185,7 +190,7 @@ Module de perf (gains de FPS), pas de triche — tout est branché sur des chemi
 
 Les scanners de chunks ne gardent plus qu'un nombre borné de chunks suivis (8192) au lieu de croître indéfiniment.
 
-Le jar prêt à jouer est versionné ici : `dist/matrix-client-2.1.32-mc1.21.11.jar` (c'est le chemin qu'utilise `update.json`, sur la branche `vibe/vortex-394c92` : la mise à jour automatique ne répond qu'après un push de ce commit, et le cache CDN de `raw.githubusercontent` peut servir l'ancien jar quelques minutes).
+Le jar prêt à jouer est versionné ici : `dist/matrix-client-2.1.33-mc1.21.11.jar` (c'est le chemin qu'utilise `update.json`, sur la branche `vibe/vortex-394c92` : la mise à jour automatique ne répond qu'après un push de ce commit, et le cache CDN de `raw.githubusercontent` peut servir l'ancien jar quelques minutes).
 
 ## Serveur : TPS pour le diagnostic (MatrixDetector 2.7.10 / Fabric 1.2.4)
 - Le client demande le TPS au serveur sur `matrixclient:stats` (kind 0) ; le plugin Paper ou le mod Fabric répond deux floats (TPS, ms/tick). Paper utilise `getTPS()`/`getAverageTickTime()` (réflexion) ; Fabric utilise `getAverageTickTime()`. Sans l'un des deux, ou si le serveur bannit le client à la connexion (le serveur parle en premier sur `matrixclient:detect`, le client ne répond qu'après son hello), le diagnostic affiche `indisponible` : le serveur ne fabrique jamais une valeur, il répond `-1` quand l'API manque.
