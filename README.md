@@ -123,6 +123,8 @@ Le jar remappé est écrit dans `Matrix/build/libs/matrix-client-2.1.24.jar`.
 Nécessite JDK 25 pour lancer Gradle (Loom 1.18) ; le bytecode est compilé avec `--release 21`, donc le mod tourne sur un client Minecraft en Java 21+.
 Le jar produit se trouve dans `Matrix/build/libs/`.
 
+`./gradlew build` termine par la tâche `updateManifest` : elle copie le jar dans `dist/matrix-client-<version>.jar` (en supprimant les anciens `matrix-client-*.jar`), calcule son SHA-256 et réécrit `Matrix/update.json` (version, URL du jar, empreinte). Les deux fichiers sont donc toujours cohérents, il n'y a plus de SHA à recopier à la main. La branche de téléchargement vient de `repository_branch` dans `Matrix/gradle.properties`.
+
 ## Module `Optimizer` (Misc)
 Module de perf (gains de FPS), pas de triche — tout est branché sur des chemins chauds réels :
 - **Entity Cull** (activé) / **Entity Distance** (64 blocs, 16–160) : les mobs, items au sol, armor stands et bateaux au-delà de la distance ne sont plus rendus (`MixinEntityRenderManagerOptimizer` sur `shouldRender`). Les joueurs restent toujours visibles.

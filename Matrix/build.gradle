@@ -34,3 +34,54 @@ java {
 tasks.named('jar') {
 	duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }
+
+// Release plumbing: the built jar is copied into ../dist and update.json is rewritten from
+// that exact file (version, jar URL, SHA-256), so the published hash cannot drift from the jar.
+// `./gradlew build` always ends with this task; the check is skipped only when both files are current.
+def releaseDir = file('../dist')
+def repositoryOwner = 'nth-oficiell'
+def repositoryName = 'test'
+def repositoryBranch = (findProperty('repository_branch') ?: 'vibe/vortex-394c92').toString()
+def releaseJarName = "matrix-client-${project.version}.jar"
+
+tasks.register('updateManifest') {
+	group = 'build'
+	description = 'Copies the built jar into dist/ and rewrites update.json with its real SHA-256.'
+	def jarProducer = tasks.names.contains('remapJar') ? tasks.named('remapJar') : tasks.named('jar')
+	dependsOn jarProducer
+	def builtJar = jarProducer.flatMap { it.archiveFile }
+	inputs.file(builtJar)
+	outputs.file(new File(releaseDir, releaseJarName))
+	outputs.file(file('update.json'))
+	doLast {
+		def source = builtJar.get().asFile
+		def target = new File(releaseDir, releaseJarName)
+		if (!source.isFile()) {
+			throw new GradleException("Missing built jar: ${source}")
+		}
+		def bytes = source.bytes
+		if (bytes.length < 2 || bytes[0] != (byte) 'P' || bytes[1] != (byte) 'K') {
+			throw new GradleException("${source.name} is not a jar (no PK header)")
+		}
+		releaseDir.mkdirs()
+		target.bytes = bytes
+		def sha256 = java.security.MessageDigest.getInstance('SHA-256').digest(bytes).encodeHex().toString()
+		releaseDir.listFiles()?.each { old ->
+			if (old.isFile() && old.name.startsWith('matrix-client-') && old.name.endsWith('.jar') && old.name != releaseJarName) {
+				old.delete()
+			}
+		}
+		file('update.json').text = """{
+  "version": "${project.version}",
+  "url": "https://github.com/${repositoryOwner}/${repositoryName}/releases",
+  "jar": "https://raw.githubusercontent.com/${repositoryOwner}/${repositoryName}/refs/heads/${repositoryBranch}/dist/${releaseJarName}",
+  "sha256": "${sha256}"
+}
+"""
+		logger.lifecycle("update.json -> ${project.version} sha256=${sha256} (${target.length()} bytes)")
+	}
+}
+
+tasks.named('build') {
+	finalizedBy 'updateManifest'
+}
