@@ -23,7 +23,7 @@ import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
 import net.minecraft.network.protocol.game.ClientboundRespawnPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket;
-import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.network.protocol.game.ServerboundAttackPacket;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.PositionMoveRotation;
@@ -375,8 +375,8 @@ public class BackTrack extends Module implements DisconnectMultiplayerHandler {
    @Override
    protected void onPacketSend(InventoryPlayer inventoryPlayer) {
       if (mc.isSameThread()) {
-         if (inventoryPlayer.packet instanceof ServerboundInteractPacket playerInteractEntityC2SPacke && PlayerCrystalUtils.canHandleFlag(playerInteractEntityC2SPacke)) {
-            this.serverBoxValue = PlayerCrystalUtils.getEntityId(playerInteractEntityC2SPacke);
+         if (inventoryPlayer.packet instanceof ServerboundAttackPacket attackPacket) {
+            this.serverBoxValue = attackPacket.entityId();
          }
       }
    }

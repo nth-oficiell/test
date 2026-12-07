@@ -12,6 +12,7 @@ import com.matrix.client.render.VertexBuilderUtils;
 import com.matrix.client.world.MathClampUtils;
 import java.util.ArrayDeque;
 import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ServerboundAttackPacket;
 import net.minecraft.network.protocol.game.ServerboundChatCommandPacket;
 import net.minecraft.network.protocol.game.ServerboundChatCommandSignedPacket;
 import net.minecraft.network.protocol.game.ServerboundChatPacket;
@@ -91,7 +92,8 @@ public class FakeLag extends Module {
    }
 
    private static boolean canFlag(Packet<?> packet) {
-      return packet instanceof ServerboundInteractPacket
+      return packet instanceof ServerboundAttackPacket
+         || packet instanceof ServerboundInteractPacket
          || packet instanceof ServerboundUseItemOnPacket
          || packet instanceof ServerboundUseItemPacket
          || packet instanceof ServerboundPlayerActionPacket
@@ -160,8 +162,8 @@ public class FakeLag extends Module {
    }
 
    private static boolean canOffhandAction(Packet<?> packet) {
-      if (packet instanceof ServerboundInteractPacket playerInteractEntityC2SPacke) {
-         return PlayerCrystalUtils.canHandleFlag(playerInteractEntityC2SPacke);
+      if (packet instanceof ServerboundAttackPacket) {
+         return true;
       } else {
          return packet instanceof ServerboundContainerClickPacket ? true : packet instanceof ServerboundPlayerActionPacket playerActionC2SPacket && playerActionC2SPacket.getAction() == Action.SWAP_ITEM_WITH_OFFHAND;
       }
