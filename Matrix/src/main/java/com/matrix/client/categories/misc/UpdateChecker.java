@@ -129,6 +129,19 @@ public class UpdateChecker extends Module {
             return;
          }
 
+         // The file name carries the game version: a jar named for another Minecraft version is not
+         // installed here even when the manifest labels its entry with this one.
+         if (!manifestMinecraft.isBlank()) {
+            String expectedJarName = "matrix-client-" + version + "-mc" + manifestMinecraft + ".jar";
+            String actualJarName = jarUrl.substring(jarUrl.lastIndexOf('/') + 1);
+            if (!actualJarName.equals(expectedJarName)) {
+               this.handleFailure(
+                  "Update file " + actualJarName + " does not match Matrix " + version + " for Minecraft " + manifestMinecraft
+               );
+               return;
+            }
+         }
+
          if (!version.equals(this.latestVersion)) {
             this.latestVersionWasNewNotified = false;
             this.latestVersionWasInstalled = false;

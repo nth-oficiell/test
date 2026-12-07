@@ -1,18 +1,18 @@
 {
-    "version": "2.1.29",
+    "version": "2.1.30",
     "minecraft": "1.21.11",
     "url": "https://github.com/nth-oficiell/test/releases",
-    "jar": "https://raw.githubusercontent.com/nth-oficiell/test/refs/heads/vibe/vortex-394c92/dist/matrix-client-2.1.29-mc1.21.11.jar",
-    "size": 26687863,
-    "sha256": "ffa35771ef3501194f74ef4aa2ce374deb343749d97941aac9d630603dd2a163",
+    "jar": "https://raw.githubusercontent.com/nth-oficiell/test/refs/heads/vibe/vortex-394c92/dist/matrix-client-2.1.30-mc1.21.11.jar",
+    "size": 26688047,
+    "sha256": "a14e2f759776596323a8b0c8fa50165f1d047dd56b5fb6b90c5f95f501484c04",
     "builds": [
         {
             "minecraft": "1.21.11",
             "status": "ready",
-            "version": "2.1.29",
-            "jar": "https://raw.githubusercontent.com/nth-oficiell/test/refs/heads/vibe/vortex-394c92/dist/matrix-client-2.1.29-mc1.21.11.jar",
-            "size": 26687863,
-            "sha256": "ffa35771ef3501194f74ef4aa2ce374deb343749d97941aac9d630603dd2a163"
+            "version": "2.1.30",
+            "jar": "https://raw.githubusercontent.com/nth-oficiell/test/refs/heads/vibe/vortex-394c92/dist/matrix-client-2.1.30-mc1.21.11.jar",
+            "size": 26688047,
+            "sha256": "a14e2f759776596323a8b0c8fa50165f1d047dd56b5fb6b90c5f95f501484c04"
         },
         {
             "minecraft": "26.1",

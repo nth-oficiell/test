@@ -66,10 +66,15 @@ function readBuild(raw, problems) {
   if (!Number.isInteger(size) || size < MIN_JAR_BYTES) {
     problems.push(`taille du jar invalide pour ${minecraft}`);
   }
+  const jarName = jarUrl ? jarUrl.split('/').pop() : '';
   if (!isJarUrl(jarUrl)) {
     problems.push(`URL de jar invalide pour ${minecraft}`);
-  } else if (version && !jarUrl.split('/').pop().includes(version)) {
+  } else if (version && !jarName.includes(version)) {
     problems.push(`nom du jar différent de la version pour ${minecraft}`);
+  } else if (version && jarName !== `matrix-client-${version}-mc${minecraft}.jar`) {
+    // The file name is the version contract: a jar built for another game version must never be
+    // offered under this entry, even if the entry is not the manifest's primary build.
+    problems.push(`nom du jar différent de la version Minecraft pour ${minecraft}`);
   }
   return { minecraft, status, version, jarUrl, sha256, size };
 }

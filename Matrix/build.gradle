@@ -45,7 +45,10 @@ def repositoryBranch = (findProperty('repository_branch') ?: 'vibe/vortex-394c92
 def currentTarget = minecraft_version.toString()
 // Every Minecraft version the manifest advertises, in display order. Building one version must never
 // replace or unlist another: each gets its own jar, and a version that has no jar stays "porting".
-def releaseTargets = (findProperty('release_targets') ?: '1.21.11,26.1,26.1.2,26.2,26.3').toString().split(',').collect { it.trim() }
+def releaseTargets = (findProperty('release_targets') ?: '').toString().split(',').collect { it.trim() }
+if (releaseTargets == ['']) {
+	throw new GradleException('release_targets is missing from gradle.properties')
+}
 if (releaseTargets.any { !it }) {
 	throw new GradleException('release_targets contains an empty entry')
 }

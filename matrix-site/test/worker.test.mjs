@@ -53,6 +53,7 @@ function fake(name, mutate) {
 }
 
 const manifest = JSON.parse(fs.readFileSync(path.join(publicDir, 'update.json'), 'utf8'));
+const V = manifest.version;
 const page = await get(publicDir);
 const readyChip = page.body.match(/<li class="version-option ready">.*?<\/li>/s)?.[0] ?? '';
 const portingChips = [...page.body.matchAll(/<li class="version-option porting">.*?<\/li>/gs)].map((m) => m[0]);
@@ -72,12 +73,13 @@ const refusals = [
   ['portage avec jar', (d) => { d.builds[1].jar = d.jar; d.builds[1].sha256 = d.sha256; d.builds[1].size = d.size; }, 'portage'],
   ['sha invalide sur un build prêt', (d) => { d.builds[0].sha256 = 'abc'; }, 'sha256 invalide'],
   ['version Minecraft en double', (d) => { d.builds[2].minecraft = '26.1'; }, 'double'],
-  ['version principale absente des builds', (d) => { d.builds[0].version = '9.9.9'; d.builds[0].jar = d.builds[0].jar.replace('2.1.29', '9.9.9'); }, 'principale'],
+  ['version principale absente des builds', (d) => { d.builds[0].version = '9.9.9'; d.builds[0].jar = d.builds[0].jar.replace(V, '9.9.9'); }, 'principale'],
   ['version prête étiquetée 26.3 avec le jar 1.21.11', (d) => { d.builds[0].minecraft = '26.3'; }, 'principale'],
+  ['version secondaire étiquetée 26.3 avec le jar 1.21.11', (d) => { d.builds[4] = { ...d.builds[0], minecraft: '26.3' }; }, 'nom du jar différent de la version Minecraft'],
   ['builds pas un tableau', (d) => { d.builds = 'x'; }, 'liste de versions'],
   ['statut inconnu', (d) => { d.builds[3].status = 'beta'; }, 'statut inconnu'],
   ['version Minecraft invalide', (d) => { d.builds[1].minecraft = '26'; }, 'version Minecraft invalide'],
-  ['jar sans le numéro de version', (d) => { d.builds[0].jar = d.builds[0].jar.replace('2.1.29', '2.1.30'); }, 'nom du jar'],
+  ['jar sans le numéro de version', (d) => { d.builds[0].jar = d.builds[0].jar.replace(`-mc`, `9-mc`); }, 'nom du jar'],
   ['aucun build prêt', (d) => { d.builds[0] = { minecraft: '1.21.11', status: 'porting' }; }, 'aucune version disponible'],
   ['build prêt incomplet', (d) => { d.builds = [{ minecraft: '1.21.11', status: 'ready' }]; }, 'version absente'],
 ];
@@ -92,8 +94,8 @@ const legacyPage = await get(legacy);
 check('manifeste sans builds encore accepté', legacyPage.status === 200 && !legacyPage.body.includes('{{'), legacyPage.status);
 
 const hostile = fake('hostile', (d) => {
-  d.version = '2.1.29<img>';
-  d.jar = d.jar.replace('2.1.29', d.version);
+  d.version = `${V}<img>`;
+  d.jar = d.jar.replace(V, d.version);
   d.builds[0] = { ...d.builds[0], version: d.version, jar: d.jar };
 });
 const hostilePage = await get(hostile);
