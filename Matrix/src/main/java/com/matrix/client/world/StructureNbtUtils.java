@@ -91,7 +91,13 @@ public final class StructureNbtUtils {
 
          Object rawNbt = block.get("nbt");
          if (rawNbt instanceof Map) {
-            NbtCompound blockEntity = toCompound(rawNbt);
+            NbtCompound blockEntity;
+            try {
+               blockEntity = toCompound(rawNbt);
+            } catch (IOException e) {
+               // A container we can't rebuild must not sink the whole schematic.
+               blockEntity = null;
+            }
             if (blockEntity != null) {
                stripCoordinates(blockEntity);
                addItemSlots(blockEntity);

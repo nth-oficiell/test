@@ -113,7 +113,13 @@ public final class BedrockStructureUtils {
                continue;
             }
 
-            NbtCompound blockEntity = StructureNbtUtils.toCompound(rawBlockEntity);
+            NbtCompound blockEntity;
+            try {
+               blockEntity = StructureNbtUtils.toCompound(rawBlockEntity);
+            } catch (IOException e) {
+               // A container we can't rebuild must not sink the whole schematic.
+               blockEntity = null;
+            }
             if (blockEntity != null) {
                blockEntity.remove("x");
                blockEntity.remove("y");
