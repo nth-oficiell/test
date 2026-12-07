@@ -31662,7 +31662,7 @@ public class AutoBuilder extends Module {
    }
 
    public void handleWriteCamera(QueueCommand queueCommand) {
-      if (this.showRestockContainers.isEnabled() && mc.world != null && mc.player != null) {
+      if (this.isEnabled() && this.showRestockContainers.isEnabled() && mc.world != null && mc.player != null) {
          List<DimensionPosData> list = this.restockSources.getEntriesSnapshot();
          if (!list.isEmpty() || !this.copyOnWriteArrayList.isEmpty()) {
             String string = mc.world.getRegistryKey().getValue().toString();

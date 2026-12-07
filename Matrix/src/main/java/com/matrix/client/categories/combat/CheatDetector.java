@@ -30,6 +30,7 @@ public class CheatDetector extends Module {
    private final BooleanSetting chat = new BooleanSetting("Chat Warning", "Warn once when a player crosses 60", true);
    private final DoubleSetting reachLimit = new DoubleSetting("Reach Limit", "Hits from further than this are suspicious", 3.6, 3.0, 6.0, 0.1);
    private final Map<String, Data> data = new HashMap<>();
+   private Object lastWorld;
 
    public CheatDetector() {
       super("Cheat Detector", IconsPngType.COMBAT);
@@ -45,6 +46,11 @@ public class CheatDetector extends Module {
    protected void onReset() {
       if (mc.player == null || mc.world == null) {
          return;
+      }
+
+      if (this.lastWorld != mc.world) {
+         this.lastWorld = mc.world;
+         this.data.clear();
       }
 
       for (AbstractClientPlayerEntity player : mc.world.getPlayers()) {

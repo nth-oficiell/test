@@ -706,7 +706,12 @@ public class PearlPrediction extends Module {
       track.firstPersonView = false;
       Vec3d entityPos = enderPearlEntity.getEntityPos();
       Vec3d add = enderPearlEntity.getVelocity();
-      if (track.vecDirection == null || track.entityPos != entityPos || track.add != add) {
+      if (track.vecDirection == null
+         || track.add != add
+         || track.entityPos == null
+         || track.entityPos.x != entityPos.x
+         || track.entityPos.y != entityPos.y
+         || track.entityPos.z != entityPos.z) {
          if (this.canDirectionVec(track, enderPearlEntity, entityPos)) {
             track.directionVecActive = true;
          } else {

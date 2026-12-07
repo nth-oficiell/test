@@ -73,7 +73,7 @@ public class InventoryHealer extends Module {
    }
 
    private void settleCursor() {
-      if (mc.player == null || mc.interactionManager == null) {
+      if (mc.player == null || mc.interactionManager == null || mc.currentScreen != null) {
          return;
       }
 

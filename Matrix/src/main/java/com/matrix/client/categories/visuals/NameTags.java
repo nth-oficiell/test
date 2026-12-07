@@ -539,6 +539,10 @@ public class NameTags extends Module {
 
    @Override
    public void onRender2D(TickProgress tickProgress) {
+      if (mc.options.hudHidden) {
+         return;
+      }
+
       this.updateBarHealth();
       if (mc.world != null && mc.player != null) {
          if (mc.currentScreen == null) {

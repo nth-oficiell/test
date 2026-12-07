@@ -464,7 +464,16 @@ public final class ClampMatrixUtils {
                   kawaseGpu = new KawaseGpu();
                }
 
-               kawaseFinal2 = kawaseGpu.getKawaseFinal(framebuffer3.getColorAttachment(), framebuffer3.getColorAttachmentView(), framebufferWidth, framebufferHeight, 4, 2.5F);
+               // Half-resolution source: the blur is upscaled by the panel sampler, so the look is
+               // the same and the four passes cost a quarter of the pixels.
+               kawaseFinal2 = kawaseGpu.getKawaseFinal(
+                  framebuffer3.getColorAttachment(),
+                  framebuffer3.getColorAttachmentView(),
+                  Math.max(1, framebufferWidth / 2),
+                  Math.max(1, framebufferHeight / 2),
+                  4,
+                  2.5F
+               );
             } catch (Throwable e) {
                matrixPrepared = true;
                kawaseFinal2 = null;

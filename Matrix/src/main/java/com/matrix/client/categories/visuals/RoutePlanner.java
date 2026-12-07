@@ -195,7 +195,8 @@ public class RoutePlanner extends Module {
 
       DrawContext context = tickProgress.drawContext;
       int width = 200;
-      int height = 16 + this.legs.size() * 11;
+      int rows = Math.min(6, this.legs.size());
+      int height = 16 + rows * 11;
       int x = mc.getWindow().getScaledWidth() - width - 6;
       int y = 78;
       context.fill(x, y, x + width, y + height, 0xE6160B0B);
@@ -204,7 +205,7 @@ public class RoutePlanner extends Module {
       String eta = Math.round(this.total / 4.317) + "s";
       context.drawText(mc.textRenderer, eta, x + width - 6 - mc.textRenderer.getWidth(eta), y + 5, 0xFF9AA3AD, false);
 
-      for (int i = 0; i < this.legs.size(); i++) {
+      for (int i = 0; i < rows; i++) {
          context.drawText(mc.textRenderer, (i + 1) + ".", x + 6, y + 16 + i * 11, 0xFF9C8F8F, false);
          context.drawText(mc.textRenderer, this.legs.get(i), x + 20, y + 16 + i * 11, 0xFFF2F7FA, false);
       }

@@ -23,7 +23,7 @@ public class DeathAutopsy extends Module {
    private final BooleanSetting chat = new BooleanSetting("Chat Summary", "Print a one-line summary when you die", true);
    private final List<Event> events = new ArrayList<>();
    private final List<Event> frozen = new ArrayList<>();
-   private float lastHealth;
+   private float lastHealth = -1.0F;
    private boolean lastTotem;
    private boolean wasDead;
    private long deathAt;
@@ -53,6 +53,14 @@ public class DeathAutopsy extends Module {
       float health = mc.player.getHealth();
       boolean dead = mc.player.isDead() || health <= 0.0F;
       boolean totem = mc.player.getOffHandStack().isOf(Items.TOTEM_OF_UNDYING) || mc.player.getMainHandStack().isOf(Items.TOTEM_OF_UNDYING);
+      if (this.lastHealth < 0.0F) {
+         // First tick after enable/world change: no previous value, so the full health is not a heal.
+         this.lastHealth = health;
+         this.lastTotem = totem;
+         this.wasDead = dead;
+         return;
+      }
+
 
       if (!this.wasDead) {
          float delta = health - this.lastHealth;

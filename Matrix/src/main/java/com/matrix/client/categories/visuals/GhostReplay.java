@@ -74,8 +74,8 @@ public class GhostReplay extends Module {
       }
 
       this.wasDead = dead;
-      if (this.ghost != null && this.hideNear.isEnabled()) {
-         this.ghost.setInvisible(this.ghost.squaredDistanceTo(mc.player) < 4.0);
+      if (this.ghost != null) {
+         this.ghost.setInvisible(this.hideNear.isEnabled() && this.ghost.squaredDistanceTo(mc.player) < 4.0);
       }
    }
 

@@ -329,7 +329,10 @@ public class MaceAura extends Module {
       double bestDistance = this.range.getValue() * this.range.getValue();
 
       for (AbstractClientPlayerEntity player : players) {
-         if (player == mc.player || !player.isAlive() || player.isSpectator()) {
+         if (player == mc.player
+            || !player.isAlive()
+            || player.isSpectator()
+            || com.matrix.client.config.FriendNameStore.canFlag(player)) {
             continue;
          }
 

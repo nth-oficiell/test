@@ -22,6 +22,7 @@ public final class KillTracker {
    private static final Map<Integer, double[]> MARKS = new HashMap<>();
    private static final List<Kill> KILLS = new ArrayList<>();
    private static long lastTick = Long.MIN_VALUE;
+   private static Object lastWorld;
    private static int total;
 
    private KillTracker() {
@@ -32,6 +33,13 @@ public final class KillTracker {
       if (mc.player == null || mc.world == null) {
          MARKS.clear();
          return;
+      }
+
+      if (mc.world != lastWorld) {
+         lastWorld = mc.world;
+         MARKS.clear();
+         KILLS.clear();
+         lastTick = Long.MIN_VALUE;
       }
 
       long tick = mc.world.getTime();
@@ -62,13 +70,14 @@ public final class KillTracker {
       while (iterator.hasNext()) {
          Map.Entry<Integer, double[]> entry = iterator.next();
          Entity entity = mc.world.getEntityById(entry.getKey());
-         boolean dead = entity == null
-            || entity.isRemoved()
-            || entity instanceof LivingEntity living && (living.isDead() || living.getHealth() <= 0.0F);
-         if (dead) {
+         boolean unloaded = entity == null;
+         boolean dead = entity != null
+            && (entity.isRemoved() || entity instanceof LivingEntity living && (living.isDead() || living.getHealth() <= 0.0F));
+         if (unloaded || dead) {
             iterator.remove();
             double[] mark = entry.getValue();
-            if (tick - (long)mark[3] <= KILL_WINDOW_TICKS) {
+            // A player who left the chunk is not a kill; only a death we actually saw counts.
+            if (!unloaded && tick - (long)mark[3] <= KILL_WINDOW_TICKS) {
                KILLS.add(new Kill(mark[0], mark[1], mark[2], System.currentTimeMillis()));
                total++;
             }
@@ -93,6 +102,7 @@ public final class KillTracker {
       KILLS.clear();
       total = 0;
       lastTick = Long.MIN_VALUE;
+      lastWorld = null;
    }
 
    public static final class Kill {

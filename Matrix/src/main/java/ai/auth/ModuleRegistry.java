@@ -113,6 +113,7 @@ import com.matrix.client.categories.misc.FOVSlider;
 import com.matrix.client.categories.misc.FakeCoordinates;
 import com.matrix.client.categories.misc.FakePlayer;
 import com.matrix.client.categories.misc.FastPlace;
+import com.matrix.client.categories.misc.DeathAutopsy;
 import com.matrix.client.categories.misc.FarmReport;
 import com.matrix.client.categories.misc.LagGraph;
 import com.matrix.client.categories.misc.KitCompiler;
@@ -463,6 +464,7 @@ public class ModuleRegistry {
         registerModule(new FakePlayer());
         registerModule(new FakeStats());
         registerModule(new FarmReport());
+        registerModule(new DeathAutopsy());
         registerModule(new LagGraph());
         registerModule(new KitCompiler());
         registerModule(new InventoryHealer());

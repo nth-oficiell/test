@@ -48,6 +48,12 @@ public class BedAura extends Module {
          return;
       }
 
+      if (!mc.player.isAlive()) {
+         this.bedPos = null;
+         this.timer = 0;
+         return;
+      }
+
       if (this.bedPos != null) {
          this.detonate(this.bedPos);
          return;
@@ -124,7 +130,7 @@ public class BedAura extends Module {
       double best = this.range.getValue() * this.range.getValue();
       Vec3d eye = mc.player.getEntityPos();
 
-      for (LivingEntity entity : mc.world.getEntitiesByClass(LivingEntity.class, mc.player.getBoundingBox().expand(this.range.getValue()), value -> value != mc.player && value.isAlive())) {
+      for (LivingEntity entity : mc.world.getEntitiesByClass(LivingEntity.class, mc.player.getBoundingBox().expand(this.range.getValue()), value -> value != mc.player && value.isAlive() && !com.matrix.client.config.FriendNameStore.canFlag(value))) {
          double distance = eye.squaredDistanceTo(entity.getEntityPos());
          if (distance < best) {
             best = distance;

@@ -39,7 +39,8 @@ public class FightReady extends Module {
 
       PlayerInventory inventory = mc.player.getInventory();
 
-      for (int i = 0; i < inventory.size(); i++) {
+      // 36 main slots only: the offhand is counted below, and size() already includes it.
+      for (int i = 0; i < 36; i++) {
          ItemStack stack = inventory.getStack(i);
          if (stack.isEmpty()) {
             continue;

@@ -52,11 +52,16 @@ public class AutoMlg extends Module {
          this.cooldown--;
       }
 
-      if (this.waterPos != null && this.pickUp.isEnabled()) {
-         if (this.pickupTicks > 0) {
+      if (this.waterPos != null) {
+         if (!this.pickUp.isEnabled()) {
+            if (mc.player.isOnGround() || mc.player.isTouchingWater()) {
+               this.waterPos = null;
+               this.cooldown = 8;
+            }
+         } else if (this.pickupTicks > 0) {
             this.pickupTicks--;
          } else if (mc.player.isOnGround() || mc.player.isTouchingWater()) {
-            this.interact(this.waterPos);
+            this.pickUpWater(this.waterPos);
             this.waterPos = null;
             this.cooldown = 8;
          }
@@ -112,6 +117,31 @@ public class AutoMlg extends Module {
       ActionResult result = mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, hit);
       mc.player.swingHand(Hand.MAIN_HAND);
       return result;
+   }
+
+   /** Picks the water back up: the bucket has to be held, so an empty one is selected first. */
+   private void pickUpWater(BlockPos pos) {
+      int empty = this.emptyBucketSlot();
+      int previous = mc.player.getInventory().getSelectedSlot();
+      if (empty != -1) {
+         SelectedInventoryUtils.handleSelectedSlot(empty);
+      }
+
+      this.interact(pos);
+      if (empty != -1 && this.switchBack.isEnabled()) {
+         SelectedInventoryUtils.handleSelectedSlot(previous);
+      }
+   }
+
+   private int emptyBucketSlot() {
+      for (int i = 0; i < 9; i++) {
+         ItemStack stack = mc.player.getInventory().getStack(i);
+         if (!stack.isEmpty() && stack.isOf(Items.BUCKET)) {
+            return i;
+         }
+      }
+
+      return -1;
    }
 
    private int bucketSlot() {

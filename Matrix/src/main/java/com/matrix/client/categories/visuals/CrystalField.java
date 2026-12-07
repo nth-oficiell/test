@@ -13,6 +13,7 @@ import ai.auth.Module;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
@@ -69,7 +70,8 @@ public class CrystalField extends Module {
          for (int dy = -2; dy <= 3; dy++) {
             for (int dz = -r; dz <= r; dz++) {
                BlockPos pos = origin.add(dx, dy, dz);
-               if (!mc.world.getBlockState(pos).isOf(Blocks.OBSIDIAN) && !mc.world.getBlockState(pos).isOf(Blocks.BEDROCK)) {
+               BlockState state = mc.world.getBlockState(pos);
+               if (!state.isOf(Blocks.OBSIDIAN) && !state.isOf(Blocks.BEDROCK)) {
                   continue;
                }
 
@@ -96,7 +98,7 @@ public class CrystalField extends Module {
       double bestDistance = this.enemyRange.getValue() * this.enemyRange.getValue();
 
       for (AbstractClientPlayerEntity player : mc.world.getPlayers()) {
-         if (player == mc.player || !player.isAlive()) {
+         if (player == mc.player || !player.isAlive() || com.matrix.client.config.FriendNameStore.canFlag(player)) {
             continue;
          }
 
@@ -161,7 +163,10 @@ public class CrystalField extends Module {
       context.fill(x, y, x + width, y + height, 0xE6160B0B);
       context.fill(x, y, x + width, y + 1, 0xFF3BE0FF);
       context.drawText(mc.textRenderer, "CRYSTAL FIELD", x + 6, y + 5, 0xFF3BE0FF, false);
-      String target = this.target == null ? "no target" : this.target.getName().getString();
+      String target = this.spots.get(0).name;
+      if (target.isEmpty()) {
+         target = "no target";
+      }
       context.drawText(mc.textRenderer, target, x + width - 6 - mc.textRenderer.getWidth(target), y + 5, 0xFF9C8F8F, false);
 
       for (int i = 0; i < count; i++) {
