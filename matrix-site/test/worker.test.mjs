@@ -55,7 +55,8 @@ function fake(name, mutate) {
 const manifest = JSON.parse(fs.readFileSync(path.join(publicDir, 'update.json'), 'utf8'));
 const V = manifest.version;
 const page = await get(publicDir);
-const readyChip = page.body.match(/<li class="version-option ready">.*?<\/li>/s)?.[0] ?? '';
+const readyChips = [...page.body.matchAll(/<li class="version-option ready">.*?<\/li>/gs)].map((m) => m[0]);
+const readyChip = readyChips.find((c) => c.includes(manifest.jar)) ?? '';
 const portingChips = [...page.body.matchAll(/<li class="version-option porting">.*?<\/li>/gs)].map((m) => m[0]);
 
 check('page réelle 200', page.status === 200, page.status);
@@ -65,7 +66,8 @@ for (const target of ['1.21.11', '26.1', '26.1.2', '26.2', '26.3']) {
 }
 check('une pastille par version cible', (page.body.match(/class="version-option/g) ?? []).length === 5);
 check('la version livrée est cliquable', readyChip.includes(manifest.jar) && readyChip.includes('disponible'));
-check('les autres versions ne proposent aucun lien', portingChips.length === 4 && portingChips.every((c) => c.includes('port en cours') && !c.includes('<a ')));
+check('les versions sans jar ne proposent aucun lien', portingChips.length === 3 && portingChips.every((c) => c.includes('port en cours') && !c.includes('<a ')));
+check('le build 26.1.2 est cliquable', readyChips.length === 2 && readyChips.some((c) => c.includes('26.1.2') && c.includes('matrix-client-2.1.34-mc26.1.2.jar') && c.includes('disponible')));
 check('taille affichée dans la pastille', /\d,\d Mo/.test(readyChip), readyChip);
 check('nom de fichier réel affiché', page.body.includes(manifest.jar.split('/').pop()) && !page.body.includes('{{jarName}}'));
 
@@ -80,7 +82,7 @@ const refusals = [
   ['statut inconnu', (d) => { d.builds[3].status = 'beta'; }, 'statut inconnu'],
   ['version Minecraft invalide', (d) => { d.builds[1].minecraft = '26'; }, 'version Minecraft invalide'],
   ['jar sans le numéro de version', (d) => { d.builds[0].jar = d.builds[0].jar.replace(`-mc`, `9-mc`); }, 'nom du jar'],
-  ['aucun build prêt', (d) => { d.builds[0] = { minecraft: '1.21.11', status: 'porting' }; }, 'aucune version disponible'],
+  ['aucun build prêt', (d) => { d.builds = d.builds.map(({ minecraft }) => ({ minecraft, status: 'porting' })); }, 'aucune version disponible'],
   ['build prêt incomplet', (d) => { d.builds = [{ minecraft: '1.21.11', status: 'ready' }]; }, 'version absente'],
 ];
 for (const [name, mutate, expected] of refusals) {
