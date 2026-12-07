@@ -16,6 +16,8 @@ import com.matrix.client.config.KeybindSetting;
 import com.matrix.client.config.ModulePresetList;
 import com.matrix.client.config.ModulePresetList.Preset;
 import com.matrix.client.config.SchematicLoader;
+import com.matrix.client.config.SchematicSessionState;
+import com.matrix.client.config.SchematicUndoJournal;
 import com.matrix.client.config.StringBase;
 import com.matrix.client.utils.WalkableRegionAnalyzer.PillarPlacementCheck;
 import com.matrix.client.utils.WalkableRegionAnalyzer.Terrain;
@@ -1226,6 +1228,14 @@ public class AutoBuilder extends Module {
    private Object cellsSchematicObject;
    private double autoBuilderAmount;
    public final SchematicLoader schematicBuilder = new SchematicLoader();
+   private final SchematicSessionState schematicSession = SchematicSessionState.load();
+   private final SchematicUndoJournal schematicUndo = new SchematicUndoJournal();
+   private final BooleanSetting autoNextSchematic;
+   private final ButtonBase queueCurrentSchematic;
+   private final ButtonBase clearSchematicQueue;
+   private final ButtonBase undoSchematicPaste;
+   private boolean schematicSessionRestored;
+   private int lastSchematicSessionSaveTick;
    private boolean snipesBoardActive;
    private int interactPostValue;
    private List<CountsLateUtils.Layer<Item>> cellsSchematicLayerList;
@@ -4862,6 +4872,10 @@ public class AutoBuilder extends Module {
          return;
       }
 
+      this.schematicUndo.capture(
+         this.getDimensionId(), loadedSchematic.orElse, this.originX, this.originY, this.originZ, positions, pos -> mc.world == null ? null : mc.world.getBlockState(pos)
+      );
+
       try {
          List<byte[]> frames = SchematicPasteCodec.encode(
             this.getDimensionId(),
@@ -4931,6 +4945,9 @@ public class AutoBuilder extends Module {
                      }
                   }
 
+                  this.schematicUndo.capture(
+                     this.getDimensionId(), loadedSchematic.orElse, this.originX, this.originY, this.originZ, list, pos -> mc.world == null ? null : mc.world.getBlockState(pos)
+                  );
                   this.registryMin = new RegistryMin(list, schematicStates, hashMap, mc.world.getRegistryKey());
                   DisabledEnabled.getInstance().handleDisabledEnabled("Auto Builder", "Pasting " + list.size() + " blocks...", true);
                   this.sendPlayerChatMessage(
@@ -8464,6 +8481,7 @@ public class AutoBuilder extends Module {
 
    private void loadSchematicCellsIfMissing() {
       if (this.schematicCells == null || this.targetFluidItems == null) {
+         this.restoreSchematicSessionIfNeeded();
          ElseBuilder loadedSchematic = this.schematicBuilder.getLoadedSchematic();
          if (loadedSchematic != null) {
             if (!this.folderOpenFlag && mc.player != null) {
@@ -10171,7 +10189,10 @@ public class AutoBuilder extends Module {
       super("Auto Builder", IconsPngType.DONUTSMP);
       this.folderOpenFlag = false;
       this.openFolder = new ButtonBase(
-         "Open Folder", "Open the schematics folder; drop .litematic files in, then Refresh", "Open", () -> this.schematicBuilder.openSchematicsFolder()
+         "Open Folder",
+         "Open the schematics folder; drop .litematic, .schem, .schematic, .nbt or .mcstructure files in, then Refresh",
+         "Open",
+         () -> this.schematicBuilder.openSchematicsFolder()
       );
       this.refresh = new ButtonBase("Refresh", "Rescan the schematics folder", "Refresh", () -> this.schematicBuilder.refreshFolderList());
       this.showMaterials = new ButtonBase(
@@ -10219,6 +10240,24 @@ public class AutoBuilder extends Module {
       this.buttonBase = new ButtonBase("Nudge Z-", "Move origin -Z", "Z-", () -> this.handleFolderOpen(0, 0, -1));
       this.rotationEnumFolder = new EnumSetting("Rotation", "Yaw rotation", "0", "0", "90", "180", "270");
       this.enumHelper = new EnumSetting("Mirror", "Mirror axis", "None", "None", "X", "Z");
+      this.autoNextSchematic = new BooleanSetting(
+         "Auto Next Schematic",
+         "When a build finishes, load the next schematic from the build queue. Origin, rotation and mirror stay where they are, so queue schematics that stand next to each other",
+         false
+      );
+      this.queueCurrentSchematic = new ButtonBase(
+         "Queue Schematic",
+         "Add the selected schematic to the build queue; Auto Next Schematic loads it when the current build finishes",
+         "Queue",
+         this::enqueueCurrentSchematic
+      );
+      this.clearSchematicQueue = new ButtonBase("Clear Queue", "Empty the build queue", "Clear", this::clearSchematicQueue);
+      this.undoSchematicPaste = new ButtonBase(
+         "Undo Last Paste",
+         "Put back every block the last 'Paste Schematic' replaced. Works in a singleplayer world, or on a server running MatrixDetector with operator permissions. Only the last paste is remembered",
+         "Undo",
+         this::undoLastSchematicPaste
+      );
       this.buildMode = new EnumSetting("Build Mode", "Placement strategy", "Full Auto", "Manual Assist", "Semi Auto", "Full Auto");
       this.mineOutSchematic = new BooleanSetting(
          "Mine Out Schematic",
@@ -11527,6 +11566,10 @@ public class AutoBuilder extends Module {
       this.buttonBase.withGroupName("Schematic");
       this.rotationEnumFolder.withGroupName("Schematic");
       this.enumHelper.withGroupName("Schematic");
+      this.autoNextSchematic.withGroupName("Schematic");
+      this.queueCurrentSchematic.withGroupName("Schematic");
+      this.clearSchematicQueue.withGroupName("Schematic");
+      this.undoSchematicPaste.withGroupName("Schematic");
       this.placementDelay.withGroupName("Placement");
       this.placesTick.withGroupName("Placement");
       this.airplaceMultiaction.withGroupName("Placement");
@@ -11720,6 +11763,10 @@ public class AutoBuilder extends Module {
             this.buttonBase,
             this.rotationEnumFolder,
             this.enumHelper,
+            this.autoNextSchematic,
+            this.queueCurrentSchematic,
+            this.clearSchematicQueue,
+            this.undoSchematicPaste,
             this.placementDelay,
             this.placesTick,
             this.airplaceMultiaction,
@@ -12977,6 +13024,12 @@ public class AutoBuilder extends Module {
    @Override
    protected void onReset() {
       this.moduleTick++;
+      this.restoreSchematicSessionIfNeeded();
+      if (this.moduleTick - this.lastSchematicSessionSaveTick >= 200) {
+         this.lastSchematicSessionSaveTick = this.moduleTick;
+         this.saveSchematicSession();
+      }
+
       this.updateAggressiveRotationState();
       if (!this.worthUnlocksMap.isEmpty() && mc.world != null) {
          this.worthUnlocksMap.entrySet().removeIf(entry -> {
@@ -16606,6 +16659,7 @@ public class AutoBuilder extends Module {
          this.originY = blockPos.getY();
          this.originZ = blockPos.getZ();
          this.folderOpenFlag = true;
+         this.saveSchematicSession();
       }
    }
 
@@ -19660,6 +19714,7 @@ public class AutoBuilder extends Module {
 
          this.autoBuilderRampActive = true;
          this.sendPlayerChatMessage("\u00a7a[Auto Builder]\u00a7r build finished - every block is placed");
+         this.advanceSchematicQueue();
       }
 
       if (f < 0.999F) {
@@ -50586,7 +50641,174 @@ public class AutoBuilder extends Module {
          this.originY = blockPos.getY();
          this.originZ = blockPos.getZ();
          this.folderOpenFlag = true;
+         this.saveSchematicSession();
       }
+   }
+
+   /** Puts the origin, rotation, mirror and selected schematic back where the last session left them. */
+   private void restoreSchematicSessionIfNeeded() {
+      if (this.schematicSessionRestored) {
+         return;
+      }
+
+      this.schematicSessionRestored = true;
+      if (this.schematicSession.hasOrigin()) {
+         this.originX = this.schematicSession.originX();
+         this.originY = this.schematicSession.originY();
+         this.originZ = this.schematicSession.originZ();
+         this.folderOpenFlag = true;
+      }
+
+      this.rotationEnumFolder.handle(this.schematicSession.rotation());
+      this.enumHelper.handle(this.schematicSession.mirror());
+      String string = this.schematicSession.loadedFile();
+      if (this.schematicBuilder.getLoadedSchematic() == null
+         && string != null
+         && !string.isBlank()
+         && this.schematicBuilder.getFolderFileNames().contains(string)) {
+         this.schematicBuilder.loadSchematicAsync(string);
+      }
+   }
+
+   private void saveSchematicSession() {
+      if (this.folderOpenFlag) {
+         this.schematicSession.setOrigin(this.originX, this.originY, this.originZ);
+      }
+
+      this.schematicSession.setRotation(this.rotationEnumFolder.getCurrentIndex());
+      this.schematicSession.setMirror(this.enumHelper.getCurrentIndex());
+      String string = this.schematicBuilder.getLoadedFileName();
+      if (string != null && !string.isBlank()) {
+         this.schematicSession.setLoadedFile(string);
+      }
+
+      this.schematicSession.save();
+   }
+
+   private void enqueueCurrentSchematic() {
+      String string = this.schematicBuilder.getLoadedFileName();
+      if (string == null || string.isBlank()) {
+         DisabledEnabled.getInstance().handleDisabledEnabled("Auto Builder", "Select a schematic first", false);
+      } else {
+         this.schematicSession.enqueue(string);
+         this.schematicSession.save();
+         DisabledEnabled.getInstance()
+            .handleDisabledEnabled("Auto Builder", "Queued " + string + " (" + this.schematicSession.queueSize() + " in the queue)", true);
+         this.sendPlayerChatMessage(
+            "\u00a7b[Auto Builder]\u00a7r queued \u00a7f"
+               + string
+               + "\u00a7r - \u00a7f"
+               + this.schematicSession.queueSize()
+               + "\u00a7r in the queue. Turn on Auto Next Schematic to build them one after another."
+         );
+      }
+   }
+
+   private void clearSchematicQueue() {
+      int n = this.schematicSession.queueSize();
+      this.schematicSession.clearQueue();
+      this.schematicSession.save();
+      DisabledEnabled.getInstance().handleDisabledEnabled("Auto Builder", "Queue cleared (" + n + " dropped)", true);
+   }
+
+   /** Loads the next queued schematic once the current one is fully built. */
+   private void advanceSchematicQueue() {
+      if (!this.autoNextSchematic.isEnabled()) {
+         return;
+      }
+
+      String next = null;
+      String candidate;
+      do {
+         candidate = this.schematicSession.pollNext(this.schematicBuilder.getLoadedFileName());
+         if (candidate == null) {
+            break;
+         }
+
+         if (this.schematicBuilder.getFolderFileNames().contains(candidate)) {
+            next = candidate;
+         }
+      } while (next == null);
+
+      this.schematicSession.save();
+      if (next == null) {
+         return;
+      }
+
+      this.schematicBuilder.clearLoadedSchematic();
+      this.schematicCells = null;
+      this.targetFluidItems = null;
+      this.resetSchematicCaches();
+      this.schematicBuilder.loadSchematicAsync(next);
+      DisabledEnabled.getInstance().handleDisabledEnabled("Auto Builder", "Next: " + next, true);
+      this.sendPlayerChatMessage(
+         "\u00a7b[Auto Builder]\u00a7r build finished - loading the next queued schematic \u00a7f"
+            + next
+            + "\u00a7r ("
+            + this.schematicSession.queueSize()
+            + " left). Origin, rotation and mirror unchanged."
+      );
+   }
+
+   /** Reverts the last paste by writing back the block states it replaced. */
+   private void undoLastSchematicPaste() {
+      if (this.schematicUndo.isEmpty()) {
+         DisabledEnabled.getInstance().handleDisabledEnabled("Auto Builder", "Nothing to undo - paste a schematic first", false);
+         return;
+      }
+
+      if (mc.world == null || mc.player == null) {
+         return;
+      }
+
+      if (!this.schematicUndo.dimension().equals(this.getDimensionId())) {
+         DisabledEnabled.getInstance().handleDisabledEnabled("Auto Builder", "Undo only works in the dimension you pasted in", false);
+         return;
+      }
+
+      List<BlockPos> positions = this.schematicUndo.positions();
+      List<BlockState> states = this.schematicUndo.states();
+      int n = Math.min(positions.size(), states.size());
+      if (n <= 0) {
+         this.schematicUndo.clear();
+         return;
+      }
+
+      String string = this.schematicUndo.describe();
+      if (mc.isInSingleplayer() && mc.getServer() != null) {
+         if (this.isEnabled()) {
+            this.setEnabled(false);
+         }
+
+         this.registryMin = new RegistryMin(positions, states, new HashMap<>(), mc.world.getRegistryKey());
+         DisabledEnabled.getInstance().handleDisabledEnabled("Auto Builder", "Undoing " + n + " blocks...", true);
+         this.sendPlayerChatMessage("\u00a7b[Auto Builder]\u00a7r undo: restoring \u00a7f" + n + "\u00a7r block(s) " + string + ".");
+      } else if (hasRemotePastePermission()) {
+         try {
+            for (byte[] frame : SchematicPasteCodec.encode(
+               this.getDimensionId(),
+               this.schematicUndo.originX(),
+               this.schematicUndo.originY(),
+               this.schematicUndo.originZ(),
+               positions,
+               states,
+               Map.of()
+            )) {
+               DetectorPayloads.sendPaste(frame);
+            }
+
+            DisabledEnabled.getInstance().handleDisabledEnabled("Auto Builder", "Undo sent to the server", true);
+            this.sendPlayerChatMessage("\u00a7b[Auto Builder]\u00a7r undo: sent \u00a7f" + n + "\u00a7r block(s) back " + string + ".");
+         } catch (Throwable e) {
+            this.sendPlayerChatMessage("\u00a7c[Auto Builder]\u00a7r undo failed: " + e.getMessage());
+            return;
+         }
+      } else {
+         DisabledEnabled.getInstance().handleDisabledEnabled("Auto Builder", "Singleplayer or server op only", false);
+         return;
+      }
+
+      this.schematicUndo.clear();
    }
 
    private int getBuyRetryDelayTicks(Item ownerKey) {

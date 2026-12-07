@@ -1,9 +1,11 @@
 package com.matrix.client.config;
 
 import com.matrix.client.gui.DisabledEnabled;
+import com.matrix.client.world.BedrockStructureUtils;
 import com.matrix.client.world.CompoundNbtUtilsEmpty;
 import com.matrix.client.world.CompoundNbtUtilsOptional;
 import com.matrix.client.world.ElseBuilder;
+import com.matrix.client.world.StructureNbtUtils;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -44,9 +46,7 @@ public final class SchematicLoader {
             Thread thread = new Thread(
                () -> {
                   try {
-                     ElseBuilder var5x = lowerCase.endsWith(".litematic")
-                        ? CompoundNbtUtilsEmpty.getCompoundEmpty(resolve)
-                        : CompoundNbtUtilsOptional.getPaletteCompound(resolve);
+                     ElseBuilder var5x = readSchematic(resolve, lowerCase);
                      if (schematicBuilderCount == this.loadGeneration) {
                         this.loadedSchematic = var5x;
                         this.loadedFileName = loadedSchematicText;
@@ -80,6 +80,23 @@ public final class SchematicLoader {
       }
    }
 
+   /** Format dispatch: litematic, WorldEdit schem/schematic, vanilla structure .nbt, Bedrock .mcstructure. */
+   private static ElseBuilder readSchematic(Path path, String lowerCaseName) throws Exception {
+      if (lowerCaseName.endsWith(".litematic")) {
+         return CompoundNbtUtilsEmpty.getCompoundEmpty(path);
+      }
+
+      if (lowerCaseName.endsWith(".nbt")) {
+         return StructureNbtUtils.getStructure(path);
+      }
+
+      if (lowerCaseName.endsWith(".mcstructure")) {
+         return BedrockStructureUtils.getStructure(path);
+      }
+
+      return CompoundNbtUtilsOptional.getPaletteCompound(path);
+   }
+
    public SchematicLoader() {
       this.loadedFileName = "";
       this.statusText = "No schematic loaded";
@@ -104,7 +121,11 @@ public final class SchematicLoader {
       try (Stream<java.nio.file.Path> stream = Files.list(SCHEMATICS_DIR)) {
          stream.filter(path -> {
             String var1x = ((java.nio.file.Path) path).getFileName().toString().toLowerCase();
-            return var1x.endsWith(".litematic") || var1x.endsWith(".schem") || var1x.endsWith(".schematic");
+            return var1x.endsWith(".litematic")
+               || var1x.endsWith(".schem")
+               || var1x.endsWith(".schematic")
+               || var1x.endsWith(".nbt")
+               || var1x.endsWith(".mcstructure");
          }).map(path2 -> ((java.nio.file.Path) path2).getFileName().toString()).sorted(Comparator.naturalOrder()).forEach(this.folderFileNames::add);
       } catch (IOException e) {
       }
@@ -147,7 +168,11 @@ public final class SchematicLoader {
       try (Stream<java.nio.file.Path> stream = Files.list(LEGACY_SCHEMATICS_DIR)) {
          stream.filter(path -> {
             String text = path.getFileName().toString().toLowerCase();
-            return text.endsWith(".litematic") || text.endsWith(".schem") || text.endsWith(".schematic");
+            return text.endsWith(".litematic")
+               || text.endsWith(".schem")
+               || text.endsWith(".schematic")
+               || text.endsWith(".nbt")
+               || text.endsWith(".mcstructure");
          }).forEach(path -> {
             try {
                Files.copy(path, SCHEMATICS_DIR.resolve(path.getFileName()), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
