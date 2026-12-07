@@ -141,8 +141,10 @@
   <!-- NOUVEAUTES -->
   <section id="nouveautes" class="section">
     <h2>Nouveautés depuis la 2.0.1</h2>
-    <p class="section-sub">La {{version}} récupère automatiquement l'ancien dossier de config, ajoute le contrôle Schematic Info et durcit l'auto-update.</p>
+    <p class="section-sub">La {{version}} sauvegarde tes réglages avant chaque mise à jour et garde l'ancien jar pour un retour arrière, en plus de la récupération de l'ancien dossier de config et du contrôle Schematic Info.</p>
     <ul class="changelog">
+      <li><strong>Sauvegarde</strong> avant chaque mise à jour, les réglages et presets partent dans <span class="mono">config/matrixclient/backups</span> (les 5 dernières), avec un bouton <em>Restore Settings</em>.</li>
+      <li><strong>Retour arrière</strong> l'ancien jar est conservé : <em>Rollback Jar</em> le remet dans <span class="mono">mods</span> et coupe Auto Install pour éviter la boucle.</li>
       <li><strong>Config</strong> l'ancien dossier est récupéré au premier lancement (réglages et schematics) sans écraser le nouveau, puis l'ancien est parqué en <span class="mono">*.migrated</span>.</li>
       <li><strong>Schematic Info</strong> dimensions, rotation, miroir et nombre de blocs du schéma chargé, affichés en direct dans Auto Builder.</li>
       <li><strong>Auto-update</strong> comparaison de versions numérique, contrôle SHA-256 du jar téléchargé et nouvelle tentative sur le manifeste.</li>

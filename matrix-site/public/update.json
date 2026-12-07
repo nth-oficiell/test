@@ -1,6 +1,6 @@
 {
-  "version": "2.1.24",
+  "version": "2.1.25",
   "url": "https://github.com/nth-oficiell/test/releases",
-  "jar": "https://raw.githubusercontent.com/nth-oficiell/test/refs/heads/vibe/vortex-394c92/dist/matrix-client-2.1.24.jar",
-  "sha256": "e8afdf3ee2825983288e8c4573990a8d3fca4d4014bdce7952e72979644c982d"
+  "jar": "https://raw.githubusercontent.com/nth-oficiell/test/refs/heads/vibe/vortex-394c92/dist/matrix-client-2.1.25.jar",
+  "sha256": "f9abb251a83a6db0f8678037f38881ca9e7ec4e5091c7292e529ca52959d6e61"
 }

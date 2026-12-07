@@ -5,6 +5,8 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.matrix.client.config.BooleanSetting;
 import com.matrix.client.config.ConfigSetting;
+import com.matrix.client.config.ModuleConfigAutosave;
+import com.matrix.client.config.UpdateBackup;
 import com.matrix.client.gui.ButtonBase;
 import com.matrix.client.gui.DisabledEnabled;
 import com.matrix.client.utils.IconsPngType;
@@ -29,6 +31,8 @@ public class UpdateChecker extends Module {
    private final BooleanSetting toastSetting;
    private final BooleanSetting autoInstall;
    private final ButtonBase checkNowButton;
+   private final ButtonBase restoreSettingsButton;
+   private final ButtonBase rollbackButton;
    private volatile boolean checking = false;
    private volatile boolean latestVersionLoaded = false;
    private volatile String latestVersion = null;
@@ -42,7 +46,25 @@ public class UpdateChecker extends Module {
       this.toastSetting = new BooleanSetting("Toast", "Show a notification when a new version is found", true);
       this.autoInstall = new BooleanSetting("Auto Install", "Download the new version and remove the old jar", true);
       this.checkNowButton = new ButtonBase("Check Now", "Look for a newer Matrix release now", "Check", this::checkForUpdate);
-      this.addSettings(new ConfigSetting[]{this.toastSetting, this.autoInstall, this.checkNowButton});
+      this.restoreSettingsButton = new ButtonBase(
+         "Restore Settings",
+         "Copy the newest settings backup back over the config (restart to apply)",
+         "Restore",
+         this::restoreSettingsBackup
+      );
+      this.rollbackButton = new ButtonBase(
+         "Rollback Jar",
+         "Put the previous Matrix jar back in mods; it loads on the next launch and Auto Install is turned off",
+         "Rollback",
+         this::rollbackJar
+      );
+      this.rollbackButton.getSupplier(() -> {
+         Path previous = UpdateBackup.newestJarBackup(getCurrentVersion());
+         return previous == null ? "None" : "To " + UpdateBackup.versionOf(previous);
+      });
+      this.addSettings(
+         new ConfigSetting[]{this.toastSetting, this.autoInstall, this.checkNowButton, this.restoreSettingsButton, this.rollbackButton}
+      );
       cleanupStaleUpdateFiles();
    }
 
@@ -171,17 +193,25 @@ public class UpdateChecker extends Module {
                DisabledEnabled.getInstance()
                   .handleDisabledEnabled("Update Installed", "Matrix " + version + " is ready \u2014 restart the game", true);
             }
-         } else if (this.removeOldModJar()) {
-            Files.move(tempFile, target, StandardCopyOption.REPLACE_EXISTING);
-            this.latestVersionWasInstalled = true;
-            this.latestVersionWasNewNotified = true;
-            if (this.toastSetting.isEnabled()) {
-               DisabledEnabled.getInstance()
-                  .handleDisabledEnabled("Update Installed", "Matrix " + version + " is ready \u2014 restart the game", true);
-            }
          } else {
-            Files.deleteIfExists(tempFile);
-            this.handleFailure("Close the game, then it will update on the next launch");
+            // Keep a way back before the jar that is running gets replaced.
+            boolean settingsSaved = this.backupBeforeInstall();
+            if (this.removeOldModJar()) {
+               Files.move(tempFile, target, StandardCopyOption.REPLACE_EXISTING);
+               this.latestVersionWasInstalled = true;
+               this.latestVersionWasNewNotified = true;
+               if (this.toastSetting.isEnabled()) {
+                  DisabledEnabled.getInstance()
+                     .handleDisabledEnabled(
+                        "Update Installed",
+                        "Matrix " + version + " is ready \u2014 restart the game" + (settingsSaved ? " (settings and jar backed up)" : ""),
+                        true
+                     );
+               }
+            } else {
+               Files.deleteIfExists(tempFile);
+               this.handleFailure("Close the game, then it will update on the next launch");
+            }
          }
       } catch (Exception e) {
          System.err.println("[UpdateChecker] " + e.getMessage());
@@ -240,6 +270,79 @@ public class UpdateChecker extends Module {
             }
          }
       } catch (Throwable e) {
+      }
+   }
+
+   /** Flushes the config, then snapshots the settings and keeps the jar about to be replaced. */
+   private boolean backupBeforeInstall() {
+      try {
+         ModuleConfigAutosave.saveNow();
+      } catch (Throwable ignored) {
+      }
+
+      boolean settingsSaved = UpdateBackup.snapshotSettings(getCurrentVersion()) != null;
+      UpdateBackup.retainJar(currentModOrigin(), getCurrentVersion());
+      return settingsSaved;
+   }
+
+   private void restoreSettingsBackup() {
+      try {
+         int files = UpdateBackup.restoreLatestSettings();
+         if (files <= 0) {
+            this.handleFailure("No settings backup to restore");
+            return;
+         }
+
+         this.handleSuccess("Settings Restored", files + " file(s) copied back \u2014 restart the game to apply them");
+      } catch (Exception e) {
+         System.err.println("[UpdateChecker] settings restore failed: " + e.getMessage());
+         this.handleFailure("Settings restore failed");
+      }
+   }
+
+   private void rollbackJar() {
+      Path previous = UpdateBackup.newestJarBackup(getCurrentVersion());
+      if (previous == null) {
+         this.handleFailure("No previous jar to roll back to");
+         return;
+      }
+
+      Path modsDir = FabricLoader.getInstance().getGameDir().resolve("mods");
+      Path target = modsDir.resolve("Matrix-" + UpdateBackup.versionOf(previous) + ".jar");
+      if (target.equals(currentModOrigin())) {
+         this.handleSuccess("Rollback", "Matrix " + UpdateBackup.versionOf(previous) + " is already the loaded jar");
+         return;
+      }
+
+      try {
+         Files.createDirectories(modsDir);
+         Files.copy(previous, target, StandardCopyOption.REPLACE_EXISTING);
+         if (!this.removeOldModJar()) {
+            Files.deleteIfExists(target);
+            this.handleFailure("Close the game, then it will roll back on the next launch");
+            return;
+         }
+
+         // Auto Install would immediately put the newer jar back, so the choice is made explicit.
+         this.autoInstall.handle(false);
+         this.handleSuccess(
+            "Rollback Ready",
+            "Matrix " + UpdateBackup.versionOf(previous) + " will load on the next launch \u2014 Auto Install is off"
+         );
+      } catch (Exception e) {
+         System.err.println("[UpdateChecker] rollback failed: " + e.getMessage());
+         try {
+            Files.deleteIfExists(target);
+         } catch (Exception ignore) {
+         }
+
+         this.handleFailure("Rollback could not be prepared");
+      }
+   }
+
+   private void handleSuccess(String title, String text) {
+      if (this.toastSetting.isEnabled()) {
+         DisabledEnabled.getInstance().handleDisabledEnabled(title, text, true);
       }
    }
 

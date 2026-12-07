@@ -3,11 +3,16 @@
 Client utilitaire Minecraft Fabric (1.21.11 ; paste serveur 1.21.11 et 26.2) — **Matrix**.
 
 ## Contenu
-- `dist/matrix-client-2.1.24.jar` — le mod compilé, prêt à mettre dans `.minecraft/mods`
+- `dist/matrix-client-2.1.25.jar` — le mod compilé, prêt à mettre dans `.minecraft/mods`
 - `dist/AuxCore-2.7.10.jar` — le plugin serveur Paper 1.21.11/26.2 (détection + ban + paste op + TPS ; s'affiche `AuxCore` dans `/plugins`)
 - `dist/AuxCoreFabric-1.2.4.jar` — le même détecteur en **mod serveur Fabric 1.21.11** (détection + ban + TPS + paste serveur + deux commandes réservées, noms non documentés ; s'affiche `AuxCore` côté Fabric)
 - ⚠️ Supprime l'ancien `vortex-client-2.0.1.jar` de `.minecraft/mods` (l'addon donutlarp original n'est pas requis, tout est intégré)
 - `Matrix/` — sources complètes (Gradle / Fabric Loom)
+
+## Changements (2.1.25)
+- **Sauvegarde des réglages avant mise à jour** : avant de remplacer le jar, l'updater force une écriture de `modules.json` puis copie `config/matrixclient` (réglages, presets, données de bots) dans `config/matrixclient/backups/<date>-<version>/` ; les 5 dernières sauvegardes sont conservées. Le bouton `Restore Settings` du module `UpdateChecker` remet la plus récente en place (redémarre pour l'appliquer).
+- **Retour arrière du jar** : le jar remplacé est gardé dans `config/matrixclient/jar-backup/` (les 2 derniers). Le bouton `Rollback Jar` — son libellé affiche la version visée, `To 2.1.24` — recopie la version précédente dans `mods/` et **coupe Auto Install**, sinon l'updater réinstallerait aussitôt la version qu'on vient d'écarter. Le retour prend effet au lancement suivant.
+- Limite : la sauvegarde couvre la config, pas `matrixclient/schematics` (dossier du jeu). Les schémas restent sauvegardés à la main.
 
 ## Changements (2.1.24)
 - **Récupération de l'ancien dossier de config** : au premier lancement, si `config/corzclient` existe encore, le client déplace ses réglages vers `config/matrixclient` (et `corzclient/schematics` vers `matrixclient/schematics`). Si le nouveau dossier existe déjà, seuls les fichiers manquants sont copiés — rien n'est écrasé — puis l'ancien dossier est renommé en `*.migrated` pour ne pas réinjecter à chaque lancement des fichiers que tu as supprimés. Plus besoin de renommer le dossier à la main après le rebrand.
@@ -119,7 +124,7 @@ Client utilitaire Minecraft Fabric (1.21.11 ; paste serveur 1.21.11 et 26.2) —
 cd Matrix
 ./gradlew build
 ```
-Le jar remappé est écrit dans `Matrix/build/libs/matrix-client-2.1.24.jar`.
+Le jar remappé est écrit dans `Matrix/build/libs/matrix-client-2.1.25.jar`.
 Nécessite JDK 25 pour lancer Gradle (Loom 1.18) ; le bytecode est compilé avec `--release 21`, donc le mod tourne sur un client Minecraft en Java 21+.
 Le jar produit se trouve dans `Matrix/build/libs/`.
 
@@ -139,7 +144,7 @@ Module de perf (gains de FPS), pas de triche — tout est branché sur des chemi
 
 Les scanners de chunks ne gardent plus qu'un nombre borné de chunks suivis (8192) au lieu de croître indéfiniment.
 
-Le jar prêt à jouer est versionné ici : `dist/matrix-client-2.1.24.jar` (c'est le chemin qu'utilise `update.json`, sur la branche `vibe/vortex-394c92` : la mise à jour automatique ne répond qu'après un push de ce commit, et le cache CDN de `raw.githubusercontent` peut servir l'ancien jar quelques minutes).
+Le jar prêt à jouer est versionné ici : `dist/matrix-client-2.1.25.jar` (c'est le chemin qu'utilise `update.json`, sur la branche `vibe/vortex-394c92` : la mise à jour automatique ne répond qu'après un push de ce commit, et le cache CDN de `raw.githubusercontent` peut servir l'ancien jar quelques minutes).
 
 ## Serveur : TPS pour le diagnostic (MatrixDetector 2.7.10 / Fabric 1.2.4)
 - Le client demande le TPS au serveur sur `matrixclient:stats` (kind 0) ; le plugin Paper ou le mod Fabric répond deux floats (TPS, ms/tick). Paper utilise `getTPS()`/`getAverageTickTime()` (réflexion) ; Fabric utilise `getAverageTickTime()`. Sans l'un des deux, ou si le serveur bannit le client à la connexion (le serveur parle en premier sur `matrixclient:detect`, le client ne répond qu'après son hello), le diagnostic affiche `indisponible` : le serveur ne fabrique jamais une valeur, il répond `-1` quand l'API manque.
