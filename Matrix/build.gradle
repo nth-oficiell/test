@@ -43,6 +43,11 @@ def repositoryOwner = 'nth-oficiell'
 def repositoryName = 'test'
 def repositoryBranch = (findProperty('repository_branch') ?: 'vibe/vortex-394c92').toString()
 def releaseJarName = "matrix-client-${project.version}.jar"
+def copyJarUrl = "https://raw.githubusercontent.com/${repositoryOwner}/${repositoryName}/refs/heads/${repositoryBranch}/dist/${releaseJarName}"
+// Every Minecraft version the manifest advertises. The version this build targets is the only one
+// marked ready; the others are listed as porting so the page never offers a file it does not have.
+def releaseTargets = (findProperty('release_targets') ?: '1.21.11,26.1,26.1.2,26.2,26.3').toString().split(',').collect { it.trim() }
+def currentTarget = minecraft_version.toString()
 
 tasks.register('updateManifest') {
 	group = 'build'
@@ -72,13 +77,22 @@ tasks.register('updateManifest') {
 				old.delete()
 			}
 		}
+		def buildsJson = releaseTargets.collect { targetVersion ->
+			if (targetVersion == currentTarget) {
+				return "    { \"minecraft\": \"${targetVersion}\", \"status\": \"ready\", \"version\": \"${project.version}\", \"jar\": \"${copyJarUrl}\", \"size\": ${target.length()}, \"sha256\": \"${sha256}\" }"
+			}
+			return "    { \"minecraft\": \"${targetVersion}\", \"status\": \"porting\" }"
+		}.join(",\n")
 		file('update.json').text = """{
   "version": "${project.version}",
   "minecraft": "${minecraft_version}",
   "url": "https://github.com/${repositoryOwner}/${repositoryName}/releases",
-  "jar": "https://raw.githubusercontent.com/${repositoryOwner}/${repositoryName}/refs/heads/${repositoryBranch}/dist/${releaseJarName}",
+  "jar": "${copyJarUrl}",
   "size": ${target.length()},
-  "sha256": "${sha256}"
+  "sha256": "${sha256}",
+  "builds": [
+${buildsJson}
+  ]
 }
 """
 		// The download page reads this copy at runtime: the HTML holds no version, jar URL or hash.

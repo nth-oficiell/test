@@ -82,6 +82,13 @@
         Le téléchargement se fait directement depuis le dépôt officiel de Matrix (fichier brut sur GitHub).
         Aucune inscription, aucun raccourcisseur de lien.
       </p>
+
+      <div class="versions">
+        <p class="versions-title">Versions de Minecraft</p>
+        <ul class="versions-list">
+        {{builds}}
+        </ul>
+      </div>
     </div>
   </section>
 
@@ -146,6 +153,7 @@
       <li><strong>SafeWalk</strong> sneak automatique au bord d'un vide, et <strong>AutoEat</strong> qui mange puis rend l'item tenu.</li>
       <li><strong>Reach</strong> option <em>Ping Adaptive</em> : la portée se plafonne à ce que ton ping réclame.</li>
       <li><strong>Démarrage raté</strong> détecté : le jar précédent revient dans <span class="mono">mods</span> tout seul au lancement suivant, Auto Install coupé.</li>
+      <li><strong>Versions</strong> la page et l'updater lisent une liste de builds : chaque client ne voit que le jar de sa version de Minecraft, et une version encore en portage n'affiche aucun lien.</li>
       <li><strong>Manifeste vérifié</strong> la page et l'updater refusent un jar dont la taille, le SHA ou la version Minecraft ne correspondent pas.</li>
       <li><strong>Sauvegarde</strong> avant chaque mise à jour, les réglages et presets partent dans <span class="mono">config/matrixclient/backups</span> (les 5 dernières), avec un bouton <em>Restore Settings</em>.</li>
       <li><strong>Retour arrière</strong> l'ancien jar est conservé : <em>Rollback Jar</em> le remet dans <span class="mono">mods</span> et coupe Auto Install pour éviter la boucle.</li>

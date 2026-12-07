@@ -1,6 +1,7 @@
 package com.matrix.client.categories.misc;
 
 import ai.auth.Module;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.matrix.client.config.BooleanSetting;
@@ -99,11 +100,25 @@ public class UpdateChecker extends Module {
             return;
          }
 
-         String version = json.has("version") ? json.get("version").getAsString() : "";
-         String jarUrl = json.has("jar") ? json.get("jar").getAsString() : "";
-         String expectedSha256 = json.has("sha256") ? json.get("sha256").getAsString() : "";
-         long expectedBytes = json.has("size") && json.get("size").isJsonPrimitive() ? json.get("size").getAsLong() : 0L;
-         String manifestMinecraft = json.has("minecraft") ? json.get("minecraft").getAsString().trim() : "";
+         // A manifest listing several builds is read per Minecraft version: a 26.3 client must not
+         // install the 1.21.11 jar, and a version that is only announced is not installable at all.
+         JsonObject build = this.selectBuild(json);
+         if (build == null) {
+            this.handleFailure("No Matrix build for Minecraft " + getGameVersion() + " yet");
+            return;
+         }
+
+         String status = build.has("status") ? build.get("status").getAsString() : "ready";
+         if (!"ready".equals(status)) {
+            this.handleFailure("Matrix for Minecraft " + getGameVersion() + " is still porting");
+            return;
+         }
+
+         String version = build.has("version") ? build.get("version").getAsString() : "";
+         String jarUrl = build.has("jar") ? build.get("jar").getAsString() : "";
+         String expectedSha256 = build.has("sha256") ? build.get("sha256").getAsString() : "";
+         long expectedBytes = build.has("size") && build.get("size").isJsonPrimitive() ? build.get("size").getAsLong() : 0L;
+         String manifestMinecraft = build.has("minecraft") ? build.get("minecraft").getAsString().trim() : "";
          if (version.isBlank()) {
             return;
          }
@@ -134,6 +149,28 @@ public class UpdateChecker extends Module {
       } finally {
          this.checking = false;
       }
+   }
+
+   /** The entry for the running Minecraft version, or the legacy flat manifest when it has no list. */
+   private JsonObject selectBuild(JsonObject manifest) {
+      if (!manifest.has("builds") || !manifest.get("builds").isJsonArray()) {
+         return manifest;
+      }
+
+      String running = getGameVersion();
+      for (JsonElement element : manifest.getAsJsonArray("builds")) {
+         if (!element.isJsonObject()) {
+            continue;
+         }
+
+         JsonObject candidate = element.getAsJsonObject();
+         String target = candidate.has("minecraft") ? candidate.get("minecraft").getAsString().trim() : "";
+         if (target.equals(running)) {
+            return candidate;
+         }
+      }
+
+      return null;
    }
 
    /** One retry, so a single dropped connection does not hide an update for the whole session. */

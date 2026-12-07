@@ -1,8 +1,15 @@
 {
-  "version": "2.1.27",
+  "version": "2.1.28",
   "minecraft": "1.21.11",
   "url": "https://github.com/nth-oficiell/test/releases",
-  "jar": "https://raw.githubusercontent.com/nth-oficiell/test/refs/heads/vibe/vortex-394c92/dist/matrix-client-2.1.27.jar",
-  "size": 26687344,
-  "sha256": "e35bad1fc76f1772cded438a41fab0fb09abcb2fc9eb98e1db71bef405479293"
+  "jar": "https://raw.githubusercontent.com/nth-oficiell/test/refs/heads/vibe/vortex-394c92/dist/matrix-client-2.1.28.jar",
+  "size": 26687820,
+  "sha256": "8716c3b27b867a9f9449ab06fa0dd680578aa56feee3213ab4eddd87bf4af3e2",
+  "builds": [
+    { "minecraft": "1.21.11", "status": "ready", "version": "2.1.28", "jar": "https://raw.githubusercontent.com/nth-oficiell/test/refs/heads/vibe/vortex-394c92/dist/matrix-client-2.1.28.jar", "size": 26687820, "sha256": "8716c3b27b867a9f9449ab06fa0dd680578aa56feee3213ab4eddd87bf4af3e2" },
+    { "minecraft": "26.1", "status": "porting" },
+    { "minecraft": "26.1.2", "status": "porting" },
+    { "minecraft": "26.2", "status": "porting" },
+    { "minecraft": "26.3", "status": "porting" }
+  ]
 }

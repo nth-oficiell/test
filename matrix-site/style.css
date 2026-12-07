@@ -412,3 +412,21 @@ footer p { margin: 0 auto; max-width: 70ch; }
   margin-bottom: 4px;
   color: var(--accent);
 }
+
+/* ---------- VERSIONS ---------- */
+.versions { margin-top: 26px; border-top: 1px solid var(--border); padding-top: 20px; }
+.versions-title { margin: 0 0 12px; font-size: 0.78rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.versions-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px; }
+.version-option {
+  display: flex; flex-direction: column; gap: 2px; min-width: 104px;
+  padding: 10px 14px; border: 1px solid var(--border); border-radius: 12px;
+  background: var(--panel); font-size: 0.9rem;
+}
+.version-option .v-name { font-weight: 700; font-variant-numeric: tabular-nums; }
+.version-option .v-note { color: var(--muted); font-size: 0.76rem; }
+.version-option.ready { border-color: rgba(176, 124, 255, 0.45); }
+.version-option.ready:hover { border-color: var(--accent); background: rgba(176, 124, 255, 0.12); }
+.version-option.ready .v-note { color: #c8b6ff; }
+.version-option.porting { opacity: 0.62; }
+.version-option.porting .v-name { color: var(--muted); }
+.versions:has(.versions-list:empty) { display: none; }
