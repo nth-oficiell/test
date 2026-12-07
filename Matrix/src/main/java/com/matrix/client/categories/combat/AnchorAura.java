@@ -16,25 +16,25 @@ import com.matrix.client.utils.CrystalDamage;
 import com.matrix.client.config.FriendNameStore;
 import com.matrix.client.utils.IconsPngType;
 import com.matrix.client.world.MathClampUtils;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.decoration.EndCrystalEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.BucketItem;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.state.property.Properties;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.attribute.EnvironmentAttributes;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.BucketItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
 public class AnchorAura extends Module {
@@ -82,11 +82,11 @@ public class AnchorAura extends Module {
 
    @Override
    protected void onReset() {
-      if (mc.player == null || mc.world == null || mc.interactionManager == null) {
+      if (mc.player == null || mc.level == null || mc.gameMode == null) {
          return;
       }
 
-      if (mc.currentScreen != null || mc.player.isUsingItem()) {
+      if (mc.screen != null || mc.player.isUsingItem()) {
          return;
       }
 
@@ -100,7 +100,7 @@ public class AnchorAura extends Module {
       }
 
       // A respawn anchor only detonates when it cannot set the spawn: skip those dimensions.
-      if (mc.world.getEnvironmentAttributes().getAttributeValue(EnvironmentAttributes.RESPAWN_ANCHOR_WORKS_GAMEPLAY, mc.player.getBlockPos())) {
+      if (mc.level.environmentAttributes().getValue(EnvironmentAttributes.RESPAWN_ANCHOR_WORKS, mc.player.blockPosition())) {
          this.restoreSlot();
          return;
       }
@@ -110,9 +110,9 @@ public class AnchorAura extends Module {
          return;
       }
 
-      PlayerEntity self = mc.player;
-      Vec3d eye = self.getEyePos();
-      PlayerEntity target = this.findTarget(eye);
+      Player self = mc.player;
+      Vec3 eye = self.getEyePosition();
+      Player target = this.findTarget(eye);
       if (target == null) {
          this.restoreSlot();
          return;
@@ -121,8 +121,8 @@ public class AnchorAura extends Module {
       int radius = Math.max(1, Math.round((float)this.range.getValue()));
       int verticalRadius = Math.max(1, Math.min(radius, 3));
       double maxDistanceSquared = Math.pow(this.range.getValue() + 0.5D, 2.0D);
-      CrystalDamage.Victim selfVictim = new CrystalDamage.Victim(self, Vec3d.ZERO);
-      CrystalDamage.Victim targetVictim = new CrystalDamage.Victim(target, Vec3d.ZERO);
+      CrystalDamage.Victim selfVictim = new CrystalDamage.Victim(self, Vec3.ZERO);
+      CrystalDamage.Victim targetVictim = new CrystalDamage.Victim(target, Vec3.ZERO);
       BlockPos bestDetonate = null;
       float bestDetonateDamage = Float.NEGATIVE_INFINITY;
       BlockPos bestCharge = null;
@@ -133,20 +133,20 @@ public class AnchorAura extends Module {
       boolean canPlace = this.autoPlace.isEnabled() && hasGlowstone
          && SelectedInventoryUtils.getValue(Items.RESPAWN_ANCHOR) != -1;
 
-      for (BlockPos cell : BlockPos.iterateOutwards(target.getBlockPos(), radius, verticalRadius, radius)) {
-         BlockState state = mc.world.getBlockState(cell);
-         boolean anchor = state.isOf(Blocks.RESPAWN_ANCHOR);
+      for (BlockPos cell : BlockPos.withinManhattan(target.blockPosition(), radius, verticalRadius, radius)) {
+         BlockState state = mc.level.getBlockState(cell);
+         boolean anchor = state.is(Blocks.RESPAWN_ANCHOR);
          if (!anchor && (!canPlace || !state.isAir())) {
             continue;
          }
 
          if (!anchor
-            && (!mc.world.getBlockState(cell.down()).isSideSolidFullSquare(mc.world, cell.down(), Direction.UP) || !this.isCellFree(cell))) {
+            && (!mc.level.getBlockState(cell.below()).isFaceSturdy(mc.level, cell.below(), Direction.UP) || !this.isCellFree(cell))) {
             continue;
          }
 
-         Vec3d center = Vec3d.ofCenter(cell);
-         if (eye.squaredDistanceTo(center) > maxDistanceSquared) {
+         Vec3 center = Vec3.atCenterOf(cell);
+         if (eye.distanceToSqr(center) > maxDistanceSquared) {
             continue;
          }
 
@@ -161,14 +161,14 @@ public class AnchorAura extends Module {
                continue;
             }
 
-            if (state.get(Properties.CHARGES) > 0) {
+            if (state.getValue(BlockStateProperties.RESPAWN_ANCHOR_CHARGES) > 0) {
                if (damage > bestDetonateDamage) {
                   bestDetonateDamage = damage;
-                  bestDetonate = cell.toImmutable();
+                  bestDetonate = cell.immutable();
                }
             } else if (hasGlowstone && damage > bestChargeDamage) {
                bestChargeDamage = damage;
-               bestCharge = cell.toImmutable();
+               bestCharge = cell.immutable();
             }
          } else {
             // Estimate the future blast with the same exposure model as a real anchor instead of
@@ -183,7 +183,7 @@ public class AnchorAura extends Module {
                continue;
             }
 
-            bestPlace = cell.toImmutable();
+            bestPlace = cell.immutable();
             bestPlaceDamage = damage;
          }
       }
@@ -221,29 +221,29 @@ public class AnchorAura extends Module {
          return false;
       }
 
-      Vec3d aim = step == PLACE_STEP ? Vec3d.ofBottomCenter(cell) : Vec3d.ofCenter(cell);
+      Vec3 aim = step == PLACE_STEP ? Vec3.atBottomCenterOf(cell) : Vec3.atCenterOf(cell);
       // Silent aim only: block interactions are validated on the server by distance, not by the
       // client look vector, so waiting for the rotation to settle just dropped actions whenever
       // the target moved and the planned cell changed between ticks.
       MathClampUtils.handleInstanceEye(this, aim, 60, true, true, false);
 
       SelectedInventoryUtils.handleSelectedSlot(slot);
-      BlockPos hitPos = step == PLACE_STEP ? cell.down() : cell;
+      BlockPos hitPos = step == PLACE_STEP ? cell.below() : cell;
       BlockHitResult hit = new BlockHitResult(aim, Direction.UP, hitPos, false);
-      ActionResult result = mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, hit);
-      if (result.isAccepted()) {
-         mc.player.swingHand(Hand.MAIN_HAND);
+      InteractionResult result = mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, hit);
+      if (result.consumesAction()) {
+         mc.player.swing(InteractionHand.MAIN_HAND);
       }
 
       // Give the hotbar back immediately instead of leaving it on glowstone for two seconds.
       this.restoreSlot();
-      return result.isAccepted();
+      return result.consumesAction();
    }
 
    /** True when no living entity or crystal sits in the cell (never place an anchor under a player). */
    private boolean isCellFree(BlockPos cell) {
-      for (Entity entity : mc.world.getOtherEntities(null, new Box(cell))) {
-         if (entity instanceof LivingEntity || entity instanceof EndCrystalEntity) {
+      for (Entity entity : mc.level.getEntities(null, new AABB(cell))) {
+         if (entity instanceof LivingEntity || entity instanceof EndCrystal) {
             return false;
          }
       }
@@ -257,27 +257,27 @@ public class AnchorAura extends Module {
       }
 
       int selected = mc.player.getInventory().getSelectedSlot();
-      if (canDetonateWith(mc.player.getInventory().getStack(selected))) {
+      if (canDetonateWith(mc.player.getInventory().getItem(selected))) {
          return selected;
       }
 
       // An empty hand is the safest detonation: no item can place a block on the anchor.
       for (int i = 0; i < 9; i++) {
-         if (mc.player.getInventory().getStack(i).isEmpty()) {
+         if (mc.player.getInventory().getItem(i).isEmpty()) {
             return i;
          }
       }
 
       for (int i = 0; i < 9; i++) {
-         if (canDetonateWith(mc.player.getInventory().getStack(i))) {
+         if (canDetonateWith(mc.player.getInventory().getItem(i))) {
             return i;
          }
       }
 
       // A charged anchor detonates from the block's own use before the held item is used, so a
       // hotbar full of blocks is no reason to leave free damage on the table.
-      ItemStack held = mc.player.getInventory().getStack(selected);
-      return held.isOf(Items.GLOWSTONE) || held.isOf(Items.RESPAWN_ANCHOR) ? -1 : selected;
+      ItemStack held = mc.player.getInventory().getItem(selected);
+      return held.is(Items.GLOWSTONE) || held.is(Items.RESPAWN_ANCHOR) ? -1 : selected;
    }
 
    /** Detonating needs a hand that won't use on the anchor (empty, sword, tool...). */
@@ -286,8 +286,8 @@ public class AnchorAura extends Module {
          return true;
       }
 
-      return !stack.isOf(Items.GLOWSTONE)
-         && !stack.isOf(Items.RESPAWN_ANCHOR)
+      return !stack.is(Items.GLOWSTONE)
+         && !stack.is(Items.RESPAWN_ANCHOR)
          && !(stack.getItem() instanceof BlockItem)
          && !(stack.getItem() instanceof BucketItem);
    }
@@ -298,19 +298,19 @@ public class AnchorAura extends Module {
       }
    }
 
-   private PlayerEntity findTarget(Vec3d eye) {
+   private Player findTarget(Vec3 eye) {
       double limit = this.range.getValue() + 6.0D;
       double limitSquared = limit * limit;
-      PlayerEntity best = null;
+      Player best = null;
       double bestDistance = Double.MAX_VALUE;
 
       for (Entity entity : FrameSnapshot.entities()) {
-         if (entity instanceof PlayerEntity player
+         if (entity instanceof Player player
             && player != mc.player
             && player.isAlive()
             && !player.isSpectator()
             && !FriendNameStore.canFlag(player)) {
-            double distance = eye.squaredDistanceTo(player.getEntityPos());
+            double distance = eye.distanceToSqr(player.position());
             if (distance <= limitSquared && distance < bestDistance) {
                best = player;
                bestDistance = distance;
@@ -328,7 +328,7 @@ public class AnchorAura extends Module {
 
    @Override
    protected void onRender3D(QueueCommand queueCommand) {
-      if (mc.world == null || mc.player == null || !this.render.isEnabled() || this.plannedCell == null) {
+      if (mc.level == null || mc.player == null || !this.render.isEnabled() || this.plannedCell == null) {
          return;
       }
 

@@ -113,7 +113,7 @@ public class CreamyKeys extends Module {
          }
       } else if (creamyValue == 1) {
          if (!creamyFlag || !this.pressesTypingFlags[index]) {
-            if (mc.currentScreen != null || this.booleanBase.isEnabled()) {
+            if (mc.screen != null || this.booleanBase.isEnabled()) {
                int pressesTypingValue = this.getEnum();
                if (pressesTypingValue != this.pressesTypingValueIIi) {
                   this.pressesTypingValueIIi = pressesTypingValue;

@@ -19,19 +19,19 @@ import java.util.Set;
 import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.registry.tag.BlockTags;
-import net.minecraft.registry.tag.FluidTags;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.RayBudget;
 import com.matrix.client.utils.BlockHazardFlags;
 import com.matrix.client.utils.CombatMovementController;
@@ -47,20 +47,20 @@ public final class StandGoalPlanner {
    private DefensiveAggressiveType lastPosture;
    private final CombatMovementController.Env pathEnv = new CombatMovementController.McEnv();
    private final RayBudget armorSearchBudget;
-   private Vec3d lastTargetPos;
+   private Vec3 lastTargetPos;
    private DefendEngageType lastEngageMode;
    private final List<StandGoalPlanner.Base> crystalBases;
    private static final int[][] FACE_NORMALS = new int[][]{{0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}};
    private StandGoalPlanner.Goal still;
 
-   private static Vec3d getNearestOpponentPos(Vec3d vec, List<VecBlockingData> list) {
-      Vec3d serverPos = null;
+   private static Vec3 getNearestOpponentPos(Vec3 vec, List<VecBlockingData> list) {
+      Vec3 serverPos = null;
       double serverPosLimit = Double.MAX_VALUE;
 
       for (VecBlockingData vecBlockingData : list) {
-         Vec3d vec3d = vecBlockingData.serverPos() != null ? vecBlockingData.serverPos() : vecBlockingData.pos();
+         Vec3 vec3d = vecBlockingData.serverPos() != null ? vecBlockingData.serverPos() : vecBlockingData.pos();
          if (vec3d != null) {
-            double squaredDistanceTo = vec3d.squaredDistanceTo(vec);
+            double squaredDistanceTo = vec3d.distanceToSqr(vec);
             if (squaredDistanceTo < serverPosLimit) {
                serverPosLimit = squaredDistanceTo;
                serverPos = vec3d;
@@ -72,22 +72,22 @@ public final class StandGoalPlanner {
    }
 
    private List<StandGoalPlanner.Cand> collectCandidateCells(
-      World world,
+      Level world,
       AbsorptionPosData absorptionPosData,
       VecBlockingData vecBlockingData,
-      Vec3d vec,
+      Vec3 vec,
       StandGoalPlanner.Band band,
       List<VecBlockingData> list,
-      Predicate<Vec3d> predicate,
+      Predicate<Vec3> predicate,
       BlockPos pos,
       VecBlock.Threat threat
    ) {
       ArrayList arrayList = new ArrayList();
       HashSet hashSet = new HashSet();
-      Box box = vecBlockingData != null && vec != null ? getOpponentBoxAt(vecBlockingData, vec) : null;
-      Vec3d pos2 = absorptionPosData.pos();
+      AABB box = vecBlockingData != null && vec != null ? getOpponentBoxAt(vecBlockingData, vec) : null;
+      Vec3 pos2 = absorptionPosData.pos();
       if (band.flee()) {
-         Vec3d vec3d = vec != null ? vec : getNearestOpponentPos(pos2, list);
+         Vec3 vec3d = vec != null ? vec : getNearestOpponentPos(pos2, list);
          if (vec3d == null) {
             vec3d = pos2;
          }
@@ -175,16 +175,16 @@ public final class StandGoalPlanner {
    }
 
    private static StandGoalPlanner.Goal createStayGoal(AbsorptionPosData absorptionPosData, DanceChaseType danceChaseType) {
-      Vec3d pos = absorptionPosData.pos();
-      BlockPos floored = BlockPos.ofFloored(pos.x, pos.y + 0.001, pos.z);
-      return new StandGoalPlanner.Goal(new Vec3d(floored.getX() + 0.5, pos.y, floored.getZ() + 0.5), floored, 0.0, danceChaseType, "still");
+      Vec3 pos = absorptionPosData.pos();
+      BlockPos floored = BlockPos.containing(pos.x, pos.y + 0.001, pos.z);
+      return new StandGoalPlanner.Goal(new Vec3(floored.getX() + 0.5, pos.y, floored.getZ() + 0.5), floored, 0.0, danceChaseType, "still");
    }
 
-   private static double getNearestOpponentDistance(Vec3d vec, List<VecBlockingData> list) {
+   private static double getNearestOpponentDistance(Vec3 vec, List<VecBlockingData> list) {
       double serverPos = Double.POSITIVE_INFINITY;
 
       for (VecBlockingData vecBlockingData : list) {
-         Vec3d vec3d = vecBlockingData.serverPos() != null ? vecBlockingData.serverPos() : vecBlockingData.pos();
+         Vec3 vec3d = vecBlockingData.serverPos() != null ? vecBlockingData.serverPos() : vecBlockingData.pos();
          if (vec3d != null) {
             serverPos = Math.min(serverPos, Math.hypot(vec3d.x - vec.x, vec3d.z - vec.z));
          }
@@ -193,45 +193,45 @@ public final class StandGoalPlanner {
       return serverPos;
    }
 
-   private static Box getOpponentBoxAt(VecBlockingData vecBlockingData, Vec3d vec) {
+   private static AABB getOpponentBoxAt(VecBlockingData vecBlockingData, Vec3 vec) {
       double boundingValue = 0.3;
       double boundingValue2 = 1.8;
       if (vecBlockingData.entity() != null) {
-         Box boundingBox = vecBlockingData.entity().getBoundingBox();
+         AABB boundingBox = vecBlockingData.entity().getBoundingBox();
          boundingValue = (boundingBox.maxX - boundingBox.minX) * 0.5;
          boundingValue2 = boundingBox.maxY - boundingBox.minY;
       }
 
-      return new Box(vec.x - boundingValue, vec.y, vec.z - boundingValue, vec.x + boundingValue, vec.y + boundingValue2, vec.z + boundingValue);
+      return new AABB(vec.x - boundingValue, vec.y, vec.z - boundingValue, vec.x + boundingValue, vec.y + boundingValue2, vec.z + boundingValue);
    }
 
-   private void refreshCrystalBases(World world, SelfPopData selfPopData, VecBlockingData vecBlockingData, Vec3d vec, Predicate<Vec3d> predicate) {
+   private void refreshCrystalBases(Level world, SelfPopData selfPopData, VecBlockingData vecBlockingData, Vec3 vec, Predicate<Vec3> predicate) {
       this.crystalBases.clear();
-      MinecraftClient instance = MinecraftClient.getInstance();
-      ClientPlayerEntity clientPlayerEntity = instance == null ? null : instance.player;
+      Minecraft instance = Minecraft.getInstance();
+      LocalPlayer clientPlayerEntity = instance == null ? null : instance.player;
       if (clientPlayerEntity != null) {
          AbsorptionPosData self = selfPopData.self();
-         boolean calibrationAirFlag = selfPopData.cfg() != null && selfPopData.cfg().buildObsidian() && self.obsidian() > 0 && clientPlayerEntity.canModifyBlocks();
-         Box minBounding = getOpponentBoxAt(vecBlockingData, vec);
+         boolean calibrationAirFlag = selfPopData.cfg() != null && selfPopData.cfg().buildObsidian() && self.obsidian() > 0 && clientPlayerEntity.mayBuild();
+         AABB minBounding = getOpponentBoxAt(vecBlockingData, vec);
          PosBlockUtilsBonus.Armor armor = vecBlockingData.armor() != null ? vecBlockingData.armor() : PosBlockUtilsBonus.Armor.INSTANCE;
          float calibrationAirFactor = vecBlockingData.calibration() > 0.0F && Float.isFinite(vecBlockingData.calibration()) ? vecBlockingData.calibration() : 1.0F;
-         BlockPos floored = BlockPos.ofFloored(vec.x, vec.y + 0.001, vec.z);
+         BlockPos floored = BlockPos.containing(vec.x, vec.y + 0.001, vec.z);
          ArrayList arrayList = new ArrayList();
 
          for (int i = -3; i <= 3; i++) {
             for (int j = -3; j <= 3; j++) {
                for (int k = -2; k <= 0; k++) {
-                  BlockPos add = floored.add(i, k, j);
-                  Vec3d vec3d = BlockEntityUtils.getVec3d(add);
+                  BlockPos add = floored.offset(i, k, j);
+                  Vec3 vec3d = BlockEntityUtils.getVec3d(add);
                   double distanceTo = vec.distanceTo(vec3d);
                   if (!(distanceTo >= 12.0)) {
                      float calibrationAirLimit = getArmorReducedDamage(distanceTo, 1.0F, armor) * calibrationAirFactor;
                      if (calibrationAirLimit > 0.5F && !BlockEntityUtils.getBox3(add).intersects(minBounding) && (predicate == null || !predicate.test(vec3d))) {
-                        boolean calibrationAirFlag2 = BlockEntityUtils.canBedrockObsidian(add) && (world.isAir(add.up()) || BlockEntityUtils.getNext(add) != null);
+                        boolean calibrationAirFlag2 = BlockEntityUtils.canBedrockObsidian(add) && (world.isEmptyBlock(add.above()) || BlockEntityUtils.getNext(add) != null);
                         boolean calibrationAirFlag3 = !calibrationAirFlag2
                            && calibrationAirFlag
-                           && world.getBlockState(add).isReplaceable()
-                           && world.isAir(add.up())
+                           && world.getBlockState(add).canBeReplaced()
+                           && world.isEmptyBlock(add.above())
                            && hasPlacementSupport(add)
                            && BlockEntityUtils.isEmpty(add);
                         if (calibrationAirFlag2 || calibrationAirFlag3) {
@@ -240,7 +240,7 @@ public final class StandGoalPlanner {
                                  add,
                                  vec3d,
                                  BlockEntityUtils.getBox(add),
-                                 new Vec3d(add.getX() + 0.5, add.getY() + 1.0, add.getZ() + 0.5),
+                                 new Vec3(add.getX() + 0.5, add.getY() + 1.0, add.getZ() + 0.5),
                                  calibrationAirFlag3,
                                  calibrationAirLimit
                               )
@@ -275,7 +275,7 @@ public final class StandGoalPlanner {
       return band.defensive() || band.flee() || band.heal();
    }
 
-   private static void addAwayVector(double[] blockPosValues, Vec3d vec, Vec3d vec2, double blockPosValue) {
+   private static void addAwayVector(double[] blockPosValues, Vec3 vec, Vec3 vec2, double blockPosValue) {
       if (vec2 != null) {
          double deltaX = vec.x - vec2.x;
          double deltaZ = vec.z - vec2.z;
@@ -288,14 +288,14 @@ public final class StandGoalPlanner {
       }
    }
 
-   static boolean isAnyFaceVisible(Vec3d vec, BlockPos pos, double squaredDistanceFactor, RayBudget rayBudget, BiPredicate<Vec3d, Vec3d> biPredicate) {
+   static boolean isAnyFaceVisible(Vec3 vec, BlockPos pos, double squaredDistanceFactor, RayBudget rayBudget, BiPredicate<Vec3, Vec3> biPredicate) {
       for (int[] squaredDistanceValues : FACE_NORMALS) {
          double x = pos.getX() + 0.5 + 0.5 * squaredDistanceValues[0];
          double y = pos.getY() + 0.5 + 0.5 * squaredDistanceValues[1];
          double z = pos.getZ() + 0.5 + 0.5 * squaredDistanceValues[2];
          if (!((vec.x - x) * squaredDistanceValues[0] + (vec.y - y) * squaredDistanceValues[1] + (vec.z - z) * squaredDistanceValues[2] <= 0.0)) {
-            Vec3d vec3d = new Vec3d(x, y, z);
-            if (!(vec.squaredDistanceTo(vec3d) > squaredDistanceFactor * squaredDistanceFactor)) {
+            Vec3 vec3d = new Vec3(x, y, z);
+            if (!(vec.distanceToSqr(vec3d) > squaredDistanceFactor * squaredDistanceFactor)) {
                if (rayBudget != null && !rayBudget.tryReserveRays(1, 4)) {
                   return false;
                }
@@ -311,11 +311,11 @@ public final class StandGoalPlanner {
    }
 
    private static boolean hasPlacementSupport(BlockPos pos) {
-      if (BlockEntityUtils.canBlockSquare(pos.down(), Direction.UP)) {
+      if (BlockEntityUtils.canBlockSquare(pos.below(), Direction.UP)) {
          return true;
       } else {
          for (Direction direction : HORIZONTAL_DIRECTIONS) {
-            if (BlockEntityUtils.canBlockSquare(pos.offset(direction), direction.getOpposite())) {
+            if (BlockEntityUtils.canBlockSquare(pos.relative(direction), direction.getOpposite())) {
                return true;
             }
          }
@@ -325,7 +325,7 @@ public final class StandGoalPlanner {
    }
 
    private void addColumnCandidate(
-      World world,
+      Level world,
       List<StandGoalPlanner.Cand> list,
       Set<BlockPos> set,
       double blockPosValue,
@@ -333,10 +333,10 @@ public final class StandGoalPlanner {
       int idealValue,
       int contractIntersectsValue,
       StandGoalPlanner.Band band,
-      Vec3d vec,
+      Vec3 vec,
       List<VecBlockingData> list2,
-      Box box,
-      Predicate<Vec3d> predicate
+      AABB box,
+      Predicate<Vec3> predicate
    ) {
       int floorSeen = (int)Math.floor(blockPosValue);
       int z2 = (int)Math.floor(hashRegistryValue);
@@ -350,7 +350,7 @@ public final class StandGoalPlanner {
       }
    }
 
-   static int findGroundY(World world, Vec3d vec, int blockPosValue) {
+   static int findGroundY(Level world, Vec3 vec, int blockPosValue) {
       int x = (int)Math.floor(vec.x);
       int z = (int)Math.floor(vec.z);
       int floor2 = (int)Math.floor(vec.y + 0.001);
@@ -364,7 +364,7 @@ public final class StandGoalPlanner {
       return blockPosValue;
    }
 
-   static boolean isCandidateInReach(StandGoalPlanner.Cand cand, Vec3d vec) {
+   static boolean isCandidateInReach(StandGoalPlanner.Cand cand, Vec3 vec) {
       return cand != null && vec != null && IframeComboUtils.canFlag2(vec.y - cand.feetPos.y, cand.opponentDistance);
    }
 
@@ -393,23 +393,23 @@ public final class StandGoalPlanner {
    }
 
    private void addCandidateCell(
-      World world,
+      Level world,
       List<StandGoalPlanner.Cand> list,
       Set<BlockPos> set,
       BlockPos pos,
       int contractIntersectsValue,
       StandGoalPlanner.Band band,
-      Vec3d vec,
+      Vec3 vec,
       List<VecBlockingData> list2,
-      Box box,
-      Predicate<Vec3d> predicate
+      AABB box,
+      Predicate<Vec3> predicate
    ) {
       if (pos != null && set.add(pos)) {
          if (StateBlockUtilsCenter.canDown(world, pos)) {
             int stateBlock = BlockHazardFlags.getExtendedHazardFlags(world, pos);
             if ((stateBlock & 351) == 0) {
-               Vec3d vec3d = new Vec3d(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
-               if (box == null || !getPlayerBoxAt(vec3d).contract(0.05).intersects(box)) {
+               Vec3 vec3d = new Vec3(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+               if (box == null || !getPlayerBoxAt(vec3d).deflate(0.05).intersects(box)) {
                   if (predicate == null || !predicate.test(vec3d)) {
                      double stateMagma = getHazardPenalty(world, pos, stateBlock);
                      double sidesOpen = getHoleQuality(world, pos);
@@ -428,14 +428,14 @@ public final class StandGoalPlanner {
       }
    }
 
-   private double getBestCrystalAdvantage(Vec3d vec, Vec3d vec2, Box box, float armorFactor, AbsorptionPosData absorptionPosData) {
+   private double getBestCrystalAdvantage(Vec3 vec, Vec3 vec2, AABB box, float armorFactor, AbsorptionPosData absorptionPosData) {
       List damageMin = selectTopBases(this.crystalBases, vec, this.armorSearchBudget, BlockEntityUtils::canSubtractRaycast);
       if (damageMin.isEmpty()) {
          return 0.0;
       } else {
          boolean armorFlag = this.armorSearchBudget == null || this.armorSearchBudget.tryReserveRays(damageMin.size() * 12, 4);
-         MinecraftClient instance = MinecraftClient.getInstance();
-         ClientPlayerEntity clientPlayerEntity = instance == null ? null : instance.player;
+         Minecraft instance = Minecraft.getInstance();
+         LocalPlayer clientPlayerEntity = instance == null ? null : instance.player;
          PosBlockUtilsBonus.Armor armor = absorptionPosData.armor() != null ? absorptionPosData.armor() : PosBlockUtilsBonus.Armor.INSTANCE;
          double maxArmor = 0.0;
 
@@ -458,8 +458,8 @@ public final class StandGoalPlanner {
       }
    }
 
-   static Vec3d predictOpponentPos(World world, VecBlockingData vecBlockingData) {
-      Vec3d vec3d = vecBlockingData.serverPos() != null ? vecBlockingData.serverPos() : vecBlockingData.pos();
+   static Vec3 predictOpponentPos(Level world, VecBlockingData vecBlockingData) {
+      Vec3 vec3d = vecBlockingData.serverPos() != null ? vecBlockingData.serverPos() : vecBlockingData.pos();
       if (vec3d == null) {
          return null;
       } else {
@@ -472,16 +472,16 @@ public final class StandGoalPlanner {
    }
 
    private void addRingCandidates(
-      World world,
+      Level world,
       List<StandGoalPlanner.Cand> list,
       Set<BlockPos> set,
-      Vec3d vec,
+      Vec3 vec,
       int idealValue,
       int contractIntersectsValue,
       StandGoalPlanner.Band band,
       List<VecBlockingData> list2,
-      Box box,
-      Predicate<Vec3d> predicate
+      AABB box,
+      Predicate<Vec3> predicate
    ) {
       for (double idealFactor : new double[]{band.min(), band.ideal(), band.max()}) {
          for (int i = 0; i < 16; i++) {
@@ -493,13 +493,13 @@ public final class StandGoalPlanner {
       }
    }
 
-   public StandGoalPlanner.Goal chooseGoal(long holeValue, SelfPopData selfPopData, ComboTradeData comboTradeData, VecBlock vecBlock, Predicate<Vec3d> predicate) {
+   public StandGoalPlanner.Goal chooseGoal(long holeValue, SelfPopData selfPopData, ComboTradeData comboTradeData, VecBlock vecBlock, Predicate<Vec3> predicate) {
       CenterVecData.Stand comboYield = CombatMovementController.getActiveComboStand(comboTradeData);
       if (comboYield != null) {
-         Vec3d vec3d = comboYield.feet() != null ? comboYield.feet() : (selfPopData != null && selfPopData.self() != null ? selfPopData.self().pos() : null);
+         Vec3 vec3d = comboYield.feet() != null ? comboYield.feet() : (selfPopData != null && selfPopData.self() != null ? selfPopData.self().pos() : null);
          if (vec3d != null) {
             StandGoalPlanner.Goal still = new StandGoalPlanner.Goal(
-               vec3d, BlockPos.ofFloored(vec3d), 0.0, comboTradeData.stance(), comboYield.kind() == null ? CenterVecData.StandKind.HOLD.name() : comboYield.kind().name()
+               vec3d, BlockPos.containing(vec3d), 0.0, comboTradeData.stance(), comboYield.kind() == null ? CenterVecData.StandKind.HOLD.name() : comboYield.kind().name()
             );
             this.still = still;
             this.lastEngageTick = Long.MIN_VALUE;
@@ -508,8 +508,8 @@ public final class StandGoalPlanner {
       }
 
       if (selfPopData != null && comboTradeData != null && selfPopData.self() != null && selfPopData.self().pos() != null) {
-         MinecraftClient instance = MinecraftClient.getInstance();
-         ClientWorld clientWorld = instance == null ? null : instance.world;
+         Minecraft instance = Minecraft.getInstance();
+         ClientLevel clientWorld = instance == null ? null : instance.level;
          if (clientWorld == null) {
             return this.still;
          } else {
@@ -519,7 +519,7 @@ public final class StandGoalPlanner {
             DefendEngageType mode = comboTradeData.mode();
             SelfHazData selfHazData = comboTradeData.weights() != null ? comboTradeData.weights() : SelfHazData.getSelfHaz(comboTradeData.posture(), selfPopData.cfg() != null ? selfPopData.cfg().playstyle() : null);
             List supplier = this.getOpponents(target);
-            Vec3d vec3d2 = target != null ? predictOpponentPos(clientWorld, target) : null;
+            Vec3 vec3d2 = target != null ? predictOpponentPos(clientWorld, target) : null;
             float holeLimit = selfPopData.threat() == null ? 0.0F : selfPopData.threat().maxIncoming();
             StandGoalPlanner.Band healMelee = selectBand(danceChaseType, mode, comboTradeData.lane(), target, vec3d2, comboTradeData.posture(), supplier);
             if (healMelee == null) {
@@ -542,7 +542,7 @@ public final class StandGoalPlanner {
                   return this.still;
                } else {
                   this.rememberEngagement(holeValue, mode, comboTradeData.posture(), danceChaseType, vec3d2, holeLimit);
-                  BlockPos floored = BlockPos.ofFloored(self.pos().x, self.pos().y + 0.001, self.pos().z);
+                  BlockPos floored = BlockPos.containing(self.pos().x, self.pos().y + 0.001, self.pos().z);
                   List fleeHeal = this.collectCandidateCells(clientWorld, self, target, vec3d2, healMelee, supplier, predicate, floored, selfPopData.threat());
                   if (fleeHeal.isEmpty()) {
                      StandGoalPlanner.Goal stayGoal3 = createStayGoal(self, danceChaseType);
@@ -606,8 +606,8 @@ public final class StandGoalPlanner {
 
                      for (StandGoalPlanner.Cand cand8 : (Iterable<com.matrix.client.utils.StandGoalPlanner.Cand>) (arrayList)) {
                         if (!Double.isNaN(cand8.pathCost)) {
-                           Vec3d add = cand8.feetPos.add(0.0, 1.62, 0.0);
-                           Box box = getPlayerBoxAt(cand8.feetPos);
+                           Vec3 add = cand8.feetPos.add(0.0, 1.62, 0.0);
+                           AABB box = getPlayerBoxAt(cand8.feetPos);
                            double defHazFactor = healMelee.offense() && !this.crystalBases.isEmpty() ? this.getBestCrystalAdvantage(add, cand8.feetPos, box, armorFactor, self) : 0.0;
                            double holeValue4 = vecBlock != null ? vecBlock.getMaxPower(cand8.feetPos, box, list) : 0.0;
                            cand8.score = CellScoring.scoreDefensiveCell(
@@ -661,7 +661,7 @@ public final class StandGoalPlanner {
       }
    }
 
-   private static double getHazardPenalty(World world, BlockPos pos, int magmaValue) {
+   private static double getHazardPenalty(Level world, BlockPos pos, int magmaValue) {
       double stateMagma = 0.0;
       if ((magmaValue & 128) != 0) {
          stateMagma += 0.5;
@@ -679,14 +679,14 @@ public final class StandGoalPlanner {
       boolean magmaFlag2 = false;
 
       for (Direction direction : HORIZONTAL_DIRECTIONS) {
-         BlockPos offset = pos.offset(direction);
+         BlockPos offset = pos.relative(direction);
          BlockState blockState = world.getBlockState(offset);
-         BlockState blockState2 = world.getBlockState(offset.down());
-         if (blockState.getFluidState().isIn(FluidTags.LAVA) || blockState2.getFluidState().isIn(FluidTags.LAVA)) {
+         BlockState blockState2 = world.getBlockState(offset.below());
+         if (blockState.getFluidState().is(FluidTags.LAVA) || blockState2.getFluidState().is(FluidTags.LAVA)) {
             magmaFlag = true;
          }
 
-         if (blockState.isIn(BlockTags.FIRE) || blockState.isOf(Blocks.MAGMA_BLOCK) || blockState2.isOf(Blocks.MAGMA_BLOCK)) {
+         if (blockState.is(BlockTags.FIRE) || blockState.is(Blocks.MAGMA_BLOCK) || blockState2.is(Blocks.MAGMA_BLOCK)) {
             magmaFlag2 = true;
          }
       }
@@ -708,12 +708,12 @@ public final class StandGoalPlanner {
       this.armorSearchBudget = max;
    }
 
-   static List<StandGoalPlanner.Base> selectTopBases(List<StandGoalPlanner.Base> list, Vec3d vec, RayBudget rayBudget, BiPredicate<Vec3d, Vec3d> biPredicate) {
+   static List<StandGoalPlanner.Base> selectTopBases(List<StandGoalPlanner.Base> list, Vec3 vec, RayBudget rayBudget, BiPredicate<Vec3, Vec3> biPredicate) {
       StandGoalPlanner.Base base = null;
       StandGoalPlanner.Base base2 = null;
 
       for (StandGoalPlanner.Base base3 : list) {
-         Box box = base3.box();
+         AABB box = base3.box();
          if (!(BoxLengthUtils.getAmount(vec.x, vec.y, vec.z, box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ) >= 3.0)
             && !(vec.distanceTo(base3.top()) > 4.4)
             && (base2 == null || base3.targetDamage() > base2.targetDamage())
@@ -734,7 +734,7 @@ public final class StandGoalPlanner {
       }
    }
 
-   static void estimatePathCosts(CombatMovementController.Env env, Vec3d vec, BlockPos pos2, List<StandGoalPlanner.Cand> list) {
+   static void estimatePathCosts(CombatMovementController.Env env, Vec3 vec, BlockPos pos2, List<StandGoalPlanner.Cand> list) {
       int vecCounter = 0;
 
       for (StandGoalPlanner.Cand cand : list) {
@@ -754,7 +754,7 @@ public final class StandGoalPlanner {
                      int max = 0;
                      int y = pos2.getY();
 
-                     for (BlockPos blockPos : (Iterable<net.minecraft.util.math.BlockPos>) (walkPath)) {
+                     for (BlockPos blockPos : (Iterable<net.minecraft.core.BlockPos>) (walkPath)) {
                         if (blockPos.getY() > y) {
                            max++;
                         }
@@ -783,17 +783,17 @@ public final class StandGoalPlanner {
    }
 
    private void addLineCandidates(
-      World world,
+      Level world,
       List<StandGoalPlanner.Cand> list,
       Set<BlockPos> set,
-      Vec3d vec,
-      Vec3d vec2,
+      Vec3 vec,
+      Vec3 vec2,
       int idealValue,
       int idealValue2,
       StandGoalPlanner.Band band,
       List<VecBlockingData> list2,
-      Box box,
-      Predicate<Vec3d> predicate
+      AABB box,
+      Predicate<Vec3> predicate
    ) {
       double[] idealValues = CombatMovementController.normalizeXZ(vec.x - vec2.x, vec.z - vec2.z);
       if (idealValues != null) {
@@ -812,16 +812,16 @@ public final class StandGoalPlanner {
    }
 
    static boolean isFarFromOpponents(BlockPos pos, List<VecBlockingData> list) {
-      Vec3d vec3d = new Vec3d(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+      Vec3 vec3d = new Vec3(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
       return !(getNearestOpponentDistance(vec3d, list) < 8.0);
    }
 
-   static Vec3d predictLandingPos(PosVecUtils.Terrain terrain, Vec3d vec, Vec3d vec2, boolean vec3dFlag) {
+   static Vec3 predictLandingPos(PosVecUtils.Terrain terrain, Vec3 vec, Vec3 vec2, boolean vec3dFlag) {
       if (vec == null) {
          return null;
       } else {
          PosVecUtils.Sample sample = PosVecUtils.getGround(createMotionSample(vec, vec2, vec3dFlag), 6, terrain, 0.0, 0.0, true, 0.0, null).getDataForInt(6);
-         Vec3d vec3d = new Vec3d(sample.x(), sample.y(), sample.z());
+         Vec3 vec3d = new Vec3(sample.x(), sample.y(), sample.z());
          return Double.isFinite(vec3d.x) && Double.isFinite(vec3d.y) && Double.isFinite(vec3d.z) ? vec3d : vec;
       }
    }
@@ -830,11 +830,11 @@ public final class StandGoalPlanner {
       return cand.viable != cand2.viable ? cand.viable : cand.score > cand2.score;
    }
 
-   private static double[] getFleeDirection(Vec3d vec, List<VecBlockingData> list, VecBlockingData vecBlockingData, Vec3d vec2, VecBlock.Threat threat) {
+   private static double[] getFleeDirection(Vec3 vec, List<VecBlockingData> list, VecBlockingData vecBlockingData, Vec3 vec2, VecBlock.Threat threat) {
       double[] doubles = new double[2];
 
       for (VecBlockingData vecBlockingData2 : list) {
-         Vec3d vec3d = vecBlockingData2 == vecBlockingData && vec2 != null ? vec2 : (vecBlockingData2.serverPos() != null ? vecBlockingData2.serverPos() : vecBlockingData2.pos());
+         Vec3 vec3d = vecBlockingData2 == vecBlockingData && vec2 != null ? vec2 : (vecBlockingData2.serverPos() != null ? vecBlockingData2.serverPos() : vecBlockingData2.pos());
          addAwayVector(doubles, vec, vec3d, 1.0);
       }
 
@@ -852,13 +852,13 @@ public final class StandGoalPlanner {
       return hypot < 1.0E-6 ? new double[]{1.0, 0.0} : new double[]{serverPosValue / hypot, deltaZ / hypot};
    }
 
-   private boolean isCellStillValid(World world, BlockPos pos, VecBlockingData vecBlockingData, Vec3d vec, Predicate<Vec3d> predicate) {
+   private boolean isCellStillValid(Level world, BlockPos pos, VecBlockingData vecBlockingData, Vec3 vec, Predicate<Vec3> predicate) {
       if (pos != null && StateBlockUtilsCenter.canDown(world, pos)) {
          if ((BlockHazardFlags.getExtendedHazardFlags(world, pos) & 351) != 0) {
             return false;
          } else {
-            Vec3d vec3d = new Vec3d(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
-            return vecBlockingData != null && vec != null && getPlayerBoxAt(vec3d).contract(0.05).intersects(getOpponentBoxAt(vecBlockingData, vec))
+            Vec3 vec3d = new Vec3(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+            return vecBlockingData != null && vec != null && getPlayerBoxAt(vec3d).deflate(0.05).intersects(getOpponentBoxAt(vecBlockingData, vec))
                ? false
                : predicate == null || !predicate.test(vec3d);
          }
@@ -867,17 +867,17 @@ public final class StandGoalPlanner {
       }
    }
 
-   static PosVecUtils.Sample createMotionSample(Vec3d vec, Vec3d vec2, boolean zeroFlag) {
-      Vec3d vec3d = vec2 != null ? vec2 : Vec3d.ZERO;
+   static PosVecUtils.Sample createMotionSample(Vec3 vec, Vec3 vec2, boolean zeroFlag) {
+      Vec3 vec3d = vec2 != null ? vec2 : Vec3.ZERO;
       double zeroValue = zeroFlag ? -0.0784 : (vec3d.y - 0.08) * 0.98;
       return new PosVecUtils.Sample(vec.x, vec.y, vec.z, vec3d.x, zeroValue, vec3d.z, zeroFlag, 0.0);
    }
 
-   private static Box getPlayerBoxAt(Vec3d vec) {
-      return new Box(vec.x - 0.3, vec.y, vec.z - 0.3, vec.x + 0.3, vec.y + 1.8, vec.z + 0.3);
+   private static AABB getPlayerBoxAt(Vec3 vec) {
+      return new AABB(vec.x - 0.3, vec.y, vec.z - 0.3, vec.x + 0.3, vec.y + 1.8, vec.z + 0.3);
    }
 
-   private static double getHoleQuality(World world, BlockPos pos) {
+   private static double getHoleQuality(Level world, BlockPos pos) {
       BlockStateUtilsDirections.Hole bedrockState = BlockStateUtilsDirections.getBedrockState(world, pos);
       if (bedrockState == null || bedrockState.type() == BlockStateUtilsDirections.Type.NONE) {
          return 0.0;
@@ -893,7 +893,7 @@ public final class StandGoalPlanner {
       DefendEngageType defendEngageType,
       SurroundKitType surroundKitType,
       VecBlockingData vecBlockingData,
-      Vec3d vec,
+      Vec3 vec,
       DefensiveAggressiveType defensiveAggressiveType,
       List<VecBlockingData> list
    ) {
@@ -921,7 +921,7 @@ public final class StandGoalPlanner {
       this.opponentsSupplier = supplier;
    }
 
-   private void rememberEngagement(long time, DefendEngageType defendEngageType, DefensiveAggressiveType defensiveAggressiveType, DanceChaseType danceChaseType, Vec3d vec3d, float amount) {
+   private void rememberEngagement(long time, DefendEngageType defendEngageType, DefensiveAggressiveType defensiveAggressiveType, DanceChaseType danceChaseType, Vec3 vec3d, float amount) {
       this.lastEngageTick = time;
       this.lastEngageMode = defendEngageType;
       this.lastPosture = defensiveAggressiveType;
@@ -933,14 +933,14 @@ public final class StandGoalPlanner {
    private record Band(String why, double min, double ideal, double max, boolean offense, boolean defensive, boolean flee, boolean heal) {
    }
 
-   record Base(BlockPos pos, Vec3d center, Box box, Vec3d top, boolean build, float targetDamage) {
+   record Base(BlockPos pos, Vec3 center, AABB box, Vec3 top, boolean build, float targetDamage) {
    }
 
    static final class Cand {
       final BlockPos blockPos;
       final double opponentDistance;
       double score;
-      final Vec3d feetPos;
+      final Vec3 feetPos;
       int heightAboveFloor;
       boolean isCurrentGoal;
       final int groundOffset;
@@ -951,7 +951,7 @@ public final class StandGoalPlanner {
       final double holeQuality;
       boolean nearCurrentGoal;
 
-      Cand(BlockPos blockPos, Vec3d vec3d, int value, double amount, double holeAmount, double hypot) {
+      Cand(BlockPos blockPos, Vec3 vec3d, int value, double amount, double holeAmount, double hypot) {
          this.score = Double.NEGATIVE_INFINITY;
          this.blockPos = blockPos;
          this.feetPos = vec3d;
@@ -962,6 +962,6 @@ public final class StandGoalPlanner {
       }
    }
 
-   public record Goal(Vec3d feet, BlockPos cell, double score, DanceChaseType stance, String why) {
+   public record Goal(Vec3 feet, BlockPos cell, double score, DanceChaseType stance, String why) {
    }
 }

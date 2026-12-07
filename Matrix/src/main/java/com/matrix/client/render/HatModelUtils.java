@@ -1,19 +1,19 @@
 package com.matrix.client.render;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.model.ModelData;
-import net.minecraft.client.model.ModelPart;
-import net.minecraft.client.model.ModelPartBuilder;
-import net.minecraft.client.model.ModelPartData;
-import net.minecraft.client.model.ModelTransform;
-import net.minecraft.client.model.TexturedModelData;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.texture.NativeImageBackedTexture;
-import net.minecraft.util.Identifier;
+import com.mojang.blaze3d.platform.NativeImage;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.PartPose;
+import net.minecraft.client.model.geom.builders.CubeListBuilder;
+import net.minecraft.client.model.geom.builders.LayerDefinition;
+import net.minecraft.client.model.geom.builders.MeshDefinition;
+import net.minecraft.client.model.geom.builders.PartDefinition;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.resources.Identifier;
 
 public final class HatModelUtils {
    private static boolean textureIdentifierActive;
-   static final Identifier identifier = Identifier.of("matrixclient", "dynamic/santa_hat");
+   static final Identifier identifier = Identifier.fromNamespaceAndPath("matrixclient", "dynamic/santa_hat");
 
    private static void handleArgbColor(NativeImage nativeImage, int argbColorValue, int argbColorValue2, int argbColorValue3, int argbColorValue4, int hatModelValue, int argbColorValue6) {
       for (int i = argbColorValue2; i < argbColorValue2 + argbColorValue4; i++) {
@@ -21,7 +21,7 @@ public final class HatModelUtils {
             int argbColorValue7 = j * 73856093 ^ i * 19349663;
             int argbColorValue8 = (argbColorValue7 ^ argbColorValue7 >>> 13) * 1540483477;
             float hatModelFactor = (argbColorValue8 >>> 8 & 0xFF) / 255.0F * 0.35F;
-            nativeImage.setColorArgb(j, i, getValue(hatModelValue, argbColorValue6, hatModelFactor));
+            nativeImage.setPixel(j, i, getValue(hatModelValue, argbColorValue6, hatModelFactor));
          }
       }
    }
@@ -34,29 +34,29 @@ public final class HatModelUtils {
    }
 
    public static ModelPart getChild() {
-      ModelData modelData = new ModelData();
-      ModelPartData root = modelData.getRoot();
-      ModelPartData addChild = root.addChild(
+      MeshDefinition modelData = new MeshDefinition();
+      PartDefinition root = modelData.getRoot();
+      PartDefinition addChild = root.addOrReplaceChild(
          "hat",
-         ModelPartBuilder.create().uv(0, 0).cuboid(-4.5F, -10.75F, -4.5F, 9.0F, 2.0F, 9.0F).uv(0, 11).cuboid(-4.0F, -13.5F, -4.0F, 8.0F, 3.0F, 8.0F),
-         ModelTransform.NONE
+         CubeListBuilder.create().texOffs(0, 0).addBox(-4.5F, -10.75F, -4.5F, 9.0F, 2.0F, 9.0F).texOffs(0, 11).addBox(-4.0F, -13.5F, -4.0F, 8.0F, 3.0F, 8.0F),
+         PartPose.ZERO
       );
-      ModelPartData addChild2 = addChild.addChild(
-         "mid", ModelPartBuilder.create().uv(0, 22).cuboid(-3.0F, -3.0F, -3.0F, 6.0F, 3.0F, 6.0F), ModelTransform.of(0.4F, -13.2F, 0.0F, 0.0F, 0.0F, 0.22F)
+      PartDefinition addChild2 = addChild.addOrReplaceChild(
+         "mid", CubeListBuilder.create().texOffs(0, 22).addBox(-3.0F, -3.0F, -3.0F, 6.0F, 3.0F, 6.0F), PartPose.offsetAndRotation(0.4F, -13.2F, 0.0F, 0.0F, 0.0F, 0.22F)
       );
-      ModelPartData addChild3 = addChild2.addChild(
-         "tip", ModelPartBuilder.create().uv(0, 31).cuboid(-2.0F, -3.0F, -2.0F, 4.0F, 3.0F, 4.0F), ModelTransform.of(0.6F, -2.7F, 0.0F, 0.0F, 0.0F, 0.48F)
+      PartDefinition addChild3 = addChild2.addOrReplaceChild(
+         "tip", CubeListBuilder.create().texOffs(0, 31).addBox(-2.0F, -3.0F, -2.0F, 4.0F, 3.0F, 4.0F), PartPose.offsetAndRotation(0.6F, -2.7F, 0.0F, 0.0F, 0.0F, 0.48F)
       );
-      addChild3.addChild(
-         "pom", ModelPartBuilder.create().uv(40, 0).cuboid(-1.5F, -2.6F, -1.5F, 3.0F, 3.0F, 3.0F), ModelTransform.of(0.5F, -2.5F, 0.0F, 0.0F, 0.0F, 0.35F)
+      addChild3.addOrReplaceChild(
+         "pom", CubeListBuilder.create().texOffs(40, 0).addBox(-1.5F, -2.6F, -1.5F, 3.0F, 3.0F, 3.0F), PartPose.offsetAndRotation(0.5F, -2.5F, 0.0F, 0.0F, 0.0F, 0.35F)
       );
-      return TexturedModelData.of(modelData, 64, 64).createModel().getChild("hat");
+      return LayerDefinition.create(modelData, 64, 64).bakeRoot().getChild("hat");
    }
 
    private HatModelUtils() {
    }
 
-   public static Identifier getTextureIdentifier(MinecraftClient client) {
+   public static Identifier getTextureIdentifier(Minecraft client) {
       if (!textureIdentifierActive) {
          NativeImage nativeImage = new NativeImage(64, 64, true);
          handleArgbColor(nativeImage, 0, 0, 36, 11, -724500, -2501428);
@@ -64,7 +64,7 @@ public final class HatModelUtils {
          handleArgbColor(nativeImage, 0, 11, 32, 11, -3924434, -6679518);
          handleArgbColor(nativeImage, 0, 22, 24, 9, -3924434, -6679518);
          handleArgbColor(nativeImage, 0, 31, 16, 7, -3924434, -6679518);
-         client.getTextureManager().registerTexture(identifier, new NativeImageBackedTexture(() -> "matrix santa hat", nativeImage));
+         client.getTextureManager().register(identifier, new DynamicTexture(() -> "matrix santa hat", nativeImage));
          textureIdentifierActive = true;
       }
 

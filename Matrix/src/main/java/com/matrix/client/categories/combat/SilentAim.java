@@ -9,13 +9,13 @@ import com.matrix.client.entity.EntityEyeUtils;
 import com.matrix.client.entity.TimeInstanceUtils;
 import com.matrix.client.world.ClampMath;
 import com.matrix.client.world.MathClampUtils;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.HitResult.Type;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult.Type;
+import net.minecraft.world.phys.Vec3;
 import org.lwjgl.glfw.GLFW;
 import ai.auth.Module;
 import ai.auth.ModuleRegistry;
@@ -35,7 +35,7 @@ public class SilentAim extends Module {
    private static volatile float lockedYaw;
    private final DoubleSetting rangeSetting = new DoubleSetting("Range", "Max distance to a target", 4.5, 2.0, 6.0, 0.1);
    private static volatile boolean targetLocked;
-   private static volatile PlayerEntity lockedTarget;
+   private static volatile Player lockedTarget;
    private final DoubleSetting fovSetting = new DoubleSetting("FOV", "Only aim at players within this cone of your view", 90.0, 10.0, 180.0, 1.0);
    private final EnumSetting rotationModeSetting;
    private final EnumSetting aimPoint = new EnumSetting("Aim Point", "Where on the target to aim", "Neck", "Head", "Neck", "Body");
@@ -84,38 +84,38 @@ public class SilentAim extends Module {
    protected void onCameraAngle(DeltaAngle deltaAngle) {
       if (this.silentTurnActive) {
          float tickDelta = deltaAngle.getTickDelta();
-         deltaAngle.setAngleDegrees(MathHelper.lerp(tickDelta, this.prevSilentYaw, this.yaw));
-         deltaAngle.setLerp(MathHelper.lerp(tickDelta, this.prevSilentPitch, this.pitch));
+         deltaAngle.setAngleDegrees(Mth.lerp(tickDelta, this.prevSilentYaw, this.yaw));
+         deltaAngle.setLerp(Mth.lerp(tickDelta, this.prevSilentPitch, this.pitch));
          deltaAngle.updateFlag();
       }
    }
 
    private static boolean isWithinInteractionRange(Entity entity) {
-      double entityInteractionRange = mc.player.getEntityInteractionRange();
-      Vec3d eyePos = mc.player.getEyePos();
-      Box boundingBox = entity.getBoundingBox();
+      double entityInteractionRange = mc.player.entityInteractionRange();
+      Vec3 eyePos = mc.player.getEyePosition();
+      AABB boundingBox = entity.getBoundingBox();
       double maxMinX = Math.max(boundingBox.minX, Math.min(eyePos.x, boundingBox.maxX));
       double maxMinY = Math.max(boundingBox.minY, Math.min(eyePos.y, boundingBox.maxY));
       double maxMinZ = Math.max(boundingBox.minZ, Math.min(eyePos.z, boundingBox.maxZ));
-      return eyePos.squaredDistanceTo(maxMinX, maxMinY, maxMinZ) <= entityInteractionRange * entityInteractionRange;
+      return eyePos.distanceToSqr(maxMinX, maxMinY, maxMinZ) <= entityInteractionRange * entityInteractionRange;
    }
 
-   public static PlayerEntity getLockedHitTarget() {
+   public static Player getLockedHitTarget() {
       SilentAim silentAim = (SilentAim)ModuleRegistry.getModule(SilentAim.class);
       if (silentAim != null && silentAim.isEnabled() && silentAim.hitTarget.isEnabled()) {
-         PlayerEntity entity = lockedTarget;
-         if (entity == null || !entity.isAlive() || mc.player == null || mc.interactionManager == null) {
+         Player entity = lockedTarget;
+         if (entity == null || !entity.isAlive() || mc.player == null || mc.gameMode == null) {
             return null;
          } else if (!isWithinInteractionRange(entity)) {
             return null;
-         } else if (mc.crosshairTarget != null && mc.crosshairTarget.getType() == Type.BLOCK) {
+         } else if (mc.hitResult != null && mc.hitResult.getType() == Type.BLOCK) {
             return null;
          } else if (TimeInstanceUtils.isInteractionBreaking()) {
             return null;
          } else {
-            Vec3d eyePos = mc.player.getEyePos();
-            Vec3d add = eyePos.add(MathClampUtils.getCosSin(lockedYaw, lockedPitch).multiply(mc.player.getEntityInteractionRange()));
-            return entity.getBoundingBox().raycast(eyePos, add).isEmpty() ? null : entity;
+            Vec3 eyePos = mc.player.getEyePosition();
+            Vec3 add = eyePos.add(MathClampUtils.getCosSin(lockedYaw, lockedPitch).scale(mc.player.entityInteractionRange()));
+            return entity.getBoundingBox().clip(eyePos, add).isEmpty() ? null : entity;
          }
       } else {
          return null;
@@ -126,16 +126,16 @@ public class SilentAim extends Module {
       if (this.silentTurnActive) {
          this.silentTurnActive = false;
          if (mc.player != null) {
-            mc.player.setYaw(this.yaw);
-            mc.player.setPitch(this.pitch);
-            mc.player.lastYaw = this.yaw;
-            mc.player.lastPitch = this.pitch;
+            mc.player.setYRot(this.yaw);
+            mc.player.setXRot(this.pitch);
+            mc.player.yRotO = this.yaw;
+            mc.player.xRotO = this.pitch;
          }
       }
    }
 
    public static boolean tryAttackLockedTarget(boolean attackHandFlag) {
-      PlayerEntity fixCrosshair = getLockedHitTarget();
+      Player fixCrosshair = getLockedHitTarget();
       if (fixCrosshair == null) {
          return false;
       } else {
@@ -153,24 +153,24 @@ public class SilentAim extends Module {
             TimeInstanceUtils.updateDequeArray();
          }
 
-         mc.interactionManager.attackEntity(mc.player, fixCrosshair);
-         mc.player.swingHand(Hand.MAIN_HAND);
-         mc.player.resetTicksSinceLastAttack();
+         mc.gameMode.attack(mc.player, fixCrosshair);
+         mc.player.swing(InteractionHand.MAIN_HAND);
+         mc.player.resetOnlyAttackStrengthTicker();
          return true;
       }
    }
 
-   private Vec3d getAimPointPos(PlayerEntity player) {
+   private Vec3 getAimPointPos(Player player) {
       double x = player.getX();
       double y = player.getY();
       double z = player.getZ();
-      double height = player.getHeight();
+      double height = player.getBbHeight();
       String formatText = this.aimPoint.getCurrentOption();
 
       return switch (formatText) {
-         case "Head" -> new Vec3d(x, y + height - 0.1, z);
-         case "Body" -> new Vec3d(x, y + height * 0.5, z);
-         default -> new Vec3d(x, y + height - 0.35, z);
+         case "Head" -> new Vec3(x, y + height - 0.1, z);
+         case "Body" -> new Vec3(x, y + height * 0.5, z);
+         default -> new Vec3(x, y + height - 0.35, z);
       };
    }
 
@@ -186,12 +186,12 @@ public class SilentAim extends Module {
       this.prevSilentYaw = this.yaw;
       this.prevSilentPitch = this.pitch;
       this.yaw += (float)(clampYawValue * 0.15);
-      this.pitch = MathHelper.clamp(this.pitch + (float)(clampYawValue2 * 0.15), -90.0F, 90.0F);
+      this.pitch = Mth.clamp(this.pitch + (float)(clampYawValue2 * 0.15), -90.0F, 90.0F);
    }
 
    private void beginSilentTurn() {
-      this.yaw = this.prevSilentYaw = mc.player.getYaw();
-      this.pitch = this.prevSilentPitch = mc.player.getPitch();
+      this.yaw = this.prevSilentYaw = mc.player.getYRot();
+      this.pitch = this.prevSilentPitch = mc.player.getXRot();
       this.silentTurnActive = true;
    }
 
@@ -205,17 +205,17 @@ public class SilentAim extends Module {
       if (silentAim != null && silentAim.isEnabled() && silentAim.silentTurnActive) {
          return silentAim.pitch;
       } else {
-         return mc.player != null ? mc.player.getPitch() : 0.0F;
+         return mc.player != null ? mc.player.getXRot() : 0.0F;
       }
    }
 
-   private PlayerEntity findBestTarget() {
+   private Player findBestTarget() {
       double silentAimValue = this.fovSetting.getValue() / 2.0;
-      PlayerEntity next = null;
+      Player next = null;
       double silentAimLimit = Double.MAX_VALUE;
 
-      for (PlayerEntity playerEntity : EntityEyeUtils.getInstanceEye(this.rangeSetting.getValue())) {
-         Vec3d headBody = this.getAimPointPos(playerEntity);
+      for (Player playerEntity : EntityEyeUtils.getInstanceEye(this.rangeSetting.getValue())) {
+         Vec3 headBody = this.getAimPointPos(playerEntity);
          double wrapDegrees = EntityEyeUtils.getWrapDegrees(headBody, this.yaw, this.pitch);
          if (!(wrapDegrees > silentAimValue) && (!this.visibilityCheck.isEnabled() || EntityEyeUtils.canInstanceSquared(headBody)) && wrapDegrees < silentAimLimit) {
             silentAimLimit = wrapDegrees;
@@ -227,7 +227,7 @@ public class SilentAim extends Module {
    }
 
    private boolean isActivationHeld() {
-      return this.activation.getCurrentOption().equals("Always") ? true : GLFW.glfwGetMouseButton(mc.getWindow().getHandle(), 0) == 1;
+      return this.activation.getCurrentOption().equals("Always") ? true : GLFW.glfwGetMouseButton(mc.getWindow().handle(), 0) == 1;
    }
 
    public boolean isSilentTurnRunning() {
@@ -246,10 +246,10 @@ public class SilentAim extends Module {
    public void onReset() {
       targetLocked = false;
       lockedTarget = null;
-      if (mc.player != null && mc.world != null && mc.currentScreen == null) {
+      if (mc.player != null && mc.level != null && mc.screen == null) {
          if (!this.silentTurnActive) {
-            this.yaw = mc.player.getYaw();
-            this.pitch = mc.player.getPitch();
+            this.yaw = mc.player.getYRot();
+            this.pitch = mc.player.getXRot();
          }
 
          if (this.isRotationBlocked()) {
@@ -259,14 +259,14 @@ public class SilentAim extends Module {
             this.commitSilentRotation();
             this.rotationHumanizer.updateFlag();
          } else {
-            PlayerEntity bestTarget = this.findBestTarget();
+            Player bestTarget = this.findBestTarget();
             if (bestTarget == null) {
                this.commitSilentRotation();
                this.rotationHumanizer.updateFlag();
             } else {
                lockedTarget = bestTarget;
-               Vec3d headBody = this.getAimPointPos(bestTarget);
-               float[] wrapDegrees = MathClampUtils.getWrapDegrees(mc.player.getEyePos(), headBody);
+               Vec3 headBody = this.getAimPointPos(bestTarget);
+               float[] wrapDegrees = MathClampUtils.getWrapDegrees(mc.player.getEyePosition(), headBody);
                if (this.humanizeSetting.isEnabled()) {
                   wrapDegrees = this.rotationHumanizer.getClampRandom(wrapDegrees[0], wrapDegrees[1]);
                } else {
@@ -306,7 +306,7 @@ public class SilentAim extends Module {
       if (silentAim != null && silentAim.isEnabled() && silentAim.silentTurnActive) {
          return silentAim.yaw;
       } else {
-         return mc.player != null ? mc.player.getYaw() : 0.0F;
+         return mc.player != null ? mc.player.getYRot() : 0.0F;
       }
    }
 }

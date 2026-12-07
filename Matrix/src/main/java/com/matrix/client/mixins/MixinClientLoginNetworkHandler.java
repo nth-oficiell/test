@@ -2,15 +2,15 @@ package com.matrix.client.mixins;
 
 import com.matrix.client.categories.misc.OpSec;
 import net.minecraft.client.ClientBrandRetriever;
-import net.minecraft.client.network.ClientLoginNetworkHandler;
+import net.minecraft.client.multiplayer.ClientHandshakePacketListenerImpl;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
-@Mixin({ClientLoginNetworkHandler.class})
+@Mixin({ClientHandshakePacketListenerImpl.class})
 public abstract class MixinClientLoginNetworkHandler {
    @Redirect(
-      method = {"onSuccess"},
+      method = {"handleLoginFinished"},
       at = @At(
          value = "INVOKE",
          target = "Lnet/minecraft/client/ClientBrandRetriever;getClientModName()Ljava/lang/String;"

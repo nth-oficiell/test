@@ -8,7 +8,7 @@ import com.matrix.client.gui.Button;
 import com.matrix.client.gui.ZoomHud;
 import com.matrix.client.utils.ScissorTgtHandler.Snapshot;
 import com.matrix.client.world.ThreadClientHandlerHandle;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.SwordBotConfig;
 import com.matrix.client.utils.SwordPlayer;
 import com.matrix.client.utils.AutoVanish;
@@ -139,7 +139,7 @@ public class SwordPvpBot extends Module implements WeaknessGodApi, ThreadClientH
    }
 
    @Override
-   public void handlePlayerReduction(Vec3d vec, boolean playerReductionFlag) {
+   public void handlePlayerReduction(Vec3 vec, boolean playerReductionFlag) {
       if (this.isEnabled()) {
          this.swordPlayer.recordHookTimeFromVec(vec, playerReductionFlag);
       }

@@ -4,17 +4,17 @@ import com.matrix.client.config.BooleanSetting;
 import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.inventory.SelectedInventoryUtils;
 import com.matrix.client.utils.IconsPngType;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import ai.auth.Module;
-import net.minecraft.block.BlockState;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
 
 /**
  * Places a solid block inside your own feet (obsidian first), the classic burrow that blocks
@@ -32,12 +32,12 @@ public class Burrow extends Module {
 
    @Override
    protected void onReset() {
-      if (mc.player == null || mc.world == null || mc.interactionManager == null) {
+      if (mc.player == null || mc.level == null || mc.gameMode == null) {
          return;
       }
 
-      BlockPos feet = mc.player.getBlockPos();
-      if (!mc.world.getBlockState(feet).isReplaceable()) {
+      BlockPos feet = mc.player.blockPosition();
+      if (!mc.level.getBlockState(feet).canBeReplaced()) {
          if (this.oneShot.isEnabled()) {
             this.setEnabled(false);
          }
@@ -45,14 +45,14 @@ public class Burrow extends Module {
          return;
       }
 
-      BlockPos support = feet.down();
-      BlockState supportState = mc.world.getBlockState(support);
-      if (supportState.isAir() || !supportState.isSolidBlock(mc.world, support)) {
+      BlockPos support = feet.below();
+      BlockState supportState = mc.level.getBlockState(support);
+      if (supportState.isAir() || !supportState.isRedstoneConductor(mc.level, support)) {
          return;
       }
 
-      if (this.jump.isEnabled() && mc.player.isOnGround()) {
-         mc.player.jump();
+      if (this.jump.isEnabled() && mc.player.onGround()) {
+         mc.player.jumpFromGround();
          return;
       }
 
@@ -63,14 +63,14 @@ public class Burrow extends Module {
 
       int previous = mc.player.getInventory().getSelectedSlot();
       SelectedInventoryUtils.handleSelectedSlot(slot);
-      BlockHitResult hit = new BlockHitResult(Vec3d.ofCenter(support), Direction.UP, support, false);
-      ActionResult result = mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, hit);
-      mc.player.swingHand(Hand.MAIN_HAND);
+      BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(support), Direction.UP, support, false);
+      InteractionResult result = mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, hit);
+      mc.player.swing(InteractionHand.MAIN_HAND);
       if (this.switchBack.isEnabled()) {
          SelectedInventoryUtils.handleSelectedSlot(previous);
       }
 
-      if (result.isAccepted() && this.oneShot.isEnabled()) {
+      if (result.consumesAction() && this.oneShot.isEnabled()) {
          this.setEnabled(false);
       }
    }
@@ -79,12 +79,12 @@ public class Burrow extends Module {
       int fallback = -1;
 
       for (int i = 0; i < 9; i++) {
-         ItemStack stack = mc.player.getInventory().getStack(i);
+         ItemStack stack = mc.player.getInventory().getItem(i);
          if (stack.isEmpty() || !(stack.getItem() instanceof BlockItem)) {
             continue;
          }
 
-         if (stack.isOf(Items.OBSIDIAN)) {
+         if (stack.is(Items.OBSIDIAN)) {
             return i;
          }
 

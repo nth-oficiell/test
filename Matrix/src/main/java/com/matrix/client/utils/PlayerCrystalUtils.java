@@ -1,22 +1,22 @@
 package com.matrix.client.utils;
 
 import com.matrix.client.mixins.AccessorPlayerInteractEntityC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerInteractEntityC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerInteractEntityC2SPacket.Handler;
-import net.minecraft.util.Hand;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.network.protocol.game.ServerboundInteractPacket.Handler;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.phys.Vec3;
 
 public final class PlayerCrystalUtils {
-   public static boolean canHandleFlag(PlayerInteractEntityC2SPacket playerInteractEntityC2SPacke) {
+   public static boolean canHandleFlag(ServerboundInteractPacket playerInteractEntityC2SPacke) {
       PlayerCrystalUtils.AttackProbe attackProbe = new PlayerCrystalUtils.AttackProbe();
-      playerInteractEntityC2SPacke.handle(attackProbe);
+      playerInteractEntityC2SPacke.dispatch(attackProbe);
       return attackProbe.attackActive;
    }
 
    private PlayerCrystalUtils() {
    }
 
-   public static int getEntityId(PlayerInteractEntityC2SPacket playerInteractEntityC2SPacke) {
+   public static int getEntityId(ServerboundInteractPacket playerInteractEntityC2SPacke) {
       return ((AccessorPlayerInteractEntityC2SPacket)playerInteractEntityC2SPacke).getEntityId();
    }
 
@@ -24,16 +24,16 @@ public final class PlayerCrystalUtils {
       boolean attackActive;
 
       @Override
-      public void interact(Hand hand) {
+      public void onInteraction(InteractionHand hand) {
       }
 
       @Override
-      public void attack() {
+      public void onAttack() {
          this.attackActive = true;
       }
 
       @Override
-      public void interactAt(Hand hand, Vec3d vec) {
+      public void onInteraction(InteractionHand hand, Vec3 vec) {
       }
    }
 }

@@ -7,26 +7,25 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.model.ModelPart;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.RenderLayers;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.command.OrderedRenderCommandQueue;
-import net.minecraft.client.render.entity.state.PlayerEntityRenderState;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.client.util.math.MatrixStack.Entry;
-import net.minecraft.entity.EntityPose;
-import net.minecraft.entity.PlayerLikeEntity;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.Avatar;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import com.matrix.client.categories.misc.CustomSkin;
 import com.matrix.client.utils.MatrixclientWarm;
 import com.matrix.client.utils.ForeShinScale;
 import com.matrix.client.utils.WarmBrainrotBase;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.PoseStack.Pose;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.matrix.client.utils.PoseProgress;
 import com.matrix.client.utils.TextureMatrixclientUtils;
 import com.matrix.client.utils.LoftLatheCopy;
@@ -59,10 +58,10 @@ public final class RenderMatrixUtilsWarm {
    }
 
    public static boolean canCustomSubmit(
-      OrderedRenderCommandQueue orderedRenderCommandQueue,
-      PlayerEntityRenderState playerEntityRenderState,
-      MatrixStack matrixStack,
-      RenderLayer renderLayer,
+      SubmitNodeCollector orderedRenderCommandQueue,
+      AvatarRenderState playerEntityRenderState,
+      PoseStack matrixStack,
+      RenderType renderLayer,
       int customSubmitValue,
       int customSubmitValue2,
       int customSubmitValue3,
@@ -82,50 +81,50 @@ public final class RenderMatrixUtilsWarm {
                   return false;
                } else {
                   MatrixclientWarm cameraFlag = getCameraFlag(warmBrainrotBase, classMatrixclientWarm, frame);
-                  frame.poseProgress.headYawRadians = -playerEntityRenderState.relativeHeadYaw * (float) (Math.PI / 180.0);
-                  frame.poseProgress.shinProgressAmount = -playerEntityRenderState.pitch * (float) (Math.PI / 180.0);
+                  frame.poseProgress.headYawRadians = -playerEntityRenderState.yRot * (float) (Math.PI / 180.0);
+                  frame.poseProgress.shinProgressAmount = -playerEntityRenderState.xRot * (float) (Math.PI / 180.0);
                   Identifier matrixclientTexture = TextureMatrixclientUtils.getMatrixclientTexture(warmBrainrotBase, classMatrixclientWarm);
                   float[] customSubmitValues = getAmounts(warmBrainrotBase, cameraFlag, frame.poseProgress);
                   boolean customSubmitFlag = renderLayer != null && renderLayer.isOutline();
                   boolean customSubmitFlag2 = customSubmitValue3 >>> 24 < 255;
-                  RenderLayer renderLayer2 = customSubmitFlag
-                     ? RenderLayers.outlineNoCull(matrixclientTexture)
-                     : (customSubmitFlag2 ? RenderLayers.entityTranslucent(matrixclientTexture) : RenderLayers.entityCutoutNoCull(matrixclientTexture));
-                  matrixStack.push();
+                  RenderType renderLayer2 = customSubmitFlag
+                     ? RenderTypes.outline(matrixclientTexture)
+                     : (customSubmitFlag2 ? RenderTypes.entityTranslucent(matrixclientTexture) : RenderTypes.entityCutoutNoCull(matrixclientTexture));
+                  matrixStack.pushPose();
 
                   boolean customSubmit;
                   try {
                      matrixStack.translate(0.0F, 1.501F, 0.0F);
                      matrixStack.scale(-0.0625F, -0.0625F, 0.0625F);
-                     if (!playerEntityRenderState.flipUpsideDown) {
-                        if (playerEntityRenderState.isInSneakingPose) {
+                     if (!playerEntityRenderState.isUpsideDown) {
+                        if (playerEntityRenderState.isCrouching) {
                            matrixStack.translate(0.0F, 2.1333334F, 0.0F);
                         }
 
-                        if (playerEntityRenderState.hasVehicle) {
+                        if (playerEntityRenderState.isPassenger) {
                            matrixStack.translate(0.0F, -Math.max(0.0F, warmBrainrotBase.getAmount(classMatrixclientWarm) - 10.240001F), 0.0F);
                         }
                      }
 
                      if (!customSubmitFlag) {
-                        orderedRenderCommandQueue.submitCustom(matrixStack, renderLayer2, (entry, colorx) -> handleVectorEmit(warmBrainrotBase, cameraFlag, customSubmitValues, -1, entry, colorx, customSubmitValue3, customSubmitValue, customSubmitValue2));
+                        orderedRenderCommandQueue.submitCustomGeometry(matrixStack, renderLayer2, (entry, colorx) -> handleVectorEmit(warmBrainrotBase, cameraFlag, customSubmitValues, -1, entry, colorx, customSubmitValue3, customSubmitValue, customSubmitValue2));
                         if (vectorOutlineValue == 0) {
                            return true;
                         }
 
-                        Optional affectedOutline = renderLayer2.getAffectedOutline();
+                        Optional affectedOutline = renderLayer2.outline();
                         if (affectedOutline.isPresent()) {
-                           orderedRenderCommandQueue.submitCustom(matrixStack, (RenderLayer)affectedOutline.get(), (entry2, vertices) -> handleVectorOutline(warmBrainrotBase, cameraFlag, customSubmitValues, entry2, vertices, vectorOutlineValue));
+                           orderedRenderCommandQueue.submitCustomGeometry(matrixStack, (RenderType)affectedOutline.get(), (entry2, vertices) -> handleVectorOutline(warmBrainrotBase, cameraFlag, customSubmitValues, entry2, vertices, vectorOutlineValue));
                         }
 
                         return true;
                      }
 
                      int customSubmitValue5 = vectorOutlineValue != 0 ? vectorOutlineValue : customSubmitValue3;
-                     orderedRenderCommandQueue.submitCustom(matrixStack, renderLayer2, (mats, vertices2) -> handleVectorOutline(warmBrainrotBase, cameraFlag, customSubmitValues, mats, vertices2, customSubmitValue5));
+                     orderedRenderCommandQueue.submitCustomGeometry(matrixStack, renderLayer2, (mats, vertices2) -> handleVectorOutline(warmBrainrotBase, cameraFlag, customSubmitValues, mats, vertices2, customSubmitValue5));
                      customSubmit = true;
                   } finally {
-                     matrixStack.pop();
+                     matrixStack.popPose();
                   }
 
                   return customSubmit;
@@ -147,8 +146,8 @@ public final class RenderMatrixUtilsWarm {
       }
    }
 
-   public static boolean canInvisible(PlayerEntityRenderState playerEntityRenderState) {
-      return !playerEntityRenderState.invisible && playerEntityRenderState.getData(dataKey) != null;
+   public static boolean canInvisible(AvatarRenderState playerEntityRenderState) {
+      return !playerEntityRenderState.isInvisible && playerEntityRenderState.getData(dataKey) != null;
    }
 
    public static void updateCustomSkin() {
@@ -175,10 +174,10 @@ public final class RenderMatrixUtilsWarm {
    }
 
    private static void handleVectorEmit(
-      WarmBrainrotBase warmBrainrotBase, MatrixclientWarm matrixclientWarm, float[] vectorEmitValues, int vectorEmitValue, Entry entry, VertexConsumer vertices, int vectorEmitValue2, int customSubmitValue, int vectorEmitValue4
+      WarmBrainrotBase warmBrainrotBase, MatrixclientWarm matrixclientWarm, float[] vectorEmitValues, int vectorEmitValue, Pose entry, VertexConsumer vertices, int vectorEmitValue2, int customSubmitValue, int vectorEmitValue4
    ) {
       try {
-         Matrix4f positionMatrix = entry.getPositionMatrix();
+         Matrix4f positionMatrix = entry.pose();
          boolean vectorEmitFlag = vectorEmitValue2 != -1;
 
          for (int i = 0; i < matrixclientWarm.listSize; i++) {
@@ -232,7 +231,7 @@ public final class RenderMatrixUtilsWarm {
                         matrixWarmValue = getValue(matrixWarmValue, vectorEmitValue2);
                      }
 
-                     vertices.vertex(
+                     vertices.addVertex(
                         VECTOR3_FVECTOR3F.x, VECTOR3_FVECTOR3F.y, VECTOR3_FVECTOR3F.z, matrixWarmValue, loftLatheValues[j + 3], loftLatheValues[j + 4], vectorEmitValue4, customSubmitValue, VECTOR3F.x, VECTOR3F.y, VECTOR3F.z
                      );
                   }
@@ -247,8 +246,8 @@ public final class RenderMatrixUtilsWarm {
    private RenderMatrixUtilsWarm() {
    }
 
-   public static boolean canPersonCustom(OrderedRenderCommandQueue orderedRenderCommandQueue, ModelPart modelPart, MatrixStack matrixStack, int personCustomValue, boolean personCustomFlag) {
-      MinecraftClient instance = MinecraftClient.getInstance();
+   public static boolean canPersonCustom(SubmitNodeCollector orderedRenderCommandQueue, ModelPart modelPart, PoseStack matrixStack, int personCustomValue, boolean personCustomFlag) {
+      Minecraft instance = Minecraft.getInstance();
       if (instance.player == null) {
          return false;
       } else {
@@ -271,21 +270,21 @@ public final class RenderMatrixUtilsWarm {
                         return personCustomValues;
                      });
                      float[] ifAbsent2 = MAX_AMOUNTS_CACHE.computeIfAbsent(classMatrixclientWarm, matrixclientWarm2 -> getAmounts(matrixclientWarm2.getMax()));
-                     matrixStack.push();
+                     matrixStack.pushPose();
 
                      try {
-                        modelPart.applyTransform(matrixStack);
+                        modelPart.translateAndRotate(matrixStack);
                         matrixStack.scale(personCustomFlag ? -0.0625F : 0.0625F, -0.0625F, 0.0625F);
                         matrixStack.translate(0.0F, -ifAbsent2[1], 0.0F);
                         matrixStack.scale(ifAbsent2[0], ifAbsent2[0], ifAbsent2[0]);
                         matrixStack.translate(-classMatrixclientWarm.personCustomTable[3 * vectorEmitValue], -classMatrixclientWarm.personCustomTable[3 * vectorEmitValue + 1], -classMatrixclientWarm.personCustomTable[3 * vectorEmitValue + 2]);
-                        orderedRenderCommandQueue.submitCustom(
+                        orderedRenderCommandQueue.submitCustomGeometry(
                            matrixStack,
-                           RenderLayers.entityCutoutNoCull(matrixclientTexture),
-                           (entry, arm) -> handleVectorEmit(brainrotTurn, classMatrixclientWarm, ifAbsent, vectorEmitValue, entry, arm, -1, personCustomValue, OverlayTexture.DEFAULT_UV)
+                           RenderTypes.entityCutoutNoCull(matrixclientTexture),
+                           (entry, arm) -> handleVectorEmit(brainrotTurn, classMatrixclientWarm, ifAbsent, vectorEmitValue, entry, arm, -1, personCustomValue, OverlayTexture.NO_OVERLAY)
                         );
                      } finally {
-                        matrixStack.pop();
+                        matrixStack.popPose();
                      }
 
                      return true;
@@ -309,13 +308,13 @@ public final class RenderMatrixUtilsWarm {
       return matrixWarmValue3 << 24 | matrixWarmValue4 << 16 | matrixWarmValue5 << 8 | matrixWarmValue6;
    }
 
-   public static void handleProgressPose(PlayerLikeEntity playerLikeEntity, PlayerEntityRenderState playerEntityRenderState) {
+   public static void handleProgressPose(Avatar playerLikeEntity, AvatarRenderState playerEntityRenderState) {
       try {
          if (playerEntityRenderState.getData(dataKey) != null) {
             playerEntityRenderState.setData(dataKey, null);
          }
 
-         if (!(playerLikeEntity instanceof AbstractClientPlayerEntity abstractClientPlayerEntity)) {
+         if (!(playerLikeEntity instanceof AbstractClientPlayer abstractClientPlayerEntity)) {
             return;
          }
 
@@ -331,35 +330,35 @@ public final class RenderMatrixUtilsWarm {
 
          RenderMatrixUtilsWarm.Frame frame = new RenderMatrixUtilsWarm.Frame(brainrotTurn);
          PoseProgress poseProgress = frame.poseProgress;
-         poseProgress.age = playerEntityRenderState.age;
-         poseProgress.animationProgress = playerEntityRenderState.limbSwingAnimationProgress;
-         poseProgress.limbSwingStrength = Math.min(1.0F, Math.max(0.0F, playerEntityRenderState.limbSwingAmplitude));
-         poseProgress.swingProgress = playerEntityRenderState.handSwingProgress;
-         poseProgress.leaningPitch = playerEntityRenderState.leaningPitch;
-         poseProgress.sneakingPose = playerEntityRenderState.isInSneakingPose;
-         poseProgress.gliding = playerEntityRenderState.isGliding;
-         poseProgress.swimming = playerEntityRenderState.isSwimming;
-         poseProgress.vehicle = playerEntityRenderState.hasVehicle;
-         poseProgress.inPose = playerEntityRenderState.isInPose(EntityPose.SLEEPING);
+         poseProgress.age = playerEntityRenderState.ageInTicks;
+         poseProgress.animationProgress = playerEntityRenderState.walkAnimationPos;
+         poseProgress.limbSwingStrength = Math.min(1.0F, Math.max(0.0F, playerEntityRenderState.walkAnimationSpeed));
+         poseProgress.swingProgress = playerEntityRenderState.attackTime;
+         poseProgress.leaningPitch = playerEntityRenderState.swimAmount;
+         poseProgress.sneakingPose = playerEntityRenderState.isCrouching;
+         poseProgress.gliding = playerEntityRenderState.isFallFlying;
+         poseProgress.swimming = playerEntityRenderState.isVisuallySwimming;
+         poseProgress.vehicle = playerEntityRenderState.isPassenger;
+         poseProgress.inPose = playerEntityRenderState.hasPose(net.minecraft.world.entity.Pose.SLEEPING);
          poseProgress.usingItem = playerEntityRenderState.isUsingItem;
-         poseProgress.shinProgressActive = playerEntityRenderState.hurt;
-         poseProgress.hashCode = abstractClientPlayerEntity.getUuid().hashCode();
-         frame.progressPoseActive = abstractClientPlayerEntity == MinecraftClient.getInstance().player;
+         poseProgress.shinProgressActive = playerEntityRenderState.hasRedOverlay;
+         poseProgress.hashCode = abstractClientPlayerEntity.getUUID().hashCode();
+         frame.progressPoseActive = abstractClientPlayerEntity == Minecraft.getInstance().player;
          if (frame.progressPoseActive && CustomSkin.scaleValue >= 0) {
             poseProgress.poseProgressActive = true;
             poseProgress.limbSwingStrength = 0.0F;
             poseProgress.swingProgress = 0.0F;
          }
 
-         frame.toCamera = playerEntityRenderState.squaredDistanceToCamera;
+         frame.toCamera = playerEntityRenderState.distanceToCameraSq;
          playerEntityRenderState.setData(dataKey, frame);
       } catch (Throwable e) {
       }
    }
 
-   private static void handleVectorOutline(WarmBrainrotBase warmBrainrotBase, MatrixclientWarm matrixclientWarm, float[] vectorOutlineValues, Entry entry, VertexConsumer vertices, int vectorOutlineValue) {
+   private static void handleVectorOutline(WarmBrainrotBase warmBrainrotBase, MatrixclientWarm matrixclientWarm, float[] vectorOutlineValues, Pose entry, VertexConsumer vertices, int vectorOutlineValue) {
       try {
-         Matrix4f positionMatrix = entry.getPositionMatrix();
+         Matrix4f positionMatrix = entry.pose();
 
          for (int i = 0; i < matrixclientWarm.listSize; i++) {
             float[] vectorOutlineValues2 = matrixclientWarm.vectorEmitFloats[i];
@@ -375,7 +374,7 @@ public final class RenderMatrixUtilsWarm {
                   vectorOutlineValues[index + 8] * vectorOutlineFactor + vectorOutlineValues[index + 9] * vectorOutlineFactor2 + vectorOutlineValues[index + 10] * vectorOutlineFactor3 + vectorOutlineValues[index + 11],
                   VECTOR3_FVECTOR3F
                );
-               vertices.vertex(VECTOR3_FVECTOR3F.x, VECTOR3_FVECTOR3F.y, VECTOR3_FVECTOR3F.z).color(vectorOutlineValue).texture(vectorOutlineValues2[j + 3], vectorOutlineValues2[j + 4]);
+               vertices.addVertex(VECTOR3_FVECTOR3F.x, VECTOR3_FVECTOR3F.y, VECTOR3_FVECTOR3F.z).setColor(vectorOutlineValue).setUv(vectorOutlineValues2[j + 3], vectorOutlineValues2[j + 4]);
             }
          }
       } catch (Throwable e) {

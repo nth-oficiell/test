@@ -2,9 +2,9 @@ package com.matrix.client.world;
 
 import com.matrix.client.inventory.BlockPosUtilsRespawn;
 import java.util.function.Supplier;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.BotActionType;
 import com.matrix.client.utils.HotbarSlotSwitcher;
 import com.matrix.client.utils.HandswapGate;
@@ -71,7 +71,7 @@ public final class ClientInstance implements ChargeAmountApi {
 
    @Override
    public boolean canAmountAbsorption(float absorptionLimit, float absorptionValue, boolean absorptionFlag) {
-      ClientPlayerEntity player = MinecraftClient.getInstance().player;
+      LocalPlayer player = Minecraft.getInstance().player;
       if (player == null) {
          return false;
       } else {
@@ -110,10 +110,10 @@ public final class ClientInstance implements ChargeAmountApi {
    }
 
    @Override
-   public void handleEyeAction(Vec3d vec, boolean eyeActionFlag) {
-      ClientPlayerEntity player = MinecraftClient.getInstance().player;
+   public void handleEyeAction(Vec3 vec, boolean eyeActionFlag) {
+      LocalPlayer player = Minecraft.getInstance().player;
       if (player != null && vec != null) {
-         float[] wrapDegrees = MathClampUtils.getWrapDegrees(player.getEyePos(), vec);
+         float[] wrapDegrees = MathClampUtils.getWrapDegrees(player.getEyePosition(), vec);
          this.trackFlick.requestSmoothedRotation(BotActionType.BLOCK, wrapDegrees[0], wrapDegrees[1], TrackFlick.Speed.ACTION, 60);
       }
    }
@@ -142,10 +142,10 @@ public final class ClientInstance implements ChargeAmountApi {
    }
 
    @Override
-   public float[] getEyeAction(Vec3d vec) {
-      ClientPlayerEntity player = MinecraftClient.getInstance().player;
+   public float[] getEyeAction(Vec3 vec) {
+      LocalPlayer player = Minecraft.getInstance().player;
       if (player != null && vec != null) {
-         float[] wrapDegrees = MathClampUtils.getWrapDegrees(player.getEyePos(), vec);
+         float[] wrapDegrees = MathClampUtils.getWrapDegrees(player.getEyePosition(), vec);
          return this.trackFlick.lockTrackRotation(BotActionType.BLOCK, wrapDegrees[0], wrapDegrees[1], TrackFlick.Speed.ACTION, 60, 8.0F);
       } else {
          return null;

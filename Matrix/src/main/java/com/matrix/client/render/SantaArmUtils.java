@@ -2,15 +2,15 @@ package com.matrix.client.render;
 
 import com.matrix.client.gui.MatrixPeekUtilsRender;
 import com.matrix.client.gui.MatrixStackUtilsRender;
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.Arrays;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.model.ModelPart;
-import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.RenderLayers;
-import net.minecraft.client.render.command.OrderedRenderCommandQueue;
-import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 
@@ -49,7 +49,7 @@ final class SantaArmUtils {
    private static boolean wokeSantaActive;
    private static float santaArmAmount;
    static final String[] hisSecretTexts = new String[]{"Psst... is that Santa?", "Shh! He's sneaking in!", "He lifted the GUI!", "His secret house!"};
-   private static RenderLayer noCull;
+   private static RenderType noCull;
 
    private SantaArmUtils() {
    }
@@ -122,18 +122,18 @@ final class SantaArmUtils {
       ModelPart child4 = modelPart.getChild("leg_l");
       ModelPart child5 = modelPart.getChild("leg_r");
       float sin = (float)Math.sin(angle * 1.6F);
-      child4.pitch = -1.2F + 0.28F * sin;
-      child5.pitch = -1.2F - 0.28F * sin;
+      child4.xRot = -1.2F + 0.28F * sin;
+      child5.xRot = -1.2F - 0.28F * sin;
       float childLegFactor = childLegValue == 0 ? 1.0F : -1.0F;
-      child.roll = childLegFactor * (childLegFlag ? 0.16F + 0.05F * (float)Math.sin(legNeckAmount * 9.0F) : 0.05F);
-      child.pitch = childLegFlag ? 0.08F * (float)Math.sin(legNeckAmount * 7.3F) : 0.04F * (float)Math.sin(angle);
-      child2.pitch = childLegFlag && childLegValue == 1 ? -1.2F - 0.35F * (float)Math.sin(legNeckAmount * 6.0F) : -0.25F;
-      child3.pitch = childLegFlag && childLegValue == 0 ? -1.2F - 0.35F * (float)Math.sin(legNeckAmount * 6.0F) : -0.25F;
-      child2.roll = -0.35F;
-      child3.roll = 0.35F;
+      child.zRot = childLegFactor * (childLegFlag ? 0.16F + 0.05F * (float)Math.sin(legNeckAmount * 9.0F) : 0.05F);
+      child.xRot = childLegFlag ? 0.08F * (float)Math.sin(legNeckAmount * 7.3F) : 0.04F * (float)Math.sin(angle);
+      child2.xRot = childLegFlag && childLegValue == 1 ? -1.2F - 0.35F * (float)Math.sin(legNeckAmount * 6.0F) : -0.25F;
+      child3.xRot = childLegFlag && childLegValue == 0 ? -1.2F - 0.35F * (float)Math.sin(legNeckAmount * 6.0F) : -0.25F;
+      child2.zRot = -0.35F;
+      child3.zRot = 0.35F;
    }
 
-   private static void renderBoopHehe(DrawContext context, int boopHeheValue, int boopHeheLimit, int boopHeheValue2, float boopHeheFactor) {
+   private static void renderBoopHehe(GuiGraphics context, int boopHeheValue, int boopHeheLimit, int boopHeheValue2, float boopHeheFactor) {
       if (boopHeheLimit >= 46) {
          int boopHehe = getBoopHehe();
 
@@ -186,7 +186,7 @@ final class SantaArmUtils {
       boopHeheAmounts[0] = boopHeheAmounts[1] = 0.0F;
    }
 
-   static void renderBoopHehe(DrawContext context, int boopHeheValue, int santaArmLimit, int boopHeheValue2, int boopHeheBound, int boopHeheValue3) {
+   static void renderBoopHehe(GuiGraphics context, int boopHeheValue, int santaArmLimit, int boopHeheValue2, int boopHeheBound, int boopHeheValue3) {
       float boopHeheFactor = RenderMatrixUtilsAmount.frameDeltaSeconds;
       boolean boopHeheFlag = RenderMatrixUtilsAmount.isPipelineFlag() && canFlag(santaArmLimit) && RenderMatrixUtilsAmount.getAmountFlag() > 0.5F;
       float boopHeheValue4 = boopHeheFlag ? 1.0F : 0.0F;
@@ -228,15 +228,15 @@ final class SantaArmUtils {
             wokeSantaActive = true;
 
             try {
-               MinecraftClient instance = MinecraftClient.getInstance();
+               Minecraft instance = Minecraft.getInstance();
                if (modelPart == null) {
                   ModelPartUtils.handleIdentifierIdentifiers(instance);
                   modelPart = ModelPartUtils.getModel9();
                   modelBoopHehe = ModelPartUtils.getModel9();
-                  noCull = RenderLayers.entityCutoutNoCull(ModelPartUtils.GINGERBREAD_TEXTURE);
+                  noCull = RenderTypes.entityCutoutNoCull(ModelPartUtils.GINGERBREAD_TEXTURE);
                }
 
-               float boopHeheFactor2 = (float)instance.getWindow().getFramebufferWidth() / Math.max(1, boopHeheBound);
+               float boopHeheFactor2 = (float)instance.getWindow().getWidth() / Math.max(1, boopHeheBound);
                int maxRound = Math.max(8, Math.round((matrixRenderFactor - orderViewFactor) * boopHeheFactor2));
                int rocketsBuyBound = Math.max(8, Math.round((ctxOffset - pilotStatusBound) * boopHeheFactor2));
                float boopHeheFactor3 = 55.0F;
@@ -255,7 +255,7 @@ final class SantaArmUtils {
 
                renderMatrix.handleTextureCreate(maxRound, rocketsBuyBound);
                renderMatrix.handleShaderProjection(0, 0, maxRound, rocketsBuyBound, MATRIX4F, (matrices, swx) -> handlePartBoop(matrices, swx, boopHeheValue, santaArmLimit, boopHeheValue2, boopHeheBound, boopHeheValue3));
-               Matrix4f positionMatrix = MatrixPeekUtilsRender.getMatrixStack().peek().getPositionMatrix();
+               Matrix4f positionMatrix = MatrixPeekUtilsRender.getMatrixStack().last().pose();
                renderMatrix.handleOrderView(
                   positionMatrix,
                   orderViewFactor,
@@ -278,7 +278,7 @@ final class SantaArmUtils {
                boopHeheActive = true;
 
                try {
-                  MinecraftClient.getInstance().gameRenderer.getEntityRenderDispatcher().getQueue().clear();
+                  Minecraft.getInstance().gameRenderer.getFeatureRenderDispatcher().getSubmitNodeStorage().clear();
                } catch (Throwable e2) {
                }
             }
@@ -290,7 +290,7 @@ final class SantaArmUtils {
       return santaArmLimit >= 26;
    }
 
-   private static void handlePartBoop(MatrixStack matrices, OrderedRenderCommandQueue orderedRenderCommandQueue, int partBoopValue, int santaArmLimit, int partBoopValue3, int boopHeheBound, int partBoopValue5) {
+   private static void handlePartBoop(PoseStack matrices, SubmitNodeCollector orderedRenderCommandQueue, int partBoopValue, int santaArmLimit, int partBoopValue3, int boopHeheBound, int partBoopValue5) {
       matrices.translate(0.0F, 0.0F, -1100.0F);
       matrices.scale(1.0F, -1.0F, 1.0F);
       matrices.translate(-boopHeheBound / 2.0F, -partBoopValue5 / 2.0F, 0.0F);
@@ -303,14 +303,14 @@ final class SantaArmUtils {
          float angle = legNeckAmount * 1.7F + i * 1.9F;
          float partBoopValue7 = -9.0F * (float)Math.sin(Math.min(1.0F, boopHeheAmounts[i]) * Math.PI);
          handleChildLeg(modelPart3, i, partBoopFlag, angle, legNeckAmount);
-         matrices.push();
+         matrices.pushPose();
          matrices.translate(getAmount(partBoopValue, partBoopValue3, i), santaArmLimit - 2.2F + partBoopValue7, 6.0F);
-         matrices.multiply(new Quaternionf().rotateY((float)Math.toRadians(i == 0 ? -24.0 : 24.0)));
-         matrices.multiply(new Quaternionf().rotateX(-0.12F));
+         matrices.mulPose(new Quaternionf().rotateY((float)Math.toRadians(i == 0 ? -24.0 : 24.0)));
+         matrices.mulPose(new Quaternionf().rotateX(-0.12F));
          float x = 30.4F;
          matrices.scale(x, x, -x);
-         orderedRenderCommandQueue.submitModelPart(modelPart3, matrices, noCull, 15728880, OverlayTexture.DEFAULT_UV, null, -5678, null);
-         matrices.pop();
+         orderedRenderCommandQueue.submitModelPart(modelPart3, matrices, noCull, 15728880, OverlayTexture.NO_OVERLAY, null, -5678, null);
+         matrices.popPose();
       }
    }
 }

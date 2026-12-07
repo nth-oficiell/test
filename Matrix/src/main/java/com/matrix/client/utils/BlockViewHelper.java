@@ -2,16 +2,16 @@ package com.matrix.client.utils;
 
 import java.util.HashMap;
 import java.util.Map;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.fluid.FluidState;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.BlockView;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FluidState;
 import com.matrix.client.utils.BlockStateUtilsNodes;
 
 public final class BlockViewHelper implements BlockStateUtilsNodes.MutableWorld {
    private final Map<Long, BlockState> overrideStateMap;
-   private final BlockView world;
+   private final BlockGetter world;
    private final Map<Long, BlockState> fluidOverrideMap = new HashMap<>();
 
    @Override
@@ -24,7 +24,7 @@ public final class BlockViewHelper implements BlockStateUtilsNodes.MutableWorld 
       return this.world.getHeight();
    }
 
-   public BlockViewHelper(BlockView world) {
+   public BlockViewHelper(BlockGetter world) {
       this.overrideStateMap = new HashMap<>();
       this.world = world;
    }
@@ -81,7 +81,7 @@ public final class BlockViewHelper implements BlockStateUtilsNodes.MutableWorld 
    }
 
    @Override
-   public int getBottomY() {
-      return this.world.getBottomY();
+   public int getMinY() {
+      return this.world.getMinY();
    }
 }

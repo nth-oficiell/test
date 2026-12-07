@@ -77,7 +77,7 @@ public class RealisticWater extends Module {
 
       long realisticWaterValue = Math.max(0L, Math.min(nanoTime - this.realisticWaterValue, 250000000L));
       this.realisticWaterValue = nanoTime;
-      boolean realisticWaterFlag = this.isEnabled() && mc.world != null && mc.player != null && !WaterMatrixUtils.isScanFlag();
+      boolean realisticWaterFlag = this.isEnabled() && mc.level != null && mc.player != null && !WaterMatrixUtils.isScanFlag();
       float realisticWaterValue2 = (float)realisticWaterValue * 2.2222222E-9F;
       this.fadeProgress = realisticWaterFlag ? Math.min(1.0F, this.fadeProgress + realisticWaterValue2) : Math.max(0.0F, this.fadeProgress - realisticWaterValue2);
       return this.fadeProgress * this.fadeProgress * (3.0F - 2.0F * this.fadeProgress);

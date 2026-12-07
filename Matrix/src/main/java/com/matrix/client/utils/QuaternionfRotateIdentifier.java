@@ -4,16 +4,16 @@ import com.matrix.client.gui.MatrixMatricesScreen;
 import com.matrix.client.gui.MatrixPeekUtilsRender;
 import com.matrix.client.mixins.AccessorInventoryScreen;
 import com.matrix.client.render.MatrixRoundedUtils;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.render.entity.state.EntityRenderState;
-import net.minecraft.client.render.entity.state.LivingEntityRenderState;
-import net.minecraft.util.Identifier;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import com.matrix.client.categories.misc.Capes;
 import com.matrix.client.categories.misc.CustomSkin;
 import com.matrix.client.utils.MatrixSubmitUtils;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.resources.Identifier;
 
 public final class QuaternionfRotateIdentifier {
    private boolean quaternionfRotateActive;
@@ -30,9 +30,9 @@ public final class QuaternionfRotateIdentifier {
       }
    }
 
-   public void renderIdentifierScale(DrawContext context, int identifierScaleValue, int matrixStackValue, int identifierScaleValue3, int materialFactor, Identifier identifier) {
+   public void renderIdentifierScale(GuiGraphics context, int identifierScaleValue, int matrixStackValue, int identifierScaleValue3, int materialFactor, Identifier identifier) {
       MatrixPeekUtilsRender.renderForDrawContextFloat(context, identifierScaleValue, matrixStackValue, identifierScaleValue3, materialFactor, 6.0F, MatrixRoundedUtils.getPanelOverlay(-334754800), MatrixRoundedUtils.getPanelOverlay(318767103));
-      MinecraftClient instance = MinecraftClient.getInstance();
+      Minecraft instance = Minecraft.getInstance();
       if (instance.player != null) {
          if (!MatrixMatricesScreen.isMatrixMatricesActive()) {
             long nanoTime = System.nanoTime();
@@ -58,18 +58,18 @@ public final class QuaternionfRotateIdentifier {
                   Quaternionf rotateX = new Quaternionf().rotateX(identifierScaleFactor * (float) (Math.PI / 180.0));
                   rotateZ.mul(rotateX);
                   if (matrixBuildEntityState instanceof LivingEntityRenderState livingEntityRenderState) {
-                     livingEntityRenderState.bodyYaw = 180.0F + smoothedYaw;
-                     livingEntityRenderState.relativeHeadYaw = 0.0F;
-                     livingEntityRenderState.pitch = 0.0F;
-                     if (livingEntityRenderState.baseScale != 0.0F) {
-                        livingEntityRenderState.width = livingEntityRenderState.width / livingEntityRenderState.baseScale;
-                        livingEntityRenderState.height = livingEntityRenderState.height / livingEntityRenderState.baseScale;
-                        livingEntityRenderState.baseScale = 1.0F;
+                     livingEntityRenderState.bodyRot = 180.0F + smoothedYaw;
+                     livingEntityRenderState.yRot = 0.0F;
+                     livingEntityRenderState.xRot = 0.0F;
+                     if (livingEntityRenderState.scale != 0.0F) {
+                        livingEntityRenderState.boundingBoxWidth = livingEntityRenderState.boundingBoxWidth / livingEntityRenderState.scale;
+                        livingEntityRenderState.boundingBoxHeight = livingEntityRenderState.boundingBoxHeight / livingEntityRenderState.scale;
+                        livingEntityRenderState.scale = 1.0F;
                      }
                   }
 
-                  Vector3f vector3f = new Vector3f(0.0F, matrixBuildEntityState.height / 2.0F, 0.0F);
-                  context.addEntity(matrixBuildEntityState, max8, vector3f, rotateZ, rotateX, identifierScaleValue + 2, matrixStackValue + 2, identifierScaleValue + identifierScaleValue3 - 2, matrixStackValue + materialFactor - 2);
+                  Vector3f vector3f = new Vector3f(0.0F, matrixBuildEntityState.boundingBoxHeight / 2.0F, 0.0F);
+                  context.submitEntityRenderState(matrixBuildEntityState, max8, vector3f, rotateZ, rotateX, identifierScaleValue + 2, matrixStackValue + 2, identifierScaleValue + identifierScaleValue3 - 2, matrixStackValue + materialFactor - 2);
                } catch (Exception e) {
                } finally {
                   MatrixSubmitUtils.updateFlag();

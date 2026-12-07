@@ -18,8 +18,8 @@ import com.matrix.client.render.QueueCommand;
 import com.google.gson.JsonElement;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.resources.Identifier;
 import com.matrix.client.utils.Cooldown;
 import com.matrix.client.utils.AutoVanish;
 import com.matrix.client.utils.InventoryPlayer;
@@ -33,7 +33,7 @@ import com.matrix.client.utils.ScaffoldTrade;
 import com.matrix.client.utils.SwordBot;
 
 public class Module implements PanicDestructUtils.Target, HudShowUtils.View {
-    public static final MinecraftClient mc = MinecraftClient.getInstance();
+    public static final Minecraft mc = Minecraft.getInstance();
 
     private final String category;
     private final IconsPngType pageType;

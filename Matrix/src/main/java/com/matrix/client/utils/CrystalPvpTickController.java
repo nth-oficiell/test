@@ -70,24 +70,22 @@ import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
 import java.util.function.Predicate;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.option.GameOptions;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.enchantment.Enchantments;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.decoration.EndCrystalEntity;
-import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.item.Items;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.c2s.play.PlayerInteractEntityC2SPacket;
-import net.minecraft.util.PlayerInput;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.HumanAimRotator;
 import com.matrix.client.utils.CrystalBotModuleMonitor;
 import com.matrix.client.utils.BotProbeFactory;
@@ -198,7 +196,7 @@ public final class CrystalPvpTickController {
    private double nearestEnemy;
    private int targetId;
    private long lastWeightsTick;
-   private final Predicate<Vec3d> canStandPredicate;
+   private final Predicate<Vec3> canStandPredicate;
    private float lastTargetTotalHealth;
    private String targetName;
    private int ownThreatLevel;
@@ -211,7 +209,7 @@ public final class CrystalPvpTickController {
    private String lastSprintLabel;
    private int quietTickCount;
    private volatile Snapshot statusSnapshot;
-   private Vec3d lastTargetPos;
+   private Vec3 lastTargetPos;
    private final UserOverrideTracker userInputTracker;
    private int anchorUnplacedCount;
    private long targetAcquiredTick;
@@ -237,7 +235,7 @@ public final class CrystalPvpTickController {
    private final AggressiveDefensive aggressiveDefensive;
    private int lastAuditValue;
    private final RayBudget sharedTiming;
-   private final Predicate<Vec3d> distancePredicate;
+   private final Predicate<Vec3> distancePredicate;
    private int ownPopsVsTarget;
    private final CombatComboPlanner unplacedAnti;
    private TickStatusData lastTickStatus;
@@ -332,9 +330,9 @@ public final class CrystalPvpTickController {
    }
 
    public void onMouseButtonInput(Button button) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      if (button != null && instance.currentScreen == null && instance.options != null && button.getValue() == 1) {
-         for (KeyBinding keyBinding : getTrackedKeyBindings(instance.options)) {
+      Minecraft instance = Minecraft.getInstance();
+      if (button != null && instance.screen == null && instance.options != null && button.getValue() == 1) {
+         for (KeyMapping keyBinding : getTrackedKeyBindings(instance.options)) {
             if (CodeCategoryUtils.canCategoryCodeForKeyBindingInt(keyBinding, button.getButton())) {
                this.userInputTracker.recordUserInputTime(ConnectionTimeUtils.getTimeTimeMillis());
                return;
@@ -430,7 +428,7 @@ public final class CrystalPvpTickController {
    private void updateTargetSwitch(VecBlockingData vecBlockingData, long lostSwitchValue, long dequeValue, PearlsPlaystyleData pearlsPlaystyleData) {
       if (this.targetId >= 0 && (vecBlockingData == null || vecBlockingData.id() != this.targetId)) {
          LivingEntity livingEntity = this.targetEntity;
-         boolean lostSwitchFlag = livingEntity != null && (livingEntity.isDead() || livingEntity.getHealth() <= 0.0F);
+         boolean lostSwitchFlag = livingEntity != null && (livingEntity.isDeadOrDying() || livingEntity.getHealth() <= 0.0F);
          boolean switchLostFlag = lostSwitchFlag && this.lastTargetHitMs != Long.MIN_VALUE && dequeValue - this.lastTargetHitMs <= 3000L;
          if (lostSwitchFlag) {
             this.killCount++;
@@ -455,9 +453,9 @@ public final class CrystalPvpTickController {
    }
 
    public void onKeyInput(SwordBot swordBot) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      if (swordBot != null && instance.currentScreen == null && instance.options != null && swordBot.getValue() == 1) {
-         for (KeyBinding keyBinding : getTrackedKeyBindings(instance.options)) {
+      Minecraft instance = Minecraft.getInstance();
+      if (swordBot != null && instance.screen == null && instance.options != null && swordBot.getValue() == 1) {
+         for (KeyMapping keyBinding : getTrackedKeyBindings(instance.options)) {
             if (CodeCategoryUtils.canCategoryCode(keyBinding, swordBot.getKey())) {
                this.userInputTracker.recordUserInputTime(ConnectionTimeUtils.getTimeTimeMillis());
                return;
@@ -475,14 +473,14 @@ public final class CrystalPvpTickController {
    }
 
    public void onClientTick() {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      if (instance.player != null && instance.world != null && instance.interactionManager != null && instance.getNetworkHandler() != null) {
+      Minecraft instance = Minecraft.getInstance();
+      if (instance.player != null && instance.level != null && instance.gameMode != null && instance.getConnection() != null) {
          long waitingValue = ClientThreadUtils.getTime();
          long timeTimeMillis = ConnectionTimeUtils.getTimeTimeMillis();
          long nanoTime = System.nanoTime();
          globalEngaged = this.engaged || this.isAnyLaneBusy();
          if (globalEngaged) {
-            instance.getInactivityFpsLimiter().onInput();
+            instance.getFramerateLimitTracker().onInputReceived();
          }
 
          try {
@@ -576,31 +574,31 @@ public final class CrystalPvpTickController {
       }
 
       this.dirJson.setPersistenceEnabled(pearlsPlaystyleData.learnOpponents());
-      UUID uuid = vecBlockingData.entity() == null ? null : vecBlockingData.entity().getUuid();
+      UUID uuid = vecBlockingData.entity() == null ? null : vecBlockingData.entity().getUUID();
       this.opponentProfile = this.dirJson.getOrCreateProfile(vecBlockingData.name(), uuid);
       this.livingEntityHelper.handleMin(vecBlockingData.id(), this.opponentProfile);
       this.livingEntityHelper.getClassForInt(vecBlockingData.id()).handleAmountFlag(this.opponentProfile.getMaxMin().getAmount(), 4.0);
       this.finishingVec.updateTarget(vecBlockingData, this.opponentProfile);
    }
 
-   private static KeyBinding[] getTrackedKeyBindings(GameOptions gameOptions) {
-      KeyBinding[] keyBindings = new KeyBinding[]{
-         gameOptions.forwardKey,
-         gameOptions.backKey,
-         gameOptions.leftKey,
-         gameOptions.rightKey,
-         gameOptions.jumpKey,
-         gameOptions.sneakKey,
-         gameOptions.sprintKey,
-         gameOptions.attackKey,
-         gameOptions.useKey,
-         gameOptions.pickItemKey,
-         gameOptions.dropKey,
-         gameOptions.swapHandsKey,
-         gameOptions.inventoryKey
+   private static KeyMapping[] getTrackedKeyBindings(net.minecraft.client.Options gameOptions) {
+      KeyMapping[] keyBindings = new KeyMapping[]{
+         gameOptions.keyUp,
+         gameOptions.keyDown,
+         gameOptions.keyLeft,
+         gameOptions.keyRight,
+         gameOptions.keyJump,
+         gameOptions.keyShift,
+         gameOptions.keySprint,
+         gameOptions.keyAttack,
+         gameOptions.keyUse,
+         gameOptions.keyPickItem,
+         gameOptions.keyDrop,
+         gameOptions.keySwapOffhand,
+         gameOptions.keyInventory
       };
-      KeyBinding[] keyBindings2 = gameOptions.hotbarKeys == null ? new KeyBinding[0] : gameOptions.hotbarKeys;
-      KeyBinding[] copyOf = Arrays.copyOf(keyBindings, keyBindings.length + keyBindings2.length);
+      KeyMapping[] keyBindings2 = gameOptions.keyHotbarSlots == null ? new KeyMapping[0] : gameOptions.keyHotbarSlots;
+      KeyMapping[] copyOf = Arrays.copyOf(keyBindings, keyBindings.length + keyBindings2.length);
       System.arraycopy(keyBindings2, 0, copyOf, keyBindings.length, keyBindings2.length);
       return copyOf;
    }
@@ -611,7 +609,7 @@ public final class CrystalPvpTickController {
 
    private void onTickError(Throwable throwable, long networkValue) {
       try {
-         ClientPlayerEntity player = MinecraftClient.getInstance().player;
+         LocalPlayer player = Minecraft.getInstance().player;
          if (player != null && (this.sprintSneak.hasInteractDuringHandswap() || this.sprintSneak.hasForcedInteract())) {
             this.applyRotationCommit(player, ClientThreadUtils.getTime(), this.trackFlick.resolveCommit(true));
          }
@@ -711,7 +709,7 @@ public final class CrystalPvpTickController {
    private void updateAnchorThreatState(SelfPopData selfPopData, ComboTradeData comboTradeData, AbsorptionPosData absorptionPosData, VecBlockingData vecBlockingData) {
       HimEtaData posBlockData = selfPopData.anchor();
       VecBlock.Threat threat = selfPopData.threat() == null ? VecBlock.Threat.INSTANCE : selfPopData.threat();
-      double posThreatValue = posBlockData.isCell() && absorptionPosData.pos() != null ? absorptionPosData.pos().distanceTo(Vec3d.ofCenter(posBlockData.cell())) : Double.POSITIVE_INFINITY;
+      double posThreatValue = posBlockData.isCell() && absorptionPosData.pos() != null ? absorptionPosData.pos().distanceTo(Vec3.atCenterOf(posBlockData.cell())) : Double.POSITIVE_INFINITY;
       boolean posThreatFlag = vecBlockingData != null && this.blockPosHelper.canMaxTime(vecBlockingData.id());
       this.anchorChargeThreat = hasNearbyAnchorCharge(posBlockData, posThreatValue, posThreatFlag, vecBlockingData == null ? Double.POSITIVE_INFINITY : vecBlockingData.distance(), comboTradeData.lane() == SurroundKitType.GUARD);
       this.anchorEtaData = posBlockData;
@@ -817,16 +815,16 @@ public final class CrystalPvpTickController {
    }
 
    public void onZoomHudInput(ZoomHud zoomHud) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      if (zoomHud != null && instance.currentScreen == null) {
+      Minecraft instance = Minecraft.getInstance();
+      if (zoomHud != null && instance.screen == null) {
          this.userInputTracker.recordUserInputTime(ConnectionTimeUtils.getTimeTimeMillis());
       }
    }
 
    public void onMouseMove(PlayerScaffold playerScaffold) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      if (playerScaffold != null && instance.currentScreen == null && instance.mouse != null) {
-         if (instance.mouse.isCursorLocked() && instance.isWindowFocused() && !Freelook.isFlag() && !Freecam.isInstanceFlag()) {
+      Minecraft instance = Minecraft.getInstance();
+      if (playerScaffold != null && instance.screen == null && instance.mouseHandler != null) {
+         if (instance.mouseHandler.isMouseGrabbed() && instance.isWindowActive() && !Freelook.isFlag() && !Freecam.isInstanceFlag()) {
             this.userInputTracker.addMouseMovement(playerScaffold.getAmount(), playerScaffold.getPlayerScaffoldAmount());
          }
       }
@@ -905,7 +903,7 @@ public final class CrystalPvpTickController {
 
    private float getMaxPowerAt(double x2, double y2, double z2) {
       return this.vecBlock
-         .getMaxPower(new Vec3d(x2, y2, z2), new Box(x2 - 0.3, y2, z2 - 0.3, x2 + 0.3, y2 + 1.8, z2 + 0.3), this.livingEntityHelper.getUnmodifiableList());
+         .getMaxPower(new Vec3(x2, y2, z2), new AABB(x2 - 0.3, y2, z2 - 0.3, x2 + 0.3, y2 + 1.8, z2 + 0.3), this.livingEntityHelper.getUnmodifiableList());
    }
 
    public void onMouseDelta(DeltaAngle deltaAngle) {
@@ -921,7 +919,7 @@ public final class CrystalPvpTickController {
       VecBlock.Threat threat,
       Verdict verdict,
       CarefulBalancedType carefulBalancedType,
-      ClientPlayerEntity clientPlayerEntity
+      LocalPlayer clientPlayerEntity
    ) {
       if (this.engaged) {
          Intent intent = Intent.idle();
@@ -935,13 +933,13 @@ public final class CrystalPvpTickController {
             this.movementPlanner.setCloseRangeMode(distance);
             Dodge dodge = null;
             if (comboTradeData.dodge()) {
-               Vec3d vec3d = holeAmount == null ? absorptionPosData.pos() : holeAmount.feet();
+               Vec3 vec3d = holeAmount == null ? absorptionPosData.pos() : holeAmount.feet();
                int minEtaTicks = Math.min(threat.etaTicks(), selfPopData.anchor().eta());
                ExposureFn centerEta = this.buildExposureFn(absorptionPosData, threat);
                dodge = this.dodgePlanner.findBestDodge(absorptionPosData.pos(), absorptionPosData.velocity(), minEtaTicks, vec3d, distance ? makeJumpPenalizedExposure(centerEta) : centerEta, this.canStandPredicate);
             }
 
-            Vec3d vec3d2 = vecBlockingData == null ? null : (vecBlockingData.serverPos() != null ? vecBlockingData.serverPos() : vecBlockingData.pos());
+            Vec3 vec3d2 = vecBlockingData == null ? null : (vecBlockingData.serverPos() != null ? vecBlockingData.serverPos() : vecBlockingData.pos());
             this.movementPlanner.applyFireImmunity(buildImmuneFireData(clientPlayerEntity, absorptionPosData, carefulBalancedType));
             AmountConstTime amountConstTime = vecBlockingData == null ? null : this.livingEntityHelper.getClassForInt(vecBlockingData.id());
             this.movementPlanner.setThreatSpot(amountConstTime == null ? null : amountConstTime.getTimeAmount(posBlockValue));
@@ -991,7 +989,7 @@ public final class CrystalPvpTickController {
    }
 
    private void finalizeTick(
-      MinecraftClient client,
+      Minecraft client,
       long sprintSneakValue,
       long fightingRefillingValue,
       SelfPopData selfPopData,
@@ -1002,7 +1000,7 @@ public final class CrystalPvpTickController {
       boolean sprintSneakFlag,
       Verdict verdict,
       Commit commit,
-      ClientPlayerEntity clientPlayerEntity
+      LocalPlayer clientPlayerEntity
    ) {
       CenterVecData combo = data.combo();
       boolean sprintSneakFlag2 = sprintSneakFlag && combo != null && !data.comboYield() && combo.strike() != null;
@@ -1075,7 +1073,7 @@ public final class CrystalPvpTickController {
    }
 
    public void onDisable() {
-      MinecraftClient instance = MinecraftClient.getInstance();
+      Minecraft instance = Minecraft.getInstance();
       long waitingPlayerValue = ClientThreadUtils.getTime();
 
       try {
@@ -1085,7 +1083,7 @@ public final class CrystalPvpTickController {
          this.denyCrystals.updateTimedForce();
          this.supplierHandle.runSupplierAction();
          PlayerInputOverride.cancelRequestFrom(this.crystalPvpBot);
-         ClientPlayerEntity player = instance.player;
+         LocalPlayer player = instance.player;
          int selectedSlot = this.inventorySelected.getRememberedSlot();
          if (player != null && selectedSlot >= 0 && selectedSlot < 9 && player.getInventory().getSelectedSlot() != selectedSlot && !this.sprintSneak.hasInteractThisTick()) {
             player.getInventory().setSelectedSlot(selectedSlot);
@@ -1122,16 +1120,16 @@ public final class CrystalPvpTickController {
       }
    }
 
-   private static PlayerCombatState buildImmuneFireData(ClientPlayerEntity entity, AbsorptionPosData absorptionPosData, CarefulBalancedType carefulBalancedType) {
+   private static PlayerCombatState buildImmuneFireData(LocalPlayer entity, AbsorptionPosData absorptionPosData, CarefulBalancedType carefulBalancedType) {
       if (entity != null && absorptionPosData != null) {
-         StatusEffectInstance statusEffect = entity.getStatusEffect(StatusEffects.RESISTANCE);
+         MobEffectInstance statusEffect = entity.getEffect(MobEffects.RESISTANCE);
          int effectStatusValue = statusEffect == null ? -1 : statusEffect.getAmplifier();
          return new PlayerCombatState(
             absorptionPosData.getAbsorptionHealth(),
             absorptionPosData.totemConfirmed() && absorptionPosData.totems() >= 1,
             PathfindingWorldAdapter.getArmorProtectionScore(entity),
             effectStatusValue,
-            entity.hasStatusEffect(StatusEffects.FIRE_RESISTANCE),
+            entity.hasEffect(MobEffects.FIRE_RESISTANCE),
             absorptionPosData.foodLevel(),
             absorptionPosData.usingItem(),
             absorptionPosData.pingMs(),
@@ -1257,10 +1255,10 @@ public final class CrystalPvpTickController {
       return UnplacedAntiUtils.getAmount(absorptionPosData.health(), absorptionPosData.absorption(), absorptionPosData.totemConfirmed(), 1000000, 11.0F);
    }
 
-   private boolean canStandAt(Vec3d vec) {
-      ClientWorld world = MinecraftClient.getInstance().world;
+   private boolean canStandAt(Vec3 vec) {
+      ClientLevel world = Minecraft.getInstance().level;
       if (world != null && vec != null) {
-         BlockPos floored = BlockPos.ofFloored(vec);
+         BlockPos floored = BlockPos.containing(vec);
          if (!BlockHazardFlags.isSafeToStand(world, floored)) {
             return false;
          } else {
@@ -1302,14 +1300,14 @@ public final class CrystalPvpTickController {
    }
 
    public void onInactiveTick() {
-      MinecraftClient instance = MinecraftClient.getInstance();
+      Minecraft instance = Minecraft.getInstance();
       long waitingNetworkValue = ConnectionTimeUtils.getTimeTimeMillis();
       this.resetAll();
       this.entityDistance.clearAll();
       this.userInputTracker.reset();
       this.botCrystal.reset();
-      if (instance.player != null && instance.getNetworkHandler() != null) {
-         this.networkHandler.beginSession(instance.getNetworkHandler(), waitingNetworkValue);
+      if (instance.player != null && instance.getConnection() != null) {
+         this.networkHandler.beginSession(instance.getConnection(), waitingNetworkValue);
          this.statusSnapshot = this.buildStatusSnapshot(Tone.IDLE, "Waiting", null, "Getting ready.");
       } else {
          this.networkHandler.beginSession(null, waitingNetworkValue);
@@ -1317,13 +1315,13 @@ public final class CrystalPvpTickController {
       }
    }
 
-   public void updateMovementTarget(Vec3d vec, boolean posBlockFlag) {
+   public void updateMovementTarget(Vec3 vec, boolean posBlockFlag) {
       this.movementPlanner.onKnockbackReceived(vec, posBlockFlag);
    }
 
    public void onSendPacket(InventoryPlayer inventoryPlayer) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      if (inventoryPlayer != null && instance.player != null && instance.isOnThread() && !inventoryPlayer.isOpenedByClient()) {
+      Minecraft instance = Minecraft.getInstance();
+      if (inventoryPlayer != null && instance.player != null && instance.isSameThread() && !inventoryPlayer.isOpenedByClient()) {
          var packet = inventoryPlayer.packet;
          OutboundPacketKind lookChanges = OutboundPacketClassifier.classifyPacket(packet);
          boolean auditOwnFlag = this.ledgerHandswap.isHandswapPending();
@@ -1334,7 +1332,7 @@ public final class CrystalPvpTickController {
          } else {
             this.sprintSneak.recordInteractPacket(lookChanges, auditOwnFlag, inventoryPlayer.isInventoryPlayerActive());
             if (lookChanges.isInteractionPacket()) {
-               this.auditOwn.onInteractAction(lookChanges, auditOwnFlag, instance.currentScreen != null);
+               this.auditOwn.onInteractAction(lookChanges, auditOwnFlag, instance.screen != null);
             }
 
             switch (lookChanges) {
@@ -1356,8 +1354,8 @@ public final class CrystalPvpTickController {
                      );
                   break;
                case INPUT:
-                  PlayerInput input = OutboundPacketClassifier.getInput(packet);
-                  if (input instanceof PlayerInput(boolean auditOwnFlag2, boolean auditOwnFlag3, boolean auditOwnFlag4, boolean auditOwnFlag5, boolean auditOwnFlag6, boolean auditOwnFlag7, boolean auditOwnFlag8)) {
+                  net.minecraft.world.entity.player.Input input = OutboundPacketClassifier.getInput(packet);
+                  if (input instanceof net.minecraft.world.entity.player.Input(boolean auditOwnFlag2, boolean auditOwnFlag3, boolean auditOwnFlag4, boolean auditOwnFlag5, boolean auditOwnFlag6, boolean auditOwnFlag7, boolean auditOwnFlag8)) {
                      this.sprintSneak.onPlayerInput(auditOwnFlag2, auditOwnFlag3, auditOwnFlag4, auditOwnFlag5, auditOwnFlag6, auditOwnFlag7, auditOwnFlag8);
                   }
 
@@ -1373,15 +1371,15 @@ public final class CrystalPvpTickController {
                   }
                   break;
                case SPRINT_START:
-                  this.auditOwn.checkSprintWithoutForward(instance.player.input != null && instance.player.input.hasForwardMovement());
+                  this.auditOwn.checkSprintWithoutForward(instance.player.input != null && instance.player.input.hasForwardImpulse());
                   this.finishingVec.getSprintTimer().onSprintToggle(true, auditOwnValue);
                   break;
                case SPRINT_STOP:
                   this.finishingVec.getSprintTimer().onSprintToggle(false, auditOwnValue);
                   break;
                case ATTACK:
-                  boolean playerFlag = this.finishingVec.getSprintTimer().isSprinting() && instance.player.getAttackCooldownProgress(0.5F) > 0.9F
-                     || InventoryStackUtilsEmpty.getEnchantmentsDefault(instance.player.getMainHandStack(), Enchantments.KNOCKBACK) > 0;
+                  boolean playerFlag = this.finishingVec.getSprintTimer().isSprinting() && instance.player.getAttackStrengthScale(0.5F) > 0.9F
+                     || InventoryStackUtilsEmpty.getEnchantmentsDefault(instance.player.getMainHandItem(), Enchantments.KNOCKBACK) > 0;
                   this.finishingVec.getSprintTimer().recordAttack(playerFlag, auditOwnValue);
                   if (auditOwnFlag) {
                      this.recordCrystalAttack(instance, packet, auditOwnValue);
@@ -1443,12 +1441,12 @@ public final class CrystalPvpTickController {
    }
 
    private ExposureFn buildExposureFn(AbsorptionPosData absorptionPosData, VecBlock.Threat threat) {
-      Vec3d liveCenter = threat.liveCenter();
-      ClientPlayerEntity player = MinecraftClient.getInstance().player;
+      Vec3 liveCenter = threat.liveCenter();
+      LocalPlayer player = Minecraft.getInstance().player;
       var copyOf = this.blockPosHelper.getCopyOf();
       int centerEtaLimit = copyOf == null ? 0 : copyOf.size();
       if ((liveCenter != null || centerEtaLimit != 0) && player != null) {
-         Vec3d[] vec3ds = new Vec3d[3];
+         Vec3[] vec3ds = new Vec3[3];
          BlockPos[] blockPos = new BlockPos[3];
          float[] floats = new float[3];
          int index = 0;
@@ -1463,7 +1461,7 @@ public final class CrystalPvpTickController {
             HimEtaData himEtaData = (HimEtaData)copyOf.get(index2);
             if (himEtaData != null && himEtaData.isCell() && !(himEtaData.pDet() <= 0.0F)) {
                i++;
-               vec3ds[index] = Vec3d.ofCenter(himEtaData.cell());
+               vec3ds[index] = Vec3.atCenterOf(himEtaData.cell());
                blockPos[index] = himEtaData.cell();
                floats[index++] = 5.0F;
             }
@@ -1481,8 +1479,8 @@ public final class CrystalPvpTickController {
                if (feet == null) {
                   return 0.0F;
                } else {
-                  Vec3d var12x = armor ? feet.add(0.0, y, 0.0) : feet;
-                  Box var13x = new Box(var12x.x - 0.3, var12x.y, var12x.z - 0.3, var12x.x + 0.3, var12x.y + 1.8, var12x.z + 0.3);
+                  Vec3 var12x = armor ? feet.add(0.0, y, 0.0) : feet;
+                  AABB var13x = new AABB(var12x.x - 0.3, var12x.y, var12x.z - 0.3, var12x.x + 0.3, var12x.y + 1.8, var12x.z + 0.3);
                   float var14x = 0.0F;
 
                   for (int var15x = 0; var15x < centerEtaLimit2; var15x++) {
@@ -1576,8 +1574,8 @@ public final class CrystalPvpTickController {
       }
    }
 
-   private void tickBot(MinecraftClient client, long entityBudgetValue, long playerValue) {
-      ClientPlayerEntity player = client.player;
+   private void tickBot(Minecraft client, long entityBudgetValue, long playerValue) {
+      LocalPlayer player = client.player;
       int id = player.getId();
       this.sprintSneak.onClientTime(entityBudgetValue);
       this.userInputTracker.finishTick(playerValue, isAnyTrackedKeyPressed(client));
@@ -1593,11 +1591,11 @@ public final class CrystalPvpTickController {
          this.blockPosHelper.handleTimeFlag(blockPos, entityBudgetValue);
       }
 
-      for (BlockPos getFiredPosItem : this.budget.getFiredPos(player.getEyePos(), this.livingEntityHelper.getUnmodifiableList())) {
+      for (BlockPos getFiredPosItem : this.budget.getFiredPos(player.getEyePosition(), this.livingEntityHelper.getUnmodifiableList())) {
          this.blockPosHelper.handleTimeFlag(getFiredPosItem, entityBudgetValue);
       }
 
-      this.cpacketEntity.drainEvents(client.world, nowx -> this.onPacketEvent(nowx, entityBudgetValue, playerValue, id), 512);
+      this.cpacketEntity.drainEvents(client.level, nowx -> this.onPacketEvent(nowx, entityBudgetValue, playerValue, id), 512);
       this.finishingVec.onVelocityPacket(entityBudgetValue);
       if (this.dirJson != null) {
          this.dirJson.applyLoadedProfiles();
@@ -1636,7 +1634,7 @@ public final class CrystalPvpTickController {
             this.trackFlick.beginTick(entityBudgetValue, MathClampUtils.getYaw(), MathClampUtils.getClamp(), ClampMath.getSensitivityMouse());
             boolean lookRotationFlag = this.sprintSneak.hasSentLookPacket()
                   && !BoxLengthUtils.canFlag(this.trackFlick.getCurrentYaw(), this.trackFlick.getCurrentPitch(), this.sprintSneak.getLastSentYaw(), this.sprintSneak.getLastSentPitch())
-               || !BoxLengthUtils.canFlag(this.trackFlick.getCurrentYaw(), this.trackFlick.getCurrentPitch(), player.getYaw(), player.getPitch());
+               || !BoxLengthUtils.canFlag(this.trackFlick.getCurrentYaw(), this.trackFlick.getCurrentPitch(), player.getYRot(), player.getXRot());
             this.ledgerHandswap.reset(setbackTime.level(), lookRotationFlag);
             this.ledgerHandswap.setTeleportLookFlag(this.hasFreshForecast(entityBudgetValue, id));
             this.sharedTiming.resetFrame();
@@ -1865,7 +1863,7 @@ public final class CrystalPvpTickController {
 
                   BlockPos posBlock = this.budget.getPosBlock();
                   if (posBlock != null) {
-                     this.livingEntityHelper.handleDequeArray(Vec3d.ofCenter(posBlock), entityBudgetValue);
+                     this.livingEntityHelper.handleDequeArray(Vec3.atCenterOf(posBlock), entityBudgetValue);
                   }
 
                   if (posBlock != null && distanceInstance != null && distanceInstance.entity() != null && this.targetThreatLevel > 0) {
@@ -1874,15 +1872,15 @@ public final class CrystalPvpTickController {
 
                   boolean entityBudgetFlag8 = this.obsidianIdle.isSurroundActive() || this.budget.isNether() || this.campBreaching.isBreachActionActive();
                   HumanAimRotator.setReducedStepLimit(this.obsidianIdle.isSurroundActive() || this.budget.isNetherCharge() || this.campBreaching.isBreachActionActive());
-                  Vec3d vec3d = !this.trackFlick.hasPendingRequest() && !this.sprintSneak.hasInteractDuringHandswap() ? this.budget.getVecPos(selfPop, anchorAnti, entityBudgetFlag6 ? combo : null) : null;
+                  Vec3 vec3d = !this.trackFlick.hasPendingRequest() && !this.sprintSneak.hasInteractDuringHandswap() ? this.budget.getVecPos(selfPop, anchorAnti, entityBudgetFlag6 ? combo : null) : null;
                   if (vec3d != null) {
                      HumanAimRotator.setReducedStepLimit(true);
-                     float[] wrapDegrees = MathClampUtils.getWrapDegrees(player.getEyePos(), vec3d);
+                     float[] wrapDegrees = MathClampUtils.getWrapDegrees(player.getEyePosition(), vec3d);
                      this.trackFlick.requestSmoothedRotation(BotActionType.ANCHOR, wrapDegrees[0], wrapDegrees[1], Speed.ACTION, 35);
                   }
 
                   if (entityBudgetFlag6 && !this.trackFlick.hasPendingRequest() && isComboAimAvailable(combo)) {
-                     float[] wrapDegrees2 = MathClampUtils.getWrapDegrees(player.getEyePos(), combo.aimPoint());
+                     float[] wrapDegrees2 = MathClampUtils.getWrapDegrees(player.getEyePosition(), combo.aimPoint());
                      this.trackFlick.requestSmoothedRotation(BotActionType.TRACK, wrapDegrees2[0], wrapDegrees2[1], Speed.ACTION, 20);
                   }
 
@@ -1891,15 +1889,15 @@ public final class CrystalPvpTickController {
                   }
 
                   if (entityBudgetFlag6 && !this.trackFlick.hasPendingRequest() && combo.aimPoint() != null) {
-                     float[] wrapDegrees3 = MathClampUtils.getWrapDegrees(player.getEyePos(), combo.aimPoint());
+                     float[] wrapDegrees3 = MathClampUtils.getWrapDegrees(player.getEyePosition(), combo.aimPoint());
                      this.trackFlick.requestSmoothedRotation(BotActionType.TRACK, wrapDegrees3[0], wrapDegrees3[1], Speed.ACTION, 20);
                   }
 
                   if (!this.trackFlick.hasPendingRequest() && distanceInstance != null) {
-                     Vec3d vec3d2 = distanceInstance.serverPos() != null ? distanceInstance.serverPos() : distanceInstance.pos();
-                     Vec3d vec3d3 = distanceInstance.velocity() == null ? Vec3d.ZERO : distanceInstance.velocity();
-                     Vec3d add = vec3d2.add(0.0, 0.45, 0.0).add(vec3d3.multiply(2.0));
-                     float[] wrapDegrees4 = MathClampUtils.getWrapDegrees(player.getEyePos(), add);
+                     Vec3 vec3d2 = distanceInstance.serverPos() != null ? distanceInstance.serverPos() : distanceInstance.pos();
+                     Vec3 vec3d3 = distanceInstance.velocity() == null ? Vec3.ZERO : distanceInstance.velocity();
+                     Vec3 add = vec3d2.add(0.0, 0.45, 0.0).add(vec3d3.scale(2.0));
+                     float[] wrapDegrees4 = MathClampUtils.getWrapDegrees(player.getEyePosition(), add);
                      this.trackFlick.requestSmoothedRotation(BotActionType.TRACK, wrapDegrees4[0], wrapDegrees4[1], Speed.TRACK, 10);
                   }
 
@@ -1954,12 +1952,12 @@ public final class CrystalPvpTickController {
       }
    }
 
-   private Input buildTerminatorInput(SelfPopData selfPopData, CenterVecData centerVecData, TargetSelfDataTarget targetSelfDataTarget, ClientPlayerEntity clientPlayerEntity, long budgetPosValue) {
+   private Input buildTerminatorInput(SelfPopData selfPopData, CenterVecData centerVecData, TargetSelfDataTarget targetSelfDataTarget, LocalPlayer clientPlayerEntity, long budgetPosValue) {
       CrystalAura crystalAura = getCrystalAura();
       Request request = crystalAura != null && targetSelfDataTarget != null && this.denyCrystals.isFlag4() ? crystalAura.buildPredictionRequest(targetSelfDataTarget) : null;
       VecBlockingData target = selfPopData.target();
       AmountConstTime amountConstTime = target == null ? null : this.livingEntityHelper.getClassForInt(target.id());
-      boolean budgetPosFlag = this.inventorySelected.findSlotMatching(stack -> stack.isOf(Items.END_CRYSTAL), false) >= 0;
+      boolean budgetPosFlag = this.inventorySelected.findSlotMatching(stack -> stack.is(Items.END_CRYSTAL), false) >= 0;
       BlockPos nether = this.budget.getNetherBlockPos();
       boolean budgetPosFlag2 = this.budget.isNether() && nether != null && BlockPosUtilsRespawn.getChargesRespawn(nether) < 0;
       return new Input(
@@ -1970,7 +1968,7 @@ public final class CrystalPvpTickController {
          this.budget.isNether(),
          this.cooldownEscape.isAimCooldown(),
          budgetPosFlag,
-         clientPlayerEntity.getEyePos(),
+         clientPlayerEntity.getEyePosition(),
          this.trackFlick.getCurrentYaw(),
          this.trackFlick.getCurrentPitch(),
          this.finishingVec.getHitLoopApproachStand(budgetPosValue),
@@ -2084,7 +2082,7 @@ public final class CrystalPvpTickController {
       this.anchorUnplacedCount = 0;
    }
 
-   private float getSelfBreakDamage(TickStatusData tickStatusData, long budgetBreakValue, ClientPlayerEntity entity) {
+   private float getSelfBreakDamage(TickStatusData tickStatusData, long budgetBreakValue, LocalPlayer entity) {
       float budgetBreak = 0.0F;
       BlockPos posBlock = this.budget.getPosBlock();
       if (posBlock != null) {
@@ -2104,10 +2102,10 @@ public final class CrystalPvpTickController {
       return this.engagedForInputCheck && !this.userInputTracker.isUserOverriding(ConnectionTimeUtils.getTimeTimeMillis());
    }
 
-   private void recordCrystalAttack(MinecraftClient client, Packet<?> packet, long entityDequeValue) {
-      if (packet instanceof PlayerInteractEntityC2SPacket playerInteractEntityC2SPacke && client.world != null) {
-         if (client.world.getEntityById(PlayerCrystalUtils.getEntityId(playerInteractEntityC2SPacke)) instanceof EndCrystalEntity endCrystalEntity) {
-            this.livingEntityHelper.handleDequeArray(endCrystalEntity.getEntityPos(), entityDequeValue);
+   private void recordCrystalAttack(Minecraft client, Packet<?> packet, long entityDequeValue) {
+      if (packet instanceof ServerboundInteractPacket playerInteractEntityC2SPacke && client.level != null) {
+         if (client.level.getEntity(PlayerCrystalUtils.getEntityId(playerInteractEntityC2SPacke)) instanceof EndCrystal endCrystalEntity) {
+            this.livingEntityHelper.handleDequeArray(endCrystalEntity.position(), entityDequeValue);
             this.crystalHitTicks.addLast(entityDequeValue);
 
             while (this.crystalHitTicks.size() > 64) {
@@ -2153,9 +2151,9 @@ public final class CrystalPvpTickController {
       }
    }
 
-   private Commit applyRotationCommit(ClientPlayerEntity clientPlayerEntity, long pitchYawValue, Commit pitchYaw) {
-      float yaw = clientPlayerEntity.getYaw();
-      float pitch = clientPlayerEntity.getPitch();
+   private Commit applyRotationCommit(LocalPlayer clientPlayerEntity, long pitchYawValue, Commit pitchYaw) {
+      float yaw = clientPlayerEntity.getYRot();
+      float pitch = clientPlayerEntity.getXRot();
       if (pitchYaw != null) {
          MathClampUtils.handle(this.crystalPvpBot, pitchYaw.yaw(), pitchYaw.pitch(), 95, false);
       }
@@ -2173,10 +2171,10 @@ public final class CrystalPvpTickController {
       return pearlsPlaystyleData != null && pearlsPlaystyleData.playstyle() != null ? pearlsPlaystyleData.playstyle() : CarefulBalancedType.TERMINATOR;
    }
 
-   private Strike buildMeleeStrike(VecBlockingData vecBlockingData, ClientPlayerEntity clientPlayerEntity) {
+   private Strike buildMeleeStrike(VecBlockingData vecBlockingData, LocalPlayer clientPlayerEntity) {
       LivingEntity entity = vecBlockingData.entity();
-      Vec3d eyePos = clientPlayerEntity.getEyePos();
-      Vec3d vec3d = entity != null ? entity.getBoundingBox().getCenter() : (vecBlockingData.serverPos() != null ? vecBlockingData.serverPos() : vecBlockingData.pos()).add(0.0, 0.9, 0.0);
+      Vec3 eyePos = clientPlayerEntity.getEyePosition();
+      Vec3 vec3d = entity != null ? entity.getBoundingBox().getCenter() : (vecBlockingData.serverPos() != null ? vecBlockingData.serverPos() : vecBlockingData.pos()).add(0.0, 0.9, 0.0);
       double deltaX = vec3d.x - eyePos.x;
       double deltaZ = vec3d.z - eyePos.z;
       double hypot = Math.hypot(deltaX, deltaZ);
@@ -2191,9 +2189,9 @@ public final class CrystalPvpTickController {
       );
    }
 
-   private static boolean isAnyTrackedKeyPressed(MinecraftClient client) {
-      if (client.currentScreen == null && client.options != null) {
-         for (KeyBinding keyBinding : getTrackedKeyBindings(client.options)) {
+   private static boolean isAnyTrackedKeyPressed(Minecraft client) {
+      if (client.screen == null && client.options != null) {
+         for (KeyMapping keyBinding : getTrackedKeyBindings(client.options)) {
             if (CodeCategoryUtils.isKeyPressed(keyBinding)) {
                return true;
             }

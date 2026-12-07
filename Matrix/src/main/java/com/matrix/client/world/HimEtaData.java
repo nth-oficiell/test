@@ -1,6 +1,6 @@
 package com.matrix.client.world;
 
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public record HimEtaData(
    BlockPos cell, int charges, float rawUs, float fullUs, float hitUs, float dmgHim, int eta, float pDet, int ownerId, boolean shieldedFromHim, boolean busy

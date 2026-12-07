@@ -1,8 +1,8 @@
 package com.matrix.client.mixins;
 
 import com.matrix.client.gui.ScreenGuiApi;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.util.Window;
+import com.mojang.blaze3d.platform.Window;
+import net.minecraft.client.Minecraft;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
@@ -16,10 +16,10 @@ public class MixinWindow {
       ordinal = 0
    )
    private int matrix$forceMatrixGuiScale(int matrixforceMatrixGuiScale) {
-      MinecraftClient mc = MinecraftClient.getInstance();
-      if (mc != null && mc.currentScreen instanceof ScreenGuiApi) {
-         Window self = (Window)((net.minecraft.client.util.Window) (Object) (this));
-         return ScreenGuiApi.getValue(self.getFramebufferWidth(), self.getFramebufferHeight());
+      Minecraft mc = Minecraft.getInstance();
+      if (mc != null && mc.screen instanceof ScreenGuiApi) {
+         Window self = (Window)((com.mojang.blaze3d.platform.Window) (Object) (this));
+         return ScreenGuiApi.getValue(self.getWidth(), self.getHeight());
       } else {
          return matrixforceMatrixGuiScale;
       }

@@ -6,18 +6,18 @@ import com.matrix.client.config.IntegerSetting;
 import com.matrix.client.inventory.SelectedInventoryUtils;
 import com.matrix.client.utils.IconsPngType;
 import com.matrix.client.utils.PillarUpPlacer;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import ai.auth.Module;
-import net.minecraft.block.BlockState;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.item.Items;
-import net.minecraft.network.packet.c2s.play.UpdateSelectedSlotC2SPacket;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
 
 /**
  * Bridges for you: while you walk, it places a block on the side of the block under your feet
@@ -58,8 +58,8 @@ public class Bridge extends Module {
 
    @Override
    protected void onReset() {
-      ClientPlayerEntity player = mc.player;
-      if (player == null || mc.world == null || mc.interactionManager == null) {
+      LocalPlayer player = mc.player;
+      if (player == null || mc.level == null || mc.gameMode == null) {
          return;
       }
 
@@ -70,18 +70,18 @@ public class Bridge extends Module {
          return;
       }
 
-      if (!player.isOnGround()
+      if (!player.onGround()
          || player.getAbilities().flying
-         || player.isGliding()
-         || player.isClimbing()
+         || player.isFallFlying()
+         || player.onClimbable()
          || player.isSwimming()
-         || player.isTouchingWater()
+         || player.isInWater()
          || player.isInLava()
-         || player.hasVehicle()) {
+         || player.isPassenger()) {
          return;
       }
 
-      Vec3d velocity = player.getVelocity();
+      Vec3 velocity = player.getDeltaMovement();
       if (velocity.x * velocity.x + velocity.z * velocity.z < 0.0025) {
          return;
       }
@@ -89,11 +89,11 @@ public class Bridge extends Module {
       Direction direction = Math.abs(velocity.x) >= Math.abs(velocity.z)
          ? (velocity.x > 0.0 ? Direction.EAST : Direction.WEST)
          : (velocity.z > 0.0 ? Direction.SOUTH : Direction.NORTH);
-      BlockPos support = player.getBlockPos().down();
-      BlockPos target = support.offset(direction);
-      BlockState supportState = mc.world.getBlockState(support);
-      BlockState targetState = mc.world.getBlockState(target);
-      if (supportState.isAir() || !supportState.getFluidState().isEmpty() || !targetState.isAir() && !targetState.isReplaceable()) {
+      BlockPos support = player.blockPosition().below();
+      BlockPos target = support.relative(direction);
+      BlockState supportState = mc.level.getBlockState(support);
+      BlockState targetState = mc.level.getBlockState(target);
+      if (supportState.isAir() || !supportState.getFluidState().isEmpty() || !targetState.isAir() && !targetState.canBeReplaced()) {
          return;
       }
 
@@ -103,8 +103,8 @@ public class Bridge extends Module {
       }
 
       this.selectSlot(slot);
-      Vec3d hitPoint = new Vec3d(
-         support.getX() + 0.5 + direction.getOffsetX() * 0.5, support.getY() + 0.5, support.getZ() + 0.5 + direction.getOffsetZ() * 0.5
+      Vec3 hitPoint = new Vec3(
+         support.getX() + 0.5 + direction.getStepX() * 0.5, support.getY() + 0.5, support.getZ() + 0.5 + direction.getStepZ() * 0.5
       );
       BlockHitResult hit = new BlockHitResult(hitPoint, direction, support, false);
       if (this.aim.isEnabled()) {
@@ -115,9 +115,9 @@ public class Bridge extends Module {
          this.holdSneak();
       }
 
-      ActionResult result = mc.interactionManager.interactBlock(player, Hand.MAIN_HAND, hit);
-      if (result.isAccepted()) {
-         player.swingHand(Hand.MAIN_HAND);
+      InteractionResult result = mc.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, hit);
+      if (result.consumesAction()) {
+         player.swing(InteractionHand.MAIN_HAND);
          this.cooldown = this.delay.getValue();
       }
 
@@ -127,13 +127,13 @@ public class Bridge extends Module {
       }
    }
 
-   private int findBlockSlot(ClientPlayerEntity player) {
-      int obsidian = SelectedInventoryUtils.getInstanceInventory(stack -> stack.isOf(Items.OBSIDIAN));
+   private int findBlockSlot(LocalPlayer player) {
+      int obsidian = SelectedInventoryUtils.getInstanceInventory(stack -> stack.is(Items.OBSIDIAN));
       return obsidian != -1 ? obsidian : PillarUpPlacer.findOpaqueBlockHotbarSlot(player);
    }
 
    private void selectSlot(int slot) {
-      if (mc.player == null || mc.getNetworkHandler() == null) {
+      if (mc.player == null || mc.getConnection() == null) {
          return;
       }
 
@@ -146,17 +146,17 @@ public class Bridge extends Module {
       }
 
       mc.player.getInventory().setSelectedSlot(slot);
-      mc.getNetworkHandler().sendPacket(new UpdateSelectedSlotC2SPacket(slot));
+      mc.getConnection().send(new ServerboundSetCarriedItemPacket(slot));
    }
 
    private void restoreSlot() {
-      if (this.previousSlot == -1 || mc.player == null || mc.getNetworkHandler() == null) {
+      if (this.previousSlot == -1 || mc.player == null || mc.getConnection() == null) {
          this.previousSlot = -1;
          return;
       }
 
       mc.player.getInventory().setSelectedSlot(this.previousSlot);
-      mc.getNetworkHandler().sendPacket(new UpdateSelectedSlotC2SPacket(this.previousSlot));
+      mc.getConnection().send(new ServerboundSetCarriedItemPacket(this.previousSlot));
       this.previousSlot = -1;
    }
 
@@ -165,7 +165,7 @@ public class Bridge extends Module {
          return;
       }
 
-      mc.options.sneakKey.setPressed(true);
+      mc.options.keyShift.setDown(true);
       this.sneakTicks = 3;
    }
 
@@ -181,27 +181,27 @@ public class Bridge extends Module {
 
    private void releaseSneak() {
       if (mc.options != null) {
-         mc.options.sneakKey.setPressed(false);
+         mc.options.keyShift.setDown(false);
       }
 
       this.sneakTicks = 0;
    }
 
-   private void aimAt(ClientPlayerEntity player, Vec3d point) {
+   private void aimAt(LocalPlayer player, Vec3 point) {
       if (this.aimActive) {
          return;
       }
 
-      this.previousYaw = player.getYaw();
-      this.previousPitch = player.getPitch();
+      this.previousYaw = player.getYRot();
+      this.previousPitch = player.getXRot();
       this.aimActive = true;
-      Vec3d eye = player.getEyePos();
+      Vec3 eye = player.getEyePosition();
       double dx = point.x - eye.x;
       double dy = point.y - eye.y;
       double dz = point.z - eye.z;
       double horizontal = Math.sqrt(dx * dx + dz * dz);
-      player.setYaw((float)(Math.toDegrees(Math.atan2(dz, dx)) - 90.0));
-      player.setPitch((float)(-Math.toDegrees(Math.atan2(dy, horizontal))));
+      player.setYRot((float)(Math.toDegrees(Math.atan2(dz, dx)) - 90.0));
+      player.setXRot((float)(-Math.toDegrees(Math.atan2(dy, horizontal))));
    }
 
    private void tickAim() {
@@ -215,8 +215,8 @@ public class Bridge extends Module {
          return;
       }
 
-      mc.player.setYaw(this.previousYaw);
-      mc.player.setPitch(MathHelper.clamp(this.previousPitch, -90.0F, 90.0F));
+      mc.player.setYRot(this.previousYaw);
+      mc.player.setXRot(Mth.clamp(this.previousPitch, -90.0F, 90.0F));
       this.aimActive = false;
    }
 }

@@ -21,25 +21,25 @@ import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.Predicate;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.Element;
-import net.minecraft.client.gui.ParentElement;
-import net.minecraft.client.gui.screen.DeathScreen;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.dialog.DialogScreen;
-import net.minecraft.client.gui.screen.ingame.CreativeInventoryScreen;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.client.gui.widget.ClickableWidget;
-import net.minecraft.client.gui.widget.PressableWidget;
-import net.minecraft.client.input.KeyInput;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.client.network.ClientPlayNetworkHandler;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.network.PlayerListEntry;
-import net.minecraft.network.ClientConnection;
-import net.minecraft.network.packet.s2c.play.GameMessageS2CPacket;
-import net.minecraft.network.packet.s2c.play.PlayerPositionLookS2CPacket;
-import net.minecraft.world.World;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractButton;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.events.ContainerEventHandler;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.screens.DeathScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.dialog.DialogScreen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
+import net.minecraft.world.level.Level;
 import com.matrix.client.utils.TpaReplies;
 import com.matrix.client.utils.AutoVanish;
 import ai.auth.Module;
@@ -50,7 +50,7 @@ import com.matrix.client.utils.TpaFlow;
 import com.matrix.client.utils.TpaPicker;
 
 public class AutoTpaHere extends Module implements ScissorTgtHandler {
-   private ClientConnection connection;
+   private Connection connection;
    private String lastTpaTarget;
    private Screen activeConfirmScreen;
    private final IntegerSetting playerCooldown;
@@ -70,17 +70,17 @@ public class AutoTpaHere extends Module implements ScissorTgtHandler {
    private boolean confirmPressed;
    private long lastTpaSentMs;
    private final StringBase skipPlayers;
-   private World lastWorld;
+   private Level lastWorld;
    private final BooleanSetting waitForAccept;
    private volatile boolean serverTeleported;
 
    private static boolean pressConfirmButton(Screen screen) {
       var arrayList = new ArrayList();
       collectChildren(screen, arrayList, 0);
-      PressableWidget pressableWidget = null;
+      AbstractButton pressableWidget = null;
 
-      for (Element element : (Iterable<net.minecraft.client.gui.Element>) (arrayList)) {
-         if (element instanceof PressableWidget pressableWidget2 && pressableWidget2.active && pressableWidget2.visible) {
+      for (GuiEventListener element : (Iterable<net.minecraft.client.gui.components.events.GuiEventListener>) (arrayList)) {
+         if (element instanceof AbstractButton pressableWidget2 && pressableWidget2.active && pressableWidget2.visible) {
             String cancelConfirmText = TpaReplies.normalizeSmallCaps(pressableWidget2.getMessage().getString());
             if (cancelConfirmText.contains("confirm") && !cancelConfirmText.contains("cancel")) {
                if (pressableWidget != null && pressableWidget != pressableWidget2) {
@@ -92,13 +92,13 @@ public class AutoTpaHere extends Module implements ScissorTgtHandler {
          }
       }
 
-      return pressableWidget != null && pressableWidget.keyPressed(new KeyInput(257, 0, 0));
+      return pressableWidget != null && pressableWidget.keyPressed(new KeyEvent(257, 0, 0));
    }
 
-   private static Collection<String> getOnlinePlayerNames(ClientPlayNetworkHandler clientPlayNetworkHandler) {
+   private static Collection<String> getOnlinePlayerNames(ClientPacketListener clientPlayNetworkHandler) {
       var arrayList = new ArrayList();
 
-      for (PlayerListEntry playerListEntry : clientPlayNetworkHandler.getPlayerList()) {
+      for (PlayerInfo playerListEntry : clientPlayNetworkHandler.getOnlinePlayers()) {
          if (playerListEntry != null && playerListEntry.getProfile() != null) {
             arrayList.add(playerListEntry.getProfile().name());
          }
@@ -117,7 +117,7 @@ public class AutoTpaHere extends Module implements ScissorTgtHandler {
       }
    }
 
-   public void renderStatusCard(DrawContext context) {
+   public void renderStatusCard(GuiGraphics context) {
       if (context != null && mc.player != null) {
          this.tpaStatusCard.renderStatusCard(context, this.menuSnapshot, this.tpaFlow.getDiedOnceCount(), this.tpaFlow.getValue());
       }
@@ -129,9 +129,9 @@ public class AutoTpaHere extends Module implements ScissorTgtHandler {
    }
 
    private void sendTpaCommand(String tpahereChatText) {
-      ClientPlayNetworkHandler networkHandler = mc.getNetworkHandler();
+      ClientPacketListener networkHandler = mc.getConnection();
       if (networkHandler != null && tpahereChatText != null && !tpahereChatText.isBlank()) {
-         networkHandler.sendChatCommand(tpahereChatText);
+         networkHandler.sendCommand(tpahereChatText);
          String trim = tpahereChatText.trim();
          if (trim.regionMatches(true, 0, "tpahere ", 0, 8)) {
             this.lastTpaTarget = trim.substring(8).trim();
@@ -140,11 +140,11 @@ public class AutoTpaHere extends Module implements ScissorTgtHandler {
       }
    }
 
-   private static void collectChildren(ParentElement parentElement, List<Element> list, int childrenValue) {
+   private static void collectChildren(ContainerEventHandler parentElement, List<GuiEventListener> list, int childrenValue) {
       if (childrenValue <= 8) {
-         for (Element element : parentElement.children()) {
+         for (GuiEventListener element : parentElement.children()) {
             list.add(element);
-            if (element instanceof ParentElement parentElement2) {
+            if (element instanceof ContainerEventHandler parentElement2) {
                collectChildren(parentElement2, list, childrenValue + 1);
             }
          }
@@ -153,17 +153,17 @@ public class AutoTpaHere extends Module implements ScissorTgtHandler {
 
    @Override
    protected void onRender2D(TickProgress tickProgress) {
-      if (tickProgress != null && mc.currentScreen == null && !mc.options.hudHidden && mc.player != null) {
+      if (tickProgress != null && mc.screen == null && !mc.options.hideGui && mc.player != null) {
          this.tpaStatusCard.renderStatusCard(tickProgress.drawContext, this.menuSnapshot, this.tpaFlow.getDiedOnceCount(), this.tpaFlow.getValue());
       }
    }
 
    @Override
    protected void onReset() {
-      ClientPlayerEntity player = mc.player;
-      ClientPlayNetworkHandler networkHandler = mc.getNetworkHandler();
-      if (player != null && networkHandler != null && mc.world != null) {
-         ClientConnection connection = networkHandler.getConnection();
+      LocalPlayer player = mc.player;
+      ClientPacketListener networkHandler = mc.getConnection();
+      if (player != null && networkHandler != null && mc.level != null) {
+         Connection connection = networkHandler.getConnection();
          if (this.connection == null) {
             this.connection = connection;
          } else if (this.connection != connection) {
@@ -172,17 +172,17 @@ public class AutoTpaHere extends Module implements ScissorTgtHandler {
          }
 
          long currentMillis = System.currentTimeMillis();
-         boolean iIiFlag = mc.world != this.lastWorld;
-         this.lastWorld = mc.world;
+         boolean iIiFlag = mc.level != this.lastWorld;
+         this.lastWorld = mc.level;
          boolean leftServerFlag = this.serverTeleported;
          this.serverTeleported = false;
-         Screen currentScreen = mc.currentScreen;
-         boolean iIiFlag2 = player.isDead() || player.getHealth() <= 0.0F || currentScreen instanceof DeathScreen;
+         Screen currentScreen = mc.screen;
+         boolean iIiFlag2 = player.isDeadOrDying() || player.getHealth() <= 0.0F || currentScreen instanceof DeathScreen;
          boolean iIiFlag3 = currentScreen != null && !(currentScreen instanceof DeathScreen);
          boolean substringScreen = this.updateConfirmDialog(currentScreen, currentMillis);
          boolean iIiFlag4 = !substringScreen && currentScreen instanceof DialogScreen
-            || currentScreen instanceof HandledScreen handledScreen && !(currentScreen instanceof CreativeInventoryScreen) && handledScreen.getScreenHandler() != player.playerScreenHandler;
-         Spot spot = new Spot(mc.world.getRegistryKey().getValue().toString(), player.getX(), player.getY(), player.getZ());
+            || currentScreen instanceof AbstractContainerScreen handledScreen && !(currentScreen instanceof CreativeModeInventoryScreen) && handledScreen.getMenu() != player.inventoryMenu;
+         Spot spot = new Spot(mc.level.dimension().identifier().toString(), player.getX(), player.getY(), player.getZ());
          Settings integerBase = this.buildFlowSettings();
          Input input = new Input(
             currentMillis,
@@ -192,7 +192,7 @@ public class AutoTpaHere extends Module implements ScissorTgtHandler {
             spot,
             leftServerFlag,
             iIiFlag,
-            mc.getSession().getUsername(),
+            mc.getUser().getName(),
             () -> getOnlinePlayerNames(networkHandler),
             this.getNearbyPlayerNames(player),
             drainRecentMessages()
@@ -211,7 +211,7 @@ public class AutoTpaHere extends Module implements ScissorTgtHandler {
                this.sendTpaCommand(action.text());
                break;
             case RESPAWN:
-               player.requestRespawn();
+               player.respawn();
                break;
             case STOP:
                this.stopWithMessage(action.text());
@@ -242,8 +242,8 @@ public class AutoTpaHere extends Module implements ScissorTgtHandler {
       var arrayList = new ArrayList();
       collectChildren(screen, arrayList, 0);
 
-      for (Element element : (Iterable<net.minecraft.client.gui.Element>) (arrayList)) {
-         if (element instanceof ClickableWidget clickableWidget && !(clickableWidget instanceof PressableWidget)) {
+      for (GuiEventListener element : (Iterable<net.minecraft.client.gui.components.events.GuiEventListener>) (arrayList)) {
+         if (element instanceof AbstractWidget clickableWidget && !(clickableWidget instanceof AbstractButton)) {
             stringBuilder.append(' ').append(clickableWidget.getMessage().getString());
          }
       }
@@ -267,10 +267,10 @@ public class AutoTpaHere extends Module implements ScissorTgtHandler {
       RECENT_MESSAGES.clear();
       this.connection = null;
       this.serverTeleported = false;
-      this.lastWorld = mc.world;
+      this.lastWorld = mc.level;
       this.tpaStatusCard.resetAnimationState();
       this.resetConfirmState();
-      this.tpaFlow.handleCheckHome(mc.world != null && mc.player != null);
+      this.tpaFlow.handleCheckHome(mc.level != null && mc.player != null);
       instance = this;
       this.menuSnapshot = this.tpaFlow.getTrapYour(System.currentTimeMillis(), this.buildFlowSettings());
    }
@@ -367,9 +367,9 @@ public class AutoTpaHere extends Module implements ScissorTgtHandler {
 
    @Override
    protected void onPacketReceive(AutoVanish autoVanish) {
-      if (autoVanish.packet instanceof PlayerPositionLookS2CPacket) {
+      if (autoVanish.packet instanceof ClientboundPlayerPositionPacket) {
          this.serverTeleported = true;
-      } else if (autoVanish.packet instanceof GameMessageS2CPacket gameMessageS2CPacket && gameMessageS2CPacket.overlay() && gameMessageS2CPacket.content() != null) {
+      } else if (autoVanish.packet instanceof ClientboundSystemChatPacket gameMessageS2CPacket && gameMessageS2CPacket.overlay() && gameMessageS2CPacket.content() != null) {
          recordOverlayMessage(gameMessageS2CPacket.content().getString());
       }
    }
@@ -389,12 +389,12 @@ public class AutoTpaHere extends Module implements ScissorTgtHandler {
       }
    }
 
-   private Collection<String> getNearbyPlayerNames(ClientPlayerEntity player) {
+   private Collection<String> getNearbyPlayerNames(LocalPlayer player) {
       var arrayList = new ArrayList(2);
       double profilePlayersValue = 36.0;
 
-      for (AbstractClientPlayerEntity abstractClientPlayerEntity : FrameSnapshot.players()) {
-         if (abstractClientPlayerEntity != player && !(abstractClientPlayerEntity.squaredDistanceTo(player) > profilePlayersValue)) {
+      for (AbstractClientPlayer abstractClientPlayerEntity : FrameSnapshot.players()) {
+         if (abstractClientPlayerEntity != player && !(abstractClientPlayerEntity.distanceToSqr(player) > profilePlayersValue)) {
             arrayList.add(abstractClientPlayerEntity.getGameProfile().name());
          }
       }

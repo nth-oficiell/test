@@ -1,16 +1,16 @@
 package com.matrix.client.utils;
 
 import java.util.Arrays;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.util.math.BlockPos.Mutable;
-import net.minecraft.world.Heightmap.Type;
-import net.minecraft.world.LightType;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos.MutableBlockPos;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.levelgen.Heightmap.Types;
 import com.matrix.client.utils.PetalsAmounts;
 
 final class WorldMutable implements PetalsAmounts.Ground {
    private final float[] topTable;
-   private final Mutable mutable;
-   private ClientWorld world;
+   private final MutableBlockPos mutable;
+   private ClientLevel world;
    private int writeIndex;
    private final byte[] mutableLightTable;
    private final long[] worldTable = new long[4096];
@@ -55,10 +55,10 @@ final class WorldMutable implements PetalsAmounts.Ground {
 
    private void handleMutableLight(int index, int mutableLightValue, int mutableLightValue2) {
       this.worldTable[index] = getTime(mutableLightValue, mutableLightValue2);
-      int topY = this.world.getTopY(Type.MOTION_BLOCKING, mutableLightValue, mutableLightValue2);
+      int topY = this.world.getHeight(Types.MOTION_BLOCKING, mutableLightValue, mutableLightValue2);
       this.topTable[index] = topY;
       this.mutable.set(mutableLightValue, topY, mutableLightValue2);
-      this.mutableLightTable[index] = (byte)this.world.getLightLevel(LightType.BLOCK, this.mutable);
+      this.mutableLightTable[index] = (byte)this.world.getBrightness(LightLayer.BLOCK, this.mutable);
    }
 
    void updateTimesWorld() {
@@ -69,11 +69,11 @@ final class WorldMutable implements PetalsAmounts.Ground {
    WorldMutable() {
       this.topTable = new float[4096];
       this.mutableLightTable = new byte[4096];
-      this.mutable = new Mutable();
+      this.mutable = new MutableBlockPos();
       Arrays.fill(this.worldTable, Long.MIN_VALUE);
    }
 
-   void handleTimesWorld(ClientWorld world) {
+   void handleTimesWorld(ClientLevel world) {
       if (world != this.world) {
          this.world = world;
          Arrays.fill(this.worldTable, Long.MIN_VALUE);

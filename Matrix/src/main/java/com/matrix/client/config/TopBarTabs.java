@@ -18,16 +18,16 @@ import com.matrix.client.render.RenderMatrixUtilsRelease;
 import com.matrix.client.render.VertexTextureFont;
 import com.matrix.client.utils.IconsPngType;
 import com.matrix.client.utils.PngIcons;
+import com.mojang.blaze3d.vertex.PoseStack;
 import ai.auth.Module;
 import java.awt.Color;
 import java.util.List;
 import java.util.function.Consumer;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.resources.Identifier;
 
 public class TopBarTabs {
-   private static final Identifier LOGO_TEXTURE = Identifier.of("matrixclient", "textures/matrix_mark.png");
+   private static final Identifier LOGO_TEXTURE = Identifier.fromNamespaceAndPath("matrixclient", "textures/matrix_mark.png");
    private static final String VERSION_TEXT = "v2.0.1";
    private static final int CHIP_WIDTH = 42;
    private static final int CHIP_GAP = 2;
@@ -121,7 +121,7 @@ public class TopBarTabs {
       this.updateTimeClock(this.tabCount);
    }
 
-   public void renderBar(DrawContext context, int mouseX, int mouseY, float tickDelta) {
+   public void renderBar(GuiGraphics context, int mouseX, int mouseY, float tickDelta) {
       this.hitRegions.update();
       this.updateTimeClock(this.tabCount);
       VertexTextureFont fontRenderer = MatrixClient.fontRenderer();
@@ -129,7 +129,7 @@ public class TopBarTabs {
          this.fitTabs(fontRenderer);
       }
 
-      MatrixStack matrices = MatrixPeekUtilsRender.getMatrixStack();
+      PoseStack matrices = MatrixPeekUtilsRender.getMatrixStack();
       this.applyStaggerForSlot(0);
       float panelOverlay = MatrixRoundedUtils.getPanelOverlay(this.entranceAlpha);
 
@@ -185,7 +185,7 @@ public class TopBarTabs {
       return this.panelX + 32.0F;
    }
 
-   private void renderTab(DrawContext context, MatrixStack matrices, VertexTextureFont vertexTextureFont, int i, int activeIndex, int mouseX, int mouseY, float tickDelta) {
+   private void renderTab(GuiGraphics context, PoseStack matrices, VertexTextureFont vertexTextureFont, int i, int activeIndex, int mouseX, int mouseY, float tickDelta) {
       IconsPngType expanditem = this.categories.get(i);
       this.applyStaggerForSlot(1 + i);
       double matrixIdentifierFactor = MatrixClearUtils.getAmount();
@@ -255,7 +255,7 @@ public class TopBarTabs {
       }
    }
 
-   private void renderUnderline(DrawContext context, float tickDelta) {
+   private void renderUnderline(GuiGraphics context, float tickDelta) {
       int activeIndex = this.categories.indexOf(PngIcons.getInstance().getIconsPngType());
       if (activeIndex >= 0) {
          this.applyStaggerForSlot(1 + activeIndex);
@@ -279,7 +279,7 @@ public class TopBarTabs {
       this.tooltipAlpha = animateToward(this.tooltipAlpha, this.hoveredIndex >= 0 ? 1.0F : 0.0F, this.hoveredIndex >= 0 ? 22.0 : 18.0, matrixIdentifierFactor, 0.004F);
    }
 
-   private void renderHoverTooltip(DrawContext context) {
+   private void renderHoverTooltip(GuiGraphics context) {
       if (this.hoveredIndex >= 0 && !(this.tooltipAlpha <= 0.004F)) {
          String tooltipText = this.categories.get(this.hoveredIndex).getText();
          float textWidth = MatrixStackUtilsAmount.getAmount3(tooltipText);
@@ -343,7 +343,7 @@ public class TopBarTabs {
          };
       }
 
-      int identityHashCode = System.identityHashCode(Module.mc.currentScreen);
+      int identityHashCode = System.identityHashCode(Module.mc.screen);
       if (identityHashCode != lastScreenHash) {
          lastScreenHash = identityHashCode;
          justCreated = true;

@@ -1,17 +1,17 @@
 package com.matrix.client.mixins;
 
-import net.minecraft.block.BlockState;
-import net.minecraft.entity.player.PlayerEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import com.matrix.client.categories.combat.Reach;
 import com.matrix.client.categories.misc.Fastbreak;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.state.BlockState;
 import ai.auth.Module;
 import ai.auth.ModuleRegistry;
 
-@Mixin({PlayerEntity.class})
+@Mixin({Player.class})
 public abstract class MixinPlayerEntity {
    @Inject(
       method = {"method_7351(Lnet/minecraft/class_2680;)F"},

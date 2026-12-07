@@ -1,14 +1,14 @@
 package com.matrix.client.inventory;
 
 import java.util.Iterator;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.ItemEnchantmentsComponent;
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.village.TradeOffer;
+import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.minecraft.world.item.trading.MerchantOffer;
 
 public final class OfferTrade {
    public final int merchantExperience;
@@ -18,7 +18,7 @@ public final class OfferTrade {
    public final int recipeIndex;
    public final int demandBonus;
    public final boolean itemStack;
-   public final RegistryEntry<Enchantment> next;
+   public final Holder<Enchantment> next;
    private final String append;
    public final Item secondaryCostItem;
    public final int count2UnconfirmedFull;
@@ -53,22 +53,22 @@ public final class OfferTrade {
       }
    }
 
-   public static OfferTrade getDisplayedUses(TradeOffer tradeOffer, int displayedUsesValue) {
-      ItemStack displayedFirstBuyItem = tradeOffer.getDisplayedFirstBuyItem();
-      ItemStack displayedSecondBuyItem = tradeOffer.getDisplayedSecondBuyItem();
-      ItemStack copy = tradeOffer.getSellItem().copy();
+   public static OfferTrade getDisplayedUses(MerchantOffer tradeOffer, int displayedUsesValue) {
+      ItemStack displayedFirstBuyItem = tradeOffer.getCostA();
+      ItemStack displayedSecondBuyItem = tradeOffer.getCostB();
+      ItemStack copy = tradeOffer.getResult().copy();
       Item item = displayedFirstBuyItem.isEmpty() ? null : displayedFirstBuyItem.getItem();
       int displayedUsesValue2 = displayedFirstBuyItem.getCount();
       Item item2 = displayedSecondBuyItem.isEmpty() ? null : displayedSecondBuyItem.getItem();
       int displayedUsesValue3 = displayedSecondBuyItem.isEmpty() ? 0 : displayedSecondBuyItem.getCount();
-      RegistryEntry registryEntry = null;
+      Holder registryEntry = null;
       String displayedUsesText = "";
       int level4 = 0;
-      if (copy.isOf(Items.ENCHANTED_BOOK)) {
-         ItemEnchantmentsComponent orDefault = copy.getOrDefault(DataComponentTypes.STORED_ENCHANTMENTS, ItemEnchantmentsComponent.DEFAULT);
-         Iterator iterator = orDefault.getEnchantments().iterator();
+      if (copy.is(Items.ENCHANTED_BOOK)) {
+         ItemEnchantments orDefault = copy.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY);
+         Iterator iterator = orDefault.keySet().iterator();
          if (iterator.hasNext()) {
-            RegistryEntry next2 = (RegistryEntry)iterator.next();
+            Holder next2 = (Holder)iterator.next();
             registryEntry = next2;
             level4 = orDefault.getLevel(next2);
             displayedUsesText = ProtectionCurseUtils.getOrElse(next2);
@@ -84,11 +84,11 @@ public final class OfferTrade {
          copy,
          tradeOffer.getUses(),
          tradeOffer.getMaxUses(),
-         tradeOffer.isDisabled(),
-         tradeOffer.getSpecialPrice(),
+         tradeOffer.isOutOfStock(),
+         tradeOffer.getSpecialPriceDiff(),
          tradeOffer.getPriceMultiplier(),
-         tradeOffer.getDemandBonus(),
-         tradeOffer.getMerchantExperience(),
+         tradeOffer.getDemand(),
+         tradeOffer.getXp(),
          registryEntry,
          displayedUsesText,
          level4
@@ -117,7 +117,7 @@ public final class OfferTrade {
       float priceMultiplier2,
       int demandBonus2,
       int merchantExperience,
-      RegistryEntry<Enchantment> next,
+      Holder<Enchantment> next,
       String text,
       int level
    ) {
@@ -136,8 +136,8 @@ public final class OfferTrade {
       this.priceMultiplier = priceMultiplier2;
       this.demandBonus = demandBonus2;
       this.merchantExperience = merchantExperience;
-      this.itemStack = copy.isOf(Items.EMERALD);
-      this.emeraldStackActive = copy.isOf(Items.ENCHANTED_BOOK);
+      this.itemStack = copy.is(Items.EMERALD);
+      this.emeraldStackActive = copy.is(Items.ENCHANTED_BOOK);
       this.next = next;
       this.levelText = text;
       this.level = level;
@@ -168,7 +168,7 @@ public final class OfferTrade {
    }
 
    private static String getTranslationKey(Item item2) {
-      return item2 == null ? "-" : item2.getTranslationKey();
+      return item2 == null ? "-" : item2.getDescriptionId();
    }
 
    public int getMax() {

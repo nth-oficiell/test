@@ -48,16 +48,16 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.imageio.ImageIO;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.texture.NativeImageBackedTexture;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.resources.Identifier;
 import ai.auth.Module;
 import ai.auth.ModuleRegistry;
 import com.matrix.client.categories.visuals.ShowHUD;
 import com.matrix.client.utils.HudFontUtils;
 import com.matrix.client.utils.IconsPngType;
+import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.vertex.PoseStack;
 
 public class SpotifyHUD extends Module {
    private static final HttpClient build;
@@ -65,7 +65,7 @@ public class SpotifyHUD extends Module {
    private static volatile SpotifyHUD.Track track = new SpotifyHUD.Track(
       "No song yet", "No song yet", SpotifyHUD.Lyrics.formatRoot("No song yet", "No song yet"), 226, 152000L, System.currentTimeMillis(), true
    );
-   private static final Identifier identifierTextureIdentifier = Identifier.of("matrixclient", "spotify/cover");
+   private static final Identifier identifierTextureIdentifier = Identifier.fromNamespaceAndPath("matrixclient", "spotify/cover");
    private long lyricsCardTime;
    private final BooleanSetting booleanBase;
    private long lastNanoTime;
@@ -96,7 +96,7 @@ public class SpotifyHUD extends Module {
    private long lyricsHighlightTimeMs;
    private static final AtomicReference<String> CURRENT_COVER_KEY;
    private String[] colorsTexts;
-   private static final MatrixStack MATRIX_STACK = new MatrixStack();
+   private static final PoseStack MATRIX_STACK = new PoseStack();
    private float[] colorsTable;
 
    private static String formatText(VertexTextureFont vertexTextureFont, String formatText, int spotifyHudLimit) {
@@ -139,7 +139,7 @@ public class SpotifyHUD extends Module {
       SpotifyHUD.SpotifyDetector.updateStart();
    }
 
-   private void handle(MatrixStack matrices, Identifier id2, int spotifyHudValue, int spotifyHudValue2, int peekPositionFactor, Color color) {
+   private void handle(PoseStack matrices, Identifier id2, int spotifyHudValue, int spotifyHudValue2, int peekPositionFactor, Color color) {
       MatrixPeekUtilsIdentifier.handle(spotifyHudValue - peekPositionFactor / 2.0F, spotifyHudValue2 - peekPositionFactor / 2.0F, peekPositionFactor, peekPositionFactor, id2, color, matrices);
    }
 
@@ -339,7 +339,7 @@ public class SpotifyHUD extends Module {
    }
 
    private void renderRowLyrics(
-      DrawContext context, SpotifyHUD.Lyrics.Doc doc2, int rowLyricsLimit, long rowLyricsValue, float rowLyricsValue2, float f13, float rowsWordsValue, float rowLyricsValue5, boolean rowLyricsFlag, VertexTextureFont vertexTextureFont
+      GuiGraphics context, SpotifyHUD.Lyrics.Doc doc2, int rowLyricsLimit, long rowLyricsValue, float rowLyricsValue2, float f13, float rowsWordsValue, float rowLyricsValue5, boolean rowLyricsFlag, VertexTextureFont vertexTextureFont
    ) {
       if (!(rowLyricsValue5 < 0.01F) && rowLyricsLimit != Integer.MIN_VALUE) {
          float rowLyricsValue6 = vertexTextureFont.getAbcdefghijklmnopqrstuvwxyzBrown() + 2.0F;
@@ -447,7 +447,7 @@ public class SpotifyHUD extends Module {
       return String.format(Locale.ROOT, "%d:%02d", spotifyHudValue / 60, spotifyHudValue % 60);
    }
 
-   private void renderSpotifyIdentifier(DrawContext context, MatrixStack matrices, int spotifyIdentifierValue, float scaledWidthDivisor, boolean spotifyIdentifierFlag) {
+   private void renderSpotifyIdentifier(GuiGraphics context, PoseStack matrices, int spotifyIdentifierValue, float scaledWidthDivisor, boolean spotifyIdentifierFlag) {
       VertexTextureFont font = HudFontUtils.getLargeFont();
       VertexTextureFont smallFont = HudFontUtils.getSmallFont();
       byte spotifyIdentifierValue3 = 5;
@@ -548,11 +548,11 @@ public class SpotifyHUD extends Module {
       }
 
       if (hudScale != null) {
-         matrices.pop();
+         matrices.popPose();
       }
    }
 
-   private void renderLyricsHighlighting(DrawContext context, int lyricsHighlightingValue, int f2, int bottomFactor, int lyricsHighlightingValue4, VertexTextureFont vertexTextureFont) {
+   private void renderLyricsHighlighting(GuiGraphics context, int lyricsHighlightingValue, int f2, int bottomFactor, int lyricsHighlightingValue4, VertexTextureFont vertexTextureFont) {
       SpotifyHUD.Lyrics.Doc doc = this.doc;
       if (doc != null) {
          float lyricsHighlightingFactor = getAmount(this.lyricsCardAmount);
@@ -667,27 +667,27 @@ public class SpotifyHUD extends Module {
       }
    }
 
-   public void renderScaledWidth(DrawContext context) {
+   public void renderScaledWidth(GuiGraphics context) {
       if (context != null) {
          SpotifyHUD.Cover cover = ATOMIC_REFERENCE.get() == null ? null : ATOMIC_REFERENCE.getAndSet(null);
          if (cover != null) {
             handleIdentifierTexture(cover);
          }
 
-         MatrixStack matrixStack = new MatrixStack();
+         PoseStack matrixStack = new PoseStack();
          MatrixClient.fontManager.setMatrixStack(matrixStack);
          MatrixPeekUtilsRender.handleMatrixStack(matrixStack);
-         double scaleFactor = mc.getWindow().getScaleFactor();
-         int calculateScaleFactor = mc.getWindow().calculateScaleFactor(ShowHUD.getMax(mc), mc.forcesUnicodeFont());
+         double scaleFactor = mc.getWindow().getGuiScale();
+         int calculateScaleFactor = mc.getWindow().calculateScale(ShowHUD.getMax(mc), mc.isEnforceUnicode());
          float scaledWidthDivisor = (float)(calculateScaleFactor / scaleFactor);
          boolean scaledWidthFlag = Math.abs(scaledWidthDivisor - 1.0F) > 1.0E-4F;
          int scaledWidth;
          if (scaledWidthFlag) {
-            scaledWidth = Math.round(mc.getWindow().getScaledWidth() / scaledWidthDivisor);
+            scaledWidth = Math.round(mc.getWindow().getGuiScaledWidth() / scaledWidthDivisor);
             MatrixRoundedUtils.scaledWidth = scaledWidth;
-            MatrixRoundedUtils.scaledHeight = Math.round(mc.getWindow().getScaledHeight() / scaledWidthDivisor);
+            MatrixRoundedUtils.scaledHeight = Math.round(mc.getWindow().getGuiScaledHeight() / scaledWidthDivisor);
          } else {
-            scaledWidth = mc.getWindow().getScaledWidth();
+            scaledWidth = mc.getWindow().getGuiScaledWidth();
          }
 
          float scaledWidthValue = ShowHUD.getTime();
@@ -757,7 +757,7 @@ public class SpotifyHUD extends Module {
       }
    }
 
-   private void renderScissorVertex(DrawContext context, VertexTextureFont vertexTexture, String text, int scissorVertexValue, int f13, int scissorVertexLimit, int scissorVertexValue3, int editValue, float scaledWidthDivisor, boolean scissorVertexFlag) {
+   private void renderScissorVertex(GuiGraphics context, VertexTextureFont vertexTexture, String text, int scissorVertexValue, int f13, int scissorVertexLimit, int scissorVertexValue3, int editValue, float scaledWidthDivisor, boolean scissorVertexFlag) {
       float scissorVertexValue6 = vertexTexture.getAbcdefghijklmnopqrstuvwxyzMatrixfont(text);
       if (scissorVertexValue6 <= scissorVertexLimit) {
          vertexTexture.handleForStringFloat(text, scissorVertexValue, f13, OFF_WHITE);
@@ -787,7 +787,7 @@ public class SpotifyHUD extends Module {
          }
 
          float scissorVertexFactor3 = scissorVertexFlag ? scaledWidthDivisor : 1.0F;
-         MatrixStack matrixStack = MatrixPeekUtilsRender.getMatrixStack();
+         PoseStack matrixStack = MatrixPeekUtilsRender.getMatrixStack();
          MatrixPeekUtilsRender.handleMatrixStack(MATRIX_STACK);
 
          try {
@@ -843,7 +843,7 @@ public class SpotifyHUD extends Module {
       }
    }
 
-   private void render(DrawContext context, int spotifyHudValue, int editValue, int bottomFactor, int maxRadarSize, int iconSize) {
+   private void render(GuiGraphics context, int spotifyHudValue, int editValue, int bottomFactor, int maxRadarSize, int iconSize) {
       if (ShowHUD.isFlag()) {
          NativeHud.handle(NativeHud.SPOTIFY_HUD_ID, (float)spotifyHudValue, (float)editValue, (float)bottomFactor, (float)maxRadarSize, 1.0F);
       } else {
@@ -865,10 +865,10 @@ public class SpotifyHUD extends Module {
             NativeImage nativeImage = new NativeImage(cover.w, cover.h, false);
 
             for (int i = 0; i < cover.px.length; i++) {
-               nativeImage.setColorArgb(i % cover.w, i / cover.w, cover.px[i]);
+               nativeImage.setPixel(i % cover.w, i / cover.w, cover.px[i]);
             }
 
-            mc.getTextureManager().registerTexture(identifierTextureIdentifier, new NativeImageBackedTexture(() -> "matrix_spotify_cover", nativeImage));
+            mc.getTextureManager().register(identifierTextureIdentifier, new DynamicTexture(() -> "matrix_spotify_cover", nativeImage));
             identifier = identifierTextureIdentifier;
             if (!cover.key.equals(CURRENT_COVER_KEY.get())) {
                identifier = null;

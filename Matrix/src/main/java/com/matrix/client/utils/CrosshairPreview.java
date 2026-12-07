@@ -12,9 +12,9 @@ import com.matrix.client.render.TextureImageUtils;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.IntConsumer;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
 import com.matrix.client.categories.misc.CustomCrosshair;
 
 public class CrosshairPreview extends GuiClickScreen {
@@ -59,7 +59,7 @@ public class CrosshairPreview extends GuiClickScreen {
    }
 
    private float getFactorScale() {
-      int maxScaleFactor = Math.max(1, MinecraftClient.getInstance().getWindow().getScaleFactor());
+      int maxScaleFactor = Math.max(1, Minecraft.getInstance().getWindow().getGuiScale());
       return (float)this.baseScaleValue / maxScaleFactor;
    }
 
@@ -93,7 +93,7 @@ public class CrosshairPreview extends GuiClickScreen {
    }
 
    @Override
-   public void renderCubeSchematic(DrawContext context, ButtonMin buttonMin) {
+   public void renderCubeSchematic(GuiGraphics context, ButtonMin buttonMin) {
       int index = buttonMin.selectedIndex;
       if (index >= 0 && index < this.enumSchematics.size()) {
          float cubeSchematicFactor = Math.max(0.05F, this.currentZoomScale) * this.getFactorScale();
@@ -124,13 +124,13 @@ public class CrosshairPreview extends GuiClickScreen {
    }
 
    @Override
-   public void renderThumbsInspects(DrawContext context, int i, float thumbsInspectsValue, float configsLikeValue, float backdropZoomDivisor) {
+   public void renderThumbsInspects(GuiGraphics context, int i, float thumbsInspectsValue, float configsLikeValue, float backdropZoomDivisor) {
       this.renderPreviewCrosshair(context, thumbsInspectsValue, configsLikeValue, backdropZoomDivisor, backdropZoomDivisor, 5.0F);
       float dynamicFactor = Math.min(1.5F, backdropZoomDivisor * 0.36F / Math.max(1.0F, this.cubeSchematicTable[i]));
       this.handleDynamic(this.enumSchematics.get(i), thumbsInspectsValue + backdropZoomDivisor / 2.0F, configsLikeValue + backdropZoomDivisor / 2.0F, dynamicFactor, 0.0F);
    }
 
-   private void renderPreviewCrosshair(DrawContext context, float previewCrosshairValue, float configsLikeValue, float materialFactor, float backdropZoomDivisor, float matrixLicenseLimit) {
+   private void renderPreviewCrosshair(GuiGraphics context, float previewCrosshairValue, float configsLikeValue, float materialFactor, float backdropZoomDivisor, float matrixLicenseLimit) {
       float previewCrosshairLimit = this.backdropDynamicValuePreviewC < 0 ? 1.0F : (float)(System.nanoTime() - this.lastNanoTime) / 1000000.0F / 240.0F;
       if (previewCrosshairLimit >= 1.0F) {
          this.backdropDynamicValuePreviewC = -1;
@@ -151,7 +151,7 @@ public class CrosshairPreview extends GuiClickScreen {
    }
 
    @Override
-   public void renderCubeAmountForDrawContextButtonMin(DrawContext context, ButtonMin buttonMin) {
+   public void renderCubeAmountForDrawContextButtonMin(GuiGraphics context, ButtonMin buttonMin) {
       int cubeValue = Math.max(0, this.previewRail.getFadeValue());
       float cubeSchematic = this.getCubeSchematic(cubeValue, buttonMin);
       if (this.targetZoomScale < 0.0F) {
@@ -252,9 +252,9 @@ public class CrosshairPreview extends GuiClickScreen {
       this.dynamic = dynamic;
       this.enumSchematics = dynamic.getEnum();
       this.cubeSchematicTable = new float[this.enumSchematics.size()];
-      MinecraftClient instance = MinecraftClient.getInstance();
+      Minecraft instance = Minecraft.getInstance();
       this.baseScaleValue = MaxFlag.getValue(
-         instance.options.getGuiScale().getValue(), instance.getWindow().getFramebufferWidth(), instance.getWindow().getFramebufferHeight(), instance.forcesUnicodeFont()
+         instance.options.guiScale().get(), instance.getWindow().getWidth(), instance.getWindow().getHeight(), instance.isEnforceUnicode()
       );
       this.crosshairPreviewIntConsumer = crosshairPreviewValue -> handle(dynamic.getSizeInteger(), crosshairPreviewValue);
       this.folderDoneIntConsumer = crosshairPreviewFactor -> handle(dynamic.getIntegerHelper(), crosshairPreviewFactor);

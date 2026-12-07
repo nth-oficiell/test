@@ -10,9 +10,9 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Remembers where you last saw other players: name, dimension, position and how long ago.
@@ -38,7 +38,7 @@ public class PlayerMemory extends Module {
 
    @Override
    protected void onReset() {
-      if (mc.player == null || mc.world == null) {
+      if (mc.player == null || mc.level == null) {
          return;
       }
 
@@ -50,15 +50,15 @@ public class PlayerMemory extends Module {
       }
 
       this.counter = 0;
-      String dimension = mc.world.getRegistryKey().getValue().toString();
+      String dimension = mc.level.dimension().identifier().toString();
       double max = this.range.getValue() * this.range.getValue();
 
-      for (AbstractClientPlayerEntity player : mc.world.getPlayers()) {
+      for (AbstractClientPlayer player : mc.level.players()) {
          if (player == mc.player || !player.isAlive()) {
             continue;
          }
 
-         if (player.squaredDistanceTo(mc.player) > max) {
+         if (player.distanceToSqr(mc.player) > max) {
             continue;
          }
 
@@ -75,21 +75,21 @@ public class PlayerMemory extends Module {
       }
 
       long now = System.currentTimeMillis();
-      String dimension = mc.world == null ? "" : mc.world.getRegistryKey().getValue().toString();
+      String dimension = mc.level == null ? "" : mc.level.dimension().identifier().toString();
       List<Map.Entry<String, Seen>> rows = this.seen.entrySet().stream()
          .sorted(Comparator.comparingLong(value -> -value.getValue().ms))
          .limit(6L)
          .toList();
-      DrawContext context = tickProgress.drawContext;
+      GuiGraphics context = tickProgress.drawContext;
       int width = 186;
       int height = 16 + rows.size() * 11;
       int x = 6;
       int y = 210;
       context.fill(x, y, x + width, y + height, 0xE6160B0B);
       context.fill(x, y, x + width, y + 1, 0xFF8B7CF6);
-      context.drawText(mc.textRenderer, "LAST SEEN", x + 6, y + 5, 0xFF8B7CF6, false);
+      context.drawString(mc.font, "LAST SEEN", x + 6, y + 5, 0xFF8B7CF6, false);
       String count = rows.size() + "×";
-      context.drawText(mc.textRenderer, count, x + width - 6 - mc.textRenderer.getWidth(count), y + 5, 0xFF9C8F8F, false);
+      context.drawString(mc.font, count, x + width - 6 - mc.font.width(count), y + 5, 0xFF9C8F8F, false);
 
       for (int i = 0; i < rows.size(); i++) {
          Map.Entry<String, Seen> entry = rows.get(i);
@@ -100,14 +100,14 @@ public class PlayerMemory extends Module {
             name = name.substring(0, 12);
          }
 
-         context.drawText(mc.textRenderer, name, x + 6, rowY, 0xFFF2F7FA, false);
+         context.drawString(mc.font, name, x + 6, rowY, 0xFFF2F7FA, false);
          String ago = ago(now - value.ms);
-         context.drawText(mc.textRenderer, ago, x + 96, rowY, 0xFF9C8F8F, false);
+         context.drawString(mc.font, ago, x + 96, rowY, 0xFF9C8F8F, false);
          String distance = value.dimension.equals(dimension)
-            ? Math.round(mc.player.getEntityPos().distanceTo(new Vec3d(value.x, value.y, value.z))) + "m"
+            ? Math.round(mc.player.position().distanceTo(new Vec3(value.x, value.y, value.z))) + "m"
             : "other dim";
-         context.drawText(
-            mc.textRenderer, distance, x + width - 6 - mc.textRenderer.getWidth(distance), rowY, 0xFFA39A8E, false
+         context.drawString(
+            mc.font, distance, x + width - 6 - mc.font.width(distance), rowY, 0xFFA39A8E, false
          );
       }
    }

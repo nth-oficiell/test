@@ -1,38 +1,38 @@
 package com.matrix.client.render;
 
+import com.mojang.blaze3d.ProjectionType;
 import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.platform.DepthTestFunction;
+import com.mojang.blaze3d.shaders.UniformType;
 import com.mojang.blaze3d.systems.GpuDevice;
-import com.mojang.blaze3d.systems.ProjectionType;
 import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.systems.RenderSystem.ShapeIndexBuffer;
+import com.mojang.blaze3d.systems.RenderSystem.AutoStorageIndexBuffer;
+import com.mojang.blaze3d.systems.ScissorState;
 import com.mojang.blaze3d.textures.AddressMode;
 import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.blaze3d.textures.GpuSampler;
 import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.textures.TextureFormat;
-import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexFormat.Mode;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.Framebuffer;
-import net.minecraft.client.gl.GpuSampler;
-import net.minecraft.client.gl.ScissorState;
-import net.minecraft.client.gl.UniformType;
-import net.minecraft.client.render.RawProjectionMatrix;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.render.command.OrderedRenderCommandQueue;
-import net.minecraft.client.render.command.RenderDispatcher;
-import net.minecraft.client.render.fog.FogRenderer;
-import net.minecraft.client.render.fog.FogRenderer.FogType;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.PerspectiveProjectionMatrixBuffer;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
+import net.minecraft.client.renderer.fog.FogRenderer;
+import net.minecraft.client.renderer.fog.FogRenderer.FogMode;
+import net.minecraft.resources.Identifier;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fStack;
 
@@ -43,7 +43,7 @@ public final class StageKnife {
    private static GpuBuffer buffer;
    private int textureHeight;
    private GpuTexture textureTextureClose;
-   private RawProjectionMatrix rawProjectionMatrix;
+   private PerspectiveProjectionMatrixBuffer rawProjectionMatrix;
    private final Matrix4f shaderProjectionMatrix4f;
    private GpuTextureView textureView;
    private static Boolean valid;
@@ -53,13 +53,13 @@ public final class StageKnife {
    private static int cachedMaxTextureSize;
    private static FogRenderer fogRenderer;
    private int minMinMaxTextureSize;
-   private final MatrixStack matrixStack = new MatrixStack();
+   private final PoseStack matrixStack = new PoseStack();
    private static GpuSampler sampler;
    public static final RenderPipeline build = RenderPipeline.builder()
-      .withLocation(Identifier.of("matrixclient", "pipeline/knife_stage"))
-      .withVertexShader(Identifier.of("matrixclient", "core/matrix_knife_stage"))
-      .withFragmentShader(Identifier.of("matrixclient", "core/matrix_knife_stage"))
-      .withVertexFormat(VertexFormats.POSITION_TEXTURE, DrawMode.QUADS)
+      .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/knife_stage"))
+      .withVertexShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_knife_stage"))
+      .withFragmentShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_knife_stage"))
+      .withVertexFormat(DefaultVertexFormat.POSITION_TEX, Mode.QUADS)
       .withUniform("MatrixKnifeStage", UniformType.UNIFORM_BUFFER)
       .withSampler("Sampler0")
       .withBlend(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA)
@@ -89,7 +89,7 @@ public final class StageKnife {
          fogRenderer = new FogRenderer();
       }
 
-      return fogRenderer.getFogBuffer(FogType.NONE);
+      return fogRenderer.getBuffer(FogMode.NONE);
    }
 
    public void handleShaderProjection(int shaderProjectionValue, int shaderProjectionValue2, int shaderProjectionLimit, int botsMatrixDivisor, Matrix4f matrix, StageKnife.Scene scene) {
@@ -100,10 +100,10 @@ public final class StageKnife {
          float y2 = 1.0F - (2.0F * shaderProjectionValue2 + botsMatrixDivisor) / this.textureHeight;
          this.shaderProjectionMatrix4f.identity().translate(x2, y2, 0.0F).scale(x, y, 1.0F).mul(matrix);
          if (this.rawProjectionMatrix == null) {
-            this.rawProjectionMatrix = new RawProjectionMatrix("matrix knife stage " + this.textureCreateText);
+            this.rawProjectionMatrix = new PerspectiveProjectionMatrixBuffer("matrix knife stage " + this.textureCreateText);
          }
 
-         MinecraftClient instance = MinecraftClient.getInstance();
+         Minecraft instance = Minecraft.getInstance();
          GpuTextureView gpuTextureView = RenderSystem.outputColorTextureOverride;
          GpuTextureView outputDepthTextureOverride = RenderSystem.outputDepthTextureOverride;
          GpuBufferSlice projectionMatrixBuffer = RenderSystem.getProjectionMatrixBuffer();
@@ -111,11 +111,11 @@ public final class StageKnife {
          GpuBufferSlice shaderFog = RenderSystem.getShaderFog();
          GpuBufferSlice shaderLights = RenderSystem.getShaderLights();
          ScissorState scissorState = RenderSystem.getScissorStateForRenderTypeDraws();
-         boolean enabled = scissorState.isEnabled();
-         int x3 = scissorState.getX();
-         int y3 = scissorState.getY();
-         int width = scissorState.getWidth();
-         int height = scissorState.getHeight();
+         boolean enabled = scissorState.enabled();
+         int x3 = scissorState.x();
+         int y3 = scissorState.y();
+         int width = scissorState.width();
+         int height = scissorState.height();
          Matrix4fStack modelViewStack = RenderSystem.getModelViewStack();
          modelViewStack.pushMatrix();
 
@@ -127,31 +127,31 @@ public final class StageKnife {
 
             RenderSystem.outputColorTextureOverride = this.textureView;
             RenderSystem.outputDepthTextureOverride = this.textureViewTextureClose;
-            RenderSystem.setProjectionMatrix(this.rawProjectionMatrix.set(this.shaderProjectionMatrix4f), ProjectionType.PERSPECTIVE);
+            RenderSystem.setProjectionMatrix(this.rawProjectionMatrix.getBuffer(this.shaderProjectionMatrix4f), ProjectionType.PERSPECTIVE);
             RenderSystem.setShaderFog(getFogBuffer());
             RenderSystem.setShaderLights(getSlice());
-            RenderDispatcher entityRenderDispatcher = instance.gameRenderer.getEntityRenderDispatcher();
-            this.matrixStack.loadIdentity();
+            FeatureRenderDispatcher entityRenderDispatcher = instance.gameRenderer.getFeatureRenderDispatcher();
+            this.matrixStack.setIdentity();
             boolean shaderProjectionFlag = false ;
 
             try {
                shaderProjectionFlag = true;
-               scene.draw(this.matrixStack, entityRenderDispatcher.getQueue());
+               scene.draw(this.matrixStack, entityRenderDispatcher.getSubmitNodeStorage());
                shaderProjectionFlag = false;
             } finally {
                if (shaderProjectionFlag) {
                   try {
-                     entityRenderDispatcher.render();
+                     entityRenderDispatcher.renderAllFeatures();
                   } finally {
-                     instance.getBufferBuilders().getEntityVertexConsumers().draw();
+                     instance.renderBuffers().bufferSource().endBatch();
                   }
                }
             }
 
             try {
-               entityRenderDispatcher.render();
+               entityRenderDispatcher.renderAllFeatures();
             } finally {
-               instance.getBufferBuilders().getEntityVertexConsumers().draw();
+               instance.renderBuffers().bufferSource().endBatch();
             }
          } finally {
             RenderSystem.outputColorTextureOverride = gpuTextureView;
@@ -205,10 +205,10 @@ public final class StageKnife {
       float hashHuntBound
    ) {
       if (this.textureView != null && !(hashHuntBound <= 0.002F) && !(bufferSamplerValue <= 0.0F) && !(bufferSamplerValue2 <= 0.0F)) {
-         MinecraftClient instance = MinecraftClient.getInstance();
-         int framebufferWidth = instance.getWindow().getFramebufferWidth();
-         int framebufferHeight = instance.getWindow().getFramebufferHeight();
-         float scaleFactor = instance.getWindow().getScaleFactor();
+         Minecraft instance = Minecraft.getInstance();
+         int framebufferWidth = instance.getWindow().getWidth();
+         int framebufferHeight = instance.getWindow().getHeight();
+         float scaleFactor = instance.getWindow().getGuiScale();
          float panelSamplerValue = MatrixRoundedUtils.scaledWidth > 0.0F ? MatrixRoundedUtils.scaledWidth : framebufferWidth / scaleFactor;
          float bufferSamplerDivisor = MatrixRoundedUtils.scaledHeight > 0.0F ? MatrixRoundedUtils.scaledHeight : framebufferHeight / scaleFactor;
          float bufferSamplerFactor4 = framebufferHeight / bufferSamplerDivisor;
@@ -237,17 +237,17 @@ public final class StageKnife {
          order.putFloat(40, 0.0F);
          order.putFloat(44, 0.0F);
          GpuBufferSlice slice = DynMappableUtils.getSlice(order);
-         ShapeIndexBuffer sequentialBuffer = RenderSystem.getSequentialBuffer(DrawMode.QUADS);
-         GpuBuffer indexBuffer = sequentialBuffer.getIndexBuffer(6);
-         Framebuffer framebuffer = instance.getFramebuffer();
+         AutoStorageIndexBuffer sequentialBuffer = RenderSystem.getSequentialBuffer(Mode.QUADS);
+         GpuBuffer indexBuffer = sequentialBuffer.getBuffer(6);
+         RenderTarget framebuffer = instance.getMainRenderTarget();
 
          try (RenderPass renderPass = RenderSystem.getDevice()
                .createCommandEncoder()
                .createRenderPass(
                   () -> "matrix_knife_stage_composite",
-                  framebuffer.getColorAttachmentView(),
+                  framebuffer.getColorTextureView(),
                   OptionalInt.empty(),
-                  framebuffer.getDepthAttachmentView(),
+                  framebuffer.getDepthTextureView(),
                   OptionalDouble.empty()
                )) {
             DynMappableUtils.samplerMatrixCount++;
@@ -256,7 +256,7 @@ public final class StageKnife {
             renderPass.setUniform("MatrixKnifeStage", slice);
             renderPass.bindTexture("Sampler0", this.textureView, getSamplerLinear());
             renderPass.setVertexBuffer(0, mappableRing.buffer());
-            renderPass.setIndexBuffer(indexBuffer, sequentialBuffer.getIndexType());
+            renderPass.setIndexBuffer(indexBuffer, sequentialBuffer.type());
             renderPass.drawIndexed(mappableRing.baseVertex(), 0, 6, 1);
          }
       }
@@ -361,6 +361,6 @@ public final class StageKnife {
    }
 
    public interface Scene {
-      void draw(MatrixStack matrices, OrderedRenderCommandQueue orderedRenderCommandQueue);
+      void draw(PoseStack matrices, SubmitNodeCollector orderedRenderCommandQueue);
    }
 }

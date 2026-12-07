@@ -18,17 +18,17 @@ import java.util.Map.Entry;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.IntFunction;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.RespawnAnchorBlock;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.decoration.EndCrystalEntity;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.RespawnAnchorBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.RayBudget;
 import com.matrix.client.utils.AmountConstTime;
 import com.matrix.client.utils.BowGappleType;
@@ -44,22 +44,22 @@ public final class VecBlock {
    private Armor powerArmor;
    private float secondSourceDamage;
    private float posAmount;
-   private Vec3d vecBlockVec3d;
+   private Vec3 vecBlockVec3d;
    private float registryEquipped;
    private final List<VecBlock.Source> powerSourceList;
    private long lastUpdateTick;
    private final List<VecBlock.Source> posSourceList;
    private BlockPos blockPos;
-   private World world;
+   private Level world;
    private long vecBlockValue;
    private VecBlock.Threat maxMinData = VecBlock.Threat.INSTANCE;
    private float registryAmount;
    private BlockPosHelperGapple blockPosHelper;
    private BlockPos add;
 
-   public float getMaxPower(Vec3d vec, Box box, List<VecBlockingData> list) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      if (instance.world != null && instance.player != null && vec != null && box != null) {
+   public float getMaxPower(Vec3 vec, AABB box, List<VecBlockingData> list) {
+      Minecraft instance = Minecraft.getInstance();
+      if (instance.level != null && instance.player != null && vec != null && box != null) {
          var arrayList = new ArrayList(4);
 
          for (VecBlock.Source source : this.powerSourceList) {
@@ -124,9 +124,9 @@ public final class VecBlock {
       this.intFunction = intFunction;
    }
 
-   private Map<Integer, Boolean> getPosAmount(World world2, ClientPlayerEntity entity, AbsorptionPosData absorptionPosData, List<VecBlockingData> list) {
+   private Map<Integer, Boolean> getPosAmount(Level world2, LocalPlayer entity, AbsorptionPosData absorptionPosData, List<VecBlockingData> list) {
       var hashMap = new HashMap();
-      BlockPos floored = BlockPos.ofFloored(absorptionPosData.pos());
+      BlockPos floored = BlockPos.containing(absorptionPosData.pos());
       var arrayList = new ArrayList();
 
       for (VecBlockingData vecBlockingData : list) {
@@ -147,20 +147,20 @@ public final class VecBlock {
          for (int i = -1; i <= 0; i++) {
             for (int j = -2; j <= 2; j++) {
                for (int k = -2; k <= 2; k++) {
-                  BlockPos add = floored.add(j, i, k);
-                  boolean posFlag = BlockEntityUtils.canBedrockObsidian(add) && world2.isAir(add.up());
-                  Vec3d vec3d = new Vec3d(add.getX() + 0.5, add.getY() + 1.0, add.getZ() + 0.5);
-                  Box box = BlockEntityUtils.getBox(add);
+                  BlockPos add = floored.offset(j, i, k);
+                  boolean posFlag = BlockEntityUtils.canBedrockObsidian(add) && world2.isEmptyBlock(add.above());
+                  Vec3 vec3d = new Vec3(add.getX() + 0.5, add.getY() + 1.0, add.getZ() + 0.5);
+                  AABB box = BlockEntityUtils.getBox(add);
                   Boolean boolean2 = null;
 
                   for (VecBlockingData vecBlockingData2 : (Iterable<com.matrix.client.entity.VecBlockingData>) (arrayList)) {
                      boolean posFlag2 = vecBlockingData2.main() == BowGappleType.OBSIDIAN || vecBlockingData2.off() == BowGappleType.OBSIDIAN;
                      if (posFlag || posFlag2) {
-                        Vec3d vec3d2 = vecBlockingData2.velocity() == null ? Vec3d.ZERO : vecBlockingData2.velocity();
-                        Vec3d vec = vecBlockingData2.serverPos().add(vec3d2.x * 4.0, vec3d2.y * 4.0 + 1.62, vec3d2.z * 4.0);
+                        Vec3 vec3d2 = vecBlockingData2.velocity() == null ? Vec3.ZERO : vecBlockingData2.velocity();
+                        Vec3 vec = vecBlockingData2.serverPos().add(vec3d2.x * 4.0, vec3d2.y * 4.0 + 1.62, vec3d2.z * 4.0);
                         if (!(vec.distanceTo(vec3d) > 4.6) && !(BlockEntityUtils.getMinMax(vec, box) > 3.1)) {
                            if (boolean2 == null) {
-                              boolean2 = posFlag ? world2.getOtherEntities(null, BlockEntityUtils.getBox3(add)).isEmpty() : canDown(world2, add);
+                              boolean2 = posFlag ? world2.getEntities(null, BlockEntityUtils.getBox3(add)).isEmpty() : canDown(world2, add);
                            }
 
                            if (!boolean2) {
@@ -179,7 +179,7 @@ public final class VecBlock {
          }
 
          var arrayList2 = new ArrayList(hashMap2.entrySet());
-         Vec3d pos = absorptionPosData.pos();
+         Vec3 pos = absorptionPosData.pos();
          arrayList2.sort(
             Comparator.<Entry>comparingDouble(
                   entry -> BlockEntityUtils.getAmount(entity, pos.distanceTo(BlockEntityUtils.getVec3d(((VecBlock.Cell)entry.getKey()).pos())), 6.0F)
@@ -203,7 +203,7 @@ public final class VecBlock {
 
             posCounter++;
             VecBlock.Cell vecBlockCell = (VecBlock.Cell)entry2.getKey();
-            Vec3d vec3d3 = BlockEntityUtils.getVec3d(vecBlockCell.pos());
+            Vec3 vec3d3 = BlockEntityUtils.getVec3d(vecBlockCell.pos());
             BlockPos blockPos = vecBlockCell.build() ? vecBlockCell.pos() : null;
             float creativeSpectator = BlockEntityUtils.getCreativeSpectator(entity, vec3d3, pos, absorptionPosData.box(), blockPos, null, 6.0F);
             float posValue2 = PosBlockUtilsBonus.getToughnessEpf(creativeSpectator, this.powerArmor) * (Float)entry2.getValue();
@@ -234,7 +234,7 @@ public final class VecBlock {
             var arrayList = new ArrayList(2);
 
             for (HimEtaData himEtaData : getDet(items)) {
-               arrayList.add(new VecBlock.Source(himEtaData.cell(), Vec3d.ofCenter(himEtaData.cell()), null, himEtaData.cell(), 5.0F, himEtaData.pDet(), himEtaData.hitUs()));
+               arrayList.add(new VecBlock.Source(himEtaData.cell(), Vec3.atCenterOf(himEtaData.cell()), null, himEtaData.cell(), 5.0F, himEtaData.pDet(), himEtaData.hitUs()));
             }
 
             this.cellCenterHimEtaDataList = items;
@@ -245,8 +245,8 @@ public final class VecBlock {
       }
    }
 
-   private static boolean canDown(World world2, BlockPos pos) {
-      return BlockEntityUtils.canFlag(pos.down()) && BlockEntityUtils.isEmpty(pos);
+   private static boolean canDown(Level world2, BlockPos pos) {
+      return BlockEntityUtils.canFlag(pos.below()) && BlockEntityUtils.isEmpty(pos);
    }
 
    public VecBlock(RayBudget rayBudget) {
@@ -258,7 +258,7 @@ public final class VecBlock {
       return intFunction == null ? null : (AmountConstTime)intFunction.apply(vecBlockValue);
    }
 
-   private void handlePowerDistance(List<VecBlock.Source> list, Vec3d vec) {
+   private void handlePowerDistance(List<VecBlock.Source> list, Vec3 vec) {
       while (list.size() < 2) {
          VecBlock.Source source = null;
          float powerDistanceValue = 0.0F;
@@ -292,20 +292,20 @@ public final class VecBlock {
       this.blockPosHelper = blockPosHelper;
    }
 
-   private void handleMaxRegistry(World world2, ClientPlayerEntity entity, AbsorptionPosData absorptionPosData, List<VecBlockingData> list) {
+   private void handleMaxRegistry(Level world2, LocalPlayer entity, AbsorptionPosData absorptionPosData, List<VecBlockingData> list) {
       this.registryAmount = 0.0F;
       this.add = null;
-      if (world2.getRegistryKey() != World.NETHER) {
-         BlockPos floored = BlockPos.ofFloored(absorptionPosData.pos());
-         Vec3d pos = absorptionPosData.pos();
+      if (world2.dimension() != Level.NETHER) {
+         BlockPos floored = BlockPos.containing(absorptionPosData.pos());
+         Vec3 pos = absorptionPosData.pos();
 
          for (int i = -2; i <= 2; i++) {
             for (int j = -5; j <= 5; j++) {
                for (int k = -5; k <= 5; k++) {
-                  BlockPos add = floored.add(j, i, k);
+                  BlockPos add = floored.offset(j, i, k);
                   BlockState blockState = world2.getBlockState(add);
-                  if (blockState.isOf(Blocks.RESPAWN_ANCHOR) && blockState.get(RespawnAnchorBlock.CHARGES) > 0) {
-                     Vec3d center = Vec3d.ofCenter(add);
+                  if (blockState.is(Blocks.RESPAWN_ANCHOR) && blockState.getValue(RespawnAnchorBlock.CHARGE) > 0) {
+                     Vec3 center = Vec3.atCenterOf(add);
                      if (!(center.distanceTo(pos) > 10.0) && (this.powerTimeLimiter == null || this.powerTimeLimiter.tryReserveRays(45, 3))) {
                         float amount = PosBlockUtilsBonus.getToughnessEpf(
                            BlockEntityUtils.getCreativeSpectator(entity, center, pos, absorptionPosData.box(), null, add, 5.0F), this.powerArmor
@@ -346,9 +346,9 @@ public final class VecBlock {
    }
 
    public VecBlock.Threat getMaxMin(long time, AbsorptionPosData absorptionPosData, List<VecBlockingData> list, int vecBlockBound) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      ClientWorld world = instance.world;
-      ClientPlayerEntity player = instance.player;
+      Minecraft instance = Minecraft.getInstance();
+      ClientLevel world = instance.level;
+      LocalPlayer player = instance.player;
       if (world != null && player != null && absorptionPosData != null) {
          if (world != this.world) {
             this.updateAmountMin();
@@ -357,15 +357,15 @@ public final class VecBlock {
 
          List<VecBlockingData> list2 = list == null ? List.of() : list;
          this.powerArmor = absorptionPosData.armor() == null ? Armor.INSTANCE : absorptionPosData.armor();
-         Vec3d vec3d = absorptionPosData.pos();
-         List entitiesByClass = world.getEntitiesByClass(
-            EndCrystalEntity.class,
-            absorptionPosData.box().expand(8.0),
-            feetPos -> feetPos.isAlive() && !feetPos.isRemoved() && feetPos.getEntityPos().distanceTo(vec3d) <= 8.0
+         Vec3 vec3d = absorptionPosData.pos();
+         List entitiesByClass = world.getEntitiesOfClass(
+            EndCrystal.class,
+            absorptionPosData.box().inflate(8.0),
+            feetPos -> feetPos.isAlive() && !feetPos.isRemoved() && feetPos.position().distanceTo(vec3d) <= 8.0
          );
          var set = new HashSet();
 
-         for (EndCrystalEntity endCrystalEntity : (Iterable<net.minecraft.entity.decoration.EndCrystalEntity>) (entitiesByClass)) {
+         for (EndCrystal endCrystalEntity : (Iterable<net.minecraft.world.entity.boss.enderdragon.EndCrystal>) (entitiesByClass)) {
             set.add(endCrystalEntity.getId());
          }
 
@@ -381,22 +381,22 @@ public final class VecBlock {
             this.vecBlockIntegerSet = set;
             this.registryEquipped = BlockEntityUtils.getRegistryEquipped(player);
             Window window = new Window(Math.max(0, vecBlockBound), absorptionPosData.lastScaledTaken());
-            entitiesByClass.sort(Comparator.comparingDouble(obj -> ((net.minecraft.entity.decoration.EndCrystalEntity) obj).getEntityPos().squaredDistanceTo(vec3d)));
+            entitiesByClass.sort(Comparator.comparingDouble(obj -> ((net.minecraft.world.entity.boss.enderdragon.EndCrystal) obj).position().distanceToSqr(vec3d)));
             float readyInstance2 = 0.0F;
             int vecBlockValue = -1;
-            Vec3d vec3d2 = null;
+            Vec3 vec3d2 = null;
             boolean vecBlockFlag4 = false;
             int min3 = 99;
             this.powerSourceList.clear();
             int vecBlockCounter = 0;
 
-            for (EndCrystalEntity endCrystalEntity2 : (Iterable<net.minecraft.entity.decoration.EndCrystalEntity>) (entitiesByClass)) {
+            for (EndCrystal endCrystalEntity2 : (Iterable<net.minecraft.world.entity.boss.enderdragon.EndCrystal>) (entitiesByClass)) {
                if (vecBlockCounter >= 4) {
                   break;
                }
 
                vecBlockCounter++;
-               Vec3d entityPos = endCrystalEntity2.getEntityPos();
+               Vec3 entityPos = endCrystalEntity2.position();
                int serverPos = getServerPos(endCrystalEntity2.getBoundingBox(), list2);
                if (serverPos >= 0) {
                   if (this.powerTimeLimiter != null) {
@@ -405,7 +405,7 @@ public final class VecBlock {
 
                   float creativeSpectator = BlockEntityUtils.getCreativeSpectator(player, entityPos, vec3d, absorptionPosData.box(), null, null, 6.0F);
                   float readyInstance = PosBlockUtilsBonus.getReadyInstance(creativeSpectator, this.powerArmor, window, serverPos);
-                  this.powerSourceList.add(new VecBlock.Source(endCrystalEntity2.getBlockPos().down(), entityPos, null, null, 6.0F, 1.0F, readyInstance));
+                  this.powerSourceList.add(new VecBlock.Source(endCrystalEntity2.blockPosition().below(), entityPos, null, null, 6.0F, 1.0F, readyInstance));
                   min3 = Math.min(min3, serverPos);
                   if (serverPos == 0) {
                      vecBlockFlag4 = true;
@@ -505,12 +505,12 @@ public final class VecBlock {
       return himEtaData != null && himEtaData.isCell() ? himEtaData.cell() : pos;
    }
 
-   private void handleGlowstoneMax(World world2, ClientPlayerEntity entity, AbsorptionPosData absorptionPosData, List<VecBlockingData> list) {
-      if (world2.getRegistryKey() != World.NETHER) {
-         Vec3d pos = absorptionPosData.pos();
-         BlockPos add = BlockPos.ofFloored(pos).up(2);
-         if (world2.getBlockState(add).isReplaceable()) {
-            Vec3d center = Vec3d.ofCenter(add);
+   private void handleGlowstoneMax(Level world2, LocalPlayer entity, AbsorptionPosData absorptionPosData, List<VecBlockingData> list) {
+      if (world2.dimension() != Level.NETHER) {
+         Vec3 pos = absorptionPosData.pos();
+         BlockPos add = BlockPos.containing(pos).above(2);
+         if (world2.getBlockState(add).canBeReplaced()) {
+            Vec3 center = Vec3.atCenterOf(add);
 
             for (VecBlockingData vecBlockingData : list) {
                boolean glowstoneFlag = vecBlockingData.main() == BowGappleType.ANCHOR
@@ -569,19 +569,19 @@ public final class VecBlock {
       return PosBlockUtilsBonus.getToughnessEpf(PosBlockUtilsBonus.getAmount(posBlockValue, armor3.difficulty()), armor3) * difficultyFactor;
    }
 
-   private static int getServerPos(Box box, List<VecBlockingData> list) {
+   private static int getServerPos(AABB box, List<VecBlockingData> list) {
       int serverPos = -1;
 
       for (VecBlockingData vecBlockingData : list) {
-         Vec3d vec3d = vecBlockingData.eye() != null ? vecBlockingData.eye() : (vecBlockingData.serverPos() == null ? null : vecBlockingData.serverPos().add(0.0, 1.62, 0.0));
+         Vec3 vec3d = vecBlockingData.eye() != null ? vecBlockingData.eye() : (vecBlockingData.serverPos() == null ? null : vecBlockingData.serverPos().add(0.0, 1.62, 0.0));
          if (vec3d != null) {
             if (BlockEntityUtils.getMinMax(vec3d, box) <= 3.2) {
                return 0;
             }
 
-            Vec3d vec3d2 = vecBlockingData.velocity() == null ? Vec3d.ZERO : vecBlockingData.velocity();
+            Vec3 vec3d2 = vecBlockingData.velocity() == null ? Vec3.ZERO : vecBlockingData.velocity();
             if (vecBlockingData.serverPos() != null) {
-               Vec3d add = vecBlockingData.serverPos().add(vec3d2.x * 3.0, vec3d2.y * 3.0 + 1.62, vec3d2.z * 3.0);
+               Vec3 add = vecBlockingData.serverPos().add(vec3d2.x * 3.0, vec3d2.y * 3.0 + 1.62, vec3d2.z * 3.0);
                if (BlockEntityUtils.getMinMax(add, box) <= 3.2) {
                   serverPos = serverPos < 0 ? 3 : Math.min(serverPos, 3);
                } else {
@@ -644,14 +644,14 @@ public final class VecBlock {
    private record Cell(BlockPos pos, boolean build) {
    }
 
-   private record Source(BlockPos base, Vec3d center, BlockPos virtualSolid, BlockPos virtualAir, float power, float weight, float damage) {
+   private record Source(BlockPos base, Vec3 center, BlockPos virtualSolid, BlockPos virtualAir, float power, float weight, float damage) {
    }
 
    public record Threat(
       float maxIncoming,
       float liveMax,
       int liveCrystalId,
-      Vec3d liveCenter,
+      Vec3 liveCenter,
       BlockPos worstBase,
       float worstBaseDamage,
       float secondBaseDamage,

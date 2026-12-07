@@ -1,24 +1,24 @@
 package com.matrix.client.mixins;
 
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.util.InputUtil.Key;
+import com.mojang.blaze3d.platform.InputConstants.Key;
+import net.minecraft.client.KeyMapping;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
-@Mixin({KeyBinding.class})
+@Mixin({KeyMapping.class})
 public interface AccessorKeyBinding {
-   @Accessor("boundKey")
+   @Accessor("key")
    Key getBoundKey();
 
-   @Accessor("pressed")
+   @Accessor("isDown")
    void setPressedRaw(boolean pressedRawFlag);
 
-   @Accessor("pressed")
+   @Accessor("isDown")
    boolean getPressedRaw();
 
-   @Accessor("timesPressed")
+   @Accessor("clickCount")
    int matrixGetTimesPressed();
 
-   @Accessor("timesPressed")
+   @Accessor("clickCount")
    void matrixSetTimesPressed(int matrixPressedValue);
 }

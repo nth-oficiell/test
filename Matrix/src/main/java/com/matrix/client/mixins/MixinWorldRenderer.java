@@ -1,16 +1,16 @@
 package com.matrix.client.mixins;
 
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.Entity;
-import net.minecraft.util.math.BlockPos;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import com.matrix.client.categories.visuals.NoExplosions;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
 import ai.auth.ModuleRegistry;
 
-@Mixin({ClientWorld.class})
+@Mixin({ClientLevel.class})
 public class MixinWorldRenderer {
    @Inject(
       method = {"method_8444(Lnet/minecraft/class_1297;ILnet/minecraft/class_2338;I)V"},

@@ -16,29 +16,28 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
-import net.minecraft.client.sound.PositionedSoundInstance;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.projectile.ProjectileEntity;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.c2s.play.RequestCommandCompletionsC2SPacket;
-import net.minecraft.network.packet.s2c.play.CommandSuggestionsS2CPacket;
-import net.minecraft.network.packet.s2c.play.EntityTrackerUpdateS2CPacket;
-import net.minecraft.network.packet.s2c.play.GameMessageS2CPacket;
-import net.minecraft.network.packet.s2c.play.ParticleS2CPacket;
-import net.minecraft.network.packet.s2c.play.PlaySoundFromEntityS2CPacket;
-import net.minecraft.network.packet.s2c.play.PlaySoundS2CPacket;
-import net.minecraft.network.packet.s2c.play.PlayerListS2CPacket;
-import net.minecraft.network.packet.s2c.play.PlayerListS2CPacket.Action;
-import net.minecraft.registry.Registries;
-import net.minecraft.sound.SoundEvent;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.text.Text;
-import net.minecraft.text.TranslatableTextContent;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.GameMode;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.network.protocol.game.ClientboundCommandSuggestionsPacket;
+import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket;
+import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
+import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket.Action;
+import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
+import net.minecraft.network.protocol.game.ClientboundSoundEntityPacket;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
+import net.minecraft.network.protocol.game.ServerboundCommandSuggestionPacket;
+import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.EvidenceAccumulator;
 import com.matrix.client.utils.StaffPresenceTracker;
 import com.matrix.client.categories.misc.NameProtect;
@@ -83,29 +82,29 @@ public final class AntiVanish extends Module {
    }
 
    private void checkInvisibleStaffMetadata(int invisibleUuidValue) {
-      if (mc.world.getEntityById(invisibleUuidValue) instanceof PlayerEntity playerEntity
+      if (mc.level.getEntity(invisibleUuidValue) instanceof Player playerEntity
          && playerEntity != mc.player
          && playerEntity.isInvisible()
-         && playerEntity.squaredDistanceTo(mc.player) <= 4096.0
-         && this.rosterTimeline.isStaff(playerEntity.getUuid())) {
+         && playerEntity.distanceToSqr(mc.player) <= 4096.0
+         && this.rosterTimeline.isStaff(playerEntity.getUUID())) {
          this.reportVanishEvidence(
-            playerEntity.getUuid(),
-            this.rosterTimeline.getKnownName(playerEntity.getUuid()),
+            playerEntity.getUUID(),
+            this.rosterTimeline.getKnownName(playerEntity.getUUID()),
             com.matrix.client.utils.EvidenceAccumulator.Clue.INVISIBLE_BODY,
             "Invisible state confirmed by metadata"
          );
       }
    }
 
-   private boolean isExplainedByNearbyEntity(Vec3d vec) {
-      if (vec != null && !(vec.squaredDistanceTo(mc.player.getEntityPos()) > 4096.0)) {
+   private boolean isExplainedByNearbyEntity(Vec3 vec) {
+      if (vec != null && !(vec.distanceToSqr(mc.player.position()) > 4096.0)) {
          for (Entity entity : FrameSnapshot.entities()) {
             if (entity != mc.player) {
-               if (entity instanceof PlayerEntity playerEntity && !playerEntity.isInvisible() && entity.getEntityPos().squaredDistanceTo(vec) <= 16.0) {
+               if (entity instanceof Player playerEntity && !playerEntity.isInvisible() && entity.position().distanceToSqr(vec) <= 16.0) {
                   return true;
                }
 
-               if (entity instanceof ProjectileEntity && entity.getEntityPos().squaredDistanceTo(vec) <= 16.0) {
+               if (entity instanceof Projectile && entity.position().distanceToSqr(vec) <= 16.0) {
                   return true;
                }
             }
@@ -127,9 +126,9 @@ public final class AntiVanish extends Module {
       if (nearbyText.alert()) {
          String substring = NameProtect.getSubstring(nearbyText.subject());
          String substringText = substring + " - " + nearbyText.detail() + " (confidence " + nearbyText.score() + ")";
-         mc.player.sendMessage(Text.literal("\u00a78[\u00a7cAntiVanish\u00a78] \u00a7f" + substringText), false);
+         mc.player.displayClientMessage(Component.literal("\u00a78[\u00a7cAntiVanish\u00a78] \u00a7f" + substringText), false);
          DisabledEnabled.getInstance().handleDisabledEnabled("AntiVanish", substringText, false);
-         mc.getSoundManager().play(PositionedSoundInstance.ui(SoundEvents.ENTITY_ELDER_GUARDIAN_CURSE, 1.0F, 1.0F));
+         mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.ELDER_GUARDIAN_CURSE, 1.0F, 1.0F));
       }
    }
 
@@ -147,20 +146,20 @@ public final class AntiVanish extends Module {
          && (lowerCase.contains("open") || lowerCase.contains("close") || lowerCase.contains("click") || lowerCase.contains("locked"));
    }
 
-   private UUID getLeftPlayerUuid(Text text2) {
+   private UUID getLeftPlayerUuid(Component text2) {
       if (text2 != null
-         && text2.getContent() instanceof TranslatableTextContent translatableTextContent
+         && text2.getContents() instanceof TranslatableContents translatableTextContent
          && "multiplayer.player.left".equals(translatableTextContent.getKey())
          && translatableTextContent.getArgs().length != 0) {
          Object obj = translatableTextContent.getArgs()[0];
-         String multiplayerLeftText = obj instanceof Text text3 ? text3.getString() : String.valueOf(obj);
+         String multiplayerLeftText = obj instanceof Component text3 ? text3.getString() : String.valueOf(obj);
          return this.rosterTimeline.findIdByName(multiplayerLeftText);
       } else {
          return null;
       }
    }
 
-   private void checkUnexplainedSound(Vec3d vec, String unexplainedSoundText) {
+   private void checkUnexplainedSound(Vec3 vec, String unexplainedSoundText) {
       if (isInteractableBlockSound(unexplainedSoundText) && !this.isExplainedByNearbyEntity(vec)) {
          String formatEntityPos = this.formatRelativePosition(vec);
          this.reportThrottledEvidence(
@@ -179,17 +178,17 @@ public final class AntiVanish extends Module {
    }
 
    private static String getSoundIdString(SoundEvent soundEvent) {
-      return soundEvent != null && soundEvent.id() != null ? soundEvent.id().toString() : "";
+      return soundEvent != null && soundEvent.location() != null ? soundEvent.location().toString() : "";
    }
 
    private void scanInvisibleStaffNearby() {
-      for (PlayerEntity playerEntity : FrameSnapshot.players()) {
+      for (Player playerEntity : FrameSnapshot.players()) {
          if (playerEntity != mc.player
             && playerEntity.isInvisible()
-            && !(playerEntity.squaredDistanceTo(mc.player) > 4096.0)
-            && this.rosterTimeline.isStaff(playerEntity.getUuid())) {
+            && !(playerEntity.distanceToSqr(mc.player) > 4096.0)
+            && this.rosterTimeline.isStaff(playerEntity.getUUID())) {
             this.reportVanishEvidence(
-               playerEntity.getUuid(), this.rosterTimeline.getKnownName(playerEntity.getUuid()), com.matrix.client.utils.EvidenceAccumulator.Clue.INVISIBLE_BODY, "Invisible staff body nearby"
+               playerEntity.getUUID(), this.rosterTimeline.getKnownName(playerEntity.getUUID()), com.matrix.client.utils.EvidenceAccumulator.Clue.INVISIBLE_BODY, "Invisible staff body nearby"
             );
          }
       }
@@ -197,12 +196,12 @@ public final class AntiVanish extends Module {
 
    @Override
    protected void onReset() {
-      if (mc.player != null && mc.world != null && mc.getNetworkHandler() != null) {
-         if (this.lastSeenWorld != null && this.lastSeenWorld != mc.world) {
+      if (mc.player != null && mc.level != null && mc.getConnection() != null) {
+         if (this.lastSeenWorld != null && this.lastSeenWorld != mc.level) {
             this.resetState();
          }
 
-         this.lastSeenWorld = mc.world;
+         this.lastSeenWorld = mc.level;
          this.scanTickCounter++;
          this.drainPendingInputs();
          if (this.scanTickCounter % 5 == 0) {
@@ -229,16 +228,16 @@ public final class AntiVanish extends Module {
       }
    }
 
-   private boolean hasHeatSourceNearby(Vec3d vec, String smokeSmokerText) {
+   private boolean hasHeatSourceNearby(Vec3 vec, String smokeSmokerText) {
       if (!stripNamespaceToLowerCase(smokeSmokerText).contains("smoke")) {
          return false;
       } else {
-         BlockPos floored = BlockPos.ofFloored(vec);
+         BlockPos floored = BlockPos.containing(vec);
 
          for (int i = -2; i <= 2; i++) {
             for (int j = -2; j <= 2; j++) {
                for (int k = -2; k <= 2; k++) {
-                  Identifier id = Registries.BLOCK.getId(mc.world.getBlockState(floored.add(i, j, k)).getBlock());
+                  Identifier id = BuiltInRegistries.BLOCK.getKey(mc.level.getBlockState(floored.offset(i, j, k)).getBlock());
                   String lowerCase = stripNamespaceToLowerCase(id == null ? "" : id.toString());
                   if (lowerCase.contains("fire") || lowerCase.contains("torch") || lowerCase.contains("furnace") || lowerCase.contains("smoker") || lowerCase.contains("candle")) {
                      return true;
@@ -252,7 +251,7 @@ public final class AntiVanish extends Module {
    }
 
    private void checkSpectatorSwitch(UUID uuid, String spectatorSwitchedText) {
-      if (uuid != null && this.rosterTimeline.isStaff(uuid) && GameMode.SPECTATOR.getId().equals(spectatorSwitchedText)) {
+      if (uuid != null && this.rosterTimeline.isStaff(uuid) && GameType.SPECTATOR.getName().equals(spectatorSwitchedText)) {
          this.reportVanishEvidence(uuid, this.rosterTimeline.getKnownName(uuid), com.matrix.client.utils.EvidenceAccumulator.Clue.SPECTATOR_SWITCH, "Staff switched to spectator");
       }
    }
@@ -268,13 +267,13 @@ public final class AntiVanish extends Module {
 
    private void checkInvisibleStaffSound(int invisibleUuidValue, String invisibleUuidText) {
       if (isInteractableBlockSound(invisibleUuidText)) {
-         if (mc.world.getEntityById(invisibleUuidValue) instanceof PlayerEntity playerEntity
+         if (mc.level.getEntity(invisibleUuidValue) instanceof Player playerEntity
             && playerEntity != mc.player
             && playerEntity.isInvisible()
-            && this.rosterTimeline.isStaff(playerEntity.getUuid())) {
+            && this.rosterTimeline.isStaff(playerEntity.getUUID())) {
             this.reportVanishEvidence(
-               playerEntity.getUuid(),
-               this.rosterTimeline.getKnownName(playerEntity.getUuid()),
+               playerEntity.getUUID(),
+               this.rosterTimeline.getKnownName(playerEntity.getUUID()),
                com.matrix.client.utils.EvidenceAccumulator.Clue.ENTITY_SOUND,
                "Interaction sound from invisible staff"
             );
@@ -318,7 +317,7 @@ public final class AntiVanish extends Module {
       }
    }
 
-   private void checkUnexplainedParticles(Vec3d vec, String unexplainedParticlesText) {
+   private void checkUnexplainedParticles(Vec3 vec, String unexplainedParticlesText) {
       if (isPlayerLikeParticle(unexplainedParticlesText) && !this.isExplainedByNearbyEntity(vec) && !this.hasHeatSourceNearby(vec, unexplainedParticlesText)) {
          String formatEntityPos = this.formatRelativePosition(vec);
          this.reportThrottledEvidence(
@@ -354,8 +353,8 @@ public final class AntiVanish extends Module {
       }
    }
 
-   private String formatRelativePosition(Vec3d vec) {
-      Vec3d entityPos = mc.player.getEntityPos();
+   private String formatRelativePosition(Vec3 vec) {
+      Vec3 entityPos = mc.player.position();
       double deltaX = vec.x - entityPos.x;
       double deltaY = vec.y - entityPos.y;
       double deltaZ = vec.z - entityPos.z;
@@ -409,7 +408,7 @@ public final class AntiVanish extends Module {
       }
 
       try {
-         mc.getNetworkHandler().sendPacket(new RequestCommandCompletionsC2SPacket(msgMinecraftValue, "minecraft:msg "));
+         mc.getConnection().send(new ServerboundCommandSuggestionPacket(msgMinecraftValue, "minecraft:msg "));
       } catch (Throwable e) {
          this.pendingCompletionIds.remove(msgMinecraftValue);
       }
@@ -431,10 +430,10 @@ public final class AntiVanish extends Module {
    @Override
    protected void onPacketReceive(AutoVanish autoVanish) {
       var packet = autoVanish.packet;
-      if (packet instanceof CommandSuggestionsS2CPacket commandSuggestionsS2CPacket && this.pendingCompletionIds.remove(commandSuggestionsS2CPacket.id())) {
+      if (packet instanceof ClientboundCommandSuggestionsPacket commandSuggestionsS2CPacket && this.pendingCompletionIds.remove(commandSuggestionsS2CPacket.id())) {
          var items = new ArrayList();
 
-         for (Suggestion suggestion : commandSuggestionsS2CPacket.getSuggestions().getList()) {
+         for (Suggestion suggestion : commandSuggestionsS2CPacket.toSuggestions().getList()) {
             String iiIText = suggestion.getText();
             if (iiIText != null && !iiIText.isBlank()) {
                items.add(iiIText.trim());
@@ -443,25 +442,25 @@ public final class AntiVanish extends Module {
 
          this.commandTargetableNames = items;
          autoVanish.updateFlag();
-      } else if (packet instanceof PlayerListS2CPacket playerListS2CPacket && playerListS2CPacket.getActions().contains(Action.UPDATE_GAME_MODE)) {
-         playerListS2CPacket.getEntries()
+      } else if (packet instanceof ClientboundPlayerInfoUpdatePacket playerListS2CPacket && playerListS2CPacket.actions().contains(Action.UPDATE_GAME_MODE)) {
+         playerListS2CPacket.entries()
             .stream()
             .filter(entry -> entry.gameMode() != null)
             .forEach(
-               entry -> this.pendingInputs.offer(AntiVanish.Input.forPlayer(AntiVanish.Kind.GAME_MODE, entry.profileId(), entry.gameMode().getId()))
+               entry -> this.pendingInputs.offer(AntiVanish.Input.forPlayer(AntiVanish.Kind.GAME_MODE, entry.profileId(), entry.gameMode().getName()))
             );
-      } else if (packet instanceof EntityTrackerUpdateS2CPacket entityTrackerUpdateS2CPacket) {
+      } else if (packet instanceof ClientboundSetEntityDataPacket entityTrackerUpdateS2CPacket) {
          this.pendingInputs.offer(AntiVanish.Input.forEntity(AntiVanish.Kind.ENTITY_METADATA, entityTrackerUpdateS2CPacket.id(), ""));
-      } else if (packet instanceof PlaySoundFromEntityS2CPacket playSoundFromEntityS2CPacket) {
-         this.pendingInputs.offer(AntiVanish.Input.forEntity(AntiVanish.Kind.ENTITY_SOUND, playSoundFromEntityS2CPacket.getEntityId(), getSoundIdString(playSoundFromEntityS2CPacket.getSound().value())));
-      } else if (packet instanceof PlaySoundS2CPacket playSoundS2CPacket) {
+      } else if (packet instanceof ClientboundSoundEntityPacket playSoundFromEntityS2CPacket) {
+         this.pendingInputs.offer(AntiVanish.Input.forEntity(AntiVanish.Kind.ENTITY_SOUND, playSoundFromEntityS2CPacket.getId(), getSoundIdString(playSoundFromEntityS2CPacket.getSound().value())));
+      } else if (packet instanceof ClientboundSoundPacket playSoundS2CPacket) {
          this.pendingInputs
             .offer(AntiVanish.Input.atPosition(AntiVanish.Kind.WORLD_SOUND, playSoundS2CPacket.getX(), playSoundS2CPacket.getY(), playSoundS2CPacket.getZ(), getSoundIdString(playSoundS2CPacket.getSound().value())));
-      } else if (packet instanceof ParticleS2CPacket particleS2CPacket) {
-         Identifier id = Registries.PARTICLE_TYPE.getId(particleS2CPacket.getParameters().getType());
+      } else if (packet instanceof ClientboundLevelParticlesPacket particleS2CPacket) {
+         Identifier id = BuiltInRegistries.PARTICLE_TYPE.getKey(particleS2CPacket.getParticle().getType());
          this.pendingInputs
             .offer(AntiVanish.Input.atPosition(AntiVanish.Kind.PARTICLE, particleS2CPacket.getX(), particleS2CPacket.getY(), particleS2CPacket.getZ(), id == null ? "" : id.toString()));
-      } else if (packet instanceof GameMessageS2CPacket gameMessageS2CPacket) {
+      } else if (packet instanceof ClientboundSystemChatPacket gameMessageS2CPacket) {
          String detail = gameMessageS2CPacket.content() == null ? "" : gameMessageS2CPacket.content().getString();
          if (!detail.isBlank()) {
             this.pendingInputs.offer(AntiVanish.Input.ofText(AntiVanish.Kind.CHAT, detail));
@@ -510,8 +509,8 @@ public final class AntiVanish extends Module {
          return new AntiVanish.Input(kind, null, -1, 0.0, 0.0, 0.0, detail);
       }
 
-      Vec3d getPosition() {
-         return new Vec3d(this.x, this.y, this.z);
+      Vec3 getPosition() {
+         return new Vec3(this.x, this.y, this.z);
       }
    }
 

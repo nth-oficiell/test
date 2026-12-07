@@ -1,31 +1,31 @@
 package com.matrix.client.render;
 
+import com.mojang.blaze3d.ProjectionType;
 import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.GpuDevice;
-import com.mojang.blaze3d.systems.ProjectionType;
 import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.systems.RenderSystem.ShapeIndexBuffer;
+import com.mojang.blaze3d.systems.RenderSystem.AutoStorageIndexBuffer;
+import com.mojang.blaze3d.systems.ScissorState;
 import com.mojang.blaze3d.textures.AddressMode;
 import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.blaze3d.textures.GpuSampler;
 import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.textures.TextureFormat;
-import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexFormat.Mode;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.Framebuffer;
-import net.minecraft.client.gl.GpuSampler;
-import net.minecraft.client.gl.ScissorState;
-import net.minecraft.client.render.RawProjectionMatrix;
-import net.minecraft.client.render.command.RenderDispatcher;
-import net.minecraft.client.render.fog.FogRenderer;
-import net.minecraft.client.render.fog.FogRenderer.FogType;
-import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.PerspectiveProjectionMatrixBuffer;
+import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
+import net.minecraft.client.renderer.fog.FogRenderer;
+import net.minecraft.client.renderer.fog.FogRenderer.FogMode;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fStack;
 
@@ -41,12 +41,12 @@ final class RenderMatrix {
    private GpuTextureView textureView;
    private GpuTexture textureTextureCreate;
    private ByteBuffer order;
-   private RawProjectionMatrix rawProjectionMatrix;
+   private PerspectiveProjectionMatrixBuffer rawProjectionMatrix;
    private final Matrix4f shaderProjectionMatrix4f;
    private final ByteBuffer orderOrderView;
    private final float[] matrixTable;
    private GpuTextureView textureViewTextureCreate;
-   private final MatrixStack matrixStack = new MatrixStack();
+   private final PoseStack matrixStack = new PoseStack();
 
    private GpuBufferSlice getSlice() {
       if (this.buffer == null) {
@@ -77,10 +77,10 @@ final class RenderMatrix {
          float y2 = 1.0F - (2.0F * shaderProjectionValue2 + rocketsBuyBound) / this.minMinMaxTextureSize;
          this.shaderProjectionMatrix4f.identity().translate(x2, y2, 0.0F).scale(x, y, 1.0F).mul(matrix);
          if (this.rawProjectionMatrix == null) {
-            this.rawProjectionMatrix = new RawProjectionMatrix("matrix xmas stage " + this.textureCreateText);
+            this.rawProjectionMatrix = new PerspectiveProjectionMatrixBuffer("matrix xmas stage " + this.textureCreateText);
          }
 
-         MinecraftClient instance = MinecraftClient.getInstance();
+         Minecraft instance = Minecraft.getInstance();
          GpuTextureView gpuTextureView = RenderSystem.outputColorTextureOverride;
          GpuTextureView outputDepthTextureOverride = RenderSystem.outputDepthTextureOverride;
          GpuBufferSlice projectionMatrixBuffer = RenderSystem.getProjectionMatrixBuffer();
@@ -88,11 +88,11 @@ final class RenderMatrix {
          GpuBufferSlice shaderFog = RenderSystem.getShaderFog();
          GpuBufferSlice shaderLights = RenderSystem.getShaderLights();
          ScissorState scissorState = RenderSystem.getScissorStateForRenderTypeDraws();
-         boolean enabled = scissorState.isEnabled();
-         int x3 = scissorState.getX();
-         int y3 = scissorState.getY();
-         int width = scissorState.getWidth();
-         int height = scissorState.getHeight();
+         boolean enabled = scissorState.enabled();
+         int x3 = scissorState.x();
+         int y3 = scissorState.y();
+         int width = scissorState.width();
+         int height = scissorState.height();
          Matrix4fStack modelViewStack = RenderSystem.getModelViewStack();
          modelViewStack.pushMatrix();
 
@@ -104,31 +104,31 @@ final class RenderMatrix {
 
             RenderSystem.outputColorTextureOverride = this.textureView;
             RenderSystem.outputDepthTextureOverride = this.textureViewTextureCreate;
-            RenderSystem.setProjectionMatrix(this.rawProjectionMatrix.set(this.shaderProjectionMatrix4f), ProjectionType.PERSPECTIVE);
+            RenderSystem.setProjectionMatrix(this.rawProjectionMatrix.getBuffer(this.shaderProjectionMatrix4f), ProjectionType.PERSPECTIVE);
             RenderSystem.setShaderFog(getFogBuffer());
             RenderSystem.setShaderLights(this.getSlice());
-            RenderDispatcher entityRenderDispatcher = instance.gameRenderer.getEntityRenderDispatcher();
-            this.matrixStack.loadIdentity();
+            FeatureRenderDispatcher entityRenderDispatcher = instance.gameRenderer.getFeatureRenderDispatcher();
+            this.matrixStack.setIdentity();
             boolean shaderProjectionFlag = false ;
 
             try {
                shaderProjectionFlag = true;
-               scene.draw(this.matrixStack, entityRenderDispatcher.getQueue());
+               scene.draw(this.matrixStack, entityRenderDispatcher.getSubmitNodeStorage());
                shaderProjectionFlag = false;
             } finally {
                if (shaderProjectionFlag) {
                   try {
-                     entityRenderDispatcher.render();
+                     entityRenderDispatcher.renderAllFeatures();
                   } finally {
-                     instance.getBufferBuilders().getEntityVertexConsumers().draw();
+                     instance.renderBuffers().bufferSource().endBatch();
                   }
                }
             }
 
             try {
-               entityRenderDispatcher.render();
+               entityRenderDispatcher.renderAllFeatures();
             } finally {
-               instance.getBufferBuilders().getEntityVertexConsumers().draw();
+               instance.renderBuffers().bufferSource().endBatch();
             }
          } finally {
             RenderSystem.outputColorTextureOverride = gpuTextureView;
@@ -187,10 +187,10 @@ final class RenderMatrix {
    }
 
    private void handleBufferSampler(ByteBuffer byteBuffer, int bufferSamplerValue, float bufferSamplerBound, float pilotStatusBound, float matrixRenderFactor, float rocketsElytraBound, float bufferSamplerFactor, float matrixRenderValue) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      int framebufferWidth = instance.getWindow().getFramebufferWidth();
-      int framebufferHeight = instance.getWindow().getFramebufferHeight();
-      float scaleFactor = instance.getWindow().getScaleFactor();
+      Minecraft instance = Minecraft.getInstance();
+      int framebufferWidth = instance.getWindow().getWidth();
+      int framebufferHeight = instance.getWindow().getHeight();
+      float scaleFactor = instance.getWindow().getGuiScale();
       float panelSamplerValue = MatrixRoundedUtils.scaledWidth > 0.0F ? MatrixRoundedUtils.scaledWidth : framebufferWidth / scaleFactor;
       float bufferSamplerDivisor = MatrixRoundedUtils.scaledHeight > 0.0F ? MatrixRoundedUtils.scaledHeight : framebufferHeight / scaleFactor;
       float bufferSamplerFactor2 = framebufferHeight / bufferSamplerDivisor;
@@ -209,14 +209,14 @@ final class RenderMatrix {
       order.putFloat(40, 0.0F);
       order.putFloat(44, 0.0F);
       GpuBufferSlice slice = DynMappableUtils.getSlice(order);
-      ShapeIndexBuffer sequentialBuffer = RenderSystem.getSequentialBuffer(DrawMode.QUADS);
-      GpuBuffer indexBuffer = sequentialBuffer.getIndexBuffer(bufferSamplerValue * 6);
-      Framebuffer framebuffer = instance.getFramebuffer();
+      AutoStorageIndexBuffer sequentialBuffer = RenderSystem.getSequentialBuffer(Mode.QUADS);
+      GpuBuffer indexBuffer = sequentialBuffer.getBuffer(bufferSamplerValue * 6);
+      RenderTarget framebuffer = instance.getMainRenderTarget();
 
       try (RenderPass renderPass = RenderSystem.getDevice()
             .createCommandEncoder()
             .createRenderPass(
-               () -> "matrix_xmas_stage_composite", framebuffer.getColorAttachmentView(), OptionalInt.empty(), framebuffer.getDepthAttachmentView(), OptionalDouble.empty()
+               () -> "matrix_xmas_stage_composite", framebuffer.getColorTextureView(), OptionalInt.empty(), framebuffer.getDepthTextureView(), OptionalDouble.empty()
             )) {
          DynMappableUtils.samplerMatrixCount++;
          renderPass.setPipeline(StageKnife.build);
@@ -224,7 +224,7 @@ final class RenderMatrix {
          renderPass.setUniform("MatrixKnifeStage", slice);
          renderPass.bindTexture("Sampler0", this.textureView, getSamplerLinear());
          renderPass.setVertexBuffer(0, mappableRing.buffer());
-         renderPass.setIndexBuffer(indexBuffer, sequentialBuffer.getIndexType());
+         renderPass.setIndexBuffer(indexBuffer, sequentialBuffer.type());
          renderPass.drawIndexed(mappableRing.baseVertex(), 0, bufferSamplerValue * 6, 1);
       }
    }
@@ -296,10 +296,10 @@ final class RenderMatrix {
          }
 
          this.order.flip();
-         MinecraftClient instance = MinecraftClient.getInstance();
-         float scaleFactor = instance.getWindow().getScaleFactor();
-         float matrixRenderFactor = instance.getWindow().getFramebufferWidth() / scaleFactor;
-         float rocketsElytraBound = instance.getWindow().getFramebufferHeight() / scaleFactor;
+         Minecraft instance = Minecraft.getInstance();
+         float scaleFactor = instance.getWindow().getGuiScale();
+         float matrixRenderFactor = instance.getWindow().getWidth() / scaleFactor;
+         float rocketsElytraBound = instance.getWindow().getHeight() / scaleFactor;
          this.handleBufferSampler(this.order, orderWindowLimit, 0.0F, 0.0F, matrixRenderFactor, rocketsElytraBound, 0.0F, matrixRenderValue);
       }
    }
@@ -359,7 +359,7 @@ final class RenderMatrix {
          fogRenderer = new FogRenderer();
       }
 
-      return fogRenderer.getFogBuffer(FogType.NONE);
+      return fogRenderer.getBuffer(FogMode.NONE);
    }
 
    int getMin() {

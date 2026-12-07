@@ -1,7 +1,7 @@
 package com.matrix.client.utils;
 
-import net.minecraft.util.math.Vec3d;
 import com.matrix.client.utils.LagFakeUtilsAmount;
+import net.minecraft.world.phys.Vec3;
 
 public final class BackTrackUtils {
 
@@ -26,14 +26,14 @@ public final class BackTrackUtils {
       return Math.round(backTrackValue * 4096.0);
    }
 
-   public static Vec3d getVec3d(Vec3d vec3d, long vec3dValue, long vec3dValue2, long vec3dValue3) {
+   public static Vec3 getVec3d(Vec3 vec3d, long vec3dValue, long vec3dValue2, long vec3dValue3) {
       if (vec3dValue == 0L && vec3dValue2 == 0L && vec3dValue3 == 0L) {
          return vec3d;
       } else {
          double x = vec3dValue == 0L ? vec3d.x : getAmount(getTime(vec3d.x) + vec3dValue);
          double y = vec3dValue2 == 0L ? vec3d.y : getAmount(getTime(vec3d.y) + vec3dValue2);
          double z = vec3dValue3 == 0L ? vec3d.z : getAmount(getTime(vec3d.z) + vec3dValue3);
-         return new Vec3d(x, y, z);
+         return new Vec3(x, y, z);
       }
    }
 

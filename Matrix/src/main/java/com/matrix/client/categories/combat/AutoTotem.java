@@ -3,11 +3,11 @@ package com.matrix.client.categories.combat;
 import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.IntegerSetting;
 import com.matrix.client.inventory.InventoryStackUtilsHandle;
-import net.minecraft.item.Item;
-import net.minecraft.item.Items;
-import net.minecraft.screen.slot.SlotActionType;
 import ai.auth.Module;
 import com.matrix.client.utils.IconsPngType;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 
 public class AutoTotem extends Module {
    private final IntegerSetting delaySetting = new IntegerSetting("Delay", "Delay in ticks before moving totem to offhand", 0, 1, 5);
@@ -29,8 +29,8 @@ public class AutoTotem extends Module {
 
    @Override
    public void onReset() {
-      if (mc.player != null && mc.interactionManager != null) {
-         if (mc.player.getInventory().getStack(40).isOf(Items.TOTEM_OF_UNDYING)) {
+      if (mc.player != null && mc.gameMode != null) {
+         if (mc.player.getInventory().getItem(40).is(Items.TOTEM_OF_UNDYING)) {
             this.remainingDelayTicks = this.delaySetting.getValue();
          } else if (this.remainingDelayTicks > 0) {
             this.remainingDelayTicks--;
@@ -39,8 +39,8 @@ public class AutoTotem extends Module {
             if (inventoryPlayer != -1) {
                if (InventoryStackUtilsHandle.canFlagForObject(this)) {
                   try {
-                     mc.interactionManager
-                        .clickSlot(mc.player.currentScreenHandler.syncId, toContainerSlot(inventoryPlayer), 40, SlotActionType.SWAP, mc.player);
+                     mc.gameMode
+                        .handleInventoryMouseClick(mc.player.containerMenu.containerId, toContainerSlot(inventoryPlayer), 40, ClickType.SWAP, mc.player);
                   } finally {
                      InventoryStackUtilsHandle.handle(this);
                   }
@@ -63,7 +63,7 @@ public class AutoTotem extends Module {
          return -1;
       } else {
          for (int i = 0; i < 36; i++) {
-            if (mc.player.getInventory().getStack(i).isOf(item2)) {
+            if (mc.player.getInventory().getItem(i).is(item2)) {
                return i;
             }
          }

@@ -4,9 +4,9 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.BlockPosApi;
 import com.matrix.client.utils.PickaxeToolbox;
 
@@ -16,7 +16,7 @@ public final class PocketAnalyzer {
       Direction.DOWN, Direction.UP, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST
    };
 
-   public static BlockPos getFirstBlockerOnRay(BlockPosApi blockPosApi, Vec3d vec, Vec3d vec2, BlockPos pos) {
+   public static BlockPos getFirstBlockerOnRay(BlockPosApi blockPosApi, Vec3 vec, Vec3 vec2, BlockPos pos) {
       if (blockPosApi != null && vec != null && vec2 != null) {
          List list = getBlocksAlongRay(vec, vec2);
 
@@ -33,13 +33,13 @@ public final class PocketAnalyzer {
       }
    }
 
-   public static BlockPos getBlockPos(BlockPosApi blockPosApi, Vec3d vec, Vec3d vec2) {
+   public static BlockPos getBlockPos(BlockPosApi blockPosApi, Vec3 vec, Vec3 vec2) {
       return getFirstBlockerOnRay(blockPosApi, vec, vec2, null);
    }
 
    static boolean areAllSidesSolid(BlockPosApi blockPosApi, BlockPos pos) {
       for (Direction direction : HORIZONTAL_DIRECTIONS) {
-         if (blockPosApi.isPassable(pos.offset(direction))) {
+         if (blockPosApi.isPassable(pos.relative(direction))) {
             return false;
          }
       }
@@ -52,17 +52,17 @@ public final class PocketAnalyzer {
    }
 
    public static PocketAnalyzer.Result analyzePocket(
-      BlockPosApi blockPosApi, BlockPos pos, PickaxeToolbox suitableMultiplier, boolean offsetDirectionsFlag, Vec3d vec, Vec3d vec2
+      BlockPosApi blockPosApi, BlockPos pos, PickaxeToolbox suitableMultiplier, boolean offsetDirectionsFlag, Vec3 vec, Vec3 vec2
    ) {
       if (blockPosApi != null && pos != null) {
          PickaxeToolbox suitableMultiplier2 = suitableMultiplier == null ? PickaxeToolbox.EMPTY : suitableMultiplier;
-         BlockPos immutable = pos.toImmutable();
+         BlockPos immutable = pos.immutable();
          HashSet hashSet = new HashSet();
          ArrayList arrayList = new ArrayList();
          ArrayList arrayList2 = new ArrayList();
          ArrayDeque arrayDeque = new ArrayDeque();
 
-         for (BlockPos blockPos : new BlockPos[]{immutable, immutable.up()}) {
+         for (BlockPos blockPos : new BlockPos[]{immutable, immutable.above()}) {
             if (blockPosApi.isPassable(blockPos) && hashSet.add(blockPos)) {
                arrayDeque.add(blockPos);
             }
@@ -81,7 +81,7 @@ public final class PocketAnalyzer {
             arrayList.add(totalPriceData);
 
             for (Direction direction : ALL_DIRECTIONS) {
-               BlockPos offset = totalPriceData.offset(direction);
+               BlockPos offset = totalPriceData.relative(direction);
                if (hashSet.add(offset) && blockPosApi.isPassable(offset)) {
                   if (getChebyshevDistance(offset, immutable) >= 2) {
                      arrayList2.add(offset);
@@ -99,14 +99,14 @@ public final class PocketAnalyzer {
          ArrayList arrayList3 = new ArrayList();
 
          for (Direction horizontalDirectionsItem : HORIZONTAL_DIRECTIONS) {
-            BlockPos immutableOffset = immutable.offset(horizontalDirectionsItem);
+            BlockPos immutableOffset = immutable.relative(horizontalDirectionsItem);
             if (!blockPosApi.isPassable(immutableOffset)) {
                arrayList3.add(analyzeWall(blockPosApi, suitableMultiplier2, immutableOffset, 0, horizontalDirectionsItem));
             }
          }
 
          for (Direction direction3 : HORIZONTAL_DIRECTIONS) {
-            BlockPos offset3 = immutable.up().offset(direction3);
+            BlockPos offset3 = immutable.above().relative(direction3);
             if (!blockPosApi.isPassable(offset3)) {
                arrayList3.add(analyzeWall(blockPosApi, suitableMultiplier2, offset3, 1, direction3));
             }
@@ -115,7 +115,7 @@ public final class PocketAnalyzer {
          PocketAnalyzer.Wall wall = null;
 
          for (int i = 2; i <= 4; i++) {
-            BlockPos up = immutable.up(i);
+            BlockPos up = immutable.above(i);
             if (!blockPosApi.isPassable(up)) {
                wall = analyzeWall(blockPosApi, suitableMultiplier2, up, 2, Direction.UP);
                break;
@@ -149,7 +149,7 @@ public final class PocketAnalyzer {
       }
    }
 
-   public static boolean isRayClearTo(BlockPosApi blockPosApi, Vec3d vec, Vec3d vec2, BlockPos pos, BlockPos pos2) {
+   public static boolean isRayClearTo(BlockPosApi blockPosApi, Vec3 vec, Vec3 vec2, BlockPos pos, BlockPos pos2) {
       if (blockPosApi != null && vec != null && vec2 != null) {
          for (BlockPos blockPos : getBlocksAlongRay(vec, vec2)) {
             if (pos != null && blockPos.equals(pos)) {
@@ -174,8 +174,8 @@ public final class PocketAnalyzer {
       PickaxeToolbox.Pick pick = softHard == PocketAnalyzer.WallClass.NEVER
          ? PickaxeToolbox.Pick.INSTANCE
          : suitableMultiplier.findBestPick(blockPosApi, pos, false, true);
-      BlockPos down = pos.down();
-      return new PocketAnalyzer.Wall(pos.toImmutable(), immutableTicksValue, direction, softHard, immutableTicksValue2, pick.ticks(), pick.slot(), blockPosApi.isBedrockOrObsidian(down), blockPosApi.hasSolidTopFace(down));
+      BlockPos down = pos.below();
+      return new PocketAnalyzer.Wall(pos.immutable(), immutableTicksValue, direction, softHard, immutableTicksValue2, pick.ticks(), pick.slot(), blockPosApi.isBedrockOrObsidian(down), blockPosApi.hasSolidTopFace(down));
    }
 
    static boolean areEscapesAboveHead(List<BlockPos> list, BlockPos pos) {
@@ -196,7 +196,7 @@ public final class PocketAnalyzer {
       }
    }
 
-   public static List<BlockPos> getBlocksAlongRay(Vec3d vec, Vec3d vec2) {
+   public static List<BlockPos> getBlocksAlongRay(Vec3 vec, Vec3 vec2) {
       ArrayList arrayList = new ArrayList();
       int x = floorToInt(vec.x);
       int y = floorToInt(vec.y);

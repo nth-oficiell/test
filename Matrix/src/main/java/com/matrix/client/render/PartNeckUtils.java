@@ -3,23 +3,23 @@ package com.matrix.client.render;
 import com.matrix.client.gui.MatrixStackUtilsRender;
 import com.matrix.client.mixins.AccessorGameRenderer;
 import com.matrix.client.world.StateDefault;
+import com.mojang.blaze3d.platform.cursor.CursorTypes;
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.time.LocalDate;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.cursor.StandardCursors;
-import net.minecraft.client.model.ModelPart;
-import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.RenderLayers;
-import net.minecraft.client.render.command.OrderedRenderCommandQueue;
-import net.minecraft.client.render.entity.model.EntityModelLayers;
-import net.minecraft.client.render.entity.model.PlayerEntityModel;
-import net.minecraft.client.render.entity.state.PlayerEntityRenderState;
-import net.minecraft.client.render.fog.FogRenderer.FogType;
-import net.minecraft.client.sound.PositionedSoundInstance;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.sound.SoundEvent;
-import net.minecraft.sound.SoundEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.model.geom.ModelLayers;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.player.PlayerModel;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.client.renderer.fog.FogRenderer.FogMode;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import com.matrix.client.categories.theme.ThemeCustomizer;
@@ -34,17 +34,17 @@ final class PartNeckUtils {
    private static final float degrees = (float)Math.toDegrees(Math.atan2(0.39999962F, -1.0));
    private static final float[][] neckMerryFloats = new float[][]{{1.75F, -0.42F}, {1.75F, 0.42F}, {2.95F, -0.42F}, {2.95F, 0.42F}, {4.2F, 0.0F}};
    private static int activeLimbCount;
-   private static RenderLayer eyes;
+   private static RenderType eyes;
    private static ModelPart modelPart;
    private static float peekVisitAmount = 1.0F;
    private static boolean peekActive;
-   private static RenderLayer noCull;
-   private static RenderLayer entityCutoutNoCull;
+   private static RenderType noCull;
+   private static RenderType entityCutoutNoCull;
    private static float parseFloat = -1.0F;
    private static float xmasAmount;
    private static float welcomeHouseAmount;
    private static boolean neckFlag;
-   private static RenderLayer entityCutoutNoCullCullNeck;
+   private static RenderType entityCutoutNoCullCullNeck;
    private static float peekAmount = Float.NaN;
    private static float partNeckAmount = Float.NaN;
    private static long lastNanoTime;
@@ -73,7 +73,7 @@ final class PartNeckUtils {
    private static int lastPeekHeight;
    private static final AmountsAmountFlag RENDER_AMOUNTS = new AmountsAmountFlag();
    private static RenderMatrix renderMatrix;
-   private static RenderLayer entityCutoutNoCullLegNeck;
+   private static RenderType entityCutoutNoCullLegNeck;
    private static final AmountsAmountFlag CHECK_AMOUNTS = new AmountsAmountFlag();
    private static float merryBoxY;
    private static final Matrix4f MATRIX4F = new Matrix4f();
@@ -138,64 +138,64 @@ final class PartNeckUtils {
       }
    }
 
-   private static void handleModelAngles(MatrixStack matrices, OrderedRenderCommandQueue orderedRenderCommandQueue, PartNeckUtils.SantaPose santaPose) {
-      orderedRenderCommandQueue.submitModel(anglesPlayerModel, santaPose, matrices, noCull, 15728880, OverlayTexture.DEFAULT_UV, -3874, null, 0, null);
-      anglesPlayerModel.setAngles((PlayerEntityRenderState)santaPose);
-      matrices.push();
-      anglesPlayerModel.getHead().applyTransform(matrices);
+   private static void handleModelAngles(PoseStack matrices, SubmitNodeCollector orderedRenderCommandQueue, PartNeckUtils.SantaPose santaPose) {
+      orderedRenderCommandQueue.submitModel(anglesPlayerModel, santaPose, matrices, noCull, 15728880, OverlayTexture.NO_OVERLAY, -3874, null, 0, null);
+      anglesPlayerModel.setupAnim((AvatarRenderState)santaPose);
+      matrices.pushPose();
+      anglesPlayerModel.getHead().translateAndRotate(matrices);
       matrices.translate(0.0F, 0.125F, 0.0F);
-      orderedRenderCommandQueue.submitModelPart(childCullNeck, matrices, entityCutoutNoCull, 15728880, OverlayTexture.DEFAULT_UV, null, -3874, null);
-      matrices.pop();
+      orderedRenderCommandQueue.submitModelPart(childCullNeck, matrices, entityCutoutNoCull, 15728880, OverlayTexture.NO_OVERLAY, null, -3874, null);
+      matrices.popPose();
    }
 
-   private static void handleLimbRelative(MatrixStack matrices, OrderedRenderCommandQueue orderedRenderCommandQueue, int limbRelativeValue, int ctxOffset) {
+   private static void handleLimbRelative(PoseStack matrices, SubmitNodeCollector orderedRenderCommandQueue, int limbRelativeValue, int ctxOffset) {
       matrices.translate(0.0F, 0.0F, -1300.0F);
       matrices.scale(1.0F, -1.0F, 1.0F);
       matrices.translate(-limbRelativeValue / 2.0F, -ctxOffset / 2.0F, 0.0F);
       float peekXmasAmount2 = peekXmasAmount;
       PartNeckUtils.SantaPose santaPose = MAX_RENDER_STATE;
-      santaPose.age = (float)RenderMatrixUtilsAmount.legNeckAmount * 20.0F;
+      santaPose.ageInTicks = (float)RenderMatrixUtilsAmount.legNeckAmount * 20.0F;
       santaPose.leftArmBlend = 0.0F;
       santaPose.limbAmount = 0.0F;
-      santaPose.isInSneakingPose = false;
+      santaPose.isCrouching = false;
       santaPose.santaPoseAmount = getAmountForFloat(peekXmasAmount);
-      santaPose.pitch = getAmount(peekXmasAmount2);
+      santaPose.xRot = getAmount(peekXmasAmount2);
       float degrees2;
       if (peekXmasAmount2 < 3.0F) {
          santaPose.poseIndex = 0;
-         santaPose.limbSwingAnimationProgress = (getMinBoxX() - boxX) * 0.09F;
-         santaPose.limbSwingAmplitude = 0.55F * (1.0F - getAmount3((peekXmasAmount2 - 2.8F) / 0.2F));
-         santaPose.relativeHeadYaw = 38.0F * (float)Math.sin(peekXmasAmount2 * 2.3F);
+         santaPose.walkAnimationPos = (getMinBoxX() - boxX) * 0.09F;
+         santaPose.walkAnimationSpeed = 0.55F * (1.0F - getAmount3((peekXmasAmount2 - 2.8F) / 0.2F));
+         santaPose.yRot = 38.0F * (float)Math.sin(peekXmasAmount2 * 2.3F);
          santaPose.rightArmBlend = peekXmasAmount2 >= 1.9F ? getAmount3(Math.min(1.0F, (peekXmasAmount2 - 1.9F) / 0.25F)) : 0.0F;
          if (santaPose.rightArmBlend > 0.0F) {
-            santaPose.relativeHeadYaw = santaPose.relativeHeadYaw * (1.0F - santaPose.rightArmBlend);
+            santaPose.yRot = santaPose.yRot * (1.0F - santaPose.rightArmBlend);
          }
 
          degrees2 = 62.0F;
       } else if (peekXmasAmount2 < 4.35F) {
-         santaPose.limbSwingAmplitude = 0.0F;
+         santaPose.walkAnimationSpeed = 0.0F;
          santaPose.rightArmBlend = peekXmasAmount2 < 3.2F ? 1.0F - getAmount3((peekXmasAmount2 - 3.0F) / 0.20000005F) : 0.0F;
-         santaPose.relativeHeadYaw = 0.0F;
+         santaPose.yRot = 0.0F;
          degrees2 = getAmountFloat(62.0F, 125.0F, getAmount3(Math.min(1.0F, (peekXmasAmount2 - 3.0F) / 0.3499999F)));
          santaPose.poseIndex = peekXmasAmount2 >= 3.25F ? 1 : 0;
          santaPose.limbRelativeAmount = getAmount3((peekXmasAmount2 - 3.3F) / 0.70000005F);
       } else {
          santaPose.poseIndex = 2;
          santaPose.limbRelativeAmount = 1.0F - getAmount3((peekXmasAmount2 - 4.35F) / 0.3F);
-         santaPose.limbSwingAnimationProgress = (peekXmasAmount2 - 4.35F) * 9.0F;
-         santaPose.limbSwingAmplitude = 0.6F * (1.0F - santaPose.limbRelativeAmount) * (1.0F - getAmount3((peekXmasAmount2 - 4.8F) / 0.2F));
-         santaPose.relativeHeadYaw = 0.0F;
+         santaPose.walkAnimationPos = (peekXmasAmount2 - 4.35F) * 9.0F;
+         santaPose.walkAnimationSpeed = 0.6F * (1.0F - santaPose.limbRelativeAmount) * (1.0F - getAmount3((peekXmasAmount2 - 4.8F) / 0.2F));
+         santaPose.yRot = 0.0F;
          degrees2 = getAmountFloat(125.0F, degrees, getAmount3((peekXmasAmount2 - 4.35F) / 0.35F));
       }
 
       float x = 58.125F * getXmasPeekPeekXmasAmount();
-      matrices.push();
+      matrices.pushPose();
       matrices.translate(getMinBoxX(), getAmountXmas(), 0.0F);
-      matrices.multiply(new Quaternionf().rotateY((float)Math.toRadians(degrees2)));
+      matrices.mulPose(new Quaternionf().rotateY((float)Math.toRadians(degrees2)));
       matrices.scale(x, x, -x);
       matrices.translate(0.0F, -1.501F, 0.0F);
       handleModelAngles(matrices, orderedRenderCommandQueue, santaPose);
-      matrices.pop();
+      matrices.popPose();
    }
 
    static float getAmountForFloat(float partNeckValue) {
@@ -240,7 +240,7 @@ final class PartNeckUtils {
       return partNeckValue < partNeckLimit2 && partNeckLimit >= partNeckLimit2;
    }
 
-   private static void renderWelcomeHouse(DrawContext context, float welcomeHouseFactor) {
+   private static void renderWelcomeHouse(GuiGraphics context, float welcomeHouseFactor) {
       float peekXmasAmount2 = peekXmasAmount;
       if (running && peekXmasAmount2 >= 1.9F && peekXmasAmount2 < 3.3F) {
          float welcomeHouseFactor2 = getAmount(peekXmasAmount2, 1.9F, 3.3F);
@@ -282,15 +282,15 @@ final class PartNeckUtils {
       merryChristmasValue = getPartNeckValue();
    }
 
-   static void handleNeckChild(MatrixStack matrices, OrderedRenderCommandQueue orderedRenderCommandQueue) {
+   static void handleNeckChild(PoseStack matrices, SubmitNodeCollector orderedRenderCommandQueue) {
       if (neckFlag) {
          int index = neckHeadModelParts.length - 1;
-         matrices.push();
+         matrices.pushPose();
          handleNeckMerry(matrices, index);
-         neckHeadModelParts[index].getChild("neck").applyTransform(matrices);
-         neckHeadModelParts[index].getChild("neck").getChild("head").applyTransform(matrices);
-         orderedRenderCommandQueue.submitModelPart(child, matrices, eyes, 15728880, OverlayTexture.DEFAULT_UV, null, -54742, null);
-         matrices.pop();
+         neckHeadModelParts[index].getChild("neck").translateAndRotate(matrices);
+         neckHeadModelParts[index].getChild("neck").getChild("head").translateAndRotate(matrices);
+         orderedRenderCommandQueue.submitModelPart(child, matrices, eyes, 15728880, OverlayTexture.NO_OVERLAY, null, -54742, null);
+         matrices.popPose();
       }
    }
 
@@ -334,11 +334,11 @@ final class PartNeckUtils {
    static void updateWoolFall() {
       if (peekActive) {
          peekActive = false;
-         handlePlaySound(SoundEvents.BLOCK_WOOL_FALL, 0.9F, 0.45F);
+         handlePlaySound(SoundEvents.WOOL_FALL, 0.9F, 0.45F);
       }
    }
 
-   static void renderMerryAmount(DrawContext context, int merryValue, int ctxOffset, float merryFactor, float merryFactor2) {
+   static void renderMerryAmount(GuiGraphics context, int merryValue, int ctxOffset, float merryFactor, float merryFactor2) {
       if (!merryActive && !(merryFactor <= 0.003F) && RenderMatrixUtilsAmount.isPipelineFlag() && !(RenderMatrixUtilsAmount.getAmountFlag() < 0.5F)) {
          float boxX2 = boxX;
          float merryBoxY3 = merryBoxY;
@@ -354,7 +354,7 @@ final class PartNeckUtils {
          merryChristmasAmount3Merry = merryChristmasAmount3 * merryFactor2;
 
          try {
-            MinecraftClient instance = MinecraftClient.getInstance();
+            Minecraft instance = Minecraft.getInstance();
             handleCullNeck(instance);
             float partNeckFactor = merryFactor * RenderMatrixUtilsAmount.getAmountFlag();
             float peekMerry = getPeekMerry();
@@ -400,7 +400,7 @@ final class PartNeckUtils {
             }
 
             if (matrixActive) {
-               context.setCursor(StandardCursors.POINTING_HAND);
+               context.requestCursor(CursorTypes.POINTING_HAND);
             }
 
             renderWelcomeHouse(context, partNeckFactor);
@@ -408,7 +408,7 @@ final class PartNeckUtils {
             handleRenderMatrix(String.valueOf(e));
 
             try {
-               MinecraftClient.getInstance().gameRenderer.getEntityRenderDispatcher().getQueue().clear();
+               Minecraft.getInstance().gameRenderer.getFeatureRenderDispatcher().getSubmitNodeStorage().clear();
             } catch (Throwable e2) {
             }
          } finally {
@@ -433,14 +433,14 @@ final class PartNeckUtils {
       if (!running && !isPeekFlag() && !merryActive && RenderMatrixUtilsAmount.isPipelineFlag() && !(RenderMatrixUtilsAmount.getAmountFlag() < 0.98F)) {
          peekActive = true;
          welcomeHouseAmount = 0.0F;
-         handlePlaySound(SoundEvents.BLOCK_WOOL_BREAK, 0.6F, 0.4F);
+         handlePlaySound(SoundEvents.WOOL_BREAK, 0.6F, 0.4F);
          return true;
       } else {
          return false;
       }
    }
 
-   private static void handleNeckMerry(MatrixStack matrices, int index) {
+   private static void handleNeckMerry(PoseStack matrices, int index) {
       float neckMerryValue = 0.06F * (float)Math.sin(RenderMatrixUtilsAmount.legNeckAmount * 2.1);
       matrices.translate(
          -1.9F + neckMerryFloats[index][0],
@@ -468,8 +468,8 @@ final class PartNeckUtils {
       return running || isPeekFlag();
    }
 
-   private static void handleMatrixRender(MinecraftClient client, int matrixRenderFactor, int ctxOffset, float matrixRenderValue, boolean matrixRenderFlag) {
-      float matrixRenderFactor3 = RenderMatrix.getAmount(matrixRenderFactor, ctxOffset, client.getWindow().getScaleFactor());
+   private static void handleMatrixRender(Minecraft client, int matrixRenderFactor, int ctxOffset, float matrixRenderValue, boolean matrixRenderFlag) {
+      float matrixRenderFactor3 = RenderMatrix.getAmount(matrixRenderFactor, ctxOffset, client.getWindow().getGuiScale());
       int maxRound = Math.max(8, Math.round(matrixRenderFactor * matrixRenderFactor3));
       int matrixValue = Math.max(8, Math.round(ctxOffset * matrixRenderFactor3));
       MatrixRoundedUtils.updateSamplerView();
@@ -569,41 +569,41 @@ final class PartNeckUtils {
       if (!(peekVisitAmount > 1.5F)) {
          for (int i = 0; i < 6; i++) {
             if (canFlag(woolBlockValue, partNeckLimit, 0.5F + 0.42F * i)) {
-               handlePlaySound(SoundEvents.BLOCK_SNOW_STEP, 1.3F, 0.12F);
+               handlePlaySound(SoundEvents.SNOW_STEP, 1.3F, 0.12F);
             }
          }
 
          if (canFlag(woolBlockValue, partNeckLimit, 3.3999999F)) {
-            handlePlaySound(SoundEvents.BLOCK_WOOL_BREAK, 0.6F, 0.45F);
+            handlePlaySound(SoundEvents.WOOL_BREAK, 0.6F, 0.45F);
          }
 
          if (canFlag(woolBlockValue, partNeckLimit, 4.45F)) {
-            handlePlaySound(SoundEvents.BLOCK_WOOL_STEP, 0.8F, 0.35F);
+            handlePlaySound(SoundEvents.WOOL_STEP, 0.8F, 0.35F);
          }
 
          for (int j = 0; j < activeLimbCount; j++) {
             if (canFlag(woolBlockValue, partNeckLimit, limbTable[j] + 0.8F)) {
-               handlePlaySound(SoundEvents.BLOCK_WOOL_PLACE, 1.1F, 0.5F);
+               handlePlaySound(SoundEvents.WOOL_PLACE, 1.1F, 0.5F);
             }
          }
 
          for (int k = 0; k < 3; k++) {
             if (canFlag(woolBlockValue, partNeckLimit, 8.4F + 0.16F * k)) {
-               handlePlaySound(SoundEvents.BLOCK_NOTE_BLOCK_CHIME.value(), 1.19F, 0.28F);
+               handlePlaySound(SoundEvents.NOTE_BLOCK_CHIME.value(), 1.19F, 0.28F);
             }
          }
 
          if (canFlag(woolBlockValue, partNeckLimit, 11.35F)) {
-            handlePlaySound(SoundEvents.BLOCK_WOOL_FALL, 0.8F, 0.55F);
+            handlePlaySound(SoundEvents.WOOL_FALL, 0.8F, 0.55F);
          }
       }
    }
 
-   private static void handleFogRenderer(MinecraftClient client) {
+   private static void handleFogRenderer(Minecraft client) {
       try {
          MatrixRoundedUtils.updateSamplerView();
          AccessorGameRenderer gameRenderer = (AccessorGameRenderer)client.gameRenderer;
-         gameRenderer.matrixGuiRenderer().render(gameRenderer.matrixFogRenderer().getFogBuffer(FogType.NONE));
+         gameRenderer.matrixGuiRenderer().render(gameRenderer.matrixFogRenderer().getBuffer(FogMode.NONE));
       } catch (Throwable e) {
       }
    }
@@ -620,27 +620,27 @@ final class PartNeckUtils {
       merryChristmasAmount3Merry = merryChristmasAmount3;
    }
 
-   private static void handleLegNeck(MatrixStack matrices, OrderedRenderCommandQueue orderedRenderCommandQueue) {
+   private static void handleLegNeck(PoseStack matrices, SubmitNodeCollector orderedRenderCommandQueue) {
       float legNeckValue = 0.06F * (float)Math.sin(RenderMatrixUtilsAmount.legNeckAmount * 2.1);
       int legNeckValue2 = -4668184;
-      matrices.push();
+      matrices.pushPose();
       matrices.translate(-1.9F, 0.85F + legNeckValue, -7.6F);
       matrices.scale(1.0F, -1.0F, -1.0F);
-      orderedRenderCommandQueue.submitModelPart(modelPart, matrices, entityCutoutNoCullCullNeck, 15728880, OverlayTexture.DEFAULT_UV, null, legNeckValue2, null);
-      matrices.pop();
+      orderedRenderCommandQueue.submitModelPart(modelPart, matrices, entityCutoutNoCullCullNeck, 15728880, OverlayTexture.NO_OVERLAY, null, legNeckValue2, null);
+      matrices.popPose();
 
       for (int i = 0; i < neckHeadModelParts.length; i++) {
          ModelPart modelPart2 = neckHeadModelParts[i];
          float roll = 0.15F * (float)Math.sin(RenderMatrixUtilsAmount.legNeckAmount * 1.7 + i);
-         modelPart2.getChild("leg_fl").roll = roll;
-         modelPart2.getChild("leg_fr").roll = roll;
-         modelPart2.getChild("leg_bl").roll = -roll;
-         modelPart2.getChild("leg_br").roll = -roll;
-         modelPart2.getChild("neck").roll = -0.45F + 0.12F * (float)Math.sin(RenderMatrixUtilsAmount.legNeckAmount * 1.1 + i * 1.3);
-         matrices.push();
+         modelPart2.getChild("leg_fl").zRot = roll;
+         modelPart2.getChild("leg_fr").zRot = roll;
+         modelPart2.getChild("leg_bl").zRot = -roll;
+         modelPart2.getChild("leg_br").zRot = -roll;
+         modelPart2.getChild("neck").zRot = -0.45F + 0.12F * (float)Math.sin(RenderMatrixUtilsAmount.legNeckAmount * 1.1 + i * 1.3);
+         matrices.pushPose();
          handleNeckMerry(matrices, i);
-         orderedRenderCommandQueue.submitModelPart(modelPart2, matrices, entityCutoutNoCullLegNeck, 15728880, OverlayTexture.DEFAULT_UV, null, legNeckValue2, null);
-         matrices.pop();
+         orderedRenderCommandQueue.submitModelPart(modelPart2, matrices, entityCutoutNoCullLegNeck, 15728880, OverlayTexture.NO_OVERLAY, null, legNeckValue2, null);
+         matrices.popPose();
       }
    }
 
@@ -766,7 +766,7 @@ final class PartNeckUtils {
          merryChristmasValue = getPartNeckValue();
          activeLimbCount = Math.max(0, Math.min(limbTable.length, 9 - merryChristmasValue));
          firstMerryAmount = Float.NaN;
-         String username = MinecraftClient.getInstance().getSession().getUsername();
+         String username = Minecraft.getInstance().getUser().getName();
          merryChristmasText = username != null && !username.isBlank() && username.length() <= 16 ? "Merry Christmas, " + username + "!" : "Merry Christmas!";
          return true;
       } else {
@@ -776,7 +776,7 @@ final class PartNeckUtils {
 
    private static void handlePlaySound(SoundEvent soundEvent, float playSoundValue, float playSoundValue2) {
       try {
-         MinecraftClient.getInstance().getSoundManager().play(PositionedSoundInstance.ui(soundEvent, playSoundValue, playSoundValue2));
+         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(soundEvent, playSoundValue, playSoundValue2));
       } catch (Throwable e) {
       }
    }
@@ -804,14 +804,14 @@ final class PartNeckUtils {
       }
    }
 
-   private static void handleCullNeck(MinecraftClient client) {
+   private static void handleCullNeck(Minecraft client) {
       if (!neckFlag) {
          neckFlag = true;
          ModelPartUtils.handleIdentifierIdentifiers(client);
-         anglesPlayerModel = new PartNeckUtils.SantaModel(client.getLoadedEntityModels().getModelPart(EntityModelLayers.PLAYER));
-         noCull = RenderLayers.entityCutoutNoCull(ModelPartUtils.SANTA_SKIN_TEXTURE);
+         anglesPlayerModel = new PartNeckUtils.SantaModel(client.getEntityModels().bakeLayer(ModelLayers.PLAYER));
+         noCull = RenderTypes.entityCutoutNoCull(ModelPartUtils.SANTA_SKIN_TEXTURE);
          childCullNeck = HatModelUtils.getChild();
-         entityCutoutNoCull = RenderLayers.entityCutoutNoCull(HatModelUtils.getTextureIdentifier(client));
+         entityCutoutNoCull = RenderTypes.entityCutoutNoCull(HatModelUtils.getTextureIdentifier(client));
          modelPart = ModelPartUtils.getModelModelPart();
 
          for (int i = 0; i < neckHeadModelParts.length; i++) {
@@ -819,18 +819,18 @@ final class PartNeckUtils {
          }
 
          child = neckHeadModelParts[neckHeadModelParts.length - 1].getChild("neck").getChild("head").getChild("nose");
-         entityCutoutNoCullCullNeck = RenderLayers.entityCutoutNoCull(ModelPartUtils.IDENTIFIER);
-         entityCutoutNoCullLegNeck = RenderLayers.entityCutoutNoCull(ModelPartUtils.REINDEER_TEXTURE);
-         eyes = RenderLayers.eyes(ModelPartUtils.BULB_TEXTURE);
+         entityCutoutNoCullCullNeck = RenderTypes.entityCutoutNoCull(ModelPartUtils.IDENTIFIER);
+         entityCutoutNoCullLegNeck = RenderTypes.entityCutoutNoCull(ModelPartUtils.REINDEER_TEXTURE);
+         eyes = RenderTypes.eyes(ModelPartUtils.BULB_TEXTURE);
 
          for (PartNeckUtils.SantaPose santaPose : new PartNeckUtils.SantaPose[]{MAX_RENDER_STATE, MIN_RENDER_STATE}) {
-            santaPose.hatVisible = true;
-            santaPose.jacketVisible = true;
-            santaPose.leftSleeveVisible = true;
-            santaPose.rightSleeveVisible = true;
-            santaPose.leftPantsLegVisible = true;
-            santaPose.rightPantsLegVisible = true;
-            santaPose.capeVisible = false;
+            santaPose.showHat = true;
+            santaPose.showJacket = true;
+            santaPose.showLeftSleeve = true;
+            santaPose.showRightSleeve = true;
+            santaPose.showLeftPants = true;
+            santaPose.showRightPants = true;
+            santaPose.showCape = false;
          }
       }
    }
@@ -882,29 +882,29 @@ final class PartNeckUtils {
       }
    }
 
-   static void handleLimbAmount(MatrixStack matrices, OrderedRenderCommandQueue orderedRenderCommandQueue) {
+   static void handleLimbAmount(PoseStack matrices, SubmitNodeCollector orderedRenderCommandQueue) {
       if (neckFlag) {
          handleLegNeck(matrices, orderedRenderCommandQueue);
          float[] merryAmounts = getMerryAmounts();
          if (merryAmounts != null) {
             float peekXmasAmount2 = peekXmasAmount;
             PartNeckUtils.SantaPose santaPose = MIN_RENDER_STATE;
-            santaPose.age = (float)RenderMatrixUtilsAmount.legNeckAmount * 20.0F;
-            santaPose.isInSneakingPose = false;
+            santaPose.ageInTicks = (float)RenderMatrixUtilsAmount.legNeckAmount * 20.0F;
+            santaPose.isCrouching = false;
             santaPose.santaPoseAmount = 0.0F;
             santaPose.leftArmBlend = 0.0F;
-            santaPose.relativeHeadYaw = 0.0F;
-            santaPose.pitch = 2.0F;
+            santaPose.yRot = 0.0F;
+            santaPose.xRot = 2.0F;
             if (!running) {
                santaPose.poseIndex = 4;
-               santaPose.limbSwingAmplitude = 0.0F;
+               santaPose.walkAnimationSpeed = 0.0F;
                santaPose.limbAmount = getAmount3(Math.min(1.0F, welcomeHouseAmount / 0.4F))
                   * (0.5F + 0.5F * Math.max(0.0F, (float)Math.sin(welcomeHouseAmount * 1.4F)));
             } else {
                float limbLimit = getAmount3((peekXmasAmount2 - 5.25F) / 0.15F) * (1.0F - getAmount3((peekXmasAmount2 - 5.75F) / 0.15F));
                santaPose.poseIndex = limbLimit > 0.0F ? 3 : 4;
-               santaPose.limbSwingAnimationProgress = (peekXmasAmount2 - 5.25F) * 9.0F;
-               santaPose.limbSwingAmplitude = 0.8F * limbLimit;
+               santaPose.walkAnimationPos = (peekXmasAmount2 - 5.25F) * 9.0F;
+               santaPose.walkAnimationSpeed = 0.8F * limbLimit;
                float limbTotal = 0.0F;
                float limbTotal2 = 0.0F;
 
@@ -937,13 +937,13 @@ final class PartNeckUtils {
             }
 
             float degrees = getDegreesXmas();
-            matrices.push();
+            matrices.pushPose();
             matrices.translate(merryAmounts[0], 0.0F, merryAmounts[2]);
-            matrices.multiply(new Quaternionf().rotateY((float)Math.toRadians(degrees)));
+            matrices.mulPose(new Quaternionf().rotateY((float)Math.toRadians(degrees)));
             matrices.scale(0.9375F, -0.9375F, -0.9375F);
             matrices.translate(0.0F, -1.501F, 0.0F);
             handleModelAngles(matrices, orderedRenderCommandQueue, santaPose);
-            matrices.pop();
+            matrices.popPose();
             if (running) {
                float[][] floats = StateDefault.getAmounts();
 
@@ -992,59 +992,59 @@ final class PartNeckUtils {
       }
    }
 
-   static final class SantaModel extends PlayerEntityModel {
+   static final class SantaModel extends PlayerModel {
       @Override
-      public void setAngles(PlayerEntityRenderState angles) {
-         super.setAngles(angles);
+      public void setupAnim(AvatarRenderState angles) {
+         super.setupAnim(angles);
          if (angles instanceof PartNeckUtils.SantaPose santaPose) {
             float santaPoseAmount = santaPose.santaPoseAmount;
             if (santaPoseAmount > 0.0F) {
-               this.body.pitch += 0.5F * santaPoseAmount;
-               this.body.originY += 3.2F * santaPoseAmount;
-               this.head.originY += 4.2F * santaPoseAmount;
-               this.rightArm.originY += 3.2F * santaPoseAmount;
-               this.leftArm.originY += 3.2F * santaPoseAmount;
-               this.rightArm.pitch += 0.4F * santaPoseAmount;
-               this.leftArm.pitch += 0.4F * santaPoseAmount;
-               this.rightLeg.originZ += 4.0F * santaPoseAmount;
-               this.leftLeg.originZ += 4.0F * santaPoseAmount;
-               this.rightLeg.originY += 0.2F * santaPoseAmount;
-               this.leftLeg.originY += 0.2F * santaPoseAmount;
+               this.body.xRot += 0.5F * santaPoseAmount;
+               this.body.y += 3.2F * santaPoseAmount;
+               this.head.y += 4.2F * santaPoseAmount;
+               this.rightArm.y += 3.2F * santaPoseAmount;
+               this.leftArm.y += 3.2F * santaPoseAmount;
+               this.rightArm.xRot += 0.4F * santaPoseAmount;
+               this.leftArm.xRot += 0.4F * santaPoseAmount;
+               this.rightLeg.z += 4.0F * santaPoseAmount;
+               this.leftLeg.z += 4.0F * santaPoseAmount;
+               this.rightLeg.y += 0.2F * santaPoseAmount;
+               this.leftLeg.y += 0.2F * santaPoseAmount;
             }
 
             switch (santaPose.poseIndex) {
                case 0:
                   if (santaPose.rightArmBlend > 0.0F) {
-                     this.rightArm.pitch = PartNeckUtils.getAmountFloat(this.rightArm.pitch, -2.05F, santaPose.rightArmBlend);
-                     this.rightArm.yaw = PartNeckUtils.getAmountFloat(this.rightArm.yaw, -0.55F, santaPose.rightArmBlend);
-                     this.rightArm.roll = PartNeckUtils.getAmountFloat(this.rightArm.roll, 0.1F, santaPose.rightArmBlend);
+                     this.rightArm.xRot = PartNeckUtils.getAmountFloat(this.rightArm.xRot, -2.05F, santaPose.rightArmBlend);
+                     this.rightArm.yRot = PartNeckUtils.getAmountFloat(this.rightArm.yRot, -0.55F, santaPose.rightArmBlend);
+                     this.rightArm.zRot = PartNeckUtils.getAmountFloat(this.rightArm.zRot, 0.1F, santaPose.rightArmBlend);
                   }
                   break;
                case 1:
                   float limbRelativeAmount = santaPose.limbRelativeAmount;
-                  this.rightArm.pitch = PartNeckUtils.getAmountFloat(this.rightArm.pitch, -2.9F, limbRelativeAmount);
-                  this.leftArm.pitch = PartNeckUtils.getAmountFloat(this.leftArm.pitch, -2.9F, limbRelativeAmount);
-                  this.rightArm.roll = PartNeckUtils.getAmountFloat(this.rightArm.roll, 0.18F, limbRelativeAmount);
-                  this.leftArm.roll = PartNeckUtils.getAmountFloat(this.leftArm.roll, -0.18F, limbRelativeAmount);
-                  this.rightArm.yaw = PartNeckUtils.getAmountFloat(this.rightArm.yaw, 0.0F, limbRelativeAmount);
-                  this.leftArm.yaw = PartNeckUtils.getAmountFloat(this.leftArm.yaw, 0.0F, limbRelativeAmount);
+                  this.rightArm.xRot = PartNeckUtils.getAmountFloat(this.rightArm.xRot, -2.9F, limbRelativeAmount);
+                  this.leftArm.xRot = PartNeckUtils.getAmountFloat(this.leftArm.xRot, -2.9F, limbRelativeAmount);
+                  this.rightArm.zRot = PartNeckUtils.getAmountFloat(this.rightArm.zRot, 0.18F, limbRelativeAmount);
+                  this.leftArm.zRot = PartNeckUtils.getAmountFloat(this.leftArm.zRot, -0.18F, limbRelativeAmount);
+                  this.rightArm.yRot = PartNeckUtils.getAmountFloat(this.rightArm.yRot, 0.0F, limbRelativeAmount);
+                  this.leftArm.yRot = PartNeckUtils.getAmountFloat(this.leftArm.yRot, 0.0F, limbRelativeAmount);
                   break;
                case 2:
                   float partNeckFactor = santaPose.limbRelativeAmount;
-                  this.rightArm.pitch = PartNeckUtils.getAmountFloat(this.rightArm.pitch, -2.9F, partNeckFactor);
-                  this.leftArm.pitch = PartNeckUtils.getAmountFloat(this.leftArm.pitch, -2.9F, partNeckFactor);
-                  this.rightArm.roll = PartNeckUtils.getAmountFloat(this.rightArm.roll, 0.18F, partNeckFactor);
-                  this.leftArm.roll = PartNeckUtils.getAmountFloat(this.leftArm.roll, -0.18F, partNeckFactor);
+                  this.rightArm.xRot = PartNeckUtils.getAmountFloat(this.rightArm.xRot, -2.9F, partNeckFactor);
+                  this.leftArm.xRot = PartNeckUtils.getAmountFloat(this.leftArm.xRot, -2.9F, partNeckFactor);
+                  this.rightArm.zRot = PartNeckUtils.getAmountFloat(this.rightArm.zRot, 0.18F, partNeckFactor);
+                  this.leftArm.zRot = PartNeckUtils.getAmountFloat(this.leftArm.zRot, -0.18F, partNeckFactor);
                   break;
                default:
                   if (santaPose.leftArmBlend > 0.0F) {
-                     this.leftArm.pitch = PartNeckUtils.getAmountFloat(this.leftArm.pitch, santaPose.anglesAmount, santaPose.leftArmBlend);
-                     this.leftArm.roll = PartNeckUtils.getAmountFloat(this.leftArm.roll, -0.35F, santaPose.leftArmBlend);
+                     this.leftArm.xRot = PartNeckUtils.getAmountFloat(this.leftArm.xRot, santaPose.anglesAmount, santaPose.leftArmBlend);
+                     this.leftArm.zRot = PartNeckUtils.getAmountFloat(this.leftArm.zRot, -0.35F, santaPose.leftArmBlend);
                   }
 
                   if (santaPose.limbAmount > 0.0F) {
-                     this.leftArm.pitch = PartNeckUtils.getAmountFloat(this.leftArm.pitch, -2.55F, santaPose.limbAmount);
-                     this.leftArm.roll = PartNeckUtils.getAmountFloat(this.leftArm.roll, 0.55F + 0.38F * (float)Math.sin(santaPose.age * 0.55F), santaPose.limbAmount);
+                     this.leftArm.xRot = PartNeckUtils.getAmountFloat(this.leftArm.xRot, -2.55F, santaPose.limbAmount);
+                     this.leftArm.zRot = PartNeckUtils.getAmountFloat(this.leftArm.zRot, 0.55F + 0.38F * (float)Math.sin(santaPose.ageInTicks * 0.55F), santaPose.limbAmount);
                   }
             }
          }
@@ -1055,7 +1055,7 @@ final class PartNeckUtils {
       }
    }
 
-   static final class SantaPose extends PlayerEntityRenderState {
+   static final class SantaPose extends AvatarRenderState {
       int poseIndex;
       float rightArmBlend;
       float limbAmount;

@@ -11,29 +11,29 @@ import com.matrix.client.render.VertexBuilderUtils;
 import com.matrix.client.render.VertexConsumerUtilsVector;
 import com.matrix.client.render.VertexTexturePeek;
 import java.util.List;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import com.matrix.client.utils.BuildGuideOverlay;
 import com.matrix.client.categories.visuals.ShowHUD;
 import com.matrix.client.utils.PearlHop;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 
 public final class HunterMarks {
    private final int[] arcColors;
    private final BuildGuideOverlay frameTracker = new BuildGuideOverlay();
    private final double[] arcPoints;
    private boolean disabled;
-   private final MatrixStack matrixStack = new MatrixStack();
+   private final PoseStack matrixStack = new PoseStack();
 
    private void renderBeam(BlockPos pos) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      Vec3d cameraPos = instance.gameRenderer.getCamera().getCameraPos();
+      Minecraft instance = Minecraft.getInstance();
+      Vec3 cameraPos = instance.gameRenderer.getMainCamera().position();
       double cameraClampValue = pos.getX() + 0.5;
       double vertexBuilderValue = pos.getY() + 1.0;
       double cameraClampValue3 = pos.getZ() + 0.5;
@@ -47,7 +47,7 @@ public final class HunterMarks {
          float cameraClampValue5 = 0.8F + 0.2F * (float)Math.sin(System.currentTimeMillis() % 10000L / 1000.0 * 2.2);
          float cameraClampFactor3 = (float)(cameraClampFactor2 / distance);
          float cameraClampFactor4 = (float)(-cameraClampFactor / distance);
-         float cameraClampFactor5 = 0.11F * (float)MathHelper.clamp(distance / 32.0, 1.0, 5.0);
+         float cameraClampFactor5 = 0.11F * (float)Mth.clamp(distance / 32.0, 1.0, 5.0);
          float amountX = VertexBuilderUtils.getAmountX(cameraClampValue);
          float amountForDouble = VertexBuilderUtils.getAmountForDouble(cameraClampValue3);
          float cameraClampValue8 = VertexBuilderUtils.getAmount(vertexBuilderValue);
@@ -109,19 +109,19 @@ public final class HunterMarks {
       }
    }
 
-   public void renderTargetLabel(DrawContext context, BlockPos pos, String scaledWidthText, String matrixclientText) {
+   public void renderTargetLabel(GuiGraphics context, BlockPos pos, String scaledWidthText, String matrixclientText) {
       if (!this.disabled && context != null && pos != null) {
-         MinecraftClient instance = MinecraftClient.getInstance();
-         if (instance.player != null && instance.currentScreen == null) {
+         Minecraft instance = Minecraft.getInstance();
+         if (instance.player != null && instance.screen == null) {
             MatrixClient.fontManager.setMatrixStack(this.matrixStack);
             MatrixPeekUtilsRender.handleMatrixStack(this.matrixStack);
-            double scaleFactor = instance.getWindow().getScaleFactor();
-            int calculateScaleFactor = instance.getWindow().calculateScaleFactor(ShowHUD.getMax(instance), instance.forcesUnicodeFont());
+            double scaleFactor = instance.getWindow().getGuiScale();
+            int calculateScaleFactor = instance.getWindow().calculateScale(ShowHUD.getMax(instance), instance.isEnforceUnicode());
             float scaledWidthDivisor = (float)(calculateScaleFactor / scaleFactor);
             boolean scaledWidthFlag = Math.abs(scaledWidthDivisor - 1.0F) > 1.0E-4F;
             if (scaledWidthFlag) {
-               MatrixRoundedUtils.scaledWidth = Math.round(instance.getWindow().getScaledWidth() / scaledWidthDivisor);
-               MatrixRoundedUtils.scaledHeight = Math.round(instance.getWindow().getScaledHeight() / scaledWidthDivisor);
+               MatrixRoundedUtils.scaledWidth = Math.round(instance.getWindow().getGuiScaledWidth() / scaledWidthDivisor);
+               MatrixRoundedUtils.scaledHeight = Math.round(instance.getWindow().getGuiScaledHeight() / scaledWidthDivisor);
             }
 
             try {
@@ -131,7 +131,7 @@ public final class HunterMarks {
                   return;
                }
 
-               Vec3d windowFramebuffer = VertexConsumerUtilsVector.getWindowFramebuffer(new Vec3d(pos.getX() + 0.5, pos.getY() + 1.35, pos.getZ() + 0.5));
+               Vec3 windowFramebuffer = VertexConsumerUtilsVector.getWindowFramebuffer(new Vec3(pos.getX() + 0.5, pos.getY() + 1.35, pos.getZ() + 0.5));
                if (windowFramebuffer == null || windowFramebuffer.z <= 0.0 || windowFramebuffer.z >= 1.0) {
                   return;
                }
@@ -166,8 +166,8 @@ public final class HunterMarks {
    }
 
    private void renderPearlArc(PearlHop.Shot shot) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      Camera camera = instance.gameRenderer.getCamera();
+      Minecraft instance = Minecraft.getInstance();
+      Camera camera = instance.gameRenderer.getMainCamera();
       if (camera != null) {
          List arc = shot.arc();
          int cameraLimit = Math.min(256, arc.size());
@@ -176,7 +176,7 @@ public final class HunterMarks {
             int matrixValue = CardMatrixUtils.getValue(cameraValue, -1, 0.55);
 
             for (int i = 0; i < cameraLimit; i++) {
-               Vec3d vec3d = (Vec3d)arc.get(i);
+               Vec3 vec3d = (Vec3)arc.get(i);
                this.arcPoints[i * 3] = vec3d.x;
                this.arcPoints[i * 3 + 1] = vec3d.y;
                this.arcPoints[i * 3 + 2] = vec3d.z;
@@ -184,7 +184,7 @@ public final class HunterMarks {
                this.arcColors[i] = MatrixAmountUtils.getValueInt(matrixValue, 0.85F * amountForFloat);
             }
 
-            float max4 = Math.max(1.0F, instance.getWindow().getFramebufferHeight() / 1080.0F);
+            float max4 = Math.max(1.0F, instance.getWindow().getHeight() / 1080.0F);
             VectorPlaneUtils.handleAmountsPlane(
                VertexBuilderUtils.getBufferIMMEDIATE(), VertexBuilderUtils.getMatrix(), camera, this.arcPoints, this.arcColors, cameraLimit, 2.2F * max4, 1.0F, false, false
             );

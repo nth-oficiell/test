@@ -5,33 +5,33 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.function.Predicate;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.block.entity.MobSpawnerBlockEntity;
-import net.minecraft.block.spawner.MobSpawnerEntry;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.chunk.ChunkSection;
-import net.minecraft.world.chunk.WorldChunk;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.SpawnData;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.SpawnerBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import com.matrix.client.utils.MinecraftSpiderUtils;
 import com.matrix.client.utils.SpawnerTimeUtils;
 
 public final class ChunkBlockUtils {
-   private static final Predicate<BlockState> PREDICATE = state -> state.isOf(Blocks.SPAWNER);
+   private static final Predicate<BlockState> PREDICATE = state -> state.is(Blocks.SPAWNER);
 
    public static String formatLogicSpawn(BlockEntity blockEntity) {
-      if (blockEntity instanceof MobSpawnerBlockEntity mobSpawnerBlockEntity) {
+      if (blockEntity instanceof SpawnerBlockEntity mobSpawnerBlockEntity) {
          try {
-            MobSpawnerEntry matrixgetSpawnEntry = ((AccessorMobSpawnerLogic)mobSpawnerBlockEntity.getLogic()).matrix$getSpawnEntry();
+            SpawnData matrixgetSpawnEntry = ((AccessorMobSpawnerLogic)mobSpawnerBlockEntity.getSpawner()).matrix$getSpawnEntry();
             if (matrixgetSpawnEntry == null) {
                return null;
             } else {
-               NbtCompound entity = matrixgetSpawnEntry.entity();
+               CompoundTag entity = matrixgetSpawnEntry.entityToSpawn();
                if (entity == null) {
                   return null;
                } else {
-                  String logicSpawnText = entity.getString("id", "");
+                  String logicSpawnText = entity.getStringOr("id", "");
                   return MinecraftSpiderUtils.getLowerCase(logicSpawnText);
                }
             }
@@ -46,18 +46,18 @@ public final class ChunkBlockUtils {
    private ChunkBlockUtils() {
    }
 
-   public static ChunkBlockUtils.Result getBlockStart(WorldChunk worldChunk, int blockStartBound, int blockStartLimit, ChunkBlockUtils.Result blockStart) {
+   public static ChunkBlockUtils.Result getBlockStart(LevelChunk worldChunk, int blockStartBound, int blockStartLimit, ChunkBlockUtils.Result blockStart) {
       blockStart.update();
-      ChunkSection[] sectionArray = worldChunk.getSectionArray();
-      int bottomY = worldChunk.getBottomY();
-      int startX = worldChunk.getPos().getStartX();
-      int startZ = worldChunk.getPos().getStartZ();
+      LevelChunkSection[] sectionArray = worldChunk.getSections();
+      int bottomY = worldChunk.getMinY();
+      int startX = worldChunk.getPos().getMinBlockX();
+      int startZ = worldChunk.getPos().getMinBlockZ();
 
       for (int i = 0; i < sectionArray.length; i++) {
          int rocketsBuyBound = bottomY + (i << 4);
          if (rocketsBuyBound <= blockStartLimit && rocketsBuyBound + 15 >= blockStartBound) {
-            ChunkSection chunkSection = sectionArray[i];
-            if (chunkSection != null && !chunkSection.isEmpty() && chunkSection.hasAny(PREDICATE)) {
+            LevelChunkSection chunkSection = sectionArray[i];
+            if (chunkSection != null && !chunkSection.hasOnlyAir() && chunkSection.maybeHas(PREDICATE)) {
                blockStart.iIiCount++;
                int blockStartValue = Math.max(blockStartBound, rocketsBuyBound) - rocketsBuyBound;
                int blockStartLimit2 = Math.min(blockStartLimit, rocketsBuyBound + 15) - rocketsBuyBound;
@@ -65,7 +65,7 @@ public final class ChunkBlockUtils {
                for (int j = blockStartValue; j <= blockStartLimit2; j++) {
                   for (int k = 0; k < 16; k++) {
                      for (int m = 0; m < 16; m++) {
-                        if (chunkSection.getBlockState(m, j, k).isOf(Blocks.SPAWNER)) {
+                        if (chunkSection.getBlockState(m, j, k).is(Blocks.SPAWNER)) {
                            int x = startX + m;
                            int y = rocketsBuyBound + j;
                            int z = startZ + k;
@@ -82,10 +82,10 @@ public final class ChunkBlockUtils {
       }
 
       for (Entry entry : worldChunk.getBlockEntities().entrySet()) {
-         if (entry.getValue() instanceof MobSpawnerBlockEntity mobSpawnerBlockEntity) {
+         if (entry.getValue() instanceof SpawnerBlockEntity mobSpawnerBlockEntity) {
             blockStart.matchCount++;
             BlockPos blockPos2 = (BlockPos)entry.getKey();
-            if (blockPos2.getY() >= blockStartBound && blockPos2.getY() <= blockStartLimit && worldChunk.getBlockState(blockPos2).isOf(Blocks.SPAWNER)) {
+            if (blockPos2.getY() >= blockStartBound && blockPos2.getY() <= blockStartLimit && worldChunk.getBlockState(blockPos2).is(Blocks.SPAWNER)) {
                long obsidianIdleValue = SpawnerTimeUtils.getTime(blockPos2.getX(), blockPos2.getY(), blockPos2.getZ());
                String botCrystalValue = formatLogicSpawn(mobSpawnerBlockEntity);
                if (!blockStart.blockStartStringMap.containsKey(obsidianIdleValue) || botCrystalValue != null && blockStart.blockStartStringMap.get(obsidianIdleValue) == null) {

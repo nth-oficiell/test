@@ -19,24 +19,24 @@ import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Set;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.decoration.EndCrystalEntity;
-import net.minecraft.util.hit.EntityHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.BlockPos.Mutable;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.BlockPos.MutableBlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.PreferAnchorData;
 import com.matrix.client.utils.ActionPickRules;
 
 public final class TerminatorCrystalPlanner {
-   private Vec3d lastAimPoint;
+   private Vec3 lastAimPoint;
    private float chosenTargetDamage;
    private BlockPos snapBasePos;
    private final EmptyLvl emptyLvl = new EmptyLvl();
@@ -66,12 +66,12 @@ public final class TerminatorCrystalPlanner {
       );
    }
 
-   static double getFloorCollision(World world, Vec3d vec) {
+   static double getFloorCollision(Level world, Vec3 vec) {
       if (world != null && vec != null) {
-         int floorCollisionValue = MathHelper.floor(vec.x);
-         int floor = MathHelper.floor(vec.z);
-         int floor3 = MathHelper.floor(vec.y + 0.001);
-         Mutable mutable = new Mutable();
+         int floorCollisionValue = Mth.floor(vec.x);
+         int floor = Mth.floor(vec.z);
+         int floor3 = Mth.floor(vec.y + 0.001);
+         MutableBlockPos mutable = new MutableBlockPos();
 
          for (int i = 0; i <= 6; i++) {
             mutable.set(floorCollisionValue, floor3 - i - 1, floor);
@@ -86,7 +86,7 @@ public final class TerminatorCrystalPlanner {
       }
    }
 
-   private static double getAimAngleBetweenPoints(Vec3d vec, Vec3d vec2, Vec3d vec3) {
+   private static double getAimAngleBetweenPoints(Vec3 vec, Vec3 vec2, Vec3 vec3) {
       float[] wrapDegrees = MathClampUtils.getWrapDegrees(vec, vec2);
       float[] wrapDegrees2 = MathClampUtils.getWrapDegrees(vec, vec3);
       return BoxLengthUtils.getAmount(wrapDegrees[0], wrapDegrees[1], wrapDegrees2[0], wrapDegrees2[1]);
@@ -104,10 +104,10 @@ public final class TerminatorCrystalPlanner {
    public ComboTradeData planTerminatorCombo(SelfPopData selfPopData, ComboTradeData comboTradeData, TerminatorCrystalPlanner.Input input) {
       VecBlockingData vecBlockingData = selfPopData == null ? null : selfPopData.target();
       AbsorptionPosData absorptionPosData = selfPopData == null ? null : selfPopData.self();
-      MinecraftClient instance = MinecraftClient.getInstance();
-      if (vecBlockingData != null && absorptionPosData != null && comboTradeData != null && input != null && input.eye() != null && instance.player != null && instance.world != null) {
-         Vec3d vec3d = vecBlockingData.serverPos() != null ? vecBlockingData.serverPos() : vecBlockingData.pos();
-         Vec3d pos = absorptionPosData.pos();
+      Minecraft instance = Minecraft.getInstance();
+      if (vecBlockingData != null && absorptionPosData != null && comboTradeData != null && input != null && input.eye() != null && instance.player != null && instance.level != null) {
+         Vec3 vec3d = vecBlockingData.serverPos() != null ? vecBlockingData.serverPos() : vecBlockingData.pos();
+         Vec3 pos = absorptionPosData.pos();
          if (vec3d != null && pos != null) {
             if (vecBlockingData.id() != this.lastTargetEntityId) {
                this.lastTargetEntityId = vecBlockingData.id();
@@ -160,7 +160,7 @@ public final class TerminatorCrystalPlanner {
             boolean kitTerminatorFlag10 = crystal == ActionPickRules.ActionChoice.CRYSTAL && ActionPickRules.shouldForceCrystal(crystalFlag, equals2, equals, constFlag, kitTerminatorFlag8, worthExecuting, kitTerminatorFlag9);
             CenterVecData.CrystalStep crystalStep = null;
             CenterVecData.PearlShot pearlShot = null;
-            Vec3d vec3d2 = null;
+            Vec3 vec3d2 = null;
             SurroundKitType surroundKitType;
             switch (crystal) {
                case CRYSTAL:
@@ -314,11 +314,11 @@ public final class TerminatorCrystalPlanner {
       this.chosenTargetDamage = 0.0F;
    }
 
-   private TerminatorCrystalPlanner.Choice chooseCrystalAction(SelfPopData selfPopData, TerminatorCrystalPlanner.Input input, Vec3d vec, long time) {
+   private TerminatorCrystalPlanner.Choice chooseCrystalAction(SelfPopData selfPopData, TerminatorCrystalPlanner.Input input, Vec3 vec, long time) {
       this.candidateStatusSuffix = "/off";
       UnsafeEntityUtils.Request request = input.request();
-      MinecraftClient instance = MinecraftClient.getInstance();
-      ClientWorld world = instance.world;
+      Minecraft instance = Minecraft.getInstance();
+      ClientLevel world = instance.level;
       AbsorptionPosData self = selfPopData.self();
       VecBlockingData target = selfPopData.target();
       if (request != null && world != null && request.target() != null) {
@@ -331,32 +331,32 @@ public final class TerminatorCrystalPlanner {
             UnsafeEntityUtils.Request copyRequestWithWindow2 = copyRequestWithWindow(request, new PosBlockUtilsBonus.Window(maxTargetReadyIn, target.lastScaledTaken()));
             HandleTime guards = request.guards();
             long nowMs = request.nowMs();
-            Vec3d eye = input.eye();
+            Vec3 eye = input.eye();
             LivingEntity entity = request.target();
-            Vec3d vec3d = request.predicted() != null && request.predicted().feet() != null ? request.predicted().feet() : vec;
+            Vec3 vec3d = request.predicted() != null && request.predicted().feet() != null ? request.predicted().feet() : vec;
             double posObsidianValue = Math.min(vec.y, vec3d.y);
             double minUnlessFlagged = ActionPickRules.getMinUnlessFlagged(target.onGround(), posObsidianValue, getMaxFloorYAroundFeet(world, vec3d));
-            Vec3d pos = self.pos();
+            Vec3 pos = self.pos();
             double nearbyValueOrNaN = ActionPickRules.getNearbyValueOrNaN(self.onGround(), self.velocity() == null ? 0.0 : self.velocity().y, pos.y, getMaxFloorYAroundFeet(world, pos));
-            Vec3d vec3d2 = Double.isNaN(nearbyValueOrNaN) ? null : new Vec3d(eye.x, eye.y - (pos.y - nearbyValueOrNaN), eye.z);
+            Vec3 vec3d2 = Double.isNaN(nearbyValueOrNaN) ? null : new Vec3(eye.x, eye.y - (pos.y - nearbyValueOrNaN), eye.z);
             boolean hotCrystals = input.hotCrystals();
             boolean posObsidianFlag = hotCrystals && self.obsidian() > 0 && request.autoObsidian() && request.hasObsidian();
             AmountConstTime.Spot spot = input.spot();
             ArrayList arrayList = new ArrayList();
-            Box box = new Box(eye.x - 6.0, eye.y - 6.0, eye.z - 6.0, eye.x + 6.0, eye.y + 6.0, eye.z + 6.0);
+            AABB box = new AABB(eye.x - 6.0, eye.y - 6.0, eye.z - 6.0, eye.x + 6.0, eye.y + 6.0, eye.z + 6.0);
             HitResult multiplySquared = BlockEntityUtils.getMultiplySquared(eye, input.yaw(), input.pitch());
 
-            for (EndCrystalEntity endCrystalEntity : world.getEntitiesByClass(EndCrystalEntity.class, box, endCrystalEntity2 -> endCrystalEntity2.isAlive() && !endCrystalEntity2.isRemoved())) {
-               Box boundingBox = endCrystalEntity.getBoundingBox();
+            for (EndCrystal endCrystalEntity : world.getEntitiesOfClass(EndCrystal.class, box, endCrystalEntity2 -> endCrystalEntity2.isAlive() && !endCrystalEntity2.isRemoved())) {
+               AABB boundingBox = endCrystalEntity.getBoundingBox();
                if (!(BlockEntityUtils.getMinMax(eye, boundingBox) >= 3.0)) {
-                  BlockPos immutable = BlockEntityUtils.getDown(endCrystalEntity).toImmutable();
+                  BlockPos immutable = BlockEntityUtils.getDown(endCrystalEntity).immutable();
                   int id = endCrystalEntity.getId();
                   if (!this.isPosBlocked(immutable, time) && (guards == null || !guards.canFlag(id, nowMs))) {
                      boolean posObsidianFlag2 = guards != null && guards.canFlag(immutable.asLong(), nowMs);
                      boolean posObsidianFlag3 = guards != null && guards.canTick(id, time, request.reattackTicks());
                      if (!posObsidianFlag3 || immutable.equals(this.chosenBasePos)) {
                         ActionPickRules.CrystalStepKind kind = posObsidianFlag3 ? ActionPickRules.CrystalStepKind.WAIT : ActionPickRules.CrystalStepKind.BREAK;
-                        Vec3d vec3d3 = multiplySquared instanceof EntityHitResult entityHitResult && entityHitResult.getEntity() == endCrystalEntity
+                        Vec3 vec3d3 = multiplySquared instanceof EntityHitResult entityHitResult && entityHitResult.getEntity() == endCrystalEntity
                            ? BlockEntityUtils.getRaycastVector(boundingBox, eye, input.yaw(), input.pitch(), 3.0)
                            : null;
                         double valueUnlessFlagged = ActionPickRules.getValueUnlessFlagged(vec3d3 != null, getAimAngleToPoint(eye, boundingBox.getCenter(), input));
@@ -368,7 +368,7 @@ public final class TerminatorCrystalPlanner {
                               endCrystalEntity,
                               posObsidianFlag2,
                               ActionPickRules.computeWaitScore(
-                                 kind, getProximityWeight(entity, endCrystalEntity.getEntityPos(), vec3d, posObsidianValue), valueUnlessFlagged, isSpotAtPos(spot, immutable), immutable.equals(this.chosenBasePos)
+                                 kind, getProximityWeight(entity, endCrystalEntity.position(), vec3d, posObsidianValue), valueUnlessFlagged, isSpotAtPos(spot, immutable), immutable.equals(this.chosenBasePos)
                               ),
                               valueUnlessFlagged,
                               vec3d3 != null ? vec3d3 : boundingBox.getCenter(),
@@ -380,29 +380,29 @@ public final class TerminatorCrystalPlanner {
                }
             }
 
-            int floor = MathHelper.floor(vec3d.x);
-            int posObsidianBound = MathHelper.floor((target.onGround() ? vec3d.y : minUnlessFlagged) + 0.001);
-            int floor6 = MathHelper.floor(vec3d.z);
+            int floor = Mth.floor(vec3d.x);
+            int posObsidianBound = Mth.floor((target.onGround() ? vec3d.y : minUnlessFlagged) + 0.001);
+            int floor6 = Mth.floor(vec3d.z);
             int posObsidianLimit = ActionPickRules.countTicksUntilLanding(target.onGround(), target.velocity() == null ? 0.0 : target.velocity().y, posObsidianValue - minUnlessFlagged);
             int spotBound = target.isHoleSides() ? posObsidianBound : ActionPickRules.getFloorOffset(minUnlessFlagged);
             int intersectsCenterBound = target.isHoleSides() ? posObsidianBound : Math.min(posObsidianBound, ActionPickRules.getFloorOffset(posObsidianLimit > 0 ? posObsidianValue : minUnlessFlagged));
             double posObsidianValue7 = 25.0;
-            Mutable mutable = new Mutable();
+            MutableBlockPos mutable = new MutableBlockPos();
             if (hotCrystals) {
                for (int i = intersectsCenterBound; i >= posObsidianBound - 3; i--) {
                   for (int j = -3; j <= 3; j++) {
                      for (int k = -3; k <= 3; k++) {
                         mutable.set(floor + j, i, floor6 + k);
-                        if (!(eye.squaredDistanceTo(mutable.getX() + 0.5, mutable.getY() + 0.5, mutable.getZ() + 0.5) > posObsidianValue7)
+                        if (!(eye.distanceToSqr(mutable.getX() + 0.5, mutable.getY() + 0.5, mutable.getZ() + 0.5) > posObsidianValue7)
                            && isBlockWithinReach(eye, mutable)
                            && BlockEntityUtils.canBedrockObsidian(mutable)) {
-                           BlockPos immutable2 = mutable.toImmutable();
+                           BlockPos immutable2 = mutable.immutable();
                            if (!this.isPosBlocked(immutable2, time)) {
-                              Vec3d vec3d4 = BlockEntityUtils.getVec3d(immutable2);
+                              Vec3 vec3d4 = BlockEntityUtils.getVec3d(immutable2);
                               if (!(vec3d4.distanceTo(vec3d) > 5.0)) {
                                  boolean posObsidianFlag4 = guards != null && guards.canTime(immutable2.asLong(), nowMs);
                                  if (posObsidianFlag4 || BlockEntityUtils.canEntitiesInstance(immutable2)) {
-                                    Vec3d southNorth = getAimPointOnBlock(immutable2, eye);
+                                    Vec3 southNorth = getAimPointOnBlock(immutable2, eye);
                                     double pitchYaw = getAimAngleToPoint(eye, southNorth, input);
                                     if (i <= spotBound || ActionPickRules.fitsWithinTickBudget(ActionPickRules.CrystalStepKind.PLACE, pitchYaw, maxTargetReadyIn, posObsidianLimit)) {
                                        arrayList.add(
@@ -440,14 +440,14 @@ public final class TerminatorCrystalPlanner {
                      for (int q = -2; q <= 2; q++) {
                         if (p != 0 || q != 0) {
                            mutable.set(floor + p, m, floor6 + q);
-                           if (!(eye.squaredDistanceTo(mutable.getX() + 0.5, mutable.getY() + 0.5, mutable.getZ() + 0.5) > posObsidianValue7)) {
+                           if (!(eye.distanceToSqr(mutable.getX() + 0.5, mutable.getY() + 0.5, mutable.getZ() + 0.5) > posObsidianValue7)) {
                               boolean blockWithinReach5 = !isBlockWithinReach(eye, mutable);
                               if (!blockWithinReach5 || vec3d2 != null && isBlockWithinReach(vec3d2, mutable)) {
-                                 BlockPos immutable3 = mutable.toImmutable();
+                                 BlockPos immutable3 = mutable.immutable();
                                  if (!this.isPosBlocked(immutable3, time) && (guards == null || !guards.canFlagForLong(immutable3.asLong(), nowMs)) && BlockEntityUtils.isEmpty(immutable3)) {
                                     BlockEntityUtils.Support downPitch = findObsidianSupport(immutable3, eye, input);
                                     if (downPitch != null) {
-                                       Vec3d vec3d5 = BlockEntityUtils.getVec3d(downPitch.pos(), downPitch.face());
+                                       Vec3 vec3d5 = BlockEntityUtils.getVec3d(downPitch.pos(), downPitch.face());
                                        double aimAngleToPoint = getAimAngleToPoint(eye, vec3d5, input);
                                        if (m <= spotBound || ActionPickRules.fitsWithinTickBudget(ActionPickRules.CrystalStepKind.OBSIDIAN, aimAngleToPoint, maxTargetReadyIn, posObsidianLimit)) {
                                           arrayList.add(
@@ -492,7 +492,7 @@ public final class TerminatorCrystalPlanner {
                );
                ArrayList arrayList2 = new ArrayList();
                boolean kindOursFlag = false;
-               Vec3d vec3d6 = null;
+               Vec3 vec3d6 = null;
                double negativeInfinity = Double.NEGATIVE_INFINITY;
                int posObsidianCounter = 0;
                int posObsidianCounter2 = 0;
@@ -563,14 +563,14 @@ public final class TerminatorCrystalPlanner {
       }
    }
 
-   static double getMaxFloorYAroundFeet(World world, Vec3d vec) {
+   static double getMaxFloorYAroundFeet(Level world, Vec3 vec) {
       if (world != null && vec != null) {
          double terminatorPosBound = Double.NEGATIVE_INFINITY;
 
          for (int i = 0; i < 4; i++) {
             double x = vec.x + ((i & 1) == 0 ? -0.299 : 0.299);
             double z = vec.z + ((i & 2) == 0 ? -0.299 : 0.299);
-            terminatorPosBound = Math.max(terminatorPosBound, getFloorCollision(world, new Vec3d(x, vec.y, z)));
+            terminatorPosBound = Math.max(terminatorPosBound, getFloorCollision(world, new Vec3(x, vec.y, z)));
          }
 
          return terminatorPosBound;
@@ -592,16 +592,16 @@ public final class TerminatorCrystalPlanner {
       return choice.kind() == ActionPickRules.CrystalStepKind.PLACE && request != null && request.guards() != null && request.guards().canTime(choice.base().asLong(), request.nowMs());
    }
 
-   private Vec3d getFallbackAimPoint(TerminatorCrystalPlanner.Input input, Vec3d vec, double predictedVecLimit, long predictedVecValue) {
-      Vec3d eye = input.eye();
+   private Vec3 getFallbackAimPoint(TerminatorCrystalPlanner.Input input, Vec3 vec, double predictedVecLimit, long predictedVecValue) {
+      Vec3 eye = input.eye();
       if (this.lastAimPoint != null && predictedVecValue - this.lastAimTick <= 10L && eye.distanceTo(this.lastAimPoint) <= 6.0) {
          return this.lastAimPoint;
       } else {
-         Vec3d center = getSpotAimPoint(input.spot(), eye);
+         Vec3 center = getSpotAimPoint(input.spot(), eye);
          if (center == null && predictedVecLimit > 3.5) {
             UnsafeEntityUtils.Request request = input.request();
-            Vec3d vec3d = request != null && request.predicted() != null && request.predicted().feet() != null ? request.predicted().feet() : vec;
-            return new Vec3d(vec3d.x, getFloorCollision(MinecraftClient.getInstance().world, vec3d), vec3d.z);
+            Vec3 vec3d = request != null && request.predicted() != null && request.predicted().feet() != null ? request.predicted().feet() : vec;
+            return new Vec3(vec3d.x, getFloorCollision(Minecraft.getInstance().level, vec3d), vec3d.z);
          } else {
             return center;
          }
@@ -700,7 +700,7 @@ public final class TerminatorCrystalPlanner {
                      double breakWait = ActionPickRules.computeStepScore(
                         cand.kind(), targetDamage, selfFull, constFactor, ehpTarget, kindOursFlag5, cand.ours(), isSpotAtPos(ctx.spot(), cand.base()), cand.turn(), constBound
                      );
-                     Vec3d at = cand.at();
+                     Vec3 at = cand.at();
                      boolean kindOursFlag6 = kindOursFlag2 && cand.ours();
                      return new TerminatorCrystalPlanner.Choice(
                         kindOursFlag4 ? ActionPickRules.CrystalStepKind.WAIT : cand.kind(),
@@ -739,7 +739,7 @@ public final class TerminatorCrystalPlanner {
       }
    }
 
-   private static double getProximityWeight(LivingEntity entity, Vec3d vec, Vec3d vec2, double distanceValue) {
+   private static double getProximityWeight(LivingEntity entity, Vec3 vec, Vec3 vec2, double distanceValue) {
       return BlockEntityUtils.getAmount(entity, vec.distanceTo(vec2), 6.0F) * ActionPickRules.getDistanceFalloff(vec.y, distanceValue);
    }
 
@@ -760,10 +760,10 @@ public final class TerminatorCrystalPlanner {
       }
    }
 
-   private static Vec3d getAimPointOnBlock(BlockPos pos, Vec3d vec) {
+   private static Vec3 getAimPointOnBlock(BlockPos pos, Vec3 vec) {
       double y = pos.getY() + 1.0;
       if (vec.y >= y) {
-         return new Vec3d(pos.getX() + 0.5, y, pos.getZ() + 0.5);
+         return new Vec3(pos.getX() + 0.5, y, pos.getZ() + 0.5);
       } else {
          double southNorthLimit = vec.x - (pos.getX() + 0.5);
          double spotValue = vec.z - (pos.getZ() + 0.5);
@@ -774,11 +774,11 @@ public final class TerminatorCrystalPlanner {
       }
    }
 
-   static boolean isBlockWithinReach(Vec3d vec, BlockPos pos) {
+   static boolean isBlockWithinReach(Vec3 vec, BlockPos pos) {
       return BlockEntityUtils.getMinMax(vec, BlockEntityUtils.getBox(pos)) < 2.85;
    }
 
-   private static double getAimAngleToPoint(Vec3d vec, Vec3d vec2, TerminatorCrystalPlanner.Input input) {
+   private static double getAimAngleToPoint(Vec3 vec, Vec3 vec2, TerminatorCrystalPlanner.Input input) {
       float[] wrapDegrees = MathClampUtils.getWrapDegrees(vec, vec2);
       return BoxLengthUtils.getAmount(input.yaw(), input.pitch(), wrapDegrees[0], wrapDegrees[1]);
    }
@@ -789,39 +789,39 @@ public final class TerminatorCrystalPlanner {
    }
 
    private CenterVecData.Stand computeStand(
-      SelfPopData selfPopData, VecBlockingData vecBlockingData, Vec3d vec, Vec3d vec2, double farLvlLimit, AmountConstTime.Spot spot, long farLvlValue, boolean farLvlFlag
+      SelfPopData selfPopData, VecBlockingData vecBlockingData, Vec3 vec, Vec3 vec2, double farLvlLimit, AmountConstTime.Spot spot, long farLvlValue, boolean farLvlFlag
    ) {
-      ClientWorld world = MinecraftClient.getInstance().world;
+      ClientLevel world = Minecraft.getInstance().level;
       double y = vecBlockingData.onGround() ? vec.y : getFloorCollision(world, vec);
-      Vec3d vec3d = new Vec3d(vec.x, y, vec.z);
+      Vec3 vec3d = new Vec3(vec.x, y, vec.z);
       if (farLvlLimit > 4.5 || world == null) {
          this.emptyLvl.handleEmptyTime("far");
          double[] farLvlValues = ActionPickRules.getPointToward(vec.x, vec.z, vec2.x, vec2.z, 1.6);
          return new CenterVecData.Stand(
-            CenterVecData.StandKind.FOLLOW, new Vec3d(farLvlValues[0], y, farLvlValues[1]), 1.0, true, false, Long.MIN_VALUE, vec3d, PreferAnchorData.Kind.MELEE_LOW
+            CenterVecData.StandKind.FOLLOW, new Vec3(farLvlValues[0], y, farLvlValues[1]), 1.0, true, false, Long.MIN_VALUE, vec3d, PreferAnchorData.Kind.MELEE_LOW
          );
       } else if (farLvlFlag) {
          return new CenterVecData.Stand(CenterVecData.StandKind.HOLD, vec2, 0.1, false, true, Long.MIN_VALUE);
       } else {
          EmptyLvl.Pick pick = this.emptyLvl.getDataForLongCells(farLvlValue, EmptyLvl.getApiForWorld(world), vec.x, vec.y, vec.z, y, vec2.x, vec2.y, vec2.z, spot, null, false);
          double constLimit = pick == null ? Double.NaN : Math.hypot(pick.getAmount2() - vec.x, pick.getAmount() - vec.z);
-         Vec3d vec3d2;
+         Vec3 vec3d2;
          if (pick != null
             && EmptyLvl.canRelHigh(pick, farLvlLimit, vecBlockingData.onGround())
             && constLimit <= (pick.rel() <= -0.5 ? 3.2 : 2.6)
             && ActionPickRules.isMarginAcceptable(pick.rel(), constLimit, 2.2)) {
-            vec3d2 = new Vec3d(pick.getAmount2(), pick.y(), pick.getAmount());
+            vec3d2 = new Vec3(pick.getAmount2(), pick.y(), pick.getAmount());
          } else {
             double[] pointToward = ActionPickRules.getPointToward(vec.x, vec.z, vec2.x, vec2.z, 2.5);
-            vec3d2 = new Vec3d(pointToward[0], y, pointToward[1]);
+            vec3d2 = new Vec3(pointToward[0], y, pointToward[1]);
          }
 
          return new CenterVecData.Stand(CenterVecData.StandKind.FOLLOW, vec3d2, 0.5, farLvlLimit > 2.0, true, Long.MIN_VALUE, vec3d, PreferAnchorData.Kind.MELEE_LOW);
       }
    }
 
-   private static BlockEntityUtils.Support findObsidianSupport(BlockPos pos, Vec3d vec, TerminatorCrystalPlanner.Input input) {
-      BlockPos down = pos.down();
+   private static BlockEntityUtils.Support findObsidianSupport(BlockPos pos, Vec3 vec, TerminatorCrystalPlanner.Input input) {
+      BlockPos down = pos.below();
       return BlockEntityUtils.canBlockState(down, Direction.UP)
          ? new BlockEntityUtils.Support(down, Direction.UP)
          : BlockEntityUtils.getOppositeImmutable(pos, vec, input.yaw(), input.pitch(), 4.4);
@@ -870,13 +870,13 @@ public final class TerminatorCrystalPlanner {
       return Float.isFinite(request.targetEhp()) && PosBlockUtilsBonus.canFlag(ehpTargetValue, request.targetEhp());
    }
 
-   static Vec3d getSpotAimPoint(AmountConstTime.Spot spot, Vec3d vec) {
+   static Vec3 getSpotAimPoint(AmountConstTime.Spot spot, Vec3 vec) {
       if (spot != null && vec != null) {
          BlockPos blockPos = new BlockPos(spot.x(), spot.y(), spot.z());
          if (BlockEntityUtils.getMinMax(vec, BlockEntityUtils.getBox(blockPos)) >= 3.0) {
             return null;
          } else {
-            return vec.y >= spot.getAmount() ? new Vec3d(spot.getX(), spot.getAmount(), spot.getZ()) : BlockEntityUtils.getBox(blockPos).getCenter();
+            return vec.y >= spot.getAmount() ? new Vec3(spot.getX(), spot.getAmount(), spot.getZ()) : BlockEntityUtils.getBox(blockPos).getCenter();
          }
       } else {
          return null;
@@ -896,11 +896,11 @@ public final class TerminatorCrystalPlanner {
       ActionPickRules.CrystalStepKind kind,
       BlockPos base,
       BlockEntityUtils.Support support,
-      EndCrystalEntity crystal,
+      EndCrystal crystal,
       boolean ours,
       double pre,
       double turn,
-      Vec3d at,
+      Vec3 at,
       boolean late
    ) {
    }
@@ -909,10 +909,10 @@ public final class TerminatorCrystalPlanner {
       ActionPickRules.CrystalStepKind kind,
       BlockPos base,
       BlockEntityUtils.Support support,
-      EndCrystalEntity crystal,
+      EndCrystal crystal,
       double score,
       float dealt,
-      Vec3d aim,
+      Vec3 aim,
       boolean ready,
       boolean hold,
       boolean staged,
@@ -925,8 +925,8 @@ public final class TerminatorCrystalPlanner {
    private record Ctx(
       UnsafeEntityUtils.Request open,
       UnsafeEntityUtils.Request live,
-      Vec3d eye,
-      Vec3d us,
+      Vec3 eye,
+      Vec3 us,
       boolean usGround,
       AmountConstTime.Spot spot,
       RefBareData tm,
@@ -945,7 +945,7 @@ public final class TerminatorCrystalPlanner {
       boolean anchorBusy,
       boolean pearlAiming,
       boolean hotCrystals,
-      Vec3d eye,
+      Vec3 eye,
       float yaw,
       float pitch,
       CenterVecData.Stand orbit,

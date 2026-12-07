@@ -10,8 +10,8 @@ import ai.auth.Module;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import net.minecraft.client.network.OtherClientPlayerEntity;
-import net.minecraft.entity.Entity.RemovalReason;
+import net.minecraft.client.player.RemotePlayer;
+import net.minecraft.world.entity.Entity.RemovalReason;
 
 /**
  * Records the last minute of your own movement and plays it back as a ghost player when
@@ -25,7 +25,7 @@ public class GhostReplay extends Module {
    private final BooleanSetting hideNear = new BooleanSetting("Hide Up Close", "Hide the ghost when it is within two blocks of you", false);
    private final List<Frame> frames = new ArrayList<>();
    private final ButtonBase replay = new ButtonBase("Replay", "Play the recorded minute back as a ghost", "Play", this::startPlayback);
-   private OtherClientPlayerEntity ghost;
+   private RemotePlayer ghost;
    private int cursor;
    private boolean wasDead;
    private Object world;
@@ -49,19 +49,19 @@ public class GhostReplay extends Module {
 
    @Override
    protected void onReset() {
-      if (mc.player == null || mc.world == null) {
+      if (mc.player == null || mc.level == null) {
          this.removeGhost();
          this.frames.clear();
          return;
       }
 
-      if (this.world != mc.world) {
-         this.world = mc.world;
+      if (this.world != mc.level) {
+         this.world = mc.level;
          this.frames.clear();
          this.removeGhost();
       }
 
-      boolean dead = mc.player.isDead() || mc.player.getHealth() <= 0.0F;
+      boolean dead = mc.player.isDeadOrDying() || mc.player.getHealth() <= 0.0F;
 
       if (this.ghost != null) {
          this.stepPlayback();
@@ -75,7 +75,7 @@ public class GhostReplay extends Module {
 
       this.wasDead = dead;
       if (this.ghost != null) {
-         this.ghost.setInvisible(this.hideNear.isEnabled() && this.ghost.squaredDistanceTo(mc.player) < 4.0);
+         this.ghost.setInvisible(this.hideNear.isEnabled() && this.ghost.distanceToSqr(mc.player) < 4.0);
       }
    }
 
@@ -91,28 +91,28 @@ public class GhostReplay extends Module {
             mc.player.getX(),
             mc.player.getY(),
             mc.player.getZ(),
-            mc.player.getYaw(),
-            mc.player.getPitch(),
-            mc.player.isSneaking()
+            mc.player.getYRot(),
+            mc.player.getXRot(),
+            mc.player.isShiftKeyDown()
          )
       );
    }
 
    private void startPlayback() {
-      if (mc.player == null || mc.world == null || this.frames.size() < 10) {
+      if (mc.player == null || mc.level == null || this.frames.size() < 10) {
          return;
       }
 
       this.removeGhost();
-      GameProfile profile = new GameProfile(UUID.randomUUID(), mc.getSession().getUsername());
-      this.ghost = new OtherClientPlayerEntity(mc.world, profile);
+      GameProfile profile = new GameProfile(UUID.randomUUID(), mc.getUser().getName());
+      this.ghost = new RemotePlayer(mc.level, profile);
       Frame first = this.frames.get(0);
-      this.ghost.setPosition(first.x, first.y, first.z);
-      this.ghost.setYaw(first.yaw);
-      this.ghost.setPitch(first.pitch);
-      this.ghost.setHeadYaw(first.yaw);
-      this.ghost.setSneaking(first.sneaking);
-      mc.world.addEntity(this.ghost);
+      this.ghost.setPos(first.x, first.y, first.z);
+      this.ghost.setYRot(first.yaw);
+      this.ghost.setXRot(first.pitch);
+      this.ghost.setYHeadRot(first.yaw);
+      this.ghost.setShiftKeyDown(first.sneaking);
+      mc.level.addEntity(this.ghost);
       this.cursor = 0;
    }
 
@@ -124,16 +124,16 @@ public class GhostReplay extends Module {
       }
 
       Frame frame = this.frames.get(this.cursor);
-      this.ghost.setPosition(frame.x, frame.y, frame.z);
-      this.ghost.setYaw(frame.yaw);
-      this.ghost.setPitch(frame.pitch);
-      this.ghost.setHeadYaw(frame.yaw);
-      this.ghost.setSneaking(frame.sneaking);
+      this.ghost.setPos(frame.x, frame.y, frame.z);
+      this.ghost.setYRot(frame.yaw);
+      this.ghost.setXRot(frame.pitch);
+      this.ghost.setYHeadRot(frame.yaw);
+      this.ghost.setShiftKeyDown(frame.sneaking);
    }
 
    private void removeGhost() {
-      if (this.ghost != null && mc.world != null) {
-         mc.world.removeEntity(this.ghost.getId(), RemovalReason.DISCARDED);
+      if (this.ghost != null && mc.level != null) {
+         mc.level.removeEntity(this.ghost.getId(), RemovalReason.DISCARDED);
       }
 
       this.ghost = null;

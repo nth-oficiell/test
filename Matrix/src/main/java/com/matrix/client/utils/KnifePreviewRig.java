@@ -3,12 +3,12 @@ package com.matrix.client.utils;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.IntToDoubleFunction;
-import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.command.OrderedRenderCommandQueue;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.math.RotationAxis;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import com.matrix.client.categories.visuals.SwordInspect;
 import com.matrix.client.utils.KnifeRig;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 import com.matrix.client.utils.KnifeMesh;
 import com.matrix.client.utils.KnifeFinish;
 import com.matrix.client.utils.KnifeFinishTextures;
@@ -101,7 +101,7 @@ public final class KnifePreviewRig {
    }
 
    public static boolean canChannelsMultiply(
-      MatrixStack matrixStack, OrderedRenderCommandQueue orderedRenderCommandQueue, String channelsMultiplyText, KnifeFinish.Finish finish, KnifeInspectClip knifeInspectClip, float channelsMultiplyBound, boolean channelsMultiplyFlag, int channelsMultiplyValue
+      PoseStack matrixStack, SubmitNodeCollector orderedRenderCommandQueue, String channelsMultiplyText, KnifeFinish.Finish finish, KnifeInspectClip knifeInspectClip, float channelsMultiplyBound, boolean channelsMultiplyFlag, int channelsMultiplyValue
    ) {
       KnifeRig bayonetStiletto = KnifeRig.getBayonetStiletto(channelsMultiplyText);
       KnifePreviewRig.Frame frame = getFrame(bayonetStiletto, channelsMultiplyText);
@@ -111,13 +111,13 @@ public final class KnifePreviewRig {
          CHANNELS.knifeInspectClip = knifeInspectClip;
          CHANNELS.clipProgress = Math.max(0.0F, Math.min(1.0F, channelsMultiplyBound));
          KnifeFinishTextures.Skin timeRigs = KnifeFinishTextures.getTimeRigs(bayonetStiletto, finish);
-         matrixStack.push();
+         matrixStack.pushPose();
 
          try {
             if (channelsMultiplyFlag && knifeInspectClip != null) {
-               matrixStack.multiply(RotationAxis.POSITIVE_Z.rotationDegrees((float)CHANNELS.applyAsDouble(11)));
-               matrixStack.multiply(RotationAxis.POSITIVE_X.rotationDegrees((float)CHANNELS.applyAsDouble(13)));
-               matrixStack.multiply(RotationAxis.POSITIVE_Y.rotationDegrees((float)(-CHANNELS.applyAsDouble(12))));
+               matrixStack.mulPose(Axis.ZP.rotationDegrees((float)CHANNELS.applyAsDouble(11)));
+               matrixStack.mulPose(Axis.XP.rotationDegrees((float)CHANNELS.applyAsDouble(13)));
+               matrixStack.mulPose(Axis.YP.rotationDegrees((float)(-CHANNELS.applyAsDouble(12))));
             }
 
             matrixStack.translate(-frame.cx(), -frame.cy(), -frame.cz());
@@ -126,31 +126,31 @@ public final class KnifePreviewRig {
                KnifeMesh texturesKnife = KnifeMesh.getTexturesKnife(bayonetStiletto.getParentParts(i).model());
                if (texturesKnife != null) {
                   bayonetStiletto.handlePivotParent(i, CHANNELS, channelsMultiplyTable);
-                  matrixStack.push();
+                  matrixStack.pushPose();
 
                   try {
                      matrixStack.translate(channelsMultiplyTable[1], channelsMultiplyTable[2], 0.0F);
-                     matrixStack.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(channelsMultiplyTable[0]));
+                     matrixStack.mulPose(Axis.ZP.rotationDegrees(channelsMultiplyTable[0]));
                      KnifeFinish.Skin skin2 = timeRigs != null ? timeRigs.getSkins(i) : null;
                      if (skin2 != null && texturesKnife.canAmounts(skin2)) {
-                        orderedRenderCommandQueue.submitCustom(
-                           matrixStack, timeRigs.renderLayerMatrixrenderKnife, (lightx, entry) -> texturesKnife.handleAmountsLight(lightx, entry, channelsMultiplyValue, OverlayTexture.DEFAULT_UV, skin2)
+                        orderedRenderCommandQueue.submitCustomGeometry(
+                           matrixStack, timeRigs.renderLayerMatrixrenderKnife, (lightx, entry) -> texturesKnife.handleAmountsLight(lightx, entry, channelsMultiplyValue, OverlayTexture.NO_OVERLAY, skin2)
                         );
                         if (timeRigs.canLayerRender(i)) {
-                           orderedRenderCommandQueue.getBatchingQueue(1).submitCustom(matrixStack, timeRigs.renderLayer, (skin, vertices) -> texturesKnife.handleAmounts(skin, vertices, skin2));
+                           orderedRenderCommandQueue.order(1).submitCustomGeometry(matrixStack, timeRigs.renderLayer, (skin, vertices) -> texturesKnife.handleAmounts(skin, vertices, skin2));
                         }
                      } else {
-                        orderedRenderCommandQueue.submitCustom(
-                           matrixStack, KnifeMesh.getCullCutout(), (entry, vertices2) -> texturesKnife.handleAmountsLight(entry, vertices2, channelsMultiplyValue, OverlayTexture.DEFAULT_UV)
+                        orderedRenderCommandQueue.submitCustomGeometry(
+                           matrixStack, KnifeMesh.getCullCutout(), (entry, vertices2) -> texturesKnife.handleAmountsLight(entry, vertices2, channelsMultiplyValue, OverlayTexture.NO_OVERLAY)
                         );
                      }
                   } finally {
-                     matrixStack.pop();
+                     matrixStack.popPose();
                   }
                }
             }
          } finally {
-            matrixStack.pop();
+            matrixStack.popPose();
          }
 
          return true;

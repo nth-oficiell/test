@@ -3,23 +3,23 @@ package com.matrix.client.utils;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.world.biome.Biome;
-import net.minecraft.world.biome.BiomeKeys;
+import net.minecraft.core.Holder;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Biomes;
 
 public final class BiomeCategoryMapper {
-   private final Map<RegistryKey<Biome>, Integer> categoryCache = new HashMap<>();
+   private final Map<ResourceKey<Biome>, Integer> categoryCache = new HashMap<>();
 
-   public int getBiomeCategory(RegistryEntry<Biome> registryEntry, int forestDarkValue) {
+   public int getBiomeCategory(Holder<Biome> registryEntry, int forestDarkValue) {
       if (registryEntry == null) {
          return getFallbackCategory(forestDarkValue);
       } else {
-         Optional optional = registryEntry.getKey();
+         Optional optional = registryEntry.unwrapKey();
          if (optional.isEmpty()) {
             return getFallbackCategory(forestDarkValue);
          } else {
-            RegistryKey registryKey = (RegistryKey)optional.get();
+            ResourceKey registryKey = (ResourceKey)optional.get();
             Integer integer = this.categoryCache.get(registryKey);
             if (integer == null) {
                integer = computeBiomeCategory(registryKey, forestDarkValue);
@@ -31,7 +31,7 @@ public final class BiomeCategoryMapper {
       }
    }
 
-   private static boolean isSameBiome(RegistryKey<Biome> registryKey, RegistryKey<Biome> registryKey2) {
+   private static boolean isSameBiome(ResourceKey<Biome> registryKey, ResourceKey<Biome> registryKey2) {
       return registryKey == registryKey2 || registryKey.equals(registryKey2);
    }
 
@@ -43,82 +43,82 @@ public final class BiomeCategoryMapper {
       }
    }
 
-   private static int computeBiomeCategory(RegistryKey<Biome> registryKey, int forestOceanValue) {
-      if (isSameBiome(registryKey, BiomeKeys.DEEP_DARK)) {
+   private static int computeBiomeCategory(ResourceKey<Biome> registryKey, int forestOceanValue) {
+      if (isSameBiome(registryKey, Biomes.DEEP_DARK)) {
          return 2;
-      } else if (isSameBiome(registryKey, BiomeKeys.LUSH_CAVES)) {
+      } else if (isSameBiome(registryKey, Biomes.LUSH_CAVES)) {
          return 3;
-      } else if (isSameBiome(registryKey, BiomeKeys.DRIPSTONE_CAVES)) {
+      } else if (isSameBiome(registryKey, Biomes.DRIPSTONE_CAVES)) {
          return 4;
-      } else if (isSameBiome(registryKey, BiomeKeys.OCEAN)
-         || isSameBiome(registryKey, BiomeKeys.DEEP_OCEAN)
-         || isSameBiome(registryKey, BiomeKeys.COLD_OCEAN)
-         || isSameBiome(registryKey, BiomeKeys.DEEP_COLD_OCEAN)
-         || isSameBiome(registryKey, BiomeKeys.LUKEWARM_OCEAN)
-         || isSameBiome(registryKey, BiomeKeys.DEEP_LUKEWARM_OCEAN)
-         || isSameBiome(registryKey, BiomeKeys.WARM_OCEAN)
-         || isSameBiome(registryKey, BiomeKeys.FROZEN_OCEAN)
-         || isSameBiome(registryKey, BiomeKeys.DEEP_FROZEN_OCEAN)) {
+      } else if (isSameBiome(registryKey, Biomes.OCEAN)
+         || isSameBiome(registryKey, Biomes.DEEP_OCEAN)
+         || isSameBiome(registryKey, Biomes.COLD_OCEAN)
+         || isSameBiome(registryKey, Biomes.DEEP_COLD_OCEAN)
+         || isSameBiome(registryKey, Biomes.LUKEWARM_OCEAN)
+         || isSameBiome(registryKey, Biomes.DEEP_LUKEWARM_OCEAN)
+         || isSameBiome(registryKey, Biomes.WARM_OCEAN)
+         || isSameBiome(registryKey, Biomes.FROZEN_OCEAN)
+         || isSameBiome(registryKey, Biomes.DEEP_FROZEN_OCEAN)) {
          return 5;
-      } else if (isSameBiome(registryKey, BiomeKeys.RIVER) || isSameBiome(registryKey, BiomeKeys.FROZEN_RIVER)) {
+      } else if (isSameBiome(registryKey, Biomes.RIVER) || isSameBiome(registryKey, Biomes.FROZEN_RIVER)) {
          return 6;
-      } else if (isSameBiome(registryKey, BiomeKeys.BEACH) || isSameBiome(registryKey, BiomeKeys.SNOWY_BEACH) || isSameBiome(registryKey, BiomeKeys.STONY_SHORE)) {
+      } else if (isSameBiome(registryKey, Biomes.BEACH) || isSameBiome(registryKey, Biomes.SNOWY_BEACH) || isSameBiome(registryKey, Biomes.STONY_SHORE)) {
          return 7;
-      } else if (isSameBiome(registryKey, BiomeKeys.DESERT)) {
+      } else if (isSameBiome(registryKey, Biomes.DESERT)) {
          return 8;
-      } else if (isSameBiome(registryKey, BiomeKeys.BADLANDS) || isSameBiome(registryKey, BiomeKeys.ERODED_BADLANDS) || isSameBiome(registryKey, BiomeKeys.WOODED_BADLANDS)) {
+      } else if (isSameBiome(registryKey, Biomes.BADLANDS) || isSameBiome(registryKey, Biomes.ERODED_BADLANDS) || isSameBiome(registryKey, Biomes.WOODED_BADLANDS)) {
          return 9;
-      } else if (isSameBiome(registryKey, BiomeKeys.JUNGLE) || isSameBiome(registryKey, BiomeKeys.SPARSE_JUNGLE) || isSameBiome(registryKey, BiomeKeys.BAMBOO_JUNGLE)) {
+      } else if (isSameBiome(registryKey, Biomes.JUNGLE) || isSameBiome(registryKey, Biomes.SPARSE_JUNGLE) || isSameBiome(registryKey, Biomes.BAMBOO_JUNGLE)) {
          return 10;
-      } else if (isSameBiome(registryKey, BiomeKeys.TAIGA)
-         || isSameBiome(registryKey, BiomeKeys.SNOWY_TAIGA)
-         || isSameBiome(registryKey, BiomeKeys.OLD_GROWTH_PINE_TAIGA)
-         || isSameBiome(registryKey, BiomeKeys.OLD_GROWTH_SPRUCE_TAIGA)) {
+      } else if (isSameBiome(registryKey, Biomes.TAIGA)
+         || isSameBiome(registryKey, Biomes.SNOWY_TAIGA)
+         || isSameBiome(registryKey, Biomes.OLD_GROWTH_PINE_TAIGA)
+         || isSameBiome(registryKey, Biomes.OLD_GROWTH_SPRUCE_TAIGA)) {
          return 11;
-      } else if (isSameBiome(registryKey, BiomeKeys.SNOWY_PLAINS)
-         || isSameBiome(registryKey, BiomeKeys.ICE_SPIKES)
-         || isSameBiome(registryKey, BiomeKeys.SNOWY_SLOPES)
-         || isSameBiome(registryKey, BiomeKeys.FROZEN_PEAKS)
-         || isSameBiome(registryKey, BiomeKeys.JAGGED_PEAKS)
-         || isSameBiome(registryKey, BiomeKeys.GROVE)) {
+      } else if (isSameBiome(registryKey, Biomes.SNOWY_PLAINS)
+         || isSameBiome(registryKey, Biomes.ICE_SPIKES)
+         || isSameBiome(registryKey, Biomes.SNOWY_SLOPES)
+         || isSameBiome(registryKey, Biomes.FROZEN_PEAKS)
+         || isSameBiome(registryKey, Biomes.JAGGED_PEAKS)
+         || isSameBiome(registryKey, Biomes.GROVE)) {
          return 12;
-      } else if (isSameBiome(registryKey, BiomeKeys.SWAMP) || isSameBiome(registryKey, BiomeKeys.MANGROVE_SWAMP)) {
+      } else if (isSameBiome(registryKey, Biomes.SWAMP) || isSameBiome(registryKey, Biomes.MANGROVE_SWAMP)) {
          return 13;
-      } else if (isSameBiome(registryKey, BiomeKeys.DARK_FOREST)) {
+      } else if (isSameBiome(registryKey, Biomes.DARK_FOREST)) {
          return 14;
-      } else if (isSameBiome(registryKey, BiomeKeys.PALE_GARDEN)) {
+      } else if (isSameBiome(registryKey, Biomes.PALE_GARDEN)) {
          return 15;
-      } else if (isSameBiome(registryKey, BiomeKeys.PLAINS) || isSameBiome(registryKey, BiomeKeys.SUNFLOWER_PLAINS) || isSameBiome(registryKey, BiomeKeys.MEADOW)) {
+      } else if (isSameBiome(registryKey, Biomes.PLAINS) || isSameBiome(registryKey, Biomes.SUNFLOWER_PLAINS) || isSameBiome(registryKey, Biomes.MEADOW)) {
          return 16;
-      } else if (isSameBiome(registryKey, BiomeKeys.SAVANNA) || isSameBiome(registryKey, BiomeKeys.SAVANNA_PLATEAU) || isSameBiome(registryKey, BiomeKeys.WINDSWEPT_SAVANNA)) {
+      } else if (isSameBiome(registryKey, Biomes.SAVANNA) || isSameBiome(registryKey, Biomes.SAVANNA_PLATEAU) || isSameBiome(registryKey, Biomes.WINDSWEPT_SAVANNA)) {
          return 17;
-      } else if (isSameBiome(registryKey, BiomeKeys.MUSHROOM_FIELDS)) {
+      } else if (isSameBiome(registryKey, Biomes.MUSHROOM_FIELDS)) {
          return 18;
-      } else if (isSameBiome(registryKey, BiomeKeys.FOREST)
-         || isSameBiome(registryKey, BiomeKeys.FLOWER_FOREST)
-         || isSameBiome(registryKey, BiomeKeys.BIRCH_FOREST)
-         || isSameBiome(registryKey, BiomeKeys.OLD_GROWTH_BIRCH_FOREST)
-         || isSameBiome(registryKey, BiomeKeys.CHERRY_GROVE)
-         || isSameBiome(registryKey, BiomeKeys.WINDSWEPT_FOREST)) {
+      } else if (isSameBiome(registryKey, Biomes.FOREST)
+         || isSameBiome(registryKey, Biomes.FLOWER_FOREST)
+         || isSameBiome(registryKey, Biomes.BIRCH_FOREST)
+         || isSameBiome(registryKey, Biomes.OLD_GROWTH_BIRCH_FOREST)
+         || isSameBiome(registryKey, Biomes.CHERRY_GROVE)
+         || isSameBiome(registryKey, Biomes.WINDSWEPT_FOREST)) {
          return 20;
-      } else if (isSameBiome(registryKey, BiomeKeys.WINDSWEPT_HILLS) || isSameBiome(registryKey, BiomeKeys.WINDSWEPT_GRAVELLY_HILLS) || isSameBiome(registryKey, BiomeKeys.STONY_PEAKS)) {
+      } else if (isSameBiome(registryKey, Biomes.WINDSWEPT_HILLS) || isSameBiome(registryKey, Biomes.WINDSWEPT_GRAVELLY_HILLS) || isSameBiome(registryKey, Biomes.STONY_PEAKS)) {
          return 19;
-      } else if (isSameBiome(registryKey, BiomeKeys.NETHER_WASTES)) {
+      } else if (isSameBiome(registryKey, Biomes.NETHER_WASTES)) {
          return 21;
-      } else if (isSameBiome(registryKey, BiomeKeys.CRIMSON_FOREST)) {
+      } else if (isSameBiome(registryKey, Biomes.CRIMSON_FOREST)) {
          return 22;
-      } else if (isSameBiome(registryKey, BiomeKeys.WARPED_FOREST)) {
+      } else if (isSameBiome(registryKey, Biomes.WARPED_FOREST)) {
          return 23;
-      } else if (isSameBiome(registryKey, BiomeKeys.SOUL_SAND_VALLEY)) {
+      } else if (isSameBiome(registryKey, Biomes.SOUL_SAND_VALLEY)) {
          return 24;
-      } else if (isSameBiome(registryKey, BiomeKeys.BASALT_DELTAS)) {
+      } else if (isSameBiome(registryKey, Biomes.BASALT_DELTAS)) {
          return 25;
-      } else if (!isSameBiome(registryKey, BiomeKeys.THE_END)
-         && !isSameBiome(registryKey, BiomeKeys.END_HIGHLANDS)
-         && !isSameBiome(registryKey, BiomeKeys.END_MIDLANDS)
-         && !isSameBiome(registryKey, BiomeKeys.SMALL_END_ISLANDS)
-         && !isSameBiome(registryKey, BiomeKeys.END_BARRENS)) {
-         String path = registryKey.getValue().getPath();
+      } else if (!isSameBiome(registryKey, Biomes.THE_END)
+         && !isSameBiome(registryKey, Biomes.END_HIGHLANDS)
+         && !isSameBiome(registryKey, Biomes.END_MIDLANDS)
+         && !isSameBiome(registryKey, Biomes.SMALL_END_ISLANDS)
+         && !isSameBiome(registryKey, Biomes.END_BARRENS)) {
+         String path = registryKey.identifier().getPath();
          if (path.contains("deep_dark")) {
             return 2;
          } else if (path.contains("lush")) {

@@ -1,23 +1,23 @@
 package com.matrix.client.utils;
 
 import java.util.List;
-import net.minecraft.block.BlockState;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.WalkRouteFinder;
 import com.matrix.client.utils.ClampPitch;
 
 public final class BlockWalker {
    private long tickCounter;
    private long lastPathRefreshTick;
-   private static final MinecraftClient CLIENT = MinecraftClient.getInstance();
+   private static final Minecraft CLIENT = Minecraft.getInstance();
    private double maxReachDistance = 2.5;
    private final ClampPitch clampPitch;
    private BlockPos targetPos;
-   private Vec3d lastPlayerPos;
+   private Vec3 lastPlayerPos;
    private int stuckTicks;
    private int pathIndex;
    private List<BlockPos> pathNodes;
@@ -44,7 +44,7 @@ public final class BlockWalker {
 
    private boolean isGroundWithinDrop(BlockPos pos2, int downLimit) {
       for (int i = 1; i <= downLimit; i++) {
-         if (this.isSolidCollision(pos2.down(i))) {
+         if (this.isSolidCollision(pos2.below(i))) {
             return false;
          }
       }
@@ -54,9 +54,9 @@ public final class BlockWalker {
 
    public BlockWalker.Status tickWalk() {
       this.tickCounter++;
-      if (CLIENT.player != null && CLIENT.world != null && this.targetPos != null) {
-         Vec3d entityPos = CLIENT.player.getEntityPos();
-         Vec3d center = Vec3d.ofCenter(this.targetPos);
+      if (CLIENT.player != null && CLIENT.level != null && this.targetPos != null) {
+         Vec3 entityPos = CLIENT.player.position();
+         Vec3 center = Vec3.atCenterOf(this.targetPos);
          double hypot = Math.hypot(center.x - entityPos.x, center.z - entityPos.z);
          double posValue = Math.abs(center.y - entityPos.y);
          if (hypot <= this.maxReachDistance && posValue <= 2.0) {
@@ -66,7 +66,7 @@ public final class BlockWalker {
             boolean posFlag = this.pathNodes == null || this.pathIndex >= this.pathNodes.size() || this.tickCounter - this.lastPathRefreshTick > 100L || this.stuckTicks == 30;
             if (posFlag && this.tickCounter - this.lastPathRefreshTick >= 20L) {
                this.lastPathRefreshTick = this.tickCounter;
-               List items = this.computePath(CLIENT.player.getBlockPos(), this.targetPos);
+               List items = this.computePath(CLIENT.player.blockPosition(), this.targetPos);
                if (items != null && items.size() > 1) {
                   this.pathNodes = items;
                   this.pathIndex = 0;
@@ -87,8 +87,8 @@ public final class BlockWalker {
             }
 
             this.lastPlayerPos = entityPos;
-            if (this.stuckTicks > 12 && this.stuckTicks < 20 && CLIENT.player.isOnGround()) {
-               CLIENT.options.jumpKey.setPressed(true);
+            if (this.stuckTicks > 12 && this.stuckTicks < 20 && CLIENT.player.onGround()) {
+               CLIENT.options.keyJump.setDown(true);
             }
 
             if (this.stuckTicks >= 90) {
@@ -108,7 +108,7 @@ public final class BlockWalker {
       this.clampPitch = clampPitch;
    }
 
-   private BlockPos getNextWaypoint(Vec3d vec) {
+   private BlockPos getNextWaypoint(Vec3 vec) {
       if (this.pathNodes != null && !this.pathNodes.isEmpty()) {
          while (this.pathIndex < this.pathNodes.size() - 1) {
             BlockPos blockPos = this.pathNodes.get(this.pathIndex);
@@ -127,16 +127,16 @@ public final class BlockWalker {
    }
 
    private boolean isSolidCollision(BlockPos pos) {
-      BlockState blockState = CLIENT.world.getBlockState(pos);
-      return !blockState.isAir() && !blockState.isReplaceable() && !blockState.getCollisionShape(CLIENT.world, pos).isEmpty();
+      BlockState blockState = CLIENT.level.getBlockState(pos);
+      return !blockState.isAir() && !blockState.canBeReplaced() && !blockState.getCollisionShape(CLIENT.level, pos).isEmpty();
    }
 
    private boolean hasTarget() {
       return this.targetPos != null;
    }
 
-   private float computePitchToward(Vec3d vec) {
-      Vec3d eyePos = CLIENT.player.getEyePos();
+   private float computePitchToward(Vec3 vec) {
+      Vec3 eyePos = CLIENT.player.getEyePosition();
       double deltaX = vec.x - eyePos.x;
       double deltaY = vec.y - eyePos.y;
       double deltaZ = vec.z - eyePos.z;
@@ -145,33 +145,33 @@ public final class BlockWalker {
    }
 
    private void releaseMovementKeys() {
-      CLIENT.options.forwardKey.setPressed(false);
-      CLIENT.options.jumpKey.setPressed(false);
-      ElytraAutoUtils.handleRawPressed(CLIENT.options.sneakKey, false);
+      CLIENT.options.keyUp.setDown(false);
+      CLIENT.options.keyJump.setDown(false);
+      ElytraAutoUtils.handleRawPressed(CLIENT.options.keyShift, false);
    }
 
    private void steerToward(BlockPos pos) {
       if (pos != null) {
-         Vec3d center = Vec3d.ofCenter(pos);
+         Vec3 center = Vec3.atCenterOf(pos);
          float degrees = this.computeYawToward(center);
-         float clamp = MathHelper.clamp(this.computePitchToward(center), -25.0F, 25.0F);
+         float clamp = Mth.clamp(this.computePitchToward(center), -25.0F, 25.0F);
          this.clampPitch.setTargetAngles(degrees, clamp, 0);
-         float absWrapDegrees = Math.abs(MathHelper.wrapDegrees(degrees - CLIENT.player.getYaw()));
+         float absWrapDegrees = Math.abs(Mth.wrapDegrees(degrees - CLIENT.player.getYRot()));
          if (!(absWrapDegrees >= 32.0F)) {
-            BlockPos blockPos = CLIENT.player.getBlockPos();
-            BlockPos offset = blockPos.offset(Direction.fromHorizontalDegrees(CLIENT.player.getYaw()));
-            boolean pressedFlag = !this.isSolidCollision(offset.down()) && this.isGroundWithinDrop(offset, 4);
-            boolean pressedFlag2 = offset.equals(pos) || offset.down().equals(pos);
+            BlockPos blockPos = CLIENT.player.blockPosition();
+            BlockPos offset = blockPos.relative(Direction.fromYRot(CLIENT.player.getYRot()));
+            boolean pressedFlag = !this.isSolidCollision(offset.below()) && this.isGroundWithinDrop(offset, 4);
+            boolean pressedFlag2 = offset.equals(pos) || offset.below().equals(pos);
             if (pressedFlag && !pressedFlag2) {
-               ElytraAutoUtils.handleRawPressed(CLIENT.options.sneakKey, true);
+               ElytraAutoUtils.handleRawPressed(CLIENT.options.keyShift, true);
             } else {
-               CLIENT.options.forwardKey.setPressed(true);
-               if (this.isSolidCollision(offset) && !this.isSolidCollision(offset.up()) && CLIENT.player.isOnGround()) {
-                  CLIENT.options.jumpKey.setPressed(true);
+               CLIENT.options.keyUp.setDown(true);
+               if (this.isSolidCollision(offset) && !this.isSolidCollision(offset.above()) && CLIENT.player.onGround()) {
+                  CLIENT.options.keyJump.setDown(true);
                }
 
-               if (pos.getY() > blockPos.getY() + 1 && CLIENT.player.isOnGround()) {
-                  CLIENT.options.jumpKey.setPressed(true);
+               if (pos.getY() > blockPos.getY() + 1 && CLIENT.player.onGround()) {
+                  CLIENT.options.keyJump.setDown(true);
                }
             }
          }
@@ -193,7 +193,7 @@ public final class BlockWalker {
       }
    }
 
-   private float computeYawToward(Vec3d vec) {
+   private float computeYawToward(Vec3 vec) {
       double deltaX = vec.x - CLIENT.player.getX();
       double deltaZ = vec.z - CLIENT.player.getZ();
       return (float)Math.toDegrees(Math.atan2(-deltaX, deltaZ));

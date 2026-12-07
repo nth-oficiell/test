@@ -15,14 +15,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.zip.GZIPInputStream;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.nbt.NbtCompound;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
-import net.minecraft.nbt.NbtList;
-import net.minecraft.nbt.NbtSizeTracker;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * Reader for the vanilla structure block format (.nbt, big endian NBT):
@@ -73,7 +73,7 @@ public final class StructureNbtUtils {
 
       int[] table = new int[(int)cellCount];
       java.util.Arrays.fill(table, -1);
-      HashMap<Integer, NbtCompound> blockEntities = new HashMap<>();
+      HashMap<Integer, CompoundTag> blockEntities = new HashMap<>();
 
       List<Object> blocks = asList(root.get("blocks"), "blocks");
       for (int index = 0; index < blocks.size(); index++) {
@@ -91,7 +91,7 @@ public final class StructureNbtUtils {
 
          Object rawNbt = block.get("nbt");
          if (rawNbt instanceof Map) {
-            NbtCompound blockEntity;
+            CompoundTag blockEntity;
             try {
                blockEntity = toCompound(rawNbt);
             } catch (IOException e) {
@@ -101,7 +101,7 @@ public final class StructureNbtUtils {
             if (blockEntity != null) {
                stripCoordinates(blockEntity);
                addItemSlots(blockEntity);
-               if (!blockEntity.getKeys().isEmpty()) {
+               if (!blockEntity.keySet().isEmpty()) {
                   blockEntities.put(cell, blockEntity);
                }
             }
@@ -137,7 +137,7 @@ public final class StructureNbtUtils {
          return null;
       }
 
-      Optional<Block> block = Registries.BLOCK.getOptionalValue(identifier);
+      Optional<Block> block = BuiltInRegistries.BLOCK.getOptional(identifier);
       return block.isEmpty() ? null : UnparseableSuchUtils.getPropertyUnparseable(block.get(), stateText, (prop, blk, reason, val) -> {});
    }
 
@@ -160,7 +160,7 @@ public final class StructureNbtUtils {
       return builder.append(']').toString();
    }
 
-   private static void stripCoordinates(NbtCompound blockEntity) {
+   private static void stripCoordinates(CompoundTag blockEntity) {
       blockEntity.remove("x");
       blockEntity.remove("y");
       blockEntity.remove("z");
@@ -169,14 +169,14 @@ public final class StructureNbtUtils {
    }
 
    /** Container NBT usually stores items without Slot: the list index is the slot. */
-   protected static void addItemSlots(NbtCompound blockEntityData) {
+   protected static void addItemSlots(CompoundTag blockEntityData) {
       if (!blockEntityData.contains("Items")) {
          return;
       }
 
-      NbtList items = blockEntityData.getListOrEmpty("Items");
+      ListTag items = blockEntityData.getListOrEmpty("Items");
       for (int slot = 0; slot < items.size(); slot++) {
-         NbtCompound item = items.getCompound(slot).orElse(null);
+         CompoundTag item = items.getCompound(slot).orElse(null);
          if (item != null && !item.contains("Slot")) {
             item.putByte("Slot", (byte)slot);
          }
@@ -196,7 +196,7 @@ public final class StructureNbtUtils {
    }
 
    /** Converts a parsed compound subtree into a real NbtCompound through a big endian NBT round trip. */
-   protected static NbtCompound toCompound(Object rawCompound) throws IOException {
+   protected static CompoundTag toCompound(Object rawCompound) throws IOException {
       if (!(rawCompound instanceof Map)) {
          return null;
       }
@@ -207,8 +207,8 @@ public final class StructureNbtUtils {
       out.writeUTF("");
       writePayload(out, rawCompound, 1);
       out.flush();
-      Object root = NbtIo.read(new DataInputStream(new ByteArrayInputStream(bytes.toByteArray())), NbtSizeTracker.ofUnlimitedBytes());
-      return root instanceof NbtCompound compound ? compound : null;
+      Object root = NbtIo.readAnyTag(new DataInputStream(new ByteArrayInputStream(bytes.toByteArray())), NbtAccounter.unlimitedHeap());
+      return root instanceof CompoundTag compound ? compound : null;
    }
 
    // ---------------------------------------------------------------------

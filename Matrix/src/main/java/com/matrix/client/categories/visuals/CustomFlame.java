@@ -11,14 +11,14 @@ import com.matrix.client.render.FlameMatrixUtils;
 import com.matrix.client.render.QueueCommand;
 import com.matrix.client.render.VertexBuilderUtils;
 import com.matrix.client.utils.MinimalSharpUtils.FailureGate;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.block.AbstractFireBlock;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.BlockPos.Mutable;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Camera;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.BlockPos.MutableBlockPos;
+import net.minecraft.world.level.block.BaseFireBlock;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import ai.auth.Module;
 import ai.auth.ModuleRegistry;
@@ -120,11 +120,11 @@ public class CustomFlame extends Module {
 
    @Override
    public void onRender3D(QueueCommand queueCommand) {
-      if (isBaseRestyleWorldFire() && mc.world != null && mc.player != null) {
+      if (isBaseRestyleWorldFire() && mc.level != null && mc.player != null) {
          if (!this.blockImmutableBlockPosList.isEmpty()) {
-            Camera camera = mc.gameRenderer.getCamera();
+            Camera camera = mc.gameRenderer.getMainCamera();
             if (camera != null) {
-               Vec3d cameraPos = camera.getCameraPos();
+               Vec3 cameraPos = camera.position();
                float customFlameValue = (float)((System.nanoTime() - this.lastNanoTime) / 1.0E9 % 3600.0) * MinimalSharpUtils.getAmount6(this.animationSpeed.getValue());
                int minimalSharp = MinimalSharpUtils.getMinimalSharp(this.enumHelper.getCurrentOption());
                float amountForDouble = MinimalSharpUtils.getAmountForDouble(this.doubleHelper.getValue());
@@ -140,16 +140,16 @@ public class CustomFlame extends Module {
                   }
                }
 
-               queueCommand.matrices.push();
+               queueCommand.matrices.pushPose();
                queueCommand.matrices.translate(-cameraPos.x, -cameraPos.y, -cameraPos.z);
-               Matrix4f positionMatrix = queueCommand.matrices.peek().getPositionMatrix();
+               Matrix4f positionMatrix = queueCommand.matrices.last().pose();
                VertexConsumer buffer = VertexBuilderUtils.getBuffer();
 
                for (BlockPos blockPos : this.blockImmutableBlockPosList) {
                   this.handleAmounts(buffer, positionMatrix, blockPos, customFlameValue, minimalSharp, amountForDouble, customFlameFactor, customFlameValues);
                }
 
-               queueCommand.matrices.pop();
+               queueCommand.matrices.popPose();
             }
          }
       }
@@ -202,7 +202,7 @@ public class CustomFlame extends Module {
 
    @Override
    public void onRender2D(TickProgress tickProgress) {
-      if (mc.player != null && mc.world != null) {
+      if (mc.player != null && mc.level != null) {
          long fireWorldTime = System.nanoTime();
          MinimalSharpUtils.isBoolean(() -> {
             MinimalSharpUtils.handle(() -> this.handleFireWorld(fireWorldTime), () -> this.fireWorldTime = fireWorldTime);
@@ -212,8 +212,8 @@ public class CustomFlame extends Module {
    }
 
    private void handleFireWorld(long fireWorldValue) {
-      boolean firstPerson = mc.options.getPerspective().isFirstPerson();
-      boolean hasCurrentscreen = mc.currentScreen != null;
+      boolean firstPerson = mc.options.getCameraType().isFirstPerson();
+      boolean hasCurrentscreen = mc.screen != null;
       boolean onFire = mc.player.isOnFire();
       double minimalSharpLimit = this.fireWorldTime == 0L ? 0.0 : (fireWorldValue - this.fireWorldTime) / 1.0E9;
       double fireWorldValue3 = MinimalSharpUtils.getAmount(minimalSharpLimit, 0.0, 0.1);
@@ -243,9 +243,9 @@ public class CustomFlame extends Module {
          float amount5 = MinimalSharpUtils.getAmount5(this.centerClear.getValue());
          float fireWorldValue18 = MinimalSharpUtils.getAmount(this.bottomFade.getValue());
          int minimalSharp = MinimalSharpUtils.getMinimalSharp(this.enumHelper.getCurrentOption());
-         double scaleFactor = mc.getWindow().getScaleFactor();
-         float framebufferWidth = mc.getWindow().getFramebufferWidth();
-         float framebufferHeight = mc.getWindow().getFramebufferHeight();
+         double scaleFactor = mc.getWindow().getGuiScale();
+         float framebufferWidth = mc.getWindow().getWidth();
+         float framebufferHeight = mc.getWindow().getHeight();
          if (!(framebufferWidth < 1.0F) && !(framebufferHeight < 1.0F)) {
             float customFlameFactor = (float)(framebufferWidth / scaleFactor);
             float flameMatrixFactor = (float)(framebufferHeight / scaleFactor);
@@ -355,7 +355,7 @@ public class CustomFlame extends Module {
    @Override
    public void onReset() {
       this.updateReloadRenderer();
-      if (isBaseRestyleWorldFire() && mc.world != null && mc.player != null) {
+      if (isBaseRestyleWorldFire() && mc.level != null && mc.player != null) {
          if (--this.reloadCooldownTicks <= 0) {
             this.reloadCooldownTicks = 6;
             this.updateBlockImmutable();
@@ -402,18 +402,18 @@ public class CustomFlame extends Module {
 
    private void updateBlockImmutable() {
       this.blockImmutableBlockPosList.clear();
-      BlockPos blockPos = mc.player.getBlockPos();
+      BlockPos blockPos = mc.player.blockPosition();
       byte blockImmutableValue = 18;
       byte blockImmutableValue2 = 8;
       short blockImmutableValue3 = 256;
-      Mutable mutable = new Mutable();
+      MutableBlockPos mutable = new MutableBlockPos();
 
       for (int i = -18; i <= 18; i++) {
          for (int j = -18; j <= 18; j++) {
             for (int k = -8; k <= 8; k++) {
                mutable.set(blockPos.getX() + i, blockPos.getY() + k, blockPos.getZ() + j);
-               if (mc.world.getBlockState(mutable).getBlock() instanceof AbstractFireBlock) {
-                  this.blockImmutableBlockPosList.add(mutable.toImmutable());
+               if (mc.level.getBlockState(mutable).getBlock() instanceof BaseFireBlock) {
+                  this.blockImmutableBlockPosList.add(mutable.immutable());
                   if (this.blockImmutableBlockPosList.size() >= 256) {
                      return;
                   }
@@ -427,8 +427,8 @@ public class CustomFlame extends Module {
       boolean flag = isBaseRestyleWorldFire();
       if (flag != this.reloadRendererActive) {
          this.reloadRendererActive = flag;
-         if (mc.world != null && mc.worldRenderer != null) {
-            mc.worldRenderer.reload();
+         if (mc.level != null && mc.levelRenderer != null) {
+            mc.levelRenderer.allChanged();
          }
       }
    }

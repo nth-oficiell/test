@@ -5,11 +5,11 @@ import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.DoubleSetting;
 import com.matrix.client.gui.TickProgress;
 import com.matrix.client.utils.IconsPngType;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import ai.auth.Module;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
 
 /**
  * Counts the consumables that keep you alive in a fight (totems, enchanted gaps, pearls) and
@@ -37,25 +37,25 @@ public class FightReady extends Module {
          return;
       }
 
-      PlayerInventory inventory = mc.player.getInventory();
+      Inventory inventory = mc.player.getInventory();
 
       // 36 main slots only: the offhand is counted below, and size() already includes it.
       for (int i = 0; i < 36; i++) {
-         ItemStack stack = inventory.getStack(i);
+         ItemStack stack = inventory.getItem(i);
          if (stack.isEmpty()) {
             continue;
          }
 
-         if (stack.isOf(Items.TOTEM_OF_UNDYING)) {
+         if (stack.is(Items.TOTEM_OF_UNDYING)) {
             this.totems += stack.getCount();
-         } else if (stack.isOf(Items.ENCHANTED_GOLDEN_APPLE)) {
+         } else if (stack.is(Items.ENCHANTED_GOLDEN_APPLE)) {
             this.gaps += stack.getCount();
-         } else if (stack.isOf(Items.ENDER_PEARL)) {
+         } else if (stack.is(Items.ENDER_PEARL)) {
             this.pearls += stack.getCount();
          }
       }
 
-      if (mc.player.getOffHandStack().isOf(Items.TOTEM_OF_UNDYING)) {
+      if (mc.player.getOffhandItem().is(Items.TOTEM_OF_UNDYING)) {
          this.totems++;
       }
    }
@@ -70,16 +70,16 @@ public class FightReady extends Module {
          return;
       }
 
-      DrawContext context = tickProgress.drawContext;
+      GuiGraphics context = tickProgress.drawContext;
       boolean ready = this.ready();
       String status = ready ? "READY" : this.totems < this.minTotems.getValue() ? "LOW TOTEMS" : "LOW GAPS";
       int accent = ready ? 0xFF3BE07A : this.totems < this.minTotems.getValue() ? 0xFFE0574B : 0xFFE0B13B;
       String counts = this.totems + " totems · " + this.gaps + " gaps · " + this.pearls + " pearls";
-      int width = 22 + mc.textRenderer.getWidth(status) + 8 + mc.textRenderer.getWidth(counts);
-      int x = mc.getWindow().getScaledWidth() / 2 - width / 2;
-      int y = mc.getWindow().getScaledHeight() - 60;
+      int width = 22 + mc.font.width(status) + 8 + mc.font.width(counts);
+      int x = mc.getWindow().getGuiScaledWidth() / 2 - width / 2;
+      int y = mc.getWindow().getGuiScaledHeight() - 60;
       context.fill(x, y, x + width, y + 13, 0xCC160B0B);
-      context.drawText(mc.textRenderer, status, x + 6, y + 3, accent, false);
-      context.drawText(mc.textRenderer, counts, x + 14 + mc.textRenderer.getWidth(status), y + 3, 0xFFD7DCE2, false);
+      context.drawString(mc.font, status, x + 6, y + 3, accent, false);
+      context.drawString(mc.font, counts, x + 14 + mc.font.width(status), y + 3, 0xFFD7DCE2, false);
    }
 }

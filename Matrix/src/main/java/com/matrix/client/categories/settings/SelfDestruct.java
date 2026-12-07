@@ -56,7 +56,7 @@ public class SelfDestruct extends Module {
    private void updateSelfdestructMatrix() {
       if (!DirExtractionUtils.isFlag()) {
          DirExtractionUtils.updateFlag();
-         if (mc.currentScreen != null) {
+         if (mc.screen != null) {
             mc.setScreen(null);
          }
 

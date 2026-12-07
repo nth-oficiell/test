@@ -8,11 +8,11 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.RecordComponent;
 import java.util.Arrays;
-import net.minecraft.block.BlockState;
-import net.minecraft.util.collection.PaletteStorage;
-import net.minecraft.world.chunk.ChunkSection;
-import net.minecraft.world.chunk.Palette;
-import net.minecraft.world.chunk.PalettedContainer;
+import net.minecraft.util.BitStorage;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.Palette;
+import net.minecraft.world.level.chunk.PalettedContainer;
 
 public final class UnreflectReference {
    private static volatile boolean unreflectIndicesActive;
@@ -24,7 +24,7 @@ public final class UnreflectReference {
    public final int[] unreflectReferenceTable = new int[4096];
    private static final MethodHandle METHOD_HANDLE;
 
-   private void handleReferenceHash(ChunkSection chunkSection) {
+   private void handleReferenceHash(LevelChunkSection chunkSection) {
       this.reference2IntOpenHashMap.clear();
       int size = 0;
       BlockState blockState = null;
@@ -56,10 +56,10 @@ public final class UnreflectReference {
       this.paletteSize = size;
    }
 
-   private boolean canUnreflectIndices(ChunkSection chunkSection) {
+   private boolean canUnreflectIndices(LevelChunkSection chunkSection) {
       try {
-         Object invoke = (Object)METHOD_HANDLE.invoke((PalettedContainer)chunkSection.getBlockStateContainer());
-         PaletteStorage paletteStorage = (PaletteStorage)unreflectReferenceMethodHand.invoke((Object)invoke);
+         Object invoke = (Object)METHOD_HANDLE.invoke((PalettedContainer)chunkSection.getStates());
+         BitStorage paletteStorage = (BitStorage)unreflectReferenceMethodHand.invoke((Object)invoke);
          Palette palette = (Palette)unreflect.invoke((Object)invoke);
          int size = palette.getSize();
          if (size > 0 && size <= 1024 && paletteStorage.getSize() == 4096) {
@@ -68,11 +68,11 @@ public final class UnreflectReference {
             }
 
             for (int i = 0; i < size; i++) {
-               this.copyOf[i] = (BlockState)palette.get(i);
+               this.copyOf[i] = (BlockState)palette.valueFor(i);
             }
 
             this.paletteSize = size;
-            paletteStorage.writePaletteIndices(this.unreflectReferenceTable);
+            paletteStorage.unpack(this.unreflectReferenceTable);
             if (this.canStateBlock(chunkSection, 0, 0, 0) && this.canStateBlock(chunkSection, 5, 9, 13) && this.canStateBlock(chunkSection, 15, 15, 15)) {
                return true;
             } else {
@@ -87,7 +87,7 @@ public final class UnreflectReference {
       }
    }
 
-   private boolean canStateBlock(ChunkSection chunkSection, int blockValue, int k, int p) {
+   private boolean canStateBlock(LevelChunkSection chunkSection, int blockValue, int k, int p) {
       int index = this.unreflectReferenceTable[getValue(blockValue, k, p)];
       return index >= 0 && index < this.paletteSize && this.copyOf[index] == chunkSection.getBlockState(blockValue, k, p);
    }
@@ -106,7 +106,7 @@ public final class UnreflectReference {
       return k << 8 | p << 4 | unreflectReferenceValue;
    }
 
-   public void handleFlag(ChunkSection chunkSection) {
+   public void handleFlag(LevelChunkSection chunkSection) {
       if (!unreflectIndicesActive || !this.canUnreflectIndices(chunkSection)) {
          this.handleReferenceHash(chunkSection);
       }
@@ -126,7 +126,7 @@ public final class UnreflectReference {
                MethodHandle methodHandle2 = null;
 
                for (RecordComponent recordComponent : field.getType().getRecordComponents()) {
-                  if (PaletteStorage.class.isAssignableFrom(recordComponent.getType())) {
+                  if (BitStorage.class.isAssignableFrom(recordComponent.getType())) {
                      recordComponent.getAccessor().setAccessible(true);
                      methodHandle = lookup.unreflect(recordComponent.getAccessor());
                   } else if (Palette.class.isAssignableFrom(recordComponent.getType())) {

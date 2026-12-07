@@ -1,16 +1,16 @@
 package com.matrix.client.gui;
 
 import com.matrix.client.render.RenderMatrixUtilsRelease;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.GuiGraphics;
 
 public final class RenderUtils {
 
-   public static void render(DrawContext context, int n, int n2, int n3, int n4, int n5, int n6, int n7) {
+   public static void render(GuiGraphics context, int n, int n2, int n3, int n4, int n5, int n6, int n7) {
       render(context, n, n2, n3, n4, n5, 1.0F, 18.0F, 0.05F, 2303536);
       RenderMatrixUtilsRelease.render(context, n, n2, n3, n4, n5, n6, n7);
    }
 
-   public static void render(DrawContext context, int n, int n2, int n3, int n4, int n5, float f, float f2, float f3, int n6) {
+   public static void render(GuiGraphics context, int n, int n2, int n3, int n4, int n5, float f, float f2, float f3, int n6) {
       if (!(f3 <= 0.002F)) {
          int n7 = (int)(getAmount(f3) * 255.0F);
          MatrixPeekUtilsRender.renderMatrixStack(context, n, Math.round(n2 + f), n3, n4, n5, n7 << 24 | n6 & 16777215, f2, 1.0F);
@@ -21,23 +21,23 @@ public final class RenderUtils {
       return limit < 0.0F ? 0.0F : (limit > 1.0F ? 1.0F : limit);
    }
 
-   public static void render(DrawContext context, int n, int n2, int n3, int n4, float f) {
+   public static void render(GuiGraphics context, int n, int n2, int n3, int n4, float f) {
       render(context, n + n4, n2 + 1.0F, n3 - 2.0F * n4, getValueForFloat(f));
    }
 
-   public static void render(DrawContext context, int n, int n2, int n3, int n4, int n5, float f, float f2, float f3) {
+   public static void render(GuiGraphics context, int n, int n2, int n3, int n4, int n5, float f, float f2, float f3) {
       render(context, n, n2, n3, n4, n5, f, f2, f3, 2632499);
    }
 
-   public static void render(DrawContext context, int n, int n2, int n3, int n4, int n5, float f) {
+   public static void render(GuiGraphics context, int n, int n2, int n3, int n4, int n5, float f) {
       render(context, n + n5, n2 + n4 - 2.0F, n3 - 2.0F * n5, getValueForFloat(f));
    }
 
-   public static void renderForDrawContextInt(DrawContext context, int n, int n2, int n3, int n4, float f) {
+   public static void renderForDrawContextInt(GuiGraphics context, int n, int n2, int n3, int n4, float f) {
       render(context, n + n4, n2 + 1.0F, n3 - 2.0F * n4, getValue(f));
    }
 
-   public static void renderForDrawContextIntFloat(DrawContext context, int n, int n2, int n3, int n4, int n5, float f, float f2, float f3) {
+   public static void renderForDrawContextIntFloat(GuiGraphics context, int n, int n2, int n3, int n4, int n5, float f, float f2, float f3) {
       if (!(f3 <= 0.002F)) {
          MatrixPeekUtilsRender.renderMatrixStack(context, n, Math.round(n2 + f), n3, n4, n5, -16777216, f2, f3);
       }
@@ -46,18 +46,18 @@ public final class RenderUtils {
    private RenderUtils() {
    }
 
-   public static void render2(DrawContext context, int n, int n2, int n3, int n4, int n5, int n6, int n7) {
+   public static void render2(GuiGraphics context, int n, int n2, int n3, int n4, int n5, int n6, int n7) {
       MatrixPeekUtilsRender.render(context, n, n2, n3, n4, n5, n6, n7);
       render(context, n + n5, n2 + MatrixPeekUtilsRender.getAmount(), n3 - 2.0F * n5, getValueForFloat(0.08F));
    }
 
-   private static void render(DrawContext context, float f, float f2, float f3, int n) {
+   private static void render(GuiGraphics context, float f, float f2, float f3, int n) {
       if (!(f3 <= 0.0F)) {
          MatrixPeekUtilsRender.renderMatrixPeek(context, f, f2, f3, 1.0F, n);
       }
    }
 
-   public static void render(DrawContext context, int n, int n2, int n3, int n4, int n5, int n6, int n7, float f, float limit) {
+   public static void render(GuiGraphics context, int n, int n2, int n3, int n4, int n5, int n6, int n7, float f, float limit) {
       f = getAmount(f);
       limit = getAmount(limit);
       float f2 = (0.06F + 0.04F * f) * (1.0F - 0.85F * limit);

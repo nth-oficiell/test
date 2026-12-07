@@ -4,8 +4,8 @@ import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.DoubleSetting;
 import com.matrix.client.config.EnumSetting;
 import java.util.concurrent.ThreadLocalRandom;
-import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.util.Hand;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffects;
 import ai.auth.Module;
 import com.matrix.client.utils.RefillPotion;
 import com.matrix.client.utils.EffectStackUtils;
@@ -27,14 +27,14 @@ public class AutoPot extends Module {
 
    @Override
    protected void onReset() {
-      if (mc.player != null && mc.currentScreen == null && mc.isWindowFocused()) {
+      if (mc.player != null && mc.screen == null && mc.isWindowActive()) {
          boolean equals = this.enumHelper.getCurrentOption().equals("Auto");
          if (equals && mc.player.getHealth() > this.doubleHelper.getValue()) {
             this.iIiRefillPotion.updateTime();
          } else if (this.iIiRefillPotion.canFlag(300.0)) {
             int selectedSlot;
             if (equals) {
-               selectedSlot = EffectStackUtils.getSplashPotion(0, 9, StatusEffects.INSTANT_HEALTH);
+               selectedSlot = EffectStackUtils.getSplashPotion(0, 9, MobEffects.INSTANT_HEALTH);
                if (selectedSlot == -1) {
                   return;
                }
@@ -42,12 +42,12 @@ public class AutoPot extends Module {
                selectedSlot = mc.player.getInventory().getSelectedSlot();
             }
 
-            float pitch = mc.player.getPitch();
+            float pitch = mc.player.getXRot();
             int selectedSlot2 = mc.player.getInventory().getSelectedSlot();
             mc.player.getInventory().setSelectedSlot(selectedSlot);
-            mc.player.setPitch((float)this.pitchIIi.getValue() - 1.0F + ThreadLocalRandom.current().nextFloat());
-            mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
-            mc.player.setPitch(pitch);
+            mc.player.setXRot((float)this.pitchIIi.getValue() - 1.0F + ThreadLocalRandom.current().nextFloat());
+            mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
+            mc.player.setXRot(pitch);
             mc.player.getInventory().setSelectedSlot(selectedSlot2);
             this.iIiRefillPotion.updateTime();
          }

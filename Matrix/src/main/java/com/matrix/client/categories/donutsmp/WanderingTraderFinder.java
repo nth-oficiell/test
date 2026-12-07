@@ -22,19 +22,19 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.passive.TraderLlamaEntity;
-import net.minecraft.entity.passive.WanderingTraderEntity;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.animal.equine.TraderLlama;
+import net.minecraft.world.entity.npc.wanderingtrader.WanderingTrader;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import ai.auth.Module;
 import com.matrix.client.utils.PingSoundPlayer;
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.matrix.client.utils.IconsPngType;
 
 public class WanderingTraderFinder extends Module {
-   private final List<WanderingTraderEntity> traders;
+   private final List<WanderingTrader> traders;
    private final BooleanSetting heatDetection;
    private final BooleanSetting soundPing;
    private int scanTickCounter;
@@ -47,10 +47,10 @@ public class WanderingTraderFinder extends Module {
    private final BooleanSetting renderEsp;
    private final IntegerSetting heatRadius;
    private final BooleanSetting tracerLlamas;
-   private final List<TraderLlamaEntity> nearbyLlamas;
+   private final List<TraderLlama> nearbyLlamas;
    private final BooleanSetting llamaEsp;
    private final DoubleSetting tracerAlpha;
-   private final Map<Integer, Vec3d> stationaryPosById;
+   private final Map<Integer, Vec3> stationaryPosById;
    private final Set<Integer> alertedTraderIds;
    private final DoubleSetting tracerWidth;
    private final IntegerSetting llamaRadius;
@@ -77,7 +77,7 @@ public class WanderingTraderFinder extends Module {
       this.scanTickCounter = 0;
    }
 
-   private void alertTraderDetected(WanderingTraderEntity wanderingTraderEntity) {
+   private void alertTraderDetected(WanderingTrader wanderingTraderEntity) {
       if (this.alerts.isEnabled()) {
          int id = wanderingTraderEntity.getId();
          long currentMillis = System.currentTimeMillis();
@@ -86,9 +86,9 @@ public class WanderingTraderFinder extends Module {
             if (!this.alertedTraderIds.contains(id) || filelogmap == null) {
                this.alertedTraderIds.add(id);
                this.lastAlertMsById.put(id, currentMillis);
-               int filePossibleValue = MathHelper.floor(wanderingTraderEntity.getX());
-               int floor = MathHelper.floor(wanderingTraderEntity.getY());
-               int floor3 = MathHelper.floor(wanderingTraderEntity.getZ());
+               int filePossibleValue = Mth.floor(wanderingTraderEntity.getX());
+               int floor = Mth.floor(wanderingTraderEntity.getY());
+               int floor3 = Mth.floor(wanderingTraderEntity.getZ());
                int distanceTo = (int)mc.player.distanceTo(wanderingTraderEntity);
                String format = String.format("Possible base nearby! X:%d Y:%d Z:%d (%dm)", filePossibleValue, floor, floor3, distanceTo);
                DisabledEnabled.getInstance().handleDisabledEnabled("Wandering Trader", format, true);
@@ -153,8 +153,8 @@ public class WanderingTraderFinder extends Module {
       );
    }
 
-   private void renderBoxOutline(MatrixStack matrices, float peekPositionValue, float deltaY, float amountForDouble, float wanderingTraderValue, float peekPositionValue5, float peekPositionValue6, Color color) {
-      Matrix4f positionMatrix = matrices.peek().getPositionMatrix();
+   private void renderBoxOutline(PoseStack matrices, float peekPositionValue, float deltaY, float amountForDouble, float wanderingTraderValue, float peekPositionValue5, float peekPositionValue6, Color color) {
+      Matrix4f positionMatrix = matrices.last().pose();
       int rgb = color.getRGB();
       float peekPositionValue7 = (wanderingTraderValue - peekPositionValue) * 0.25F;
       float peekPositionValue8 = (peekPositionValue5 - deltaY) * 0.25F;
@@ -170,12 +170,12 @@ public class WanderingTraderFinder extends Module {
       VertexBuilderUtils.updateDrawImmediate();
    }
 
-   private void renderEntityBox(MatrixStack matrices, Vec3d vec, Entity entity, float lerpWidthValue, Color color) {
-      double lerp = MathHelper.lerp((double)lerpWidthValue, entity.lastX, entity.getX());
-      double lerp2 = MathHelper.lerp((double)lerpWidthValue, entity.lastY, entity.getY());
-      double lerp3 = MathHelper.lerp((double)lerpWidthValue, entity.lastZ, entity.getZ());
-      float widthScaled = entity.getWidth() / 2.0F;
-      float height = entity.getHeight();
+   private void renderEntityBox(PoseStack matrices, Vec3 vec, Entity entity, float lerpWidthValue, Color color) {
+      double lerp = Mth.lerp((double)lerpWidthValue, entity.xo, entity.getX());
+      double lerp2 = Mth.lerp((double)lerpWidthValue, entity.yo, entity.getY());
+      double lerp3 = Mth.lerp((double)lerpWidthValue, entity.zo, entity.getZ());
+      float widthScaled = entity.getBbWidth() / 2.0F;
+      float height = entity.getBbHeight();
       float peekPositionValue = (float)(lerp - widthScaled - vec.x);
       float lerpWidthValue3 = (float)(lerp2 - vec.y);
       float lerpWidthValue4 = (float)(lerp3 - widthScaled - vec.z);
@@ -193,7 +193,7 @@ public class WanderingTraderFinder extends Module {
 
    @Override
    protected void onReset() {
-      if (mc.world != null && mc.player != null) {
+      if (mc.level != null && mc.player != null) {
          PingSoundPlayer.noOpUpdate();
          this.scanTickCounter++;
          if (this.scanTickCounter % 8 == 0) {
@@ -201,19 +201,19 @@ public class WanderingTraderFinder extends Module {
             this.nearbyLlamas.clear();
 
             for (Entity entity : FrameSnapshot.entities()) {
-               if (entity instanceof WanderingTraderEntity wanderingTraderEntity && wanderingTraderEntity.isAlive() && !wanderingTraderEntity.isRemoved()) {
+               if (entity instanceof WanderingTrader wanderingTraderEntity && wanderingTraderEntity.isAlive() && !wanderingTraderEntity.isRemoved()) {
                   this.traders.add(wanderingTraderEntity);
                }
             }
 
             double iIiLimit = this.llamaRadius.getValue() * this.llamaRadius.getValue();
 
-            for (WanderingTraderEntity wanderingTraderEntity2 : this.traders) {
+            for (WanderingTrader wanderingTraderEntity2 : this.traders) {
                for (Entity getEntitiesItem : FrameSnapshot.entities()) {
-                  if (getEntitiesItem instanceof TraderLlamaEntity traderLlamaEntity
+                  if (getEntitiesItem instanceof TraderLlama traderLlamaEntity
                      && traderLlamaEntity.isAlive()
                      && !traderLlamaEntity.isRemoved()
-                     && traderLlamaEntity.squaredDistanceTo(wanderingTraderEntity2) <= iIiLimit
+                     && traderLlamaEntity.distanceToSqr(wanderingTraderEntity2) <= iIiLimit
                      && !this.nearbyLlamas.contains(traderLlamaEntity)) {
                      this.nearbyLlamas.add(traderLlamaEntity);
                   }
@@ -227,7 +227,7 @@ public class WanderingTraderFinder extends Module {
 
             var hashSet = new HashSet();
 
-            for (WanderingTraderEntity wanderingTraderEntity3 : this.traders) {
+            for (WanderingTrader wanderingTraderEntity3 : this.traders) {
                hashSet.add(wanderingTraderEntity3.getId());
             }
 
@@ -237,7 +237,7 @@ public class WanderingTraderFinder extends Module {
       }
    }
 
-   private void appendTraderLogEntry(WanderingTraderEntity wanderingTraderEntity, int traderfinderWanderingValue, int traderfinderWanderingValue2, int traderfinderWanderingValue3, int distanceTo) {
+   private void appendTraderLogEntry(WanderingTrader wanderingTraderEntity, int traderfinderWanderingValue, int traderfinderWanderingValue2, int traderfinderWanderingValue3, int distanceTo) {
       try (BufferedWriter bufferedWriter = new BufferedWriter(new FileWriter("traderfinder_log.txt", true))) {
          String format = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
          bufferedWriter.write(String.format("[%s] Wandering Trader | X:%d Y:%d Z:%d | Dist:%d | ID:%d%n", format, traderfinderWanderingValue, traderfinderWanderingValue2, traderfinderWanderingValue3, distanceTo, wanderingTraderEntity.getId()));
@@ -250,15 +250,15 @@ public class WanderingTraderFinder extends Module {
       this.resetState();
    }
 
-   private void trackTraderMovement(WanderingTraderEntity wanderingTraderEntity) {
+   private void trackTraderMovement(WanderingTrader wanderingTraderEntity) {
       int id = wanderingTraderEntity.getId();
-      Vec3d entityPos = wanderingTraderEntity.getEntityPos();
+      Vec3 entityPos = wanderingTraderEntity.position();
       double logFileValue = this.heatRadius.getValue();
       if (!this.stationarySinceMsById.containsKey(id)) {
          this.stationarySinceMsById.put(id, System.currentTimeMillis());
          this.stationaryPosById.put(id, entityPos);
       } else {
-         Vec3d filelogmap = this.stationaryPosById.get(id);
+         Vec3 filelogmap = this.stationaryPosById.get(id);
          if (filelogmap.distanceTo(entityPos) > logFileValue) {
             this.stationarySinceMsById.put(id, System.currentTimeMillis());
             this.stationaryPosById.put(id, entityPos);
@@ -266,10 +266,10 @@ public class WanderingTraderFinder extends Module {
       }
    }
 
-   private void renderEntityTracer(MatrixStack matrices, Vec3d vec, Entity entity, float lerpHeightValue, Color color) {
-      double lerp = MathHelper.lerp((double)lerpHeightValue, entity.lastX, entity.getX());
-      double vertexBuilderValue = MathHelper.lerp((double)lerpHeightValue, entity.lastY, entity.getY()) + entity.getHeight() / 2.0;
-      double lerp2 = MathHelper.lerp((double)lerpHeightValue, entity.lastZ, entity.getZ());
+   private void renderEntityTracer(PoseStack matrices, Vec3 vec, Entity entity, float lerpHeightValue, Color color) {
+      double lerp = Mth.lerp((double)lerpHeightValue, entity.xo, entity.getX());
+      double vertexBuilderValue = Mth.lerp((double)lerpHeightValue, entity.yo, entity.getY()) + entity.getBbHeight() / 2.0;
+      double lerp2 = Mth.lerp((double)lerpHeightValue, entity.zo, entity.getZ());
       float lerpHeightBound = (float)this.tracerAlpha.getValue();
       int rgb = new Color(color.getRed() / 255.0F, color.getGreen() / 255.0F, color.getBlue() / 255.0F, Math.min(1.0F, Math.max(0.0F, lerpHeightBound))).getRGB();
       int matrixValue = new Color(color.getRed() / 255.0F, color.getGreen() / 255.0F, color.getBlue() / 255.0F, Math.min(1.0F, Math.max(0.0F, lerpHeightBound * 0.4F))).getRGB();
@@ -279,13 +279,13 @@ public class WanderingTraderFinder extends Module {
 
    @Override
    protected void onRender3D(QueueCommand queueCommand) {
-      if (mc.world != null && mc.player != null) {
-         Vec3d cameraPos = mc.gameRenderer.getCamera().getCameraPos();
+      if (mc.level != null && mc.player != null) {
+         Vec3 cameraPos = mc.gameRenderer.getMainCamera().position();
          float tickProgress = queueCommand.tickProgress;
          Color releaseRight = this.getEspColor();
          Color llamaEspColor = this.getLlamaEspColor();
 
-         for (WanderingTraderEntity wanderingTraderEntity : this.traders) {
+         for (WanderingTrader wanderingTraderEntity : this.traders) {
             if (wanderingTraderEntity.isAlive() && !wanderingTraderEntity.isRemoved()) {
                if (this.renderEsp.isEnabled()) {
                   this.renderEntityBox(queueCommand.matrices, cameraPos, wanderingTraderEntity, tickProgress, releaseRight);
@@ -297,7 +297,7 @@ public class WanderingTraderFinder extends Module {
             }
          }
 
-         for (TraderLlamaEntity traderLlamaEntity : this.nearbyLlamas) {
+         for (TraderLlama traderLlamaEntity : this.nearbyLlamas) {
             if (traderLlamaEntity.isAlive() && !traderLlamaEntity.isRemoved()) {
                if (this.llamaEsp.isEnabled()) {
                   this.renderEntityBox(queueCommand.matrices, cameraPos, traderLlamaEntity, tickProgress, llamaEspColor);

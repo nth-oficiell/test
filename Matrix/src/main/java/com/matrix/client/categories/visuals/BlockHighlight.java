@@ -9,18 +9,18 @@ import com.matrix.client.render.MatrixAmountUtils;
 import com.matrix.client.render.MatrixEspUtils;
 import com.matrix.client.render.QueueCommand;
 import com.matrix.client.render.VertexBuilderUtils;
-import net.minecraft.block.BlockState;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult.Type;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.shape.VoxelShape;
 import org.joml.Matrix4f;
 import ai.auth.Module;
 import com.matrix.client.utils.IconsPngType;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult.Type;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 public class BlockHighlight extends Module {
    private long timeMillis;
@@ -74,19 +74,19 @@ public class BlockHighlight extends Module {
       int vertexColorValue20 = this.getValue(vertexColorValue12, blockHighlightFactor, vertexColorValue3, vertexColorFactor, vertexColorValue5);
       int vertexColorValue21 = this.getValue(vertexColorValue15, blockHighlightFactor, vertexColorValue3, vertexColorFactor, vertexColorValue5);
       if (vertexColorValue18 != 0 || vertexColorValue19 != 0 || vertexColorValue20 != 0 || vertexColorValue21 != 0) {
-         vertices.vertex(matrix, blockHighlightValue, vertexColorValue7, vertexColorValue8).color(255, 253, 248, vertexColorValue18);
-         vertices.vertex(matrix, vertexColorValue9, z22, vertexColorValue11).color(255, 253, 248, vertexColorValue19);
-         vertices.vertex(matrix, vertexColorValue12, vertexColorValue13, vertexColorValue14).color(255, 253, 248, vertexColorValue20);
-         vertices.vertex(matrix, vertexColorValue15, z12, x12).color(255, 253, 248, vertexColorValue21);
+         vertices.addVertex(matrix, blockHighlightValue, vertexColorValue7, vertexColorValue8).setColor(255, 253, 248, vertexColorValue18);
+         vertices.addVertex(matrix, vertexColorValue9, z22, vertexColorValue11).setColor(255, 253, 248, vertexColorValue19);
+         vertices.addVertex(matrix, vertexColorValue12, vertexColorValue13, vertexColorValue14).setColor(255, 253, 248, vertexColorValue20);
+         vertices.addVertex(matrix, vertexColorValue15, z12, x12).setColor(255, 253, 248, vertexColorValue21);
       }
    }
 
    @Override
    public void onRender3D(QueueCommand queueCommand) {
-      if (this.isEnabled() && mc.world != null && mc.player != null) {
+      if (this.isEnabled() && mc.level != null && mc.player != null) {
          BlockPos blockPos = null;
-         if (mc.crosshairTarget != null && mc.crosshairTarget.getType() == Type.BLOCK) {
-            blockPos = ((BlockHitResult)mc.crosshairTarget).getBlockPos();
+         if (mc.hitResult != null && mc.hitResult.getType() == Type.BLOCK) {
+            blockPos = ((BlockHitResult)mc.hitResult).getBlockPos();
          }
 
          if (blockPos == null) {
@@ -95,10 +95,10 @@ public class BlockHighlight extends Module {
             this.speedSnapFlag = true;
             if (this.blockPos == null || !this.blockPos.equals(blockPos)) {
                this.blockPos = blockPos;
-               BlockState blockState = mc.world.getBlockState(blockPos);
-               this.outlineShape = blockState.getOutlineShape(mc.world, blockPos);
+               BlockState blockState = mc.level.getBlockState(blockPos);
+               this.outlineShape = blockState.getShape(mc.level, blockPos);
                if (!this.outlineShape.isEmpty()) {
-                  this.handleGrowMin(this.outlineShape.getBoundingBox().offset(blockPos));
+                  this.handleGrowMin(this.outlineShape.bounds().move(blockPos));
                }
             }
          }
@@ -177,11 +177,11 @@ public class BlockHighlight extends Module {
             growValue14 = MatrixAmountUtils.getValue(this.colorBase.getColor(), growLimit);
          }
 
-         Vec3d cameraPos = mc.gameRenderer.getCamera().getCameraPos();
-         MatrixStack matrices = queueCommand.matrices;
-         matrices.push();
+         Vec3 cameraPos = mc.gameRenderer.getMainCamera().position();
+         PoseStack matrices = queueCommand.matrices;
+         matrices.pushPose();
          matrices.translate(-cameraPos.x, -cameraPos.y, -cameraPos.z);
-         Matrix4f positionMatrix = matrices.peek().getPositionMatrix();
+         Matrix4f positionMatrix = matrices.last().pose();
          double growLimit2 = this.maxX - this.minX;
          double growLimit3 = this.maxY - this.minY;
          double growLimit4 = this.maxZ - this.minZ;
@@ -194,7 +194,7 @@ public class BlockHighlight extends Module {
          int matrixValue = growValue14;
          int n2 = growValue13;
          this.outlineShape
-            .forEachBox(
+            .forAllBoxes(
                (oocArgb, aMul, scaleZ, maxY, minX, focArgb) -> {
                   double growValue21 = oocArgb + this.blockPos.getX();
                   double growValue22 = aMul + this.blockPos.getY();
@@ -237,7 +237,7 @@ public class BlockHighlight extends Module {
                   VertexBuilderUtils.handle(positionMatrix, (float)snapSpeedValue, (float)growValue24, (float)growValue25, (float)growValue26, (float)growValue27, (float)growValue28, n2, 1.5F);
                }
             );
-         matrices.pop();
+         matrices.popPose();
          VertexBuilderUtils.updateDrawImmediate();
       }
    }
@@ -288,7 +288,7 @@ public class BlockHighlight extends Module {
       return 1.0F + blockHighlightFactor2 * (float)Math.pow(blockHighlightValue - 1.0F, 3.0) + blockHighlightFactor * (float)Math.pow(blockHighlightValue - 1.0F, 2.0);
    }
 
-   private void handleGrowMin(Box box) {
+   private void handleGrowMin(AABB box) {
       this.minX = box.minX;
       this.minY = box.minY;
       this.minZ = box.minZ;
@@ -388,10 +388,10 @@ public class BlockHighlight extends Module {
          float vertexColorValue16 = vertexColorFactor4 * vertexColorFactor4 * vertexColorFactor4 * vertexColorFactor4 * 0.5F;
          int max17 = Math.max(0, Math.min(255, (int)((vertexColorValue15 + vertexColorValue16) * vertexColorFactor3 * 255.0F)));
          if (max17 != 0) {
-            vertices.vertex(matrix, vertexColorValue3, vertexColorValue4, vertexColorValue5).color(255, 253, 248, max17);
-            vertices.vertex(matrix, vertexColorValue6, z12, vertexColorValue8).color(255, 253, 248, max17);
-            vertices.vertex(matrix, y12, vertexColorValue10, x12).color(255, 253, 248, max17);
-            vertices.vertex(matrix, vertexColorValue12, z22, vertexColorValue14).color(255, 253, 248, max17);
+            vertices.addVertex(matrix, vertexColorValue3, vertexColorValue4, vertexColorValue5).setColor(255, 253, 248, max17);
+            vertices.addVertex(matrix, vertexColorValue6, z12, vertexColorValue8).setColor(255, 253, 248, max17);
+            vertices.addVertex(matrix, y12, vertexColorValue10, x12).setColor(255, 253, 248, max17);
+            vertices.addVertex(matrix, vertexColorValue12, z22, vertexColorValue14).setColor(255, 253, 248, max17);
          }
       }
    }

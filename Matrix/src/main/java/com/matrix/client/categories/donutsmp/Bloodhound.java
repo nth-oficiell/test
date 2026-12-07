@@ -21,15 +21,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.regex.Pattern;
-import net.minecraft.block.BlockState;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.network.ServerInfo;
-import net.minecraft.network.ClientConnection;
-import net.minecraft.network.packet.s2c.play.GameMessageS2CPacket;
-import net.minecraft.network.packet.s2c.play.OverlayMessageS2CPacket;
-import net.minecraft.text.Text;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.Connection;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import com.matrix.client.utils.BlockSensor;
 import com.matrix.client.utils.BloodhoundCard;
 import com.matrix.client.utils.BloodhoundRender;
@@ -147,7 +147,7 @@ public final class Bloodhound extends Module {
       this.tickCount = 0;
       this.currentServerKey = null;
       this.lastHuntModeIndex = 0;
-      this.awaitingFirstServerKey = mc != null && mc.world != null;
+      this.awaitingFirstServerKey = mc != null && mc.level != null;
       this.lastConnection = null;
       this.entitySensor.update();
       this.statusCardText = "Sniffing for bases";
@@ -163,8 +163,8 @@ public final class Bloodhound extends Module {
       return 55;
    }
 
-   public void renderStatusCard(DrawContext context) {
-      if (context != null && mc.player != null && !mc.options.hudHidden && this.showStatusCard.isEnabled()) {
+   public void renderStatusCard(GuiGraphics context) {
+      if (context != null && mc.player != null && !mc.options.hideGui && this.showStatusCard.isEnabled()) {
          this.bloodhoundCard
             .renderScaledWidth(
                context, this.statusTone, this.statusCardText, this.baseCount, this.bestBaseConfidence, this.blockSensor.getSensorValue(), null
@@ -242,16 +242,16 @@ public final class Bloodhound extends Module {
    @Override
    protected void onPacketReceive(AutoVanish autoVanish) {
       this.packetSensor.handleEventIds(autoVanish.packet);
-      if (autoVanish.packet instanceof GameMessageS2CPacket gameMessageS2CPacket && gameMessageS2CPacket.content() != null) {
+      if (autoVanish.packet instanceof ClientboundSystemChatPacket gameMessageS2CPacket && gameMessageS2CPacket.content() != null) {
          this.huntDriver.handleConcurrentQueue(gameMessageS2CPacket.content().getString());
-      } else if (autoVanish.packet instanceof OverlayMessageS2CPacket overlayMessageS2CPacket && overlayMessageS2CPacket.text() != null) {
+      } else if (autoVanish.packet instanceof ClientboundSetActionBarTextPacket overlayMessageS2CPacket && overlayMessageS2CPacket.text() != null) {
          this.huntDriver.handleConcurrentQueue(overlayMessageS2CPacket.text().getString());
       }
    }
 
    @Override
    protected void onSwordBot(SwordBot swordBot) {
-      if (swordBot.getValue() == 1 && mc.player != null && mc.currentScreen == null) {
+      if (swordBot.getValue() == 1 && mc.player != null && mc.screen == null) {
          if (this.flyToBestKeybind.isBoundTo(swordBot.getKey())) {
             var forgotSniffingItems = this.topSites;
             if (forgotSniffingItems.isEmpty()) {
@@ -283,8 +283,8 @@ public final class Bloodhound extends Module {
 
    private String getLocalServerKey() {
       try {
-         if (mc.getServer() != null) {
-            return "local:" + mc.getServer().getSaveProperties().getLevelName();
+         if (mc.getSingleplayerServer() != null) {
+            return "local:" + mc.getSingleplayerServer().getWorldData().getLevelName();
          }
       } catch (Throwable e) {
       }
@@ -478,10 +478,10 @@ public final class Bloodhound extends Module {
    }
 
    private int getScanChunkRadius() {
-      int clampedViewDistance = mc.options.getClampedViewDistance();
+      int clampedViewDistance = mc.options.getEffectiveRenderDistance();
 
       try {
-         if (mc.getNetworkHandler() instanceof AccessorClientPlayNetworkHandler accessorClientPlayNetworkHan && accessorClientPlayNetworkHan.getChunkLoadDistance() > 0) {
+         if (mc.getConnection() instanceof AccessorClientPlayNetworkHandler accessorClientPlayNetworkHan && accessorClientPlayNetworkHan.getChunkLoadDistance() > 0) {
             clampedViewDistance = accessorClientPlayNetworkHan.getChunkLoadDistance();
          }
       } catch (Throwable e) {
@@ -496,37 +496,37 @@ public final class Bloodhound extends Module {
 
    private void sendChatMessage(String messageLiteralText) {
       if (mc.player != null) {
-         mc.player.sendMessage(Text.literal("\u00a77[\u00a7cBloodhound\u00a77]\u00a7r " + messageLiteralText), false);
+         mc.player.displayClientMessage(Component.literal("\u00a77[\u00a7cBloodhound\u00a77]\u00a7r " + messageLiteralText), false);
       }
    }
 
    @Override
    protected void onRender2D(TickProgress tickProgress) {
-      if (mc.player != null && !mc.options.hudHidden) {
+      if (mc.player != null && !mc.options.hideGui) {
          if (this.showPins.isEnabled()) {
             this.bloodhoundRender.renderScaledWindow(tickProgress.drawContext, this.topSites);
          }
 
-         if (mc.currentScreen == null) {
+         if (mc.screen == null) {
             this.renderStatusCard(tickProgress.drawContext);
          }
       }
    }
 
    private String getServerWorldKey() {
-      ServerInfo currentServerEntry = mc.getCurrentServerEntry();
-      String registryServerText = currentServerEntry != null ? currentServerEntry.address : this.getLocalServerKey();
-      return registryServerText + "|" + mc.world.getRegistryKey().getValue();
+      ServerData currentServerEntry = mc.getCurrentServer();
+      String registryServerText = currentServerEntry != null ? currentServerEntry.ip : this.getLocalServerKey();
+      return registryServerText + "|" + mc.level.dimension().identifier();
    }
 
    @Override
    protected void onReset() {
-      if (mc.world != null && mc.player != null) {
-         ClientConnection connection = mc.getNetworkHandler() == null ? null : mc.getNetworkHandler().getConnection();
+      if (mc.level != null && mc.player != null) {
+         Connection connection = mc.getConnection() == null ? null : mc.getConnection().getConnection();
          boolean iIiFlag = this.lastConnection != null && connection != this.lastConnection;
          this.lastConnection = connection;
-         boolean iIiFlag2 = this.lastWorld != null && mc.world != this.lastWorld;
-         this.lastWorld = mc.world;
+         boolean iIiFlag2 = this.lastWorld != null && mc.level != this.lastWorld;
+         this.lastWorld = mc.level;
          String sniffingBasesText = this.getServerWorldKey();
          if (!sniffingBasesText.equals(this.currentServerKey) || iIiFlag) {
             boolean noSniffingbasestext = this.currentServerKey == null;
@@ -555,14 +555,14 @@ public final class Bloodhound extends Module {
          int iIiValue = mc.player.getBlockX() >> 4;
          int iIiValue2 = mc.player.getBlockZ() >> 4;
          this.blockSensor
-            .configureScan(mc.world, iIiValue, iIiValue2, this.getScanChunkRadius(), this.currentSiteBook, this.sensitivitySetting.getValue(), this.isUndergroundOnly(), currentMillis);
-         this.packetSensor.handleProfilePlayers(mc.world, mc.player, this.currentSiteBook, currentMillis);
+            .configureScan(mc.level, iIiValue, iIiValue2, this.getScanChunkRadius(), this.currentSiteBook, this.sensitivitySetting.getValue(), this.isUndergroundOnly(), currentMillis);
+         this.packetSensor.handleProfilePlayers(mc.level, mc.player, this.currentSiteBook, currentMillis);
          this.tickCount++;
          this.syncHuntMode(currentMillis);
          if (this.tickCount % 20 == 0) {
             this.entitySensor
                .handleFarmLeashed(
-                  mc.world, mc.player, this.currentSiteBook, mc.world.getRegistryKey() == World.END, this.isUndergroundOnly(), currentMillis
+                  mc.level, mc.player, this.currentSiteBook, mc.level.dimension() == Level.END, this.isUndergroundOnly(), currentMillis
                );
          }
 
@@ -576,7 +576,7 @@ public final class Bloodhound extends Module {
                   8,
                   Math.max(1024.0, this.getScanChunkRadius() * 32.0),
                   2,
-                  this.isUndergroundOnly() && mc.world.getRegistryKey() == World.OVERWORLD ? 0 : Integer.MAX_VALUE
+                  this.isUndergroundOnly() && mc.level.dimension() == Level.OVERWORLD ? 0 : Integer.MAX_VALUE
                );
             this.announceNewBases(currentMillis);
             this.updateSavePending(currentMillis);

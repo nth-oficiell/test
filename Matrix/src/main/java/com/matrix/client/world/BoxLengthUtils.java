@@ -1,7 +1,7 @@
 package com.matrix.client.world;
 
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 public final class BoxLengthUtils {
    public static final int UNIT_STEP = 1;
@@ -28,13 +28,13 @@ public final class BoxLengthUtils {
       return Math.abs(getAmount3((double)boxLengthValue - planValuesItem)) <= boxLengthLimit && Math.abs((double)boxLengthValue2 - boxLengthValue4) <= 0.001;
    }
 
-   public static boolean canLengthContract(Box box, Vec3d vec, Vec3d vec2, double lengthContractLimit) {
+   public static boolean canLengthContract(AABB box, Vec3 vec, Vec3 vec2, double lengthContractLimit) {
       if (box != null && vec != null && vec2 != null) {
          double lengthContractBound = lengthContractLimit > 0.0 ? lengthContractLimit : 0.0;
-         Box contract = box.contract(
-            Math.min(lengthContractBound, box.getLengthX() * 0.25), Math.min(lengthContractBound, box.getLengthY() * 0.25), Math.min(lengthContractBound, box.getLengthZ() * 0.25)
+         AABB contract = box.deflate(
+            Math.min(lengthContractBound, box.getXsize() * 0.25), Math.min(lengthContractBound, box.getYsize() * 0.25), Math.min(lengthContractBound, box.getZsize() * 0.25)
          );
-         return contract.contains(vec) || contract.raycast(vec, vec2).isPresent();
+         return contract.contains(vec) || contract.clip(vec, vec2).isPresent();
       } else {
          return false;
       }

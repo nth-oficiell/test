@@ -5,11 +5,11 @@ import com.matrix.client.render.MatrixRoundedUtils;
 import com.matrix.client.render.IcoGenUtils;
 import com.matrix.client.render.MatrixPeekUtilsIdentifier;
 import com.matrix.client.render.VertexTextureFont;
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.awt.Color;
 import java.util.ArrayDeque;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 import com.matrix.client.categories.visuals.ShowHUD;
 
 public final class AcBanner {
@@ -24,7 +24,7 @@ public final class AcBanner {
    private static final ArrayDeque<AcBanner.Card> ARRAY_DEQUE = new ArrayDeque<>();
    private static float matrixAmount;
    private static long maxNanoTime;
-   private static final MatrixStack MATRIX_STACK = new MatrixStack();
+   private static final PoseStack MATRIX_STACK = new PoseStack();
    private static float pollAmount = -1.0F;
    private static String matrixText = "";
    private static String matrixStackText = "";
@@ -67,7 +67,7 @@ public final class AcBanner {
          float panelOverlay = MatrixRoundedUtils.getPanelOverlay(panelOverlayLimit);
          boolean matrixStackFlag2 = Math.abs(x - 1.0F) > 5.0E-4F;
          if (matrixStackFlag2) {
-            MATRIX_STACK.push();
+            MATRIX_STACK.pushPose();
             MATRIX_STACK.translate(amount4 + bannerWidth / 2.0F, nativeHudValue + 20.0F, 0.0F);
             MATRIX_STACK.scale(x, x, 1.0F);
             MATRIX_STACK.translate(-(amount4 + bannerWidth / 2.0F), -(nativeHudValue + 20.0F), 0.0F);
@@ -106,7 +106,7 @@ public final class AcBanner {
             }
          } finally {
             if (matrixStackFlag2) {
-               MATRIX_STACK.pop();
+               MATRIX_STACK.popPose();
             }
 
             MatrixRoundedUtils.handlePanelOverlay(panelOverlay);
@@ -154,7 +154,7 @@ public final class AcBanner {
       return acBannerValue + acBannerValue2 / 2.0F - 8.28F * acBannerValue3;
    }
 
-   public static void renderScaledWindow(DrawContext context) {
+   public static void renderScaledWindow(GuiGraphics context) {
       if (pollFirst != null && context != null) {
          long max = System.nanoTime();
          float millis = (float)(max - nanoTime2Poll) / 1000000.0F;
@@ -175,15 +175,15 @@ public final class AcBanner {
             scaledWindowLimit = -1.0F;
          }
 
-         MinecraftClient instance = MinecraftClient.getInstance();
-         double scaleFactor = instance.getWindow().getScaleFactor();
-         int calculateScaleFactor = instance.getWindow().calculateScaleFactor(ShowHUD.getMax(instance), instance.forcesUnicodeFont());
+         Minecraft instance = Minecraft.getInstance();
+         double scaleFactor = instance.getWindow().getGuiScale();
+         int calculateScaleFactor = instance.getWindow().calculateScale(ShowHUD.getMax(instance), instance.isEnforceUnicode());
          float scaledWindowDivisor = (float)(calculateScaleFactor / scaleFactor);
          boolean scaledWindowFlag = Math.abs(scaledWindowDivisor - 1.0F) > 1.0E-4F;
-         int scaledWidth = scaledWindowFlag ? Math.round(instance.getWindow().getScaledWidth() / scaledWindowDivisor) : instance.getWindow().getScaledWidth();
-         int scaledHeight = scaledWindowFlag ? Math.round(instance.getWindow().getScaledHeight() / scaledWindowDivisor) : instance.getWindow().getScaledHeight();
-         MatrixStack matrixStack = MatrixClient.fontManager.getMatrixStack();
-         MatrixStack matrixStack2 = MatrixPeekUtilsRender.getMatrixStack();
+         int scaledWidth = scaledWindowFlag ? Math.round(instance.getWindow().getGuiScaledWidth() / scaledWindowDivisor) : instance.getWindow().getGuiScaledWidth();
+         int scaledHeight = scaledWindowFlag ? Math.round(instance.getWindow().getGuiScaledHeight() / scaledWindowDivisor) : instance.getWindow().getGuiScaledHeight();
+         PoseStack matrixStack = MatrixClient.fontManager.getMatrixStack();
+         PoseStack matrixStack2 = MatrixPeekUtilsRender.getMatrixStack();
          MatrixClient.fontManager.setMatrixStack(MATRIX_STACK);
          MatrixPeekUtilsRender.handleMatrixStack(MATRIX_STACK);
          if (scaledWindowFlag) {
@@ -235,13 +235,13 @@ public final class AcBanner {
 
    private static void handleMatrixStack(VertexTextureFont vertexTextureFont, String matrixStackText, float matrixStackValue, float matrixStackValue2, float x2, Color color) {
       if (!matrixStackText.isEmpty()) {
-         MATRIX_STACK.push();
+         MATRIX_STACK.pushPose();
 
          try {
             MATRIX_STACK.scale(x2, x2, 1.0F);
             vertexTextureFont.handleForStringFloat(matrixStackText, matrixStackValue / x2, matrixStackValue2 / x2, color);
          } finally {
-            MATRIX_STACK.pop();
+            MATRIX_STACK.popPose();
          }
       }
    }

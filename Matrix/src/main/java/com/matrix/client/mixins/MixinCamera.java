@@ -2,11 +2,6 @@ package com.matrix.client.mixins;
 
 import com.matrix.client.render.ClampMatrixUtils;
 import com.matrix.client.render.ClampMatrixUtils.Rig;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.Camera;
-import net.minecraft.entity.Entity;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -17,35 +12,40 @@ import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 import com.matrix.client.categories.movement.Freecam;
 import ai.auth.ModuleRegistry;
 import com.matrix.client.utils.DeltaAngle;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 
 @Mixin({Camera.class})
 public abstract class MixinCamera {
    @Shadow
-   private boolean thirdPerson;
+   private boolean detached;
    @Shadow
-   private Vec3d pos;
+   private Vec3 position;
    @Shadow
-   private float yaw;
+   private float yRot;
    @Shadow
-   private float pitch;
+   private float xRot;
    private DeltaAngle cachedEvent;
    private float capturedTickDelta;
    private boolean dispatchedThisUpdate;
 
    @Shadow
-   protected abstract void setPos(Vec3d vec);
+   protected abstract void setPosition(Vec3 vec);
 
    @Shadow
-   protected abstract void setPos(double posValue, double posValue2, double posValue3);
+   protected abstract void setPosition(double posValue, double posValue2, double posValue3);
 
    @Shadow
    protected abstract void setRotation(float rotationValue, float rotationValue2);
 
    @Shadow
-   protected abstract void moveBy(float mixinCameraValue, float mixinCameraValue2, float side);
+   protected abstract void move(float mixinCameraValue, float mixinCameraValue2, float side);
 
    @Shadow
-   private float clipToSpace(float clipToValue) {
+   private float getMaxZoom(float clipToValue) {
       throw new AssertionError();
    }
 
@@ -53,7 +53,7 @@ public abstract class MixinCamera {
       method = {"method_19321(Lnet/minecraft/class_1937;Lnet/minecraft/class_1297;ZZF)V"},
       at = {@At("HEAD")}
    )
-   private void captureTickDelta(World world, Entity entity, boolean captureTickFlag, boolean captureTickFlag2, float capturedTickDelta, CallbackInfo callbackInfo) {
+   private void captureTickDelta(Level world, Entity entity, boolean captureTickFlag, boolean captureTickFlag2, float capturedTickDelta, CallbackInfo callbackInfo) {
       this.capturedTickDelta = capturedTickDelta;
       this.dispatchedThisUpdate = false;
    }
@@ -87,9 +87,9 @@ public abstract class MixinCamera {
    )
    private void modifyPos(Args args) {
       if (!this.dispatchedThisUpdate) {
-         Entity entity = MinecraftClient.getInstance().getCameraEntity();
-         float y = entity != null ? entity.getYaw(this.capturedTickDelta) : 0.0F;
-         float p = entity != null ? entity.getPitch(this.capturedTickDelta) : 0.0F;
+         Entity entity = Minecraft.getInstance().getCameraEntity();
+         float y = entity != null ? entity.getViewYRot(this.capturedTickDelta) : 0.0F;
+         float p = entity != null ? entity.getViewXRot(this.capturedTickDelta) : 0.0F;
          this.dispatchCameraEvent(y, p);
       }
 
@@ -110,29 +110,29 @@ public abstract class MixinCamera {
       method = {"method_19321(Lnet/minecraft/class_1937;Lnet/minecraft/class_1297;ZZF)V"},
       at = {@At("TAIL")}
    )
-   private void matrixFreecamView(World world, Entity entity, boolean matrixFreecamFlag, boolean matrixFreecamFlag2, float matrixFreecamValue, CallbackInfo callbackInfo) {
+   private void matrixFreecamView(Level world, Entity entity, boolean matrixFreecamFlag, boolean matrixFreecamFlag2, float matrixFreecamValue, CallbackInfo callbackInfo) {
       if (Freecam.isInstanceFlag()) {
          Freecam freecam = Freecam.getInstance();
          this.setRotation(freecam.getLerpForFloat(matrixFreecamValue), freecam.getLerp(matrixFreecamValue));
-         this.setPos(freecam.getLerpAmount(matrixFreecamValue));
-      } else if (ClampMatrixUtils.isFrameCamera() && entity != null && this.pos != null) {
+         this.setPosition(freecam.getLerpAmount(matrixFreecamValue));
+      } else if (ClampMatrixUtils.isFrameCamera() && entity != null && this.position != null) {
          try {
-            Rig rig = ClampMatrixUtils.getAmountDegrees(entity, matrixFreecamValue, this.pos.x, this.pos.y, this.pos.z, this.yaw, this.pitch);
+            Rig rig = ClampMatrixUtils.getAmountDegrees(entity, matrixFreecamValue, this.position.x, this.position.y, this.position.z, this.yRot, this.xRot);
             if (rig.degreesActive) {
-               this.thirdPerson = true;
+               this.detached = true;
             }
 
             this.setRotation(rig.degreesAmount, rig.rigAmount);
-            this.setPos(rig.clampAmount, rig.posY, rig.posZ);
+            this.setPosition(rig.clampAmount, rig.posY, rig.posZ);
             if (rig.rigDistance > 0.001F) {
-               float back = ClampMatrixUtils.getClampAmount(this.clipToSpace(rig.rigDistance), rig.rigDistance);
+               float back = ClampMatrixUtils.getClampAmount(this.getMaxZoom(rig.rigDistance), rig.rigDistance);
                float side = ClampMatrixUtils.getAmountClamp(rig, back * rig.matrixFreecamAmount);
                if (side > 0.001F) {
-                  this.moveBy(0.0F, 0.0F, side);
-                  back = Math.min(back, this.clipToSpace(back));
+                  this.move(0.0F, 0.0F, side);
+                  back = Math.min(back, this.getMaxZoom(back));
                }
 
-               this.moveBy(-back, 0.0F, 0.0F);
+               this.move(-back, 0.0F, 0.0F);
             }
          } catch (Throwable e) {
             ClampMatrixUtils.handleFrameClamp("camera", e);

@@ -1,10 +1,10 @@
 package com.matrix.client.world;
 
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Direction.Axis;
-import net.minecraft.util.math.Direction.AxisDirection;
 import com.matrix.client.utils.DirectionOffsetUtils2;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Direction.Axis;
+import net.minecraft.core.Direction.AxisDirection;
 
 public final class DirectionAxis {
    private final boolean depthAxisActive;
@@ -68,7 +68,7 @@ public final class DirectionAxis {
       int depthAxisValue2 = this.axisHelper.getValue(this.depth);
       int valueForAxis = this.axisHelper.getValueForAxis(this.depth);
       if (depthAxisLimit >= depthAxisValue2 && depthAxisLimit <= valueForAxis) {
-         int depthAxisValue3 = this.advance.getDirection() == AxisDirection.POSITIVE ? depthAxisLimit - depthAxisValue2 : valueForAxis - depthAxisLimit;
+         int depthAxisValue3 = this.advance.getAxisDirection() == AxisDirection.POSITIVE ? depthAxisLimit - depthAxisValue2 : valueForAxis - depthAxisLimit;
          return this.depthAxisActive && (depthAxisValue & 1) == 1 ? this.planes.length - 1 - depthAxisValue3 : depthAxisValue3;
       } else {
          return -1;
@@ -129,7 +129,7 @@ public final class DirectionAxis {
 
       int directionAxisValue2 = axisHelper.getValue(this.depth);
       int valueForAxis = axisHelper.getValueForAxis(this.depth);
-      boolean directionAxisFlag2 = direction.getDirection() == AxisDirection.POSITIVE;
+      boolean directionAxisFlag2 = direction.getAxisDirection() == AxisDirection.POSITIVE;
       int directionAxisSize = Math.max(0, valueForAxis - directionAxisValue2 + 1);
       this.planes = new int[directionAxisSize];
 
@@ -250,7 +250,7 @@ public final class DirectionAxis {
    }
 
    public Direction getDirection(int directionValue) {
-      return Direction.from(this.depth, this.getDirectionAdvance(directionValue) > 0 ? AxisDirection.NEGATIVE : AxisDirection.POSITIVE);
+      return Direction.fromAxisAndDirection(this.depth, this.getDirectionAdvance(directionValue) > 0 ? AxisDirection.NEGATIVE : AxisDirection.POSITIVE);
    }
 
    public long getBandsSweeps(int bandsSweepsValue, int bandsSweepsValue2, int bandsSweepsValue3) {
@@ -293,15 +293,15 @@ public final class DirectionAxis {
             direction2 = Direction.SOUTH;
          }
 
-         Direction rotateYClockwise = direction2.rotateYClockwise();
+         Direction rotateYClockwise = direction2.getClockWise();
          if (offsetDownFlag) {
-            return direction == Direction.DOWN ? pos.down(2) : pos.offset(direction2, 1).offset(rotateYClockwise, 1);
+            return direction == Direction.DOWN ? pos.below(2) : pos.relative(direction2, 1).relative(rotateYClockwise, 1);
          } else {
-            return direction == Direction.DOWN ? pos.offset(direction2, 1).down(3) : pos.offset(direction2, 2).up(1);
+            return direction == Direction.DOWN ? pos.relative(direction2, 1).below(3) : pos.relative(direction2, 2).above(1);
          }
       } else {
          int y = this.depth != Axis.Y ? pos.getY() - 1 : (this.advance == Direction.DOWN ? pos.getY() : pos.getY() - 2);
-         BlockPos offset = pos.offset(direction, offsetDownFlag ? 1 : this.maxStepCount);
+         BlockPos offset = pos.relative(direction, offsetDownFlag ? 1 : this.maxStepCount);
          return new BlockPos(offset.getX(), y, offset.getZ());
       }
    }
@@ -320,12 +320,12 @@ public final class DirectionAxis {
          Axis axis = negativePositiveValue4 <= negativePositiveLimit2 ? Axis.X : Axis.Z;
          double negativePositiveValue5 = axis == Axis.X ? negativePositiveValue : negativePositiveValue2;
          double negativePositiveLimit3 = (bounds.getValue(axis) + bounds.getValueForAxis(axis) + 1) / 2.0;
-         return Direction.from(axis, negativePositiveValue5 <= negativePositiveLimit3 ? AxisDirection.POSITIVE : AxisDirection.NEGATIVE);
+         return Direction.fromAxisAndDirection(axis, negativePositiveValue5 <= negativePositiveLimit3 ? AxisDirection.POSITIVE : AxisDirection.NEGATIVE);
       }
    }
 
    public int getDirectionAdvance(int directionAdvanceValue) {
-      int directionAdvanceValue2 = this.advance.getDirection() == AxisDirection.POSITIVE ? 1 : -1;
+      int directionAdvanceValue2 = this.advance.getAxisDirection() == AxisDirection.POSITIVE ? 1 : -1;
       return this.depthAxisActive && (directionAdvanceValue & 1) == 1 ? -directionAdvanceValue2 : directionAdvanceValue2;
    }
 

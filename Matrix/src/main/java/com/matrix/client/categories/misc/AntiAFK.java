@@ -6,7 +6,7 @@ import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.EnumSetting;
 import com.matrix.client.config.IntegerSetting;
 import com.matrix.client.utils.IconsPngType;
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
 
 /**
  * AntiAFK - keeps the client moving while you idle, independent of the Sell menu.
@@ -55,7 +55,7 @@ public class AntiAFK extends Module {
 
    @Override
    public void onReset() {
-      if (mc.player == null || mc.currentScreen != null) {
+      if (mc.player == null || mc.screen != null) {
          return;
       }
 
@@ -64,11 +64,11 @@ public class AntiAFK extends Module {
          this.releaseJump();
       }
 
-      boolean idling = !mc.options.forwardKey.isPressed()
-         && !mc.options.backKey.isPressed()
-         && !mc.options.leftKey.isPressed()
-         && !mc.options.rightKey.isPressed()
-         && !mc.options.jumpKey.isPressed();
+      boolean idling = !mc.options.keyUp.isDown()
+         && !mc.options.keyDown.isDown()
+         && !mc.options.keyLeft.isDown()
+         && !mc.options.keyRight.isDown()
+         && !mc.options.keyJump.isDown();
       if (!idling) {
          this.lastNudgeMs = now;
          return;
@@ -81,10 +81,10 @@ public class AntiAFK extends Module {
       String mode = this.modeSetting.getCurrentOption();
       if ("Rotate".equals(mode) || "Both".equals(mode)) {
          this.nudgeFlag = !this.nudgeFlag;
-         mc.player.setYaw(mc.player.getYaw() + (this.nudgeFlag ? 8.0F : -8.0F));
+         mc.player.setYRot(mc.player.getYRot() + (this.nudgeFlag ? 8.0F : -8.0F));
       }
       if ("Jump".equals(mode) || "Both".equals(mode)) {
-         mc.options.jumpKey.setPressed(true);
+         mc.options.keyJump.setDown(true);
          this.jumpPressed = true;
          this.jumpReleaseMs = now + 100L;
       }
@@ -100,7 +100,7 @@ public class AntiAFK extends Module {
          return;
       }
       if (mc.options != null) {
-         mc.options.jumpKey.setPressed(false);
+         mc.options.keyJump.setDown(false);
       }
       this.jumpPressed = false;
       this.jumpReleaseMs = 0L;
@@ -108,7 +108,7 @@ public class AntiAFK extends Module {
 
    private void notifyPlayer(String text) {
       if (mc.player != null) {
-         mc.player.sendMessage(Text.literal("\u00a7b[AntiAFK]\u00a7r " + text), false);
+         mc.player.displayClientMessage(Component.literal("\u00a7b[AntiAFK]\u00a7r " + text), false);
       }
    }
 }

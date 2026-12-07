@@ -9,12 +9,12 @@ import java.util.Comparator;
 import java.util.Iterator;
 import java.util.List;
 import java.util.function.Predicate;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.hit.EntityHitResult;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.categories.combat.SilentAim;
 import com.matrix.client.utils.EntityDamageUtils;
 import ai.auth.Module;
@@ -27,7 +27,7 @@ public final class ClientThreadUtils {
    private static Object object2Deque;
    private static boolean optionsActive;
    private static Entity entity;
-   private static final MinecraftClient clientThreadMinecraftClient = MinecraftClient.getInstance();
+   private static final Minecraft clientThreadMinecraftClient = Minecraft.getInstance();
    private static Object dueOwner;
    private static final ArrayDeque<ClientThreadUtils.Press> ARRAY_DEQUE = new ArrayDeque<>();
    private static int recentPressCount;
@@ -36,7 +36,7 @@ public final class ClientThreadUtils {
    private static boolean clientThreadActive;
    private static final ArrayDeque<ClientThreadUtils.Press> USE_KEY_PRESSES = new ArrayDeque<>();
 
-   private static void handle(Vec3d vec, boolean clientThreadFlag) {
+   private static void handle(Vec3 vec, boolean clientThreadFlag) {
       for (Module ilIllIiIll2 : getItemsList()) {
          if (ilIllIiIll2 instanceof ThreadClientHandlerHandle threadClientHandlerHandle) {
             threadClientHandlerHandle.handlePlayerReduction(vec, clientThreadFlag);
@@ -44,7 +44,7 @@ public final class ClientThreadUtils {
       }
    }
 
-   private static void handlePressedTimes(KeyBinding keyBinding, ArrayDeque<ClientThreadUtils.Press> arrayDeque, long pressedLimit) {
+   private static void handlePressedTimes(KeyMapping keyBinding, ArrayDeque<ClientThreadUtils.Press> arrayDeque, long pressedLimit) {
       if (!arrayDeque.isEmpty()) {
          int pressedCounter = 0;
          var iterator = arrayDeque.iterator();
@@ -63,8 +63,8 @@ public final class ClientThreadUtils {
       }
    }
 
-   public static void handleThreadInstance(Vec3d vec) {
-      if (clientThreadMinecraftClient.player != null && vec != null && clientThreadMinecraftClient.isOnThread()) {
+   public static void handleThreadInstance(Vec3 vec) {
+      if (clientThreadMinecraftClient.player != null && vec != null && clientThreadMinecraftClient.isSameThread()) {
          handle(vec, true);
       }
    }
@@ -123,7 +123,7 @@ public final class ClientThreadUtils {
    }
 
    private static Entity getCrosshairEntity() {
-      return clientThreadMinecraftClient.crosshairTarget instanceof EntityHitResult entityHitResult ? entityHitResult.getEntity() : null;
+      return clientThreadMinecraftClient.hitResult instanceof EntityHitResult entityHitResult ? entityHitResult.getEntity() : null;
    }
 
    private static boolean canFlagForObject(Object obj) {
@@ -137,7 +137,7 @@ public final class ClientThreadUtils {
    }
 
    public static boolean canOptionsInstance(Object obj) {
-      return clientThreadMinecraftClient.options != null && canPressedTimes(clientThreadMinecraftClient.options.attackKey, ARRAY_DEQUE, obj);
+      return clientThreadMinecraftClient.options != null && canPressedTimes(clientThreadMinecraftClient.options.keyAttack, ARRAY_DEQUE, obj);
    }
 
    private static Object getDueOwner(ArrayDeque<ClientThreadUtils.Press> arrayDeque) {
@@ -182,7 +182,7 @@ public final class ClientThreadUtils {
    }
 
    public static boolean isOptionsPressed() {
-      return clientThreadMinecraftClient.options != null && ((AccessorKeyBinding)clientThreadMinecraftClient.options.attackKey).matrixGetTimesPressed() > 0;
+      return clientThreadMinecraftClient.options != null && ((AccessorKeyBinding)clientThreadMinecraftClient.options.keyAttack).matrixGetTimesPressed() > 0;
    }
 
    public static boolean isDequeActive() {
@@ -237,16 +237,16 @@ public final class ClientThreadUtils {
    }
 
    public static void handleInstanceThread(int threadValue) {
-      if (clientThreadMinecraftClient.player != null && threadValue == clientThreadMinecraftClient.player.getId() && clientThreadMinecraftClient.isOnThread()) {
-         handle(clientThreadMinecraftClient.player.getVelocity(), false);
+      if (clientThreadMinecraftClient.player != null && threadValue == clientThreadMinecraftClient.player.getId() && clientThreadMinecraftClient.isSameThread()) {
+         handle(clientThreadMinecraftClient.player.getDeltaMovement(), false);
       }
    }
 
    public static void updateOptionsInstance() {
       optionsActive = false;
       if (clientThreadMinecraftClient.options != null) {
-         handlePressedTimes(clientThreadMinecraftClient.options.attackKey, ARRAY_DEQUE, Long.MAX_VALUE);
-         handlePressedTimes(clientThreadMinecraftClient.options.useKey, USE_KEY_PRESSES, Long.MAX_VALUE);
+         handlePressedTimes(clientThreadMinecraftClient.options.keyAttack, ARRAY_DEQUE, Long.MAX_VALUE);
+         handlePressedTimes(clientThreadMinecraftClient.options.keyUse, USE_KEY_PRESSES, Long.MAX_VALUE);
       }
    }
 
@@ -262,8 +262,8 @@ public final class ClientThreadUtils {
       return dueOwner;
    }
 
-   private static boolean canPressedTimes(KeyBinding keyBinding, ArrayDeque<ClientThreadUtils.Press> arrayDeque, Object obj) {
-      if (obj != null && keyBinding != null && clientThreadMinecraftClient.player != null && clientThreadMinecraftClient.currentScreen == null && clientThreadMinecraftClient.getOverlay() == null) {
+   private static boolean canPressedTimes(KeyMapping keyBinding, ArrayDeque<ClientThreadUtils.Press> arrayDeque, Object obj) {
+      if (obj != null && keyBinding != null && clientThreadMinecraftClient.player != null && clientThreadMinecraftClient.screen == null && clientThreadMinecraftClient.getOverlay() == null) {
          for (ClientThreadUtils.Press press : arrayDeque) {
             if (press.owner() == obj) {
                return false;
@@ -308,7 +308,7 @@ public final class ClientThreadUtils {
    }
 
    public static boolean canOptionsInstanceForObject(Object obj) {
-      return clientThreadMinecraftClient.options != null && canPressedTimes(clientThreadMinecraftClient.options.useKey, USE_KEY_PRESSES, obj);
+      return clientThreadMinecraftClient.options != null && canPressedTimes(clientThreadMinecraftClient.options.keyUse, USE_KEY_PRESSES, obj);
    }
 
    public static Object getObject2Deque() {
@@ -335,8 +335,8 @@ public final class ClientThreadUtils {
       tickCounter++;
       optionsActive = true;
       if (clientThreadMinecraftClient.options != null) {
-         handlePressedTimes(clientThreadMinecraftClient.options.attackKey, ARRAY_DEQUE, tickCounter - 1L);
-         handlePressedTimes(clientThreadMinecraftClient.options.useKey, USE_KEY_PRESSES, tickCounter - 1L);
+         handlePressedTimes(clientThreadMinecraftClient.options.keyAttack, ARRAY_DEQUE, tickCounter - 1L);
+         handlePressedTimes(clientThreadMinecraftClient.options.keyUse, USE_KEY_PRESSES, tickCounter - 1L);
       }
 
       entityActive = false;
@@ -354,7 +354,7 @@ public final class ClientThreadUtils {
       } else if (isFlag4()) {
          return Boolean.FALSE;
       } else if (!dequeActive && (!entityActive || obj == null && !clientThreadActive)) {
-         PlayerEntity playerEntity = obj == null ? SilentAim.getLockedHitTarget() : null;
+         Player playerEntity = obj == null ? SilentAim.getLockedHitTarget() : null;
          Object obj2 = playerEntity != null ? playerEntity : getCrosshairEntity();
          Result pass = getPass(getItems(), obj, (Entity)obj2);
          if (pass == Result.BLOCK) {

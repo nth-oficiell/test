@@ -1,7 +1,6 @@
 package com.matrix.client.render;
 
 import com.matrix.client.MatrixClient;
-import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.FontMetrics;
@@ -12,17 +11,18 @@ import java.awt.image.BufferedImage;
 import java.io.InputStream;
 import java.util.HashMap;
 import java.util.Map;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.texture.NativeImageBackedTexture;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.resources.Identifier;
 import org.joml.Matrix4f;
 import com.matrix.client.utils.AbcdefghijklmnopqrstuvwxyzBrownApi;
 import com.matrix.client.utils.CardStatusUtilsFlag;
+import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat.Mode;
 
 public class VertexTextureFont implements AbcdefghijklmnopqrstuvwxyzBrownApi {
    private Graphics2D graphics;
@@ -99,8 +99,8 @@ public class VertexTextureFont implements AbcdefghijklmnopqrstuvwxyzBrownApi {
       return this.waveHeightAmount;
    }
 
-   private void handlePopPush(MatrixStack matrices, String vertexTextureText, float vertexTextureValue, float abcdefghijklmnopqrstuvwxyzBrown, Color color, Color color4, boolean vertexTextureFlag) {
-      matrices.push();
+   private void handlePopPush(PoseStack matrices, String vertexTextureText, float vertexTextureValue, float abcdefghijklmnopqrstuvwxyzBrown, Color color, Color color4, boolean vertexTextureFlag) {
+      matrices.pushPose();
 
       try {
          matrices.scale(0.5F, 0.5F, 0.5F);
@@ -110,7 +110,7 @@ public class VertexTextureFont implements AbcdefghijklmnopqrstuvwxyzBrownApi {
 
          this.handlePositionBegin(matrices, vertexTextureText, vertexTextureValue, abcdefghijklmnopqrstuvwxyzBrown, color);
       } finally {
-         matrices.pop();
+         matrices.popPose();
       }
    }
 
@@ -145,8 +145,8 @@ public class VertexTextureFont implements AbcdefghijklmnopqrstuvwxyzBrownApi {
    private void updateNativeImage() {
       if (!this.nativeImageActive) {
          if (this.nativeImage != null) {
-            NativeImageBackedTexture nativeImageBackedTexture = new NativeImageBackedTexture(() -> "matrix_font_" + this.matrixclient, this.nativeImage);
-            MinecraftClient.getInstance().getTextureManager().registerTexture(this.identifier, nativeImageBackedTexture);
+            DynamicTexture nativeImageBackedTexture = new DynamicTexture(() -> "matrix_font_" + this.matrixclient, this.nativeImage);
+            Minecraft.getInstance().getTextureManager().register(this.identifier, nativeImageBackedTexture);
             this.nativeImageActive = true;
          }
       }
@@ -201,7 +201,7 @@ public class VertexTextureFont implements AbcdefghijklmnopqrstuvwxyzBrownApi {
       this.matrixclientAmount = matrixclientAmount;
       this.matrixclientFlag = matrixclientFlag;
       this.matrixclient = matrixclientCount++;
-      this.identifier = Identifier.of("matrixclient", "font/atlas_" + this.matrixclient);
+      this.identifier = Identifier.fromNamespaceAndPath("matrixclient", "font/atlas_" + this.matrixclient);
       this.updateGraphicsBuffered();
       this.handleFontMetrics(inputStream, matrixclientAmount, integer);
    }
@@ -260,10 +260,10 @@ public class VertexTextureFont implements AbcdefghijklmnopqrstuvwxyzBrownApi {
       float width = this.glyphWidthTable[vertexTextureIndex];
       float vertexTextureValue7 = this.glyphHeightTable[vertexTextureIndex];
       float vertexTextureFactor3 = 0.0039063F;
-      bufferBuilder.vertex(matrix4f, vertexTextureValue, abcdefghijklmnopqrstuvwxyzBrown + vertexTextureValue7, 0.0F).texture(vertexTextureFactor * vertexTextureFactor3, (vertexTextureFactor2 + vertexTextureValue7) * vertexTextureFactor3).color(redScaled, greenScaled, blueScaled, vertexTextureValue6);
-      bufferBuilder.vertex(matrix4f, vertexTextureValue + width, abcdefghijklmnopqrstuvwxyzBrown + vertexTextureValue7, 0.0F).texture((vertexTextureFactor + width) * vertexTextureFactor3, (vertexTextureFactor2 + vertexTextureValue7) * vertexTextureFactor3).color(redScaled, greenScaled, blueScaled, vertexTextureValue6);
-      bufferBuilder.vertex(matrix4f, vertexTextureValue + width, abcdefghijklmnopqrstuvwxyzBrown, 0.0F).texture((vertexTextureFactor + width) * vertexTextureFactor3, vertexTextureFactor2 * vertexTextureFactor3).color(redScaled, greenScaled, blueScaled, vertexTextureValue6);
-      bufferBuilder.vertex(matrix4f, vertexTextureValue, abcdefghijklmnopqrstuvwxyzBrown, 0.0F).texture(vertexTextureFactor * vertexTextureFactor3, vertexTextureFactor2 * vertexTextureFactor3).color(redScaled, greenScaled, blueScaled, vertexTextureValue6);
+      bufferBuilder.addVertex(matrix4f, vertexTextureValue, abcdefghijklmnopqrstuvwxyzBrown + vertexTextureValue7, 0.0F).setUv(vertexTextureFactor * vertexTextureFactor3, (vertexTextureFactor2 + vertexTextureValue7) * vertexTextureFactor3).setColor(redScaled, greenScaled, blueScaled, vertexTextureValue6);
+      bufferBuilder.addVertex(matrix4f, vertexTextureValue + width, abcdefghijklmnopqrstuvwxyzBrown + vertexTextureValue7, 0.0F).setUv((vertexTextureFactor + width) * vertexTextureFactor3, (vertexTextureFactor2 + vertexTextureValue7) * vertexTextureFactor3).setColor(redScaled, greenScaled, blueScaled, vertexTextureValue6);
+      bufferBuilder.addVertex(matrix4f, vertexTextureValue + width, abcdefghijklmnopqrstuvwxyzBrown, 0.0F).setUv((vertexTextureFactor + width) * vertexTextureFactor3, vertexTextureFactor2 * vertexTextureFactor3).setColor(redScaled, greenScaled, blueScaled, vertexTextureValue6);
+      bufferBuilder.addVertex(matrix4f, vertexTextureValue, abcdefghijklmnopqrstuvwxyzBrown, 0.0F).setUv(vertexTextureFactor * vertexTextureFactor3, vertexTextureFactor2 * vertexTextureFactor3).setColor(redScaled, greenScaled, blueScaled, vertexTextureValue6);
       return vertexTextureValue + width;
    }
 
@@ -284,7 +284,7 @@ public class VertexTextureFont implements AbcdefghijklmnopqrstuvwxyzBrownApi {
 
       for (int i = 0; i < height; i++) {
          for (int j = 0; j < width; j++) {
-            nativeImage.setColorArgb(j, i, ints[i * width + j]);
+            nativeImage.setPixel(j, i, ints[i * width + j]);
          }
       }
 
@@ -321,7 +321,7 @@ public class VertexTextureFont implements AbcdefghijklmnopqrstuvwxyzBrownApi {
       }
    }
 
-   private void handlePositionBegin(MatrixStack matrices, String positionBeginText, float positionBeginValue, float abcdefghijklmnopqrstuvwxyzBrown, Color color) {
+   private void handlePositionBegin(PoseStack matrices, String positionBeginText, float positionBeginValue, float abcdefghijklmnopqrstuvwxyzBrown, Color color) {
       if (positionBeginText == null || positionBeginText.isEmpty()) {
          return;
       }
@@ -346,12 +346,12 @@ public class VertexTextureFont implements AbcdefghijklmnopqrstuvwxyzBrownApi {
          abcdefghijklmnopqrstuvwxyzBrown *= 2.0F;
          this.updateNativeImage();
          if (this.nativeImageActive) {
-            Matrix4f positionMatrix = matrices.peek().getPositionMatrix();
+            Matrix4f positionMatrix = matrices.last().pose();
             float redScaled = color.getRed() / 255.0F;
             float greenScaled = color.getGreen() / 255.0F;
             float blueScaled = color.getBlue() / 255.0F;
             float positionBeginValue3 = color.getAlpha() / 255.0F * MatrixRoundedUtils.panelOverlayAmount;
-            BufferBuilder begin = Tessellator.getInstance().begin(DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
+            BufferBuilder begin = Tesselator.getInstance().begin(Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
             float x2 = positionBeginValue;
 
             for (int i = 0; i < positionBeginText.length(); i++) {
@@ -361,7 +361,7 @@ public class VertexTextureFont implements AbcdefghijklmnopqrstuvwxyzBrownApi {
                }
             }
 
-            MatrixRoundedUtils.handleTextureTextured(begin.end(), this.identifier);
+            MatrixRoundedUtils.handleTextureTextured(begin.buildOrThrow(), this.identifier);
          }
       }
    }

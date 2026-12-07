@@ -5,8 +5,8 @@ import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.DoubleSetting;
 import com.matrix.client.gui.TickProgress;
 import com.matrix.client.utils.IconsPngType;
+import net.minecraft.client.gui.GuiGraphics;
 import ai.auth.Module;
-import net.minecraft.client.gui.DrawContext;
 
 /**
  * Cinematic mode: animated letterbox bars, an eased field of view, the HUD out of the
@@ -32,10 +32,10 @@ public class Cinematic extends Module {
 
    @Override
    protected void onEnable() {
-      this.savedHud = mc.options.hudHidden;
-      this.savedSmooth = mc.options.smoothCameraEnabled;
-      mc.options.hudHidden = this.hideHud.isEnabled() || this.savedHud;
-      mc.options.smoothCameraEnabled = this.smoothCamera.isEnabled() || this.savedSmooth;
+      this.savedHud = mc.options.hideGui;
+      this.savedSmooth = mc.options.smoothCamera;
+      mc.options.hideGui = this.hideHud.isEnabled() || this.savedHud;
+      mc.options.smoothCamera = this.smoothCamera.isEnabled() || this.savedSmooth;
       this.open = 0.0F;
       this.fov = -1.0F;
       this.lastNanos = 0L;
@@ -44,8 +44,8 @@ public class Cinematic extends Module {
 
    @Override
    protected void onDisable() {
-      mc.options.hudHidden = this.savedHud;
-      mc.options.smoothCameraEnabled = this.savedSmooth;
+      mc.options.hideGui = this.savedHud;
+      mc.options.smoothCamera = this.savedSmooth;
       this.open = 0.0F;
       this.fov = -1.0F;
    }
@@ -56,15 +56,15 @@ public class Cinematic extends Module {
       float delta = this.lastNanos == 0L ? 0.016F : Math.min(0.05F, (now - this.lastNanos) / 1.0E9F);
       this.lastNanos = now;
       this.open = this.open + (1.0F - this.open) * (1.0F - (float)Math.exp(-9.0F * delta));
-      mc.options.hudHidden = this.hideHud.isEnabled() || this.savedHud;
+      mc.options.hideGui = this.hideHud.isEnabled() || this.savedHud;
       int height = Math.round((float)this.bars.getValue() * this.open);
       if (height <= 0) {
          return;
       }
 
-      DrawContext context = tickProgress.drawContext;
-      int width = mc.getWindow().getScaledWidth();
-      int screenHeight = mc.getWindow().getScaledHeight();
+      GuiGraphics context = tickProgress.drawContext;
+      int width = mc.getWindow().getGuiScaledWidth();
+      int screenHeight = mc.getWindow().getGuiScaledHeight();
       context.fill(0, 0, width, height, 0xFF000000);
       context.fill(0, screenHeight - height, width, screenHeight, 0xFF000000);
    }

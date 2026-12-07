@@ -4,10 +4,10 @@ import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.DoubleSetting;
 import com.matrix.client.utils.IconsPngType;
 import com.matrix.client.world.MathClampUtils;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.util.Mth;
 import ai.auth.Module;
 import ai.auth.ModuleRegistry;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.util.math.MathHelper;
 
 /**
  * Global rotation humanizer: every silent rotation (aura, scaffolding, placements) is sent to
@@ -43,16 +43,16 @@ public class RotationHumanizer extends Module {
    }
 
    /** Called from the movement packet hook while a silent rotation is active. */
-   public void apply(ClientPlayerEntity player) {
-      float yaw = player.getYaw();
-      float pitch = player.getPitch();
+   public void apply(LocalPlayer player) {
+      float yaw = player.getYRot();
+      float pitch = player.getXRot();
       if (Float.isNaN(this.lastYaw)) {
          this.lastYaw = yaw;
          this.lastPitch = pitch;
          return;
       }
 
-      float deltaYaw = MathHelper.wrapDegrees(yaw - this.lastYaw);
+      float deltaYaw = Mth.wrapDegrees(yaw - this.lastYaw);
       float deltaPitch = pitch - this.lastPitch;
       double step = this.maxYaw.getValue();
       if (Math.abs(deltaYaw) <= step) {
@@ -62,11 +62,11 @@ public class RotationHumanizer extends Module {
       }
 
       deltaYaw = (float)Math.copySign(step, deltaYaw);
-      deltaPitch = MathHelper.clamp(deltaPitch, -(float)this.maxPitch.getValue(), (float)this.maxPitch.getValue());
+      deltaPitch = Mth.clamp(deltaPitch, -(float)this.maxPitch.getValue(), (float)this.maxPitch.getValue());
       float noise = (float)((Math.random() - 0.5) * 2.0 * this.jitter.getValue());
       this.lastYaw += deltaYaw + noise;
-      this.lastPitch = MathHelper.clamp(this.lastPitch + deltaPitch + noise * 0.5F, -90.0F, 90.0F);
-      player.setYaw(this.lastYaw);
-      player.setPitch(this.lastPitch);
+      this.lastPitch = Mth.clamp(this.lastPitch + deltaPitch + noise * 0.5F, -90.0F, 90.0F);
+      player.setYRot(this.lastYaw);
+      player.setXRot(this.lastPitch);
    }
 }

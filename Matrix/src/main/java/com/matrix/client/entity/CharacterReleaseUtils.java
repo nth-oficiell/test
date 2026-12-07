@@ -18,17 +18,17 @@ import com.matrix.client.render.MatrixIdentifierUtils;
 import com.matrix.client.render.MatrixPeekUtilsIdentifier;
 import com.matrix.client.render.MatrixStackUtilsAmount;
 import com.matrix.client.render.VertexTextureFont;
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.awt.Color;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.EquipmentSlot;
 import org.joml.Matrix4f;
 import com.matrix.client.categories.theme.ThemeCustomizer;
 import com.matrix.client.categories.visuals.HeatColor;
@@ -121,7 +121,7 @@ public final class CharacterReleaseUtils {
       }
 
       @Override
-      public void render(DrawContext context, float elementsPanelValue, float characterReleaseValue13, float characterReleaseValue14) {
+      public void render(GuiGraphics context, float elementsPanelValue, float characterReleaseValue13, float characterReleaseValue14) {
          CharacterReleaseUtils.renderElementsPanel(context, elementsPanelValue, characterReleaseValue13);
       }
    };
@@ -149,7 +149,7 @@ public final class CharacterReleaseUtils {
       }
 
       @Override
-      public void render(DrawContext context, float overlayPanelValue) {
+      public void render(GuiGraphics context, float overlayPanelValue) {
          CharacterReleaseUtils.renderOverlayPanel(context, overlayPanelValue);
       }
 
@@ -158,7 +158,7 @@ public final class CharacterReleaseUtils {
          return CharacterReleaseUtils.canAmountMode((float)characterReleaseValue10, (float)characterReleaseValue11, modeValue);
       }
    };
-   private static final MatrixStack MATRIX_STACK = new MatrixStack();
+   private static final PoseStack MATRIX_STACK = new PoseStack();
    private static final float[] clampMatrixTable = new float[2];
    private static final float[] modeTable = new float[2];
    private static CharacterReleaseUtils.Element modeMax3Mode;
@@ -242,7 +242,7 @@ public final class CharacterReleaseUtils {
             float clampMatrixValue2 = clampMatrixTable[1];
             scaledWidthScaled = Math.min(clampMatrixBound, clampMatrixTable[0]) - 5.0F;
             scaledHeightScaled = clampMatrixValue + (clampMatrixValue2 - clampMatrixValue) * 0.13F;
-            clamp = MathHelper.clamp((clampMatrixValue2 - clampMatrixValue) / clampMatrix.panelHeight * 1.16F, 0.7F, 1.0F);
+            clamp = Mth.clamp((clampMatrixValue2 - clampMatrixValue) / clampMatrix.panelHeight * 1.16F, 0.7F, 1.0F);
          }
       }
 
@@ -267,7 +267,7 @@ public final class CharacterReleaseUtils {
       handlePanelOverlay(characterReleaseValue + characterReleaseValue8, rowTopY + characterReleaseValue8, panelOverlayBound - characterReleaseValue8 * 2.0F, hashHuntBound - characterReleaseValue8 * 2.0F, Math.max(0.0F, characterReleaseValue5 - characterReleaseValue8), characterReleaseValue6);
    }
 
-   private static void renderAmountMode(DrawContext context) {
+   private static void renderAmountMode(GuiGraphics context) {
       if (!(maxsAmount <= 0.01F)) {
          float panelOverlay = MatrixRoundedUtils.getPanelOverlay(maxsAmount * (1.0F - (panelOverlapping ? 0.75F : 0.6F) * getAmount(subModeProgress)));
 
@@ -446,13 +446,13 @@ public final class CharacterReleaseUtils {
             modeCount -= 3600.0F;
          }
 
-         MinecraftClient instance = MinecraftClient.getInstance();
-         scaledWidth = instance.getWindow().getScaledWidth();
-         scaledHeight = instance.getWindow().getScaledHeight();
+         Minecraft instance = Minecraft.getInstance();
+         scaledWidth = instance.getWindow().getGuiScaledWidth();
+         scaledHeight = instance.getWindow().getGuiScaledHeight();
          scaleX = (float)ClampMatrixUtils.getScaleX();
          scaleY = (float)ClampMatrixUtils.getScaleY();
-         ClientPlayerEntity player = instance.player;
-         clamp = player == null ? 1.0F : MathHelper.clamp(player.getHealth() / Math.max(1.0F, player.getMaxHealth()), 0.0F, 1.0F);
+         LocalPlayer player = instance.player;
+         clamp = player == null ? 1.0F : Mth.clamp(player.getHealth() / Math.max(1.0F, player.getMaxHealth()), 0.0F, 1.0F);
          if (modeFlag) {
             modeMax3Mode = null;
             modeMax = null;
@@ -598,7 +598,7 @@ public final class CharacterReleaseUtils {
             float modeBound = panelLeftX - 3.0F - getMax(2) - 6.0F;
             float max2 = Math.max(6.0F, scaledHeight - clampAmount - 6.0F);
             float max3 = Math.max(modeBound, characterAmount16 + 6.0F);
-            float clamp2 = MathHelper.clamp(pilotStatusBound, 6.0F, max2);
+            float clamp2 = Mth.clamp(pilotStatusBound, 6.0F, max2);
             panelOverlapping = modeBound < characterAmount16 + 6.0F || !Float.isNaN(long2floatopenhashmap) && long2floatopenhashmap + 8.0F > max2;
             if (!panelReady) {
                panelReady = true;
@@ -740,7 +740,7 @@ public final class CharacterReleaseUtils {
       float characterReleaseValue = 10.0F;
       int releaseRightValue = MatrixEspUtils.releaseRightValue;
       if (overlayFade > 0.01F) {
-         float characterReleaseValue2 = 0.5F + 0.5F * MathHelper.sin(modeCount * 3.6F);
+         float characterReleaseValue2 = 0.5F + 0.5F * Mth.sin(modeCount * 3.6F);
          handlePanelOverlay(
             panelOverlayValue,
             amountAmounts,
@@ -812,8 +812,8 @@ public final class CharacterReleaseUtils {
    }
 
    private static void handleStackEmpty(int stackEmptyValue, float stackEmptyValue2, float stackEmptyValue3, float stackEmptyValue4) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      ClientPlayerEntity player = instance.player;
+      Minecraft instance = Minecraft.getInstance();
+      LocalPlayer player = instance.player;
       int matrixStackValue = CardMatrixUtils.getValue(MatrixEspUtils.releaseRightValue, -1, 0.18 * stackEmptyValue4);
       switch (stackEmptyValue) {
          case 0:
@@ -829,7 +829,7 @@ public final class CharacterReleaseUtils {
          case 2:
             for (int i = 0; i < 4; i++) {
                EquipmentSlot equipmentSlot = i == 0 ? EquipmentSlot.HEAD : (i == 1 ? EquipmentSlot.CHEST : (i == 2 ? EquipmentSlot.LEGS : EquipmentSlot.FEET));
-               boolean stackEmptyFlag = player != null && !player.getEquippedStack(equipmentSlot).isEmpty();
+               boolean stackEmptyFlag = player != null && !player.getItemBySlot(equipmentSlot).isEmpty();
                float panelOverlayValue = stackEmptyValue2 + i * 5.3F;
                if (stackEmptyFlag) {
                   handlePanelOverlay(panelOverlayValue, stackEmptyValue3 + 5.0F, 4.0F, 4.0F, 1.0F, MatrixStackUtilsAmount.getValue(matrixStackValue, 0.92F));
@@ -839,8 +839,8 @@ public final class CharacterReleaseUtils {
             }
             break;
          case 3:
-            boolean stackEmptyFlag2 = player != null && !player.getMainHandStack().isEmpty();
-            boolean stackEmptyFlag3 = player != null && !player.getOffHandStack().isEmpty();
+            boolean stackEmptyFlag2 = player != null && !player.getMainHandItem().isEmpty();
+            boolean stackEmptyFlag3 = player != null && !player.getOffhandItem().isEmpty();
             if (stackEmptyFlag2) {
                handlePanelOverlay(stackEmptyValue2 + 3.0F, stackEmptyValue3 + 4.0F, 6.0F, 6.0F, 1.5F, MatrixStackUtilsAmount.getValue(matrixStackValue, 0.92F));
             } else {
@@ -868,7 +868,7 @@ public final class CharacterReleaseUtils {
             handlePanelOverlay(stackEmptyValue2 + 16.2F, stackEmptyValue3 + 0.4F, 3.2F, 3.2F, 1.6F, matrixStackValue);
             break;
          case 6:
-            float stackEmptyValue9 = 0.5F + 0.5F * MathHelper.sin(modeCount * 3.2F);
+            float stackEmptyValue9 = 0.5F + 0.5F * Mth.sin(modeCount * 3.2F);
             float panelOverlayBound = 10.5F + 1.5F * stackEmptyValue9;
             handlePanelOverlay(
                stackEmptyValue2 + 10.0F - panelOverlayBound * 0.5F, stackEmptyValue3 + 7.0F - panelOverlayBound * 0.5F, panelOverlayBound, panelOverlayBound, panelOverlayBound * 0.5F, 1.2F, MatrixStackUtilsAmount.getValue(matrixStackValue, 0.7F + 0.3F * stackEmptyValue9)
@@ -956,7 +956,7 @@ public final class CharacterReleaseUtils {
       }
    }
 
-   private static void renderAmountMode(DrawContext context, CharacterReleaseUtils.Flyer flyer) {
+   private static void renderAmountMode(GuiGraphics context, CharacterReleaseUtils.Flyer flyer) {
       float modeValue = MatrixStackUtilsAmount.getMax(flyer.flightProgress);
       float x2;
       float panelOverlayLimit;
@@ -1089,7 +1089,7 @@ public final class CharacterReleaseUtils {
       }
    }
 
-   private static void renderAmountsAmount(DrawContext context) {
+   private static void renderAmountsAmount(GuiGraphics context) {
       float characterReleaseValue = getAmount(subModeProgress);
       if (!(characterReleaseValue <= 0.01F)) {
          int releaseRightValue = MatrixEspUtils.releaseRightValue;
@@ -1170,7 +1170,7 @@ public final class CharacterReleaseUtils {
                float characterReleaseValue13 = characterTable[hoveredElementIndex22] * 0.86F;
                float characterReleaseValue14 = characterReleaseValue13 + 16.0F;
                float characterReleaseValue15 = 15.0F;
-               float clamp = MathHelper.clamp(
+               float clamp = Mth.clamp(
                   (panelLeftX + modeAmount) * 0.5F, characterReleaseValue14 * 0.5F + 6.0F, Math.max(characterReleaseValue14 * 0.5F + 6.0F, scaledWidth - characterReleaseValue14 * 0.5F - 6.0F)
                );
                float amountAmounts = getAmountAmounts(characterReleaseValue15, 8.0F, 1.0F);
@@ -1218,12 +1218,12 @@ public final class CharacterReleaseUtils {
       }
    }
 
-   private static void renderAmountClamp(DrawContext context, String clampText, float clampValue, float panelOverlayLimit, int matrixStackValue, int colorsValue) {
+   private static void renderAmountClamp(GuiGraphics context, String clampText, float clampValue, float panelOverlayLimit, int matrixStackValue, int colorsValue) {
       if (!(panelOverlayLimit <= 0.01F)) {
          float labelWScaled = clampValue * 0.86F;
          float panelOverlayBound = labelWScaled + 16.0F;
          float clampValue6 = 15.0F;
-         float clamp = MathHelper.clamp((panelLeftX + modeAmount) * 0.5F, panelOverlayBound * 0.5F + 6.0F, Math.max(panelOverlayBound * 0.5F + 6.0F, scaledWidth - panelOverlayBound * 0.5F - 6.0F));
+         float clamp = Mth.clamp((panelLeftX + modeAmount) * 0.5F, panelOverlayBound * 0.5F + 6.0F, Math.max(panelOverlayBound * 0.5F + 6.0F, scaledWidth - panelOverlayBound * 0.5F - 6.0F));
          float amountAmounts = getAmountAmounts(clampValue6, 10.0F, getAmount(subModeProgress));
          float panelOverlay = MatrixRoundedUtils.getPanelOverlay(panelOverlayLimit);
          boolean translatePush = MatrixStackUtilsAmount.canTranslatePush(
@@ -1281,7 +1281,7 @@ public final class CharacterReleaseUtils {
       }
    }
 
-   private static void renderElementsPanel(DrawContext context, float elementsPanelValue, float elementsPanelValue2) {
+   private static void renderElementsPanel(GuiGraphics context, float elementsPanelValue, float elementsPanelValue2) {
       if (!modeActive) {
          float panelOverlayAmount = MatrixRoundedUtils.panelOverlayAmount;
 
@@ -1390,11 +1390,11 @@ public final class CharacterReleaseUtils {
       }
    }
 
-   private static void renderOverlayPanel(DrawContext context, float overlayPanelValue) {
+   private static void renderOverlayPanel(GuiGraphics context, float overlayPanelValue) {
       if (!modeActive) {
          float overlayPanelFactor = getAmount((overlayPanelValue - 0.35F) / 0.65F);
-         MatrixStack matrixStack = MatrixClient.fontManager.getMatrixStack();
-         MatrixStack matrixStack2 = MatrixPeekUtilsRender.getMatrixStack();
+         PoseStack matrixStack = MatrixClient.fontManager.getMatrixStack();
+         PoseStack matrixStack2 = MatrixPeekUtilsRender.getMatrixStack();
          float panelOverlayAmount = MatrixRoundedUtils.panelOverlayAmount;
          MatrixClient.fontManager.setMatrixStack(MATRIX_STACK);
          MatrixPeekUtilsRender.handleMatrixStack(MATRIX_STACK);
@@ -1475,7 +1475,7 @@ public final class CharacterReleaseUtils {
          float clampValue5 = clampValue2 - 10.0F;
          float clampValue6 = 15.0F;
          return !(clampLimit < clampLimit3) && !(clampLimit > clampLimit3 + clampValue5) && !(clampLimit2 < clampValue4 - 1.0F) && !(clampLimit2 > clampValue4 + clampValue6 + 1.0F)
-            ? MathHelper.clamp((int)((clampLimit - clampLimit3 - 1.0F) / ((clampValue5 - 2.0F) / element.listSize)), 0, element.listSize - 1)
+            ? Mth.clamp((int)((clampLimit - clampLimit3 - 1.0F) / ((clampValue5 - 2.0F) / element.listSize)), 0, element.listSize - 1)
             : -1;
       } else {
          return -1;
@@ -1611,7 +1611,7 @@ public final class CharacterReleaseUtils {
       return identifier;
    }
 
-   private static void renderReleaseAmount(DrawContext context) {
+   private static void renderReleaseAmount(GuiGraphics context) {
       if (releaseAmount < 0.0F) {
          releaseAmount = MatrixStackUtilsAmount.getAmount3("Release to add");
          removeTextWidth = MatrixStackUtilsAmount.getAmount3("Release to remove");
@@ -1633,7 +1633,7 @@ public final class CharacterReleaseUtils {
       return characterReleaseFactor * characterReleaseFactor * (3.0F - 2.0F * characterReleaseFactor);
    }
 
-   private static void renderReleaseRight(DrawContext context, CharacterReleaseUtils.Element element, float releaseRightValue, float y, float x2, float panelOverlayLimit, float cardMatrixFactor) {
+   private static void renderReleaseRight(GuiGraphics context, CharacterReleaseUtils.Element element, float releaseRightValue, float y, float x2, float panelOverlayLimit, float cardMatrixFactor) {
       if (!(panelOverlayLimit <= 0.01F)) {
          float amountsModeScaled = element.getAmountsMode() * 0.92F;
          float panelOverlayBound = 21.0F + amountsModeScaled + 8.0F;
@@ -1657,7 +1657,7 @@ public final class CharacterReleaseUtils {
       }
    }
 
-   private static void renderAmountMode(DrawContext context, CharacterReleaseUtils.Element element, float modeLimit, float modeLimit2) {
+   private static void renderAmountMode(GuiGraphics context, CharacterReleaseUtils.Element element, float modeLimit, float modeLimit2) {
       float modeValue = 31.0F;
       float panelOverlayBound = 98.0F;
       float modeFlag = element.getModeFlag();
@@ -1736,7 +1736,7 @@ public final class CharacterReleaseUtils {
    }
 
    private static float getSin(float sinValue) {
-      return sinValue <= 0.0F ? 0.0F : MathHelper.sin((float) Math.PI * (1.0F - sinValue));
+      return sinValue <= 0.0F ? 0.0F : Mth.sin((float) Math.PI * (1.0F - sinValue));
    }
 
    private static int getClamp() {
@@ -1785,7 +1785,7 @@ public final class CharacterReleaseUtils {
       }
    }
 
-   public static boolean canModeToggle(DrawContext context, float modeToggleValue, boolean modeToggleFlag) {
+   public static boolean canModeToggle(GuiGraphics context, float modeToggleValue, boolean modeToggleFlag) {
       MODE_TEXT.updateModeTexts();
       return MODE_TEXT.toggle instanceof NameTags nameTags && nameTags.isEnabled() ? nameTags.canMatrixFont(context, modeToggleValue, modeToggleFlag) : false;
    }
@@ -1804,11 +1804,11 @@ public final class CharacterReleaseUtils {
       if (Math.abs(x2 - 1.0F) < 0.001F) {
          MatrixStackUtilsAmount.getFontRenderer().handleForStringFloat(scaleText, scaleValue, f13, getColors(colorsValue));
       } else {
-         MatrixStack matrixStack = MatrixPeekUtilsRender.getMatrixStack();
-         matrixStack.push();
+         PoseStack matrixStack = MatrixPeekUtilsRender.getMatrixStack();
+         matrixStack.pushPose();
          matrixStack.scale(x2, x2, 1.0F);
          MatrixStackUtilsAmount.getFontRenderer().handleForStringFloat(scaleText, scaleValue / x2, f13 / x2, getColors(colorsValue));
-         matrixStack.pop();
+         matrixStack.popPose();
       }
    }
 
@@ -1839,7 +1839,7 @@ public final class CharacterReleaseUtils {
    }
 
    private static Matrix4f getPositionMatrix() {
-      return MatrixPeekUtilsRender.getMatrixStack().peek().getPositionMatrix();
+      return MatrixPeekUtilsRender.getMatrixStack().last().pose();
    }
 
    private static boolean isModeMaxModeMax3Mode() {
@@ -1989,7 +1989,7 @@ public final class CharacterReleaseUtils {
       }
 
       int getClampMode() {
-         return this.modeFlag && this.listSize > 0 ? MathHelper.clamp(this.next2Mode.getCurrentIndex(), 0, this.listSize - 1) : 0;
+         return this.modeFlag && this.listSize > 0 ? Mth.clamp(this.next2Mode.getCurrentIndex(), 0, this.listSize - 1) : 0;
       }
 
       float getAmountNext3Mode() {

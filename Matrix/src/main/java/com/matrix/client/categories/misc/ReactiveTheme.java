@@ -66,7 +66,7 @@ public class ReactiveTheme extends Module {
 
    private int targetColor() {
       float hue = 0.11F;
-      if (this.dayNight.isEnabled() && mc.world != null && mc.world.getTimeOfDay() % 24000L >= 13000L) {
+      if (this.dayNight.isEnabled() && mc.level != null && mc.level.getDayTime() % 24000L >= 13000L) {
          hue = 0.64F;
       }
 

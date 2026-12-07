@@ -33,6 +33,8 @@ import com.matrix.client.render.VertexTextureFont;
 import com.matrix.client.world.MathClampUtils;
 import com.matrix.client.world.RoleDimension;
 import com.matrix.client.world.RoleDimension.Role;
+import com.mojang.blaze3d.platform.Window;
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -51,53 +53,51 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.Predicate;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.ChestBlock;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.block.entity.EnderChestBlockEntity;
-import net.minecraft.block.entity.LootableContainerBlockEntity;
-import net.minecraft.block.enums.ChestType;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.client.gui.screen.ingame.InventoryScreen;
-import net.minecraft.client.gui.screen.ingame.MerchantScreen;
-import net.minecraft.client.network.ClientPlayNetworkHandler;
-import net.minecraft.client.network.ServerInfo;
-import net.minecraft.client.util.Window;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityPose;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.entity.passive.MerchantEntity;
-import net.minecraft.entity.passive.VillagerEntity;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.network.packet.s2c.play.PlaySoundFromEntityS2CPacket;
-import net.minecraft.network.packet.s2c.play.PlaySoundS2CPacket;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.screen.MerchantScreenHandler;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.server.integrated.IntegratedServer;
-import net.minecraft.sound.SoundEvent;
-import net.minecraft.text.Text;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.ActionResult.Success;
-import net.minecraft.util.ActionResult.SwingSource;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.EntityHitResult;
-import net.minecraft.util.hit.HitResult.Type;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.village.TradeOfferList;
-import net.minecraft.world.RaycastContext;
-import net.minecraft.world.RaycastContext.FluidHandling;
-import net.minecraft.world.RaycastContext.ShapeType;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.gui.screens.inventory.MerchantScreen;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSoundEntityPacket;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionResult.Success;
+import net.minecraft.world.InteractionResult.SwingSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.npc.villager.AbstractVillager;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.MerchantMenu;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.trading.MerchantOffers;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.ClipContext.Block;
+import net.minecraft.world.level.ClipContext.Fluid;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.EnderChestBlockEntity;
+import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.ChestType;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult.Type;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import com.matrix.client.categories.bots.AutoElytraPilot;
 import com.matrix.client.categories.combat.AutoXP;
@@ -269,15 +269,15 @@ public class VillagerTradeBot extends Module {
       VillagerTradeBot.Goal deque = this.goalStack.peek();
       if (deque == null) {
          this.setBotState(VillagerTradeBot.State.PLAN);
-      } else if (mc.world.getEntityById(deque.itemEntityId) instanceof ItemEntity itemEntity && itemEntity.isAlive()) {
-         this.pathWalker.setTarget(itemEntity.getBlockPos(), 0.35);
+      } else if (mc.level.getEntity(deque.itemEntityId) instanceof ItemEntity itemEntity && itemEntity.isAlive()) {
+         this.pathWalker.setTarget(itemEntity.blockPosition(), 0.35);
          Status posTime = this.pathWalker.tickWalk();
          this.walkedThisTick = true;
          if (posTime == Status.STUCK || posTime == Status.NO_PATH || this.getTicksInState() > 300L) {
             this.pathWalker.clearTarget();
             this.sendThrottledMessage(
                "stray:" + (deque.storage == null ? "" : deque.storage.formatRole()),
-               "An item landed off the drop spot and the bot can't reach it @ " + itemEntity.getBlockPos().toShortString() + ".",
+               "An item landed off the drop spot and the bot can't reach it @ " + itemEntity.blockPosition().toShortString() + ".",
                false,
                6000L
             );
@@ -297,7 +297,7 @@ public class VillagerTradeBot extends Module {
       }
    }
 
-   private void renderStorageLabels(MatrixStack matrixStack) {
+   private void renderStorageLabels(PoseStack matrixStack) {
       String droppingCheckingText = this.getDimensionId();
       RoleDimension storageState = this.getActiveStorage();
       this.labeledStorageKeys.clear();
@@ -309,13 +309,13 @@ public class VillagerTradeBot extends Module {
             if (droppingCheckingFlag || this.labeledStorageKeys.add(this.getChestKey(blockPos))) {
                boolean droppingCheckingFlag2 = roleDimension == storageState;
                boolean droppingCheckingFlag3 = this.isEnabled() && this.isStorageFull(roleDimension);
-               double sqrt = Math.sqrt(roleDimension.getVec3d().squaredDistanceTo(mc.player.getEyePos()));
+               double sqrt = Math.sqrt(roleDimension.getVec3d().distanceToSqr(mc.player.getEyePosition()));
                if (!(sqrt > 16.0) || droppingCheckingFlag2 || droppingCheckingFlag3) {
                   float droppingCheckingValue = ChestStorageUtils.getAmount(sqrt);
                   if (!(droppingCheckingValue <= 0.0F)) {
-                     Box box = droppingCheckingFlag ? new Box(blockPos) : ChestStorageUtils.getUnion(blockPos);
-                     Vec3d vec3d = droppingCheckingFlag ? new Vec3d(blockPos.getX() + 0.5, blockPos.getY() + 1.6, blockPos.getZ() + 0.5) : ChestStorageUtils.getMaxMin(box);
-                     Vec3d windowFramebuffer = VertexConsumerUtilsVector.getWindowFramebuffer(vec3d);
+                     AABB box = droppingCheckingFlag ? new AABB(blockPos) : ChestStorageUtils.getUnion(blockPos);
+                     Vec3 vec3d = droppingCheckingFlag ? new Vec3(blockPos.getX() + 0.5, blockPos.getY() + 1.6, blockPos.getZ() + 0.5) : ChestStorageUtils.getMaxMin(box);
+                     Vec3 windowFramebuffer = VertexConsumerUtilsVector.getWindowFramebuffer(vec3d);
                      if (windowFramebuffer != null && !(windowFramebuffer.z < 0.0) && !(windowFramebuffer.z > 1.0)) {
                         String roundOffset = Math.round(sqrt) + "m";
                         String matrixfontText;
@@ -357,26 +357,26 @@ public class VillagerTradeBot extends Module {
    }
 
    public void handlePickCamera(QueueCommand queueCommand) {
-      if (mc.world != null && mc.player != null && this.shouldRenderPickUi()) {
+      if (mc.level != null && mc.player != null && this.shouldRenderPickUi()) {
          if (!this.markedStorages.isEmpty() || this.pick != VillagerTradeBot.Pick.NONE) {
-            Vec3d cameraPos = mc.gameRenderer.getCamera().getCameraPos();
-            MatrixStack matrices = queueCommand.matrices;
-            matrices.push();
+            Vec3 cameraPos = mc.gameRenderer.getMainCamera().position();
+            PoseStack matrices = queueCommand.matrices;
+            matrices.pushPose();
             matrices.translate(-cameraPos.x, -cameraPos.y, -cameraPos.z);
-            Matrix4f positionMatrix = matrices.peek().getPositionMatrix();
+            Matrix4f positionMatrix = matrices.last().pose();
             String cameraText = this.getDimensionId();
             RoleDimension storageState = this.getActiveStorage();
             float cameraValue = ChestStorageUtils.getAmountFloat();
             this.labeledStorageKeys.clear();
 
             for (RoleDimension roleDimension : this.markedStorages) {
-               if (roleDimension.canDimension(cameraText) && !(roleDimension.getVec3d().squaredDistanceTo(cameraPos) > 9216.0)) {
+               if (roleDimension.canDimension(cameraText) && !(roleDimension.getVec3d().distanceToSqr(cameraPos) > 9216.0)) {
                   BlockPos blockPos = roleDimension.getBlockPos();
                   boolean cameraFlag = roleDimension == storageState;
                   if (roleDimension.role == Role.DROP) {
                      ChestStorageUtils.handle(positionMatrix, blockPos, -13375745, cameraFlag ? 1.0F : cameraValue, cameraFlag);
                   } else if (this.labeledStorageKeys.add(this.getChestKey(blockPos))) {
-                     Box union = ChestStorageUtils.getUnion(blockPos);
+                     AABB union = ChestStorageUtils.getUnion(blockPos);
                      if (this.isEnabled() && this.isStorageFull(roleDimension)) {
                         float cameraValue2 = ChestStorageUtils.getAmount();
                         ChestStorageUtils.handleMinMax(positionMatrix, union, -42406, 0.8F + 0.2F * cameraValue2, 0.1F + 0.08F * cameraValue2, 2.0F);
@@ -390,8 +390,8 @@ public class VillagerTradeBot extends Module {
             }
 
             if (this.pick == VillagerTradeBot.Pick.STORAGE
-               && mc.currentScreen == null
-               && mc.crosshairTarget instanceof BlockHitResult blockHitResult
+               && mc.screen == null
+               && mc.hitResult instanceof BlockHitResult blockHitResult
                && blockHitResult.getType() == Type.BLOCK) {
                BlockPos pos = blockHitResult.getBlockPos();
                if (this.pickStorageRole == Role.DROP) {
@@ -410,13 +410,13 @@ public class VillagerTradeBot extends Module {
             }
 
             if (this.pick == VillagerTradeBot.Pick.TRADE
-               && mc.currentScreen == null
-               && mc.crosshairTarget instanceof EntityHitResult entityHitResult
-               && entityHitResult.getEntity() instanceof VillagerEntity villagerEntity) {
+               && mc.screen == null
+               && mc.hitResult instanceof EntityHitResult entityHitResult
+               && entityHitResult.getEntity() instanceof Villager villagerEntity) {
                ChestStorageUtils.handleMinMax(positionMatrix, villagerEntity.getBoundingBox(), MatrixEspUtils.releaseRightValue, cameraValue, 0.08F, 2.0F);
             }
 
-            matrices.pop();
+            matrices.popPose();
             VertexBuilderUtils.updateDrawImmediate();
          }
       }
@@ -460,7 +460,7 @@ public class VillagerTradeBot extends Module {
       for (VillagerTradeRule enchantJsonProfession : this.getRunnableTargets()) {
          if (enchantJsonProfession.action == Action.BUY) {
             Item buyItem = enchantJsonProfession.getBuyItem();
-            if (buyItem == null || buyItem.getMaxCount() <= 1) {
+            if (buyItem == null || buyItem.getDefaultMaxStackSize() <= 1) {
                return false;
             }
 
@@ -471,20 +471,20 @@ public class VillagerTradeBot extends Module {
       return buyAction;
    }
 
-   private Box getVillagerBox(TrackedVillager villagerExperience) {
-      VillagerEntity byId = this.villagerEntityHelper.findVillagerEntity(villagerExperience.uuid);
+   private AABB getVillagerBox(TrackedVillager villagerExperience) {
+      Villager byId = this.villagerEntityHelper.findVillagerEntity(villagerExperience.uuid);
       if (byId == null) {
          return null;
       } else {
-         double widthScaled = byId.getWidth() / 2.0;
-         double height = byId.getHeight();
-         Vec3d entityPos = byId.getEntityPos();
-         return new Box(entityPos.x - widthScaled, entityPos.y, entityPos.z - widthScaled, entityPos.x + widthScaled, entityPos.y + height, entityPos.z + widthScaled);
+         double widthScaled = byId.getBbWidth() / 2.0;
+         double height = byId.getBbHeight();
+         Vec3 entityPos = byId.position();
+         return new AABB(entityPos.x - widthScaled, entityPos.y, entityPos.z - widthScaled, entityPos.x + widthScaled, entityPos.y + height, entityPos.z + widthScaled);
       }
    }
 
    public boolean beginTradePick() {
-      if (!this.isEnabled() && mc.player != null && mc.world != null) {
+      if (!this.isEnabled() && mc.player != null && mc.level != null) {
          this.pick = VillagerTradeBot.Pick.TRADE;
          this.pickStartMillis = System.currentTimeMillis();
          this.pickScreenOpenedMillis = 0L;
@@ -523,18 +523,18 @@ public class VillagerTradeBot extends Module {
    @Override
    public void onReset() {
       if (mc.player != null
-         && mc.world != null
-         && mc.interactionManager != null
-         && mc.player.networkHandler != null) {
+         && mc.level != null
+         && mc.gameMode != null
+         && mc.player.connection != null) {
          if (!mc.player.isAlive()) {
             this.stopWithMessage("Died \u2014 stopping.");
          } else {
-            if (this.lastNetworkHandler != null && mc.getNetworkHandler() != this.lastNetworkHandler) {
+            if (this.lastNetworkHandler != null && mc.getConnection() != this.lastNetworkHandler) {
                this.pendingCarriedSnapshot = true;
             }
 
             if (this.pendingCarriedSnapshot) {
-               if (mc.player.age < 20) {
+               if (mc.player.tickCount < 20) {
                   this.releaseMovementKeys();
                   this.aimController.clearTargetAndOverride();
                   return;
@@ -635,7 +635,7 @@ public class VillagerTradeBot extends Module {
       this.walkedThisTick = true;
       boolean posBlockFlag = goal.standPos != null
          ? this.isNearBlockCenter(goal.standPos, 0.25)
-            || this.isNearBlockCenter(goal.standPos, 0.6) && mc.player.isOnGround() && this.getAimClearance(roleDimension) >= 0.0
+            || this.isNearBlockCenter(goal.standPos, 0.6) && mc.player.onGround() && this.getAimClearance(roleDimension) >= 0.0
          : this.isInRangeOfStorage(roleDimension);
       if (posBlockFlag) {
          this.pathWalker.clearTarget();
@@ -724,7 +724,7 @@ public class VillagerTradeBot extends Module {
       String villagerEntityText = "";
       int villagerEntityCounter4 = 0;
       if (enchantJsonProfession != null && this.isEnabled()) {
-         Vec3d zero = this.getPlayerPos();
+         Vec3 zero = this.getPlayerPos();
 
          for (TrackedVillager villagerExperience : this.villagerEntityHelper.getAllVillagers()) {
             if (villagerExperience.hasProfession && TradeEnchantUtils.matchesProfession(villagerExperience, enchantJsonProfession)) {
@@ -738,7 +738,7 @@ public class VillagerTradeBot extends Module {
                      villagerEntityCounter++;
                      if (villagerEntityLimit < 0 || tradeBuy.count3EnchantJson < villagerEntityLimit) {
                         villagerEntityLimit = tradeBuy.count3EnchantJson;
-                        villagerEntityText = villagerExperience.professionName + " \u00b7 " + Math.round(Math.sqrt(villagerExperience.entityPos.squaredDistanceTo(zero))) + "m";
+                        villagerEntityText = villagerExperience.professionName + " \u00b7 " + Math.round(Math.sqrt(villagerExperience.entityPos.distanceToSqr(zero))) + "m";
                      }
                   } else if (villagerExperience.isBlockedByStockOrPrice(enchantJsonProfession)) {
                      villagerEntityCounter2++;
@@ -753,9 +753,9 @@ public class VillagerTradeBot extends Module {
       }
    }
 
-   private void renderSeeTradesHint(MatrixStack matrixStack) {
-      if (mc.crosshairTarget instanceof EntityHitResult entityHitResult && entityHitResult.getEntity() instanceof VillagerEntity villagerEntity) {
-         Vec3d windowFramebuffer = VertexConsumerUtilsVector.getWindowFramebuffer(villagerEntity.getEntityPos().add(0.0, villagerEntity.getHeight() + 0.55, 0.0));
+   private void renderSeeTradesHint(PoseStack matrixStack) {
+      if (mc.hitResult instanceof EntityHitResult entityHitResult && entityHitResult.getEntity() instanceof Villager villagerEntity) {
+         Vec3 windowFramebuffer = VertexConsumerUtilsVector.getWindowFramebuffer(villagerEntity.position().add(0.0, villagerEntity.getBbHeight() + 0.55, 0.0));
          if (windowFramebuffer != null && !(windowFramebuffer.z < 0.0) && !(windowFramebuffer.z > 1.0)) {
             String seeTradesText = NoneCartographerUtils.getKey(villagerEntity.getVillagerData().profession());
             ChestStorageUtils.handleTranslatePush(
@@ -811,7 +811,7 @@ public class VillagerTradeBot extends Module {
       }
    }
 
-   private void renderStatusOverlay(MatrixStack matrices, VertexTextureFont vertexTextureFont) {
+   private void renderStatusOverlay(PoseStack matrices, VertexTextureFont vertexTextureFont) {
       float traderVillagerValue = 230.0F;
       String traderVillagerText = "Villager Trader";
       String formatText = vertexTextureFont.formatText(this.getCachedStatusText(), traderVillagerValue);
@@ -979,7 +979,7 @@ public class VillagerTradeBot extends Module {
                   break;
                }
             } else {
-               double squaredDistanceTo = getAllVillagersItem.entityPos.squaredDistanceTo(workSound.x(), workSound.y(), workSound.z());
+               double squaredDistanceTo = getAllVillagersItem.entityPos.distanceToSqr(workSound.x(), workSound.y(), workSound.z());
                if (squaredDistanceTo <= entitySquaredLimit) {
                   entitySquaredLimit = squaredDistanceTo;
                   villagerExperience = getAllVillagersItem;
@@ -999,7 +999,7 @@ public class VillagerTradeBot extends Module {
    }
 
    private boolean isNearBlockCenter(BlockPos pos, double playerCenterLimit) {
-      Vec3d center = Vec3d.ofCenter(pos);
+      Vec3 center = Vec3.atCenterOf(pos);
       double deltaX = mc.player.getX() - center.x;
       double deltaZ = mc.player.getZ() - center.z;
       return Math.hypot(deltaX, deltaZ) <= playerCenterLimit && Math.abs(mc.player.getY() - pos.getY()) <= 1.0;
@@ -1048,14 +1048,14 @@ public class VillagerTradeBot extends Module {
    }
 
    public void handlePickRight(TickProgress tickProgress) {
-      if (mc.world != null && mc.player != null && this.shouldRenderPickUi()) {
-         MatrixStack matrixStack = new MatrixStack();
+      if (mc.level != null && mc.player != null && this.shouldRenderPickUi()) {
+         PoseStack matrixStack = new PoseStack();
          MatrixClient.fontManager.setMatrixStack(matrixStack);
          if (!this.isEnabled()) {
             ChestStorageUtils.update();
          }
 
-         boolean rightFlag = this.pick != VillagerTradeBot.Pick.NONE && mc.currentScreen == null;
+         boolean rightFlag = this.pick != VillagerTradeBot.Pick.NONE && mc.screen == null;
          if (rightFlag && this.pick == VillagerTradeBot.Pick.STORAGE) {
             this.renderStorageHint(matrixStack);
          } else if (rightFlag) {
@@ -1084,18 +1084,18 @@ public class VillagerTradeBot extends Module {
       }
    }
 
-   private VillagerEntity getTargetedVillager() {
-      if (mc.crosshairTarget instanceof EntityHitResult entityHitResult && entityHitResult.getEntity() instanceof VillagerEntity entity) {
+   private Villager getTargetedVillager() {
+      if (mc.hitResult instanceof EntityHitResult entityHitResult && entityHitResult.getEntity() instanceof Villager entity) {
          return entity;
       } else if (!this.isMerchantScreenOpen()) {
          return null;
       } else {
-         VillagerEntity villagerEntity2 = null;
+         Villager villagerEntity2 = null;
          double entityLimit = 36.0;
 
          for (Entity getEntitiesItem : FrameSnapshot.entities()) {
-            if (getEntitiesItem instanceof VillagerEntity villagerEntity) {
-               double squaredDistanceTo = villagerEntity.squaredDistanceTo(mc.player);
+            if (getEntitiesItem instanceof Villager villagerEntity) {
+               double squaredDistanceTo = villagerEntity.distanceToSqr(mc.player);
                if (squaredDistanceTo < entityLimit) {
                   entityLimit = squaredDistanceTo;
                   villagerEntity2 = villagerEntity;
@@ -1124,38 +1124,38 @@ public class VillagerTradeBot extends Module {
          return false;
       } else {
          return !this.navigation.isEnabled() && mc.player != null
-            ? villagerExperience.entityPos.add(0.0, 1.5, 0.0).distanceTo(mc.player.getEyePos()) <= 3.5
+            ? villagerExperience.entityPos.add(0.0, 1.5, 0.0).distanceTo(mc.player.getEyePosition()) <= 3.5
             : true;
       }
    }
 
    private void quickMoveSlot(int quickClickLimit) {
-      ScreenHandler currentScreenHandler = mc.player.currentScreenHandler;
+      AbstractContainerMenu currentScreenHandler = mc.player.containerMenu;
       if (currentScreenHandler != null && quickClickLimit >= 0) {
-         mc.interactionManager.clickSlot(currentScreenHandler.syncId, quickClickLimit, 0, SlotActionType.QUICK_MOVE, mc.player);
+         mc.gameMode.handleInventoryMouseClick(currentScreenHandler.containerId, quickClickLimit, 0, ClickType.QUICK_MOVE, mc.player);
       }
    }
 
-   private boolean hasLineOfSightToStorage(Vec3d vec, RoleDimension roleDimension) {
-      Vec3d add = this.getStorageTopCenter(roleDimension).add(0.0, 0.05, 0.0);
-      BlockHitResult raycast = mc.world.raycast(new RaycastContext(vec, add, ShapeType.COLLIDER, FluidHandling.NONE, mc.player));
+   private boolean hasLineOfSightToStorage(Vec3 vec, RoleDimension roleDimension) {
+      Vec3 add = this.getStorageTopCenter(roleDimension).add(0.0, 0.05, 0.0);
+      BlockHitResult raycast = mc.level.clip(new ClipContext(vec, add, Block.COLLIDER, Fluid.NONE, mc.player));
       if (raycast.getType() == Type.MISS) {
          return true;
       } else {
          return raycast instanceof BlockHitResult blockHitResult && blockHitResult.getBlockPos().equals(roleDimension.getBlockPos())
             ? true
-            : raycast.getPos().squaredDistanceTo(vec) >= add.squaredDistanceTo(vec) - 0.3;
+            : raycast.getLocation().distanceToSqr(vec) >= add.distanceToSqr(vec) - 0.3;
       }
    }
 
    private RoleDimension findNearestStorage(Role role) {
-      String villagerTradeText = mc.world.getRegistryKey().getValue().toString();
+      String villagerTradeText = mc.level.dimension().identifier().toString();
       RoleDimension next = null;
       double villagerTradeLimit = Double.MAX_VALUE;
 
       for (RoleDimension roleDimension : this.markedStorages) {
          if (roleDimension.canDimension(villagerTradeText) && storageMatchesRole(roleDimension, role) && this.isStorageUsable(roleDimension)) {
-            double squaredDistanceTo = roleDimension.getVec3d().squaredDistanceTo(mc.player.getEyePos());
+            double squaredDistanceTo = roleDimension.getVec3d().distanceToSqr(mc.player.getEyePosition());
             if (squaredDistanceTo < villagerTradeLimit) {
                villagerTradeLimit = squaredDistanceTo;
                next = roleDimension;
@@ -1168,7 +1168,7 @@ public class VillagerTradeBot extends Module {
 
    private boolean isTradeOutputStack(ItemStack stack) {
       if (stack != null && !stack.isEmpty()) {
-         if (!stack.isOf(Items.EMERALD) && !stack.isOf(Items.BOOK)) {
+         if (!stack.is(Items.EMERALD) && !stack.is(Items.BOOK)) {
             if (this.isSellItemStack(stack)) {
                return false;
             } else {
@@ -1190,7 +1190,7 @@ public class VillagerTradeBot extends Module {
 
    public void handleVillagerTrader(ScaffoldTrade scaffoldTrade) {
       if (this.awaitUseKeyRelease) {
-         if (mc.options.useKey.isPressed()) {
+         if (mc.options.keyUse.isDown()) {
             scaffoldTrade.updateFlag();
             return;
          }
@@ -1198,21 +1198,21 @@ public class VillagerTradeBot extends Module {
          this.awaitUseKeyRelease = false;
       }
 
-      if (this.pick != VillagerTradeBot.Pick.NONE && mc.player != null && mc.world != null && mc.currentScreen == null) {
+      if (this.pick != VillagerTradeBot.Pick.NONE && mc.player != null && mc.level != null && mc.screen == null) {
          if (this.pick == VillagerTradeBot.Pick.TRADE) {
-            if (!(mc.crosshairTarget instanceof EntityHitResult entityHitResult && entityHitResult.getEntity() instanceof MerchantEntity merchantEntity)) {
+            if (!(mc.hitResult instanceof EntityHitResult entityHitResult && entityHitResult.getEntity() instanceof AbstractVillager merchantEntity)) {
                scaffoldTrade.updateFlag();
                this.showPickHint("Right-click a villager to see its trades.");
-            } else if (!mc.player.getMainHandStack().isEmpty() || !mc.player.getOffHandStack().isEmpty()) {
+            } else if (!mc.player.getMainHandItem().isEmpty() || !mc.player.getOffhandItem().isEmpty()) {
                scaffoldTrade.updateFlag();
                this.awaitUseKeyRelease = true;
-               if (mc.interactionManager != null) {
+               if (mc.gameMode != null) {
                   this.interactWithEntity(merchantEntity, entityHitResult);
                }
             }
          } else {
             scaffoldTrade.updateFlag();
-            if (mc.crosshairTarget instanceof BlockHitResult blockHitResult && blockHitResult.getType() == Type.BLOCK) {
+            if (mc.hitResult instanceof BlockHitResult blockHitResult && blockHitResult.getType() == Type.BLOCK) {
                BlockPos blockPos = blockHitResult.getBlockPos();
                if (this.pickStorageRole != Role.DROP && !this.isContainerBlock(blockPos)) {
                   this.showPickHint("That's not a chest \u2014 pick a chest, barrel or shulker box.");
@@ -1237,12 +1237,12 @@ public class VillagerTradeBot extends Module {
 
    private ItemStack getStackAtIndex(int cursorStackValue) {
       if (cursorStackValue <= 35) {
-         return mc.player.getInventory().getStack(cursorStackValue);
+         return mc.player.getInventory().getItem(cursorStackValue);
       } else if (cursorStackValue == 36) {
-         return mc.player.getOffHandStack();
+         return mc.player.getOffhandItem();
       } else {
-         ScreenHandler currentScreenHandler = mc.player.currentScreenHandler;
-         return currentScreenHandler == null ? ItemStack.EMPTY : currentScreenHandler.getCursorStack();
+         AbstractContainerMenu currentScreenHandler = mc.player.containerMenu;
+         return currentScreenHandler == null ? ItemStack.EMPTY : currentScreenHandler.getCarried();
       }
    }
 
@@ -1352,12 +1352,12 @@ public class VillagerTradeBot extends Module {
    }
 
    private String getServerKey() {
-      ServerInfo currentServerEntry = mc.getCurrentServerEntry();
+      ServerData currentServerEntry = mc.getCurrentServer();
       if (currentServerEntry != null) {
-         return "mp:" + currentServerEntry.address;
+         return "mp:" + currentServerEntry.ip;
       } else {
-         IntegratedServer server = mc.getServer();
-         return server != null ? "sp:" + server.getSaveProperties().getLevelName() : "";
+         IntegratedServer server = mc.getSingleplayerServer();
+         return server != null ? "sp:" + server.getWorldData().getLevelName() : "";
       }
    }
 
@@ -1372,7 +1372,7 @@ public class VillagerTradeBot extends Module {
          } else {
             float[] playerEye = this.computeAimToStorage(deque.storage);
             this.aimController.setTargetAngles(playerEye[0], playerEye[1], 1);
-            if (this.dropInventoryScreen != null && mc.currentScreen == this.dropInventoryScreen) {
+            if (this.dropInventoryScreen != null && mc.screen == this.dropInventoryScreen) {
                if (this.tickCounter - this.screenOpenedTick >= 2L && this.tickCounter - this.lastOutputChangeTick >= 8L) {
                   if (this.aimController.isAngleWithinTolerance(playerEye[0], playerEye[1], 2.5F) && this.isPlayerStandingStill()) {
                      int value = this.countDepositableStacks();
@@ -1385,12 +1385,12 @@ public class VillagerTradeBot extends Module {
                         this.lastOutputStackCount = value;
                         int stackInventory = this.findInventorySlot(this::isDepositableStack);
                         if (stackInventory >= 0) {
-                           mc.interactionManager
-                              .clickSlot(mc.player.playerScreenHandler.syncId, stackInventory, 1, SlotActionType.THROW, mc.player);
+                           mc.gameMode
+                              .handleInventoryMouseClick(mc.player.inventoryMenu.containerId, stackInventory, 1, ClickType.THROW, mc.player);
                            this.lastOutputChangeTick = this.tickCounter;
                         }
                      } else {
-                        mc.player.closeHandledScreen();
+                        mc.player.closeContainer();
                         this.endTradeSession();
                         if (value == 0) {
                            this.strayDropStorage = deque.storage;
@@ -1402,12 +1402,12 @@ public class VillagerTradeBot extends Module {
                      }
                   } else {
                      this.standStillTicks = 0;
-                     mc.player.closeHandledScreen();
+                     mc.player.closeContainer();
                   }
                }
             } else {
                this.dropInventoryScreen = null;
-               Vec3d vec3d = deque.storage.getVec3d();
+               Vec3 vec3d = deque.storage.getVec3d();
                if (Math.hypot(vec3d.x - mc.player.getX(), vec3d.z - mc.player.getZ()) > 4.0 && this.navigation.isEnabled()) {
                   this.setBotState(VillagerTradeBot.State.TO_STORAGE);
                } else if (!this.hasDepositableStacks()) {
@@ -1417,7 +1417,7 @@ public class VillagerTradeBot extends Module {
                   this.standStillTicks = 0;
                } else {
                   this.standStillTicks = this.isPlayerStandingStill() ? this.standStillTicks + 1 : 0;
-                  if (this.standStillTicks >= 3 && mc.currentScreen == null) {
+                  if (this.standStillTicks >= 3 && mc.screen == null) {
                      this.beginTradeSession();
                      this.dropInventoryScreen = new InventoryScreen(mc.player);
                      mc.setScreen(this.dropInventoryScreen);
@@ -1459,8 +1459,8 @@ public class VillagerTradeBot extends Module {
             this.lastWithdrawCount = Integer.MIN_VALUE;
             this.setBotState(VillagerTradeBot.State.STORAGE_OP);
          } else {
-            Vec3d vec3d = roleDimension.getVec3d();
-            double distanceTo = vec3d.distanceTo(mc.player.getEyePos());
+            Vec3 vec3d = roleDimension.getVec3d();
+            double distanceTo = vec3d.distanceTo(mc.player.getEyePosition());
             if (distanceTo > 4.3 && this.navigation.isEnabled()) {
                this.setBotState(VillagerTradeBot.State.TO_STORAGE);
             } else {
@@ -1468,8 +1468,8 @@ public class VillagerTradeBot extends Module {
                if (this.aimController.isPointWithinAngle(vec3d, 16.0F) && this.tickCounter - this.lastInteractTick >= this.interactionDelay.getValue()) {
                   BlockHitResult raycast = this.getContainerHitResult(roleDimension.getBlockPos());
                   if (raycast != null) {
-                     mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, raycast);
-                     mc.player.swingHand(Hand.MAIN_HAND);
+                     mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, raycast);
+                     mc.player.swing(InteractionHand.MAIN_HAND);
                      this.lastContainerOpenTick = this.tickCounter;
                   }
 
@@ -1714,7 +1714,7 @@ public class VillagerTradeBot extends Module {
    }
 
    private VillagerTradeBot.Goal createStrayPickupGoal() {
-      if (this.strayDropStorage != null && this.tickCounter >= this.strayPickupTick && mc.world != null) {
+      if (this.strayDropStorage != null && this.tickCounter >= this.strayPickupTick && mc.level != null) {
          RoleDimension roleDimension = this.strayDropStorage;
          this.strayDropStorage = null;
          ItemEntity next = this.findStrayItem(roleDimension);
@@ -1789,15 +1789,15 @@ public class VillagerTradeBot extends Module {
    }
 
    private boolean isMerchantScreenOpen() {
-      return mc.currentScreen instanceof MerchantScreen && mc.player.currentScreenHandler instanceof MerchantScreenHandler;
+      return mc.screen instanceof MerchantScreen && mc.player.containerMenu instanceof MerchantMenu;
    }
 
    private boolean isMovementKeyPressed() {
-      return mc.options.forwardKey.isPressed()
-         || mc.options.backKey.isPressed()
-         || mc.options.leftKey.isPressed()
-         || mc.options.rightKey.isPressed()
-         || mc.options.jumpKey.isPressed();
+      return mc.options.keyUp.isDown()
+         || mc.options.keyDown.isDown()
+         || mc.options.keyLeft.isDown()
+         || mc.options.keyRight.isDown()
+         || mc.options.keyJump.isDown();
    }
 
    private boolean matchesBuyTarget(VillagerTradeRule enchantJsonProfession, ItemStack stack) {
@@ -1806,7 +1806,7 @@ public class VillagerTradeBot extends Module {
             case ENCHANTED_BOOK -> EnchantJsonKeep.hasStoredEnchantmentAtLeast(stack, enchantJsonProfession.enchant, Math.max(1, enchantJsonProfession.enchantLevel));
             case ITEM -> {
                Item defaultedRegistry = IngotBallUtils.getDefaultedRegistry(enchantJsonProfession.item);
-               yield defaultedRegistry != null && stack.isOf(defaultedRegistry);
+               yield defaultedRegistry != null && stack.is(defaultedRegistry);
             }
             case EMERALD -> false;
          };
@@ -1908,7 +1908,7 @@ public class VillagerTradeBot extends Module {
                      this.setBotState(VillagerTradeBot.State.PLAN);
                   } else {
                      this.lastWithdrawCount = makeRoomValue;
-                     int slotStack = this.findContainerSlot(stack -> stack.isOf(deque.withdrawItem));
+                     int slotStack = this.findContainerSlot(stack -> stack.is(deque.withdrawItem));
                      if (slotStack >= 0) {
                         this.quickMoveSlot(slotStack);
                         this.movedItemCount++;
@@ -1986,23 +1986,23 @@ public class VillagerTradeBot extends Module {
    }
 
    private boolean isFullCubeAt(BlockPos pos) {
-      BlockState blockState = mc.world.getBlockState(pos);
-      return !blockState.isAir() && blockState.isFullCube(mc.world, pos);
+      BlockState blockState = mc.level.getBlockState(pos);
+      return !blockState.isAir() && blockState.isCollisionShapeFullBlock(mc.level, pos);
    }
 
    private boolean isContainerBlock(BlockPos pos2) {
-      BlockEntity blockEntity = mc.world.getBlockEntity(pos2);
-      return blockEntity instanceof LootableContainerBlockEntity || blockEntity instanceof EnderChestBlockEntity;
+      BlockEntity blockEntity = mc.level.getBlockEntity(pos2);
+      return blockEntity instanceof RandomizableContainerBlockEntity || blockEntity instanceof EnderChestBlockEntity;
    }
 
    private boolean hasProtectedOutputStacks() {
       if (mc.player == null) {
          return false;
       } else {
-         PlayerInventory inventory = mc.player.getInventory();
+         Inventory inventory = mc.player.getInventory();
 
          for (int i = 0; i <= 35; i++) {
-            ItemStack stack = inventory.getStack(i);
+            ItemStack stack = inventory.getItem(i);
             if (this.isTradeOutputStack(stack) && !this.isDepositableStack(stack)) {
                return true;
             }
@@ -2040,8 +2040,8 @@ public class VillagerTradeBot extends Module {
    }
 
    private RoleDimension findNearestOutputStorage() {
-      if (mc.world != null && mc.player != null) {
-         String villagerTradeText = mc.world.getRegistryKey().getValue().toString();
+      if (mc.level != null && mc.player != null) {
+         String villagerTradeText = mc.level.dimension().identifier().toString();
          RoleDimension next = null;
          double villagerTradeLimit = Double.MAX_VALUE;
 
@@ -2050,7 +2050,7 @@ public class VillagerTradeBot extends Module {
                && roleDimension.isRoleOutputs()
                && this.isStorageUsable(roleDimension)
                && (!roleDimension.outputWaitingFlag || this.tickCounter - roleDimension.overworldMinecraftTimeOverwo >= 200L)) {
-               double squaredDistanceTo = roleDimension.getVec3d().squaredDistanceTo(mc.player.getEyePos());
+               double squaredDistanceTo = roleDimension.getVec3d().distanceToSqr(mc.player.getEyePosition());
                if (squaredDistanceTo < villagerTradeLimit) {
                   villagerTradeLimit = squaredDistanceTo;
                   next = roleDimension;
@@ -2065,7 +2065,7 @@ public class VillagerTradeBot extends Module {
    }
 
    public void updateVillagerTrader() {
-      if (this.awaitUseKeyRelease && !mc.options.useKey.isPressed()) {
+      if (this.awaitUseKeyRelease && !mc.options.keyUse.isDown()) {
          this.awaitUseKeyRelease = false;
       }
 
@@ -2073,23 +2073,23 @@ public class VillagerTradeBot extends Module {
          this.openTraderScreenPending = false;
       }
 
-      if (this.openTraderScreenPending && mc.player != null && mc.currentScreen == null) {
+      if (this.openTraderScreenPending && mc.player != null && mc.screen == null) {
          this.openTraderScreenPending = false;
          VillagerTrader.handleScreenInstance(this);
       } else if (this.pick != VillagerTradeBot.Pick.NONE) {
-         if (mc.player != null && mc.world != null) {
+         if (mc.player != null && mc.level != null) {
             long timeMillis = System.currentTimeMillis();
-            boolean villagerTraderFlag = mc.currentScreen instanceof MerchantScreen
-               && mc.player.currentScreenHandler instanceof MerchantScreenHandler;
+            boolean villagerTraderFlag = mc.screen instanceof MerchantScreen
+               && mc.player.containerMenu instanceof MerchantMenu;
             if (!villagerTraderFlag && timeMillis - this.pickStartMillis > 120000L) {
                this.cancelPick("Picking timed out \u2014 open the Villager Trader to try again.");
             } else if (this.pick == VillagerTradeBot.Pick.TRADE) {
                if (!villagerTraderFlag) {
                   this.pickScreenOpenedMillis = 0L;
-               } else if (mc.crosshairTarget instanceof EntityHitResult entityHitResult
-                  && entityHitResult.getEntity() instanceof MerchantEntity merchantEntity
-                  && !(merchantEntity instanceof VillagerEntity)) {
-                  mc.player.closeHandledScreen();
+               } else if (mc.hitResult instanceof EntityHitResult entityHitResult
+                  && entityHitResult.getEntity() instanceof AbstractVillager merchantEntity
+                  && !(merchantEntity instanceof Villager)) {
+                  mc.player.closeContainer();
                   this.showPickHint("Wandering traders walk away \u2014 pick a villager instead.");
                   this.pickScreenOpenedMillis = 0L;
                } else {
@@ -2097,7 +2097,7 @@ public class VillagerTradeBot extends Module {
                      this.pickScreenOpenedMillis = timeMillis;
                   }
 
-                  TradeOfferList recipes = ((MerchantScreenHandler)mc.player.currentScreenHandler).getRecipes();
+                  MerchantOffers recipes = ((MerchantMenu)mc.player.containerMenu).getOffers();
                   if (!recipes.isEmpty() || timeMillis - this.pickScreenOpenedMillis >= 2500L) {
                      var arrayList = new ArrayList();
 
@@ -2107,12 +2107,12 @@ public class VillagerTradeBot extends Module {
                         }
                      }
 
-                     VillagerEntity entity = this.getTargetedVillager();
+                     Villager entity = this.getTargetedVillager();
                      String villagerTraderText = entity == null ? "Any" : NoneCartographerUtils.getKey(entity.getVillagerData().profession());
                      int villagerTraderValue = entity == null ? 0 : entity.getVillagerData().level();
                      this.pick = VillagerTradeBot.Pick.NONE;
                      this.pickScreenOpenedMillis = 0L;
-                     mc.player.closeHandledScreen();
+                     mc.player.closeContainer();
                      VillagerTrader.handleScreenInstance(this, arrayList, villagerTraderText, villagerTraderValue);
                   }
                }
@@ -2135,8 +2135,8 @@ public class VillagerTradeBot extends Module {
          } else if (roleDimension.role == Role.DROP) {
             this.walkToDropSpot(deque, roleDimension);
          } else {
-            Vec3d vec3d = roleDimension.getVec3d();
-            if (vec3d.distanceTo(mc.player.getEyePos()) <= 3.4) {
+            Vec3 vec3d = roleDimension.getVec3d();
+            if (vec3d.distanceTo(mc.player.getEyePosition()) <= 3.4) {
                this.pathWalker.clearTarget();
                this.setBotState(VillagerTradeBot.State.OPEN_STORAGE);
             } else {
@@ -2155,9 +2155,9 @@ public class VillagerTradeBot extends Module {
 
    private float[] getOverlayPosition(float perfTopbarValue, float perfTopbarValue2) {
       Window window = mc.getWindow();
-      float scaledWidth = window.getScaledWidth();
-      double scaleFactor = window.getScaleFactor();
-      int calculateScaleFactor = window.calculateScaleFactor(ShowHUD.getMax(mc), mc.forcesUnicodeFont());
+      float scaledWidth = window.getGuiScaledWidth();
+      double scaleFactor = window.getGuiScale();
+      int calculateScaleFactor = window.calculateScale(ShowHUD.getMax(mc), mc.isEnforceUnicode());
       float perfTopbarDivisor = scaleFactor > 0.0 ? (float)(calculateScaleFactor / scaleFactor) : 1.0F;
       if (!(perfTopbarDivisor > 0.0F)) {
          perfTopbarDivisor = 1.0F;
@@ -2171,15 +2171,15 @@ public class VillagerTradeBot extends Module {
    }
 
    private double getAimClearance(RoleDimension roleDimension) {
-      Vec3d vec3d = this.getStorageTopCenter(roleDimension);
+      Vec3 vec3d = this.getStorageTopCenter(roleDimension);
       double hypot = Math.hypot(vec3d.x - mc.player.getX(), vec3d.z - mc.player.getZ());
       double eyePlayerValue = vec3d.y - (mc.player.getEyeY() - 0.3);
-      return !this.hasLineOfSightToStorage(mc.player.getEyePos(), roleDimension) ? -1.0 : AmountTradeUtils.getAmountForDouble(hypot, eyePlayerValue);
+      return !this.hasLineOfSightToStorage(mc.player.getEyePosition(), roleDimension) ? -1.0 : AmountTradeUtils.getAmountForDouble(hypot, eyePlayerValue);
    }
 
    private boolean isStandable(BlockPos pos) {
       try {
-         return WalkRouteFinder.isStandable(mc.world, pos);
+         return WalkRouteFinder.isStandable(mc.level, pos);
       } catch (Exception e) {
          return false;
       }
@@ -2214,26 +2214,26 @@ public class VillagerTradeBot extends Module {
       double x = pos.getZ() + 0.5 - mc.player.getZ();
       float degrees = (float)Math.toDegrees(Math.atan2(-optionsPlayerValue, x));
       this.aimController.setTargetAngles(degrees, 25.0F, 0);
-      if (Math.abs(MathHelper.wrapDegrees(degrees - mc.player.getYaw())) < 30.0F) {
-         ElytraAutoUtils.handleRawPressed(mc.options.sneakKey, true);
-         mc.options.forwardKey.setPressed(true);
+      if (Math.abs(Mth.wrapDegrees(degrees - mc.player.getYRot())) < 30.0F) {
+         ElytraAutoUtils.handleRawPressed(mc.options.keyShift, true);
+         mc.options.keyUp.setDown(true);
       }
    }
 
    private boolean isDropSpotActive() {
-      return this.autoDropOutput.isEnabled() && mc.world != null && this.hasStorageForRole(Role.DROP);
+      return this.autoDropOutput.isEnabled() && mc.level != null && this.hasStorageForRole(Role.DROP);
    }
 
    private String describeVillagerDistance(VillagerTradeBot.Goal goal) {
-      VillagerEntity villagerEntity = goal == null ? null : this.villagerEntityHelper.findVillagerEntity(goal.villagerUuid);
-      return villagerEntity != null && mc.player != null ? " \u00b7 " + Math.round(Math.sqrt(villagerEntity.squaredDistanceTo(mc.player))) + "m" : "";
+      Villager villagerEntity = goal == null ? null : this.villagerEntityHelper.findVillagerEntity(goal.villagerUuid);
+      return villagerEntity != null && mc.player != null ? " \u00b7 " + Math.round(Math.sqrt(villagerEntity.distanceToSqr(mc.player))) + "m" : "";
    }
 
    private boolean isStorageUsable(RoleDimension roleDimension) {
       if (this.tickCounter < roleDimension.overworldMinecraftTime) {
          return false;
       } else {
-         return !this.navigation.isEnabled() && mc.player != null ? roleDimension.getVec3d().distanceTo(mc.player.getEyePos()) <= 4.5 : true;
+         return !this.navigation.isEnabled() && mc.player != null ? roleDimension.getVec3d().distanceTo(mc.player.getEyePosition()) <= 4.5 : true;
       }
    }
 
@@ -2260,12 +2260,12 @@ public class VillagerTradeBot extends Module {
       if (deque == null) {
          this.setBotState(VillagerTradeBot.State.PLAN);
       } else {
-         VillagerEntity byId = this.villagerEntityHelper.findVillagerEntity(deque.villagerUuid);
+         Villager byId = this.villagerEntityHelper.findVillagerEntity(deque.villagerUuid);
          if (byId == null) {
             this.abandonGoal(deque);
          } else {
-            Vec3d eyePos = byId.getEyePos();
-            double distanceTo = eyePos.distanceTo(mc.player.getEyePos());
+            Vec3 eyePos = byId.getEyePosition();
+            double distanceTo = eyePos.distanceTo(mc.player.getEyePosition());
             BlockPos offset = this.findVillagerStandPos(byId);
             if (offset == null) {
                if (distanceTo <= 3.0) {
@@ -2279,7 +2279,7 @@ public class VillagerTradeBot extends Module {
                return;
             }
 
-            BlockPos blockPos = offset != null ? offset : this.getApproachPos(byId.getBlockPos());
+            BlockPos blockPos = offset != null ? offset : this.getApproachPos(byId.blockPosition());
             this.pathWalker.setTarget(blockPos, offset != null ? 0.6 : 1.2);
             Status posTime = this.pathWalker.tickWalk();
             this.walkedThisTick = true;
@@ -2353,11 +2353,11 @@ public class VillagerTradeBot extends Module {
       if (mc.player == null) {
          return 0;
       } else {
-         PlayerInventory inventory = mc.player.getInventory();
+         Inventory inventory = mc.player.getInventory();
          int inventoryPlayer = 0;
 
          for (int i = 0; i <= 35; i++) {
-            if (this.isDepositableStack(inventory.getStack(i))) {
+            if (this.isDepositableStack(inventory.getItem(i))) {
                inventoryPlayer++;
             }
          }
@@ -2368,24 +2368,24 @@ public class VillagerTradeBot extends Module {
 
    private void closeOpenScreens() {
       if (mc.player != null) {
-         if (mc.currentScreen instanceof InventoryScreen) {
-            if (this.botState == VillagerTradeBot.State.DROP_OP && this.dropInventoryScreen != null && mc.currentScreen == this.dropInventoryScreen) {
-               mc.player.closeHandledScreen();
+         if (mc.screen instanceof InventoryScreen) {
+            if (this.botState == VillagerTradeBot.State.DROP_OP && this.dropInventoryScreen != null && mc.screen == this.dropInventoryScreen) {
+               mc.player.closeContainer();
             }
          } else {
-            if (mc.currentScreen instanceof HandledScreen) {
-               mc.player.closeHandledScreen();
+            if (mc.screen instanceof AbstractContainerScreen) {
+               mc.player.closeContainer();
             }
          }
       }
    }
 
    private String getDimensionId() {
-      return mc.world == null ? "" : mc.world.getRegistryKey().getValue().toString();
+      return mc.level == null ? "" : mc.level.dimension().identifier().toString();
    }
 
    private void markLookedAtStorage() {
-      if (mc.player != null && mc.crosshairTarget instanceof BlockHitResult blockHitResult && blockHitResult.getType() == Type.BLOCK) {
+      if (mc.player != null && mc.hitResult instanceof BlockHitResult blockHitResult && blockHitResult.getType() == Type.BLOCK) {
          String formatText = this.storageRoleSetting.getCurrentOption();
 
          Role role = switch (formatText) {
@@ -2410,16 +2410,16 @@ public class VillagerTradeBot extends Module {
    }
 
    private BlockHitResult getContainerHitResult(BlockPos pos) {
-      Vec3d eyePos = mc.player.getEyePos();
-      Vec3d cosSin = MathClampUtils.getCosSin(mc.player.getYaw(), mc.player.getPitch());
-      Vec3d add = eyePos.add(cosSin.multiply(5.0));
-      BlockHitResult raycast = mc.world.raycast(new RaycastContext(eyePos, add, ShapeType.OUTLINE, FluidHandling.NONE, mc.player));
-      if (raycast instanceof BlockHitResult raycast2 && raycast.getType() == Type.BLOCK && raycast2.getBlockPos().getManhattanDistance(pos) <= 1) {
+      Vec3 eyePos = mc.player.getEyePosition();
+      Vec3 cosSin = MathClampUtils.getCosSin(mc.player.getYRot(), mc.player.getXRot());
+      Vec3 add = eyePos.add(cosSin.scale(5.0));
+      BlockHitResult raycast = mc.level.clip(new ClipContext(eyePos, add, Block.OUTLINE, Fluid.NONE, mc.player));
+      if (raycast instanceof BlockHitResult raycast2 && raycast.getType() == Type.BLOCK && raycast2.getBlockPos().distManhattan(pos) <= 1) {
          return raycast2;
       } else {
-         Vec3d center = Vec3d.ofCenter(pos);
-         Direction facing = Direction.getFacing(eyePos.x - center.x, eyePos.y - center.y, eyePos.z - center.z);
-         Vec3d add2 = center.add(new Vec3d(facing.getOffsetX() * 0.5, facing.getOffsetY() * 0.5, facing.getOffsetZ() * 0.5));
+         Vec3 center = Vec3.atCenterOf(pos);
+         Direction facing = Direction.getApproximateNearest(eyePos.x - center.x, eyePos.y - center.y, eyePos.z - center.z);
+         Vec3 add2 = center.add(new Vec3(facing.getStepX() * 0.5, facing.getStepY() * 0.5, facing.getStepZ() * 0.5));
          return new BlockHitResult(add2, facing, pos, false);
       }
    }
@@ -2482,7 +2482,7 @@ public class VillagerTradeBot extends Module {
    }
 
    private int findContainerSlot(Predicate<ItemStack> predicate) {
-      ScreenHandler currentScreenHandler = mc.player.currentScreenHandler;
+      AbstractContainerMenu currentScreenHandler = mc.player.containerMenu;
       if (currentScreenHandler == null) {
          return -1;
       } else {
@@ -2491,7 +2491,7 @@ public class VillagerTradeBot extends Module {
             return -1;
          } else {
             for (int i = 0; i < slotStackLimit; i++) {
-               if (predicate.test(currentScreenHandler.getSlot(i).getStack())) {
+               if (predicate.test(currentScreenHandler.getSlot(i).getItem())) {
                   return i;
                }
             }
@@ -2512,7 +2512,7 @@ public class VillagerTradeBot extends Module {
    private void snapshotCarriedItems() {
       this.pendingCarriedSnapshot = false;
       this.carriedSnapshotActive = true;
-      ClientPlayNetworkHandler networkHandler = mc.getNetworkHandler();
+      ClientPacketListener networkHandler = mc.getConnection();
       String formatServerSave = this.getServerKey();
       boolean youStoresFlag = !formatServerSave.isEmpty() && formatServerSave.equals(this.carriedSnapshotServerKey) && System.currentTimeMillis() - this.carriedSnapshotMillis < 600000L;
       this.carriedItems.clear();
@@ -2523,7 +2523,7 @@ public class VillagerTradeBot extends Module {
             VillagerTradeBot.Owned owned2 = null;
 
             for (VillagerTradeBot.Owned owned3 : this.knownCarriedItems) {
-               if (ItemStack.areItemsAndComponentsEqual(owned3.stackTemplate, owned.stackTemplate)) {
+               if (ItemStack.isSameItemSameComponents(owned3.stackTemplate, owned.stackTemplate)) {
                   owned2 = owned3;
                   break;
                }
@@ -2565,7 +2565,7 @@ public class VillagerTradeBot extends Module {
    }
 
    private int findPlayerSlotInScreen(Predicate<ItemStack> predicate) {
-      ScreenHandler currentScreenHandler = mc.player.currentScreenHandler;
+      AbstractContainerMenu currentScreenHandler = mc.player.containerMenu;
       if (currentScreenHandler == null) {
          return -1;
       } else {
@@ -2574,7 +2574,7 @@ public class VillagerTradeBot extends Module {
             return -1;
          } else {
             for (int i = slotsSlotValue; i < currentScreenHandler.slots.size(); i++) {
-               if (predicate.test(currentScreenHandler.getSlot(i).getStack())) {
+               if (predicate.test(currentScreenHandler.getSlot(i).getItem())) {
                   return i;
                }
             }
@@ -2612,7 +2612,7 @@ public class VillagerTradeBot extends Module {
    private boolean isSellItemStack(ItemStack stack) {
       if (this.canAcquireEmeralds()) {
          Item defaultedRegistry = IngotBallUtils.getDefaultedRegistry(this.sellItemSetting.getCurrentOption());
-         if (defaultedRegistry != null && stack.isOf(defaultedRegistry)) {
+         if (defaultedRegistry != null && stack.is(defaultedRegistry)) {
             return true;
          }
       }
@@ -2620,7 +2620,7 @@ public class VillagerTradeBot extends Module {
       for (VillagerTradeRule enchantJsonProfession : this.tradeTargets) {
          if (enchantJsonProfession.enabled && enchantJsonProfession.action == Action.SELL) {
             Item defaultedRegistry2 = IngotBallUtils.getDefaultedRegistry(enchantJsonProfession.item);
-            if (defaultedRegistry2 != null && stack.isOf(defaultedRegistry2)) {
+            if (defaultedRegistry2 != null && stack.is(defaultedRegistry2)) {
                return true;
             }
          }
@@ -2631,12 +2631,12 @@ public class VillagerTradeBot extends Module {
 
    @Override
    protected void onRender3D(QueueCommand queueCommand) {
-      if (mc.world != null && mc.player != null && this.villagerEsp.isEnabled()) {
-         Vec3d cameraPos = mc.gameRenderer.getCamera().getCameraPos();
-         MatrixStack matrices = queueCommand.matrices;
-         matrices.push();
+      if (mc.level != null && mc.player != null && this.villagerEsp.isEnabled()) {
+         Vec3 cameraPos = mc.gameRenderer.getMainCamera().position();
+         PoseStack matrices = queueCommand.matrices;
+         matrices.pushPose();
          matrices.translate(-cameraPos.x, -cameraPos.y, -cameraPos.z);
-         Matrix4f positionMatrix = matrices.peek().getPositionMatrix();
+         Matrix4f positionMatrix = matrices.last().pose();
          UUID uuid = this.goalStack.peek() != null ? this.goalStack.peek().villagerUuid : null;
          var tradesTrade = this.getRunnableTargets();
          float villagerTradeValue = ChestStorageUtils.getAmountFloat();
@@ -2645,7 +2645,7 @@ public class VillagerTradeBot extends Module {
             boolean villagerTradeFlag = uuid != null && uuid.equals(villagerExperience.uuid);
             VillagerTradeRule tradeOpen = this.findMatchingTarget(villagerExperience, tradesTrade);
             if (tradeOpen != null || villagerTradeFlag) {
-               Box entityWidth = this.getVillagerBox(villagerExperience);
+               AABB entityWidth = this.getVillagerBox(villagerExperience);
                if (entityWidth != null) {
                   ChestStorageUtils.handleMinMax(
                      positionMatrix, entityWidth, this.getVillagerBoxColor(villagerExperience, tradeOpen, villagerTradeFlag), villagerTradeFlag ? 1.0F : villagerTradeValue * 0.8F, villagerTradeFlag ? 0.1F : 0.05F, villagerTradeFlag ? 2.0F : 1.5F
@@ -2654,7 +2654,7 @@ public class VillagerTradeBot extends Module {
             }
          }
 
-         matrices.pop();
+         matrices.popPose();
          VertexBuilderUtils.updateDrawImmediate();
       }
    }
@@ -2700,10 +2700,10 @@ public class VillagerTradeBot extends Module {
    @Override
    protected void onPacketReceive(AutoVanish autoVanish) {
       if (this.workSoundQueue.size() < 64) {
-         if (autoVanish.packet instanceof PlaySoundS2CPacket playSoundS2CPacket && isVillagerWorkSound(playSoundS2CPacket.getSound())) {
+         if (autoVanish.packet instanceof ClientboundSoundPacket playSoundS2CPacket && isVillagerWorkSound(playSoundS2CPacket.getSound())) {
             this.workSoundQueue.add(new VillagerTradeBot.WorkSound(playSoundS2CPacket.getX(), playSoundS2CPacket.getY(), playSoundS2CPacket.getZ(), -1));
-         } else if (autoVanish.packet instanceof PlaySoundFromEntityS2CPacket playSoundFromEntityS2CPacket && isVillagerWorkSound(playSoundFromEntityS2CPacket.getSound())) {
-            this.workSoundQueue.add(new VillagerTradeBot.WorkSound(0.0, 0.0, 0.0, playSoundFromEntityS2CPacket.getEntityId()));
+         } else if (autoVanish.packet instanceof ClientboundSoundEntityPacket playSoundFromEntityS2CPacket && isVillagerWorkSound(playSoundFromEntityS2CPacket.getSound())) {
+            this.workSoundQueue.add(new VillagerTradeBot.WorkSound(0.0, 0.0, 0.0, playSoundFromEntityS2CPacket.getId()));
          }
       }
    }
@@ -2848,12 +2848,12 @@ public class VillagerTradeBot extends Module {
 
    private int countItem(Item defaultedRegistry) {
       if (defaultedRegistry != null && mc.player != null) {
-         PlayerInventory inventory = mc.player.getInventory();
+         Inventory inventory = mc.player.getInventory();
          int inventoryPlayer = 0;
 
          for (int i = 0; i <= 35; i++) {
-            ItemStack stack = inventory.getStack(i);
-            if (stack.isOf(defaultedRegistry)) {
+            ItemStack stack = inventory.getItem(i);
+            if (stack.is(defaultedRegistry)) {
                inventoryPlayer += stack.getCount();
             }
          }
@@ -2874,7 +2874,7 @@ public class VillagerTradeBot extends Module {
    private void notifyUser(String villagerTradeText, boolean villagerTradeFlag) {
       DisabledEnabled.getInstance().handleDisabledEnabled("Auto Villager Trade", villagerTradeText, villagerTradeFlag);
       if (mc.player != null) {
-         mc.player.sendMessage(Text.literal((villagerTradeFlag ? "\u00a7a[Villager]\u00a7r " : "\u00a7c[Villager]\u00a7r ") + villagerTradeText), false);
+         mc.player.displayClientMessage(Component.literal((villagerTradeFlag ? "\u00a7a[Villager]\u00a7r " : "\u00a7c[Villager]\u00a7r ") + villagerTradeText), false);
       }
 
       if (!villagerTradeFlag) {
@@ -2895,25 +2895,25 @@ public class VillagerTradeBot extends Module {
    }
 
    private boolean isBotScreenOpen() {
-      return mc.currentScreen != null && mc.player != null
+      return mc.screen != null && mc.player != null
          ? (this.botState == VillagerTradeBot.State.TRADE || this.botState == VillagerTradeBot.State.OPEN_VILLAGER) && this.isMerchantScreenOpen()
             || (this.botState == VillagerTradeBot.State.STORAGE_OP || this.botState == VillagerTradeBot.State.OPEN_STORAGE) && this.isStorageScreenOpen()
-            || this.botState == VillagerTradeBot.State.DROP_OP && this.dropInventoryScreen != null && mc.currentScreen == this.dropInventoryScreen
+            || this.botState == VillagerTradeBot.State.DROP_OP && this.dropInventoryScreen != null && mc.screen == this.dropInventoryScreen
             || this.isUserScreenOpen()
          : false;
    }
 
    private int findInventorySlot(Predicate<ItemStack> predicate) {
-      PlayerInventory inventory = mc.player.getInventory();
+      Inventory inventory = mc.player.getInventory();
 
       for (int i = 9; i <= 35; i++) {
-         if (predicate.test(inventory.getStack(i))) {
+         if (predicate.test(inventory.getItem(i))) {
             return i;
          }
       }
 
       for (int j = 0; j <= 8; j++) {
-         if (predicate.test(inventory.getStack(j))) {
+         if (predicate.test(inventory.getItem(j))) {
             return 36 + j;
          }
       }
@@ -2922,9 +2922,9 @@ public class VillagerTradeBot extends Module {
    }
 
    private BlockPos findDropStandPos(RoleDimension roleDimension) {
-      if (mc.world != null && mc.player != null) {
+      if (mc.level != null && mc.player != null) {
          BlockPos blockPos = roleDimension.getBlockPos();
-         if (!mc.world.getBlockState(blockPos.up()).getCollisionShape(mc.world, blockPos.up()).isEmpty()) {
+         if (!mc.level.getBlockState(blockPos.above()).getCollisionShape(mc.level, blockPos.above()).isEmpty()) {
             return null;
          } else {
             int[] ints = new int[]{1, 0, 2, -1};
@@ -2938,9 +2938,9 @@ public class VillagerTradeBot extends Module {
                         int minAbs = Math.min(Math.abs(j), Math.abs(k));
                         if (i != 3 || minAbs <= 1) {
                            for (int intsItem : ints) {
-                              BlockPos pos = blockPos.add(j, intsItem, k);
+                              BlockPos pos = blockPos.offset(j, intsItem, k);
                               if (this.isStandable(pos)) {
-                                 Vec3d vec3d = new Vec3d(pos.getX() + 0.5, pos.getY() + 1.62, pos.getZ() + 0.5);
+                                 Vec3 vec3d = new Vec3(pos.getX() + 0.5, pos.getY() + 1.62, pos.getZ() + 0.5);
                                  double hypot = Math.hypot(j, k);
                                  double tradeLimit = roleDimension.intValue + 1.0 - (vec3d.y - 0.3);
                                  double villagerTradeBound = AmountTradeUtils.getAmountForDouble(hypot, tradeLimit);
@@ -2948,7 +2948,7 @@ public class VillagerTradeBot extends Module {
                                     double villagerTradeLimit = Math.min(villagerTradeBound, 0.2) * 20.0
                                        - minAbs * 0.5
                                        - Math.abs(intsItem - 1) * 0.5
-                                       - 0.05 * Math.sqrt(pos.getSquaredDistance(mc.player.getBlockPos()));
+                                       - 0.05 * Math.sqrt(pos.distSqr(mc.player.blockPosition()));
                                     if (villagerTradeLimit > villagerTradeValue) {
                                        villagerTradeValue = villagerTradeLimit;
                                        add = pos;
@@ -2975,8 +2975,8 @@ public class VillagerTradeBot extends Module {
       }
    }
 
-   private Vec3d getPlayerPos() {
-      return mc.player != null ? mc.player.getEntityPos() : Vec3d.ZERO;
+   private Vec3 getPlayerPos() {
+      return mc.player != null ? mc.player.position() : Vec3.ZERO;
    }
 
    public Role getPickStorageRole() {
@@ -2984,12 +2984,12 @@ public class VillagerTradeBot extends Module {
    }
 
    private boolean shouldRenderPickUi() {
-      return this.isEnabled() || this.pick != VillagerTradeBot.Pick.NONE || mc.currentScreen instanceof VillagerTrader;
+      return this.isEnabled() || this.pick != VillagerTradeBot.Pick.NONE || mc.screen instanceof VillagerTrader;
    }
 
    private VillagerTradeBot.Owned findCarriedEntry(ItemStack stack) {
       for (VillagerTradeBot.Owned next : this.carriedItems) {
-         if (ItemStack.areItemsAndComponentsEqual(next.stackTemplate, stack)) {
+         if (ItemStack.isSameItemSameComponents(next.stackTemplate, stack)) {
             return next;
          }
       }
@@ -3014,7 +3014,7 @@ public class VillagerTradeBot extends Module {
    }
 
    private RoleDimension findDepositStorage() {
-      if (mc.world == null || mc.player == null) {
+      if (mc.level == null || mc.player == null) {
          return null;
       } else if (this.isDropSpotActive()) {
          return this.findNearestStorage(Role.DROP);
@@ -3109,7 +3109,7 @@ public class VillagerTradeBot extends Module {
    }
 
    private boolean isUserScreenOpen() {
-      if (mc.currentScreen == null || mc.player == null) {
+      if (mc.screen == null || mc.player == null) {
          return false;
       } else if (this.isMerchantScreenOpen()) {
          return this.botState != VillagerTradeBot.State.TRADE
@@ -3130,7 +3130,7 @@ public class VillagerTradeBot extends Module {
    }
 
    public boolean beginStoragePick(Role outputsEmeraldsType) {
-      if (!this.isEnabled() && mc.player != null && mc.world != null && outputsEmeraldsType != null) {
+      if (!this.isEnabled() && mc.player != null && mc.level != null && outputsEmeraldsType != null) {
          this.pick = VillagerTradeBot.Pick.STORAGE;
          this.pickStorageRole = outputsEmeraldsType;
          this.pickStartMillis = System.currentTimeMillis();
@@ -3142,9 +3142,9 @@ public class VillagerTradeBot extends Module {
 
    private void recordVillagerOffers(UUID uUID) {
       if (uUID != null) {
-         MerchantScreen merchantScreen = this.isMerchantScreenOpen() ? (MerchantScreen)mc.currentScreen : null;
+         MerchantScreen merchantScreen = this.isMerchantScreenOpen() ? (MerchantScreen)mc.screen : null;
          if (merchantScreen != null) {
-            TradeOfferList tradeOfferList = mc.player.currentScreenHandler instanceof MerchantScreenHandler merchantScreenHandler ? merchantScreenHandler.getRecipes() : null;
+            MerchantOffers tradeOfferList = mc.player.containerMenu instanceof MerchantMenu merchantScreenHandler ? merchantScreenHandler.getOffers() : null;
             if (tradeOfferList != null) {
                var arrayList = new ArrayList();
 
@@ -3186,7 +3186,7 @@ public class VillagerTradeBot extends Module {
 
          for (int i = 0; i <= 37; i++) {
             ItemStack cursorStack = this.getStackAtIndex(i);
-            if (!cursorStack.isEmpty() && ItemStack.areItemsAndComponentsEqual(cursorStack, stack)) {
+            if (!cursorStack.isEmpty() && ItemStack.isSameItemSameComponents(cursorStack, stack)) {
                equalComponents += cursorStack.getCount();
             }
          }
@@ -3196,7 +3196,7 @@ public class VillagerTradeBot extends Module {
    }
 
    private boolean isDepositBlocked() {
-      if (mc.world == null || mc.player == null) {
+      if (mc.level == null || mc.player == null) {
          return false;
       } else {
          return this.isDropSpotActive()
@@ -3206,7 +3206,7 @@ public class VillagerTradeBot extends Module {
    }
 
    private void refreshCarriedSnapshot() {
-      if (this.carriedSnapshotActive && !this.pendingCarriedSnapshot && mc.player != null && mc.getNetworkHandler() == this.lastNetworkHandler) {
+      if (this.carriedSnapshotActive && !this.pendingCarriedSnapshot && mc.player != null && mc.getConnection() == this.lastNetworkHandler) {
          this.knownCarriedItems.clear();
 
          for (VillagerTradeBot.Owned owned : this.collectCarriedItems()) {
@@ -3220,16 +3220,16 @@ public class VillagerTradeBot extends Module {
    }
 
    private boolean isInRangeOfStorage(RoleDimension roleDimension) {
-      if (!mc.player.isOnGround()) {
+      if (!mc.player.onGround()) {
          return false;
       } else {
-         Vec3d vec3d = roleDimension.getVec3d();
+         Vec3 vec3d = roleDimension.getVec3d();
          double playerGroundValue = Math.abs(mc.player.getX() - vec3d.x);
          double deltaZ = Math.abs(mc.player.getZ() - vec3d.z);
          if (Math.hypot(playerGroundValue, deltaZ) > 3.4) {
             return false;
          } else {
-            return Math.abs(mc.player.getY() - (roleDimension.intValue + 1)) > 2.5 ? false : this.hasLineOfSightToStorage(mc.player.getEyePos(), roleDimension);
+            return Math.abs(mc.player.getY() - (roleDimension.intValue + 1)) > 2.5 ? false : this.hasLineOfSightToStorage(mc.player.getEyePosition(), roleDimension);
          }
       }
    }
@@ -3258,7 +3258,7 @@ public class VillagerTradeBot extends Module {
                VillagerTradeBot.Owned owned = null;
 
                for (VillagerTradeBot.Owned owned2 : (Iterable<com.matrix.client.categories.bots.VillagerTradeBot.Owned>) (arrayList)) {
-                  if (ItemStack.areItemsAndComponentsEqual(owned2.stackTemplate, cursorStack)) {
+                  if (ItemStack.isSameItemSameComponents(owned2.stackTemplate, cursorStack)) {
                      owned = owned2;
                      break;
                   }
@@ -3277,31 +3277,31 @@ public class VillagerTradeBot extends Module {
       }
    }
 
-   private BlockPos findVillagerStandPos(VillagerEntity villagerEntity) {
-      if (mc.world != null && mc.player != null) {
-         BlockPos blockPos = villagerEntity.getBlockPos();
-         Vec3d eyePos = villagerEntity.getEyePos();
+   private BlockPos findVillagerStandPos(Villager villagerEntity) {
+      if (mc.level != null && mc.player != null) {
+         BlockPos blockPos = villagerEntity.blockPosition();
+         Vec3 eyePos = villagerEntity.getEyePosition();
          BlockPos offset = null;
          double offsetValue = -1.0E9;
 
-         for (Direction direction : net.minecraft.util.math.Direction.Type.HORIZONTAL) {
-            BlockPos blockOffsetPos = blockPos.offset(direction);
-            if ((!this.isFullCubeAt(blockOffsetPos) || !this.isFullCubeAt(blockOffsetPos.up())) && !this.isFullCubeAt(blockOffsetPos.up())) {
+         for (Direction direction : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            BlockPos blockOffsetPos = blockPos.relative(direction);
+            if ((!this.isFullCubeAt(blockOffsetPos) || !this.isFullCubeAt(blockOffsetPos.above())) && !this.isFullCubeAt(blockOffsetPos.above())) {
                int offsetCounter = 0;
 
-               for (Direction direction2 : net.minecraft.util.math.Direction.Type.HORIZONTAL) {
-                  if (direction2 != direction && (this.isFullCubeAt(blockPos.offset(direction2)) || this.isFullCubeAt(blockPos.offset(direction2).up()))) {
+               for (Direction direction2 : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                  if (direction2 != direction && (this.isFullCubeAt(blockPos.relative(direction2)) || this.isFullCubeAt(blockPos.relative(direction2).above()))) {
                      offsetCounter++;
                   }
                }
 
                for (int i = 1; i <= 2; i++) {
-                  BlockPos pos = blockPos.offset(direction, i);
+                  BlockPos pos = blockPos.relative(direction, i);
                   if (this.isStandable(pos) && (i != 2 || !this.isFullCubeAt(blockOffsetPos))) {
                      double offsetLimit = offsetCounter * 10.0
                         + (this.hasLineOfSightFromBlock(pos, eyePos) ? 5.0 : 0.0)
                         + (i == 2 ? 1.0 : 0.0)
-                        - 0.15 * Math.sqrt(pos.getSquaredDistance(mc.player.getBlockPos()));
+                        - 0.15 * Math.sqrt(pos.distSqr(mc.player.blockPosition()));
                      if (offsetLimit > offsetValue) {
                         offsetValue = offsetLimit;
                         offset = pos;
@@ -3319,8 +3319,8 @@ public class VillagerTradeBot extends Module {
 
    @Override
    protected void onRender2D(TickProgress tickProgress) {
-      if (mc.world != null && mc.player != null) {
-         MatrixStack matrixStack = new MatrixStack();
+      if (mc.level != null && mc.player != null) {
+         PoseStack matrixStack = new PoseStack();
          MatrixClient.fontManager.setMatrixStack(matrixStack);
          VertexTextureFont vertexTexture = MatrixClient.fontManager.getLargeFont();
          ChestStorageUtils.update();
@@ -3366,20 +3366,20 @@ public class VillagerTradeBot extends Module {
    }
 
    private void interactWithEntity(Entity entity, EntityHitResult entityHitResult) {
-      ActionResult interactEntityAtLocation = mc.interactionManager.interactEntityAtLocation(mc.player, entity, entityHitResult, Hand.MAIN_HAND);
-      if (!interactEntityAtLocation.isAccepted()) {
-         interactEntityAtLocation = mc.interactionManager.interactEntity(mc.player, entity, Hand.MAIN_HAND);
+      InteractionResult interactEntityAtLocation = mc.gameMode.interactAt(mc.player, entity, entityHitResult, InteractionHand.MAIN_HAND);
+      if (!interactEntityAtLocation.consumesAction()) {
+         interactEntityAtLocation = mc.gameMode.interact(mc.player, entity, InteractionHand.MAIN_HAND);
       }
 
       if (interactEntityAtLocation instanceof Success success && success.swingSource() == SwingSource.CLIENT) {
-         mc.player.swingHand(Hand.MAIN_HAND);
+         mc.player.swing(InteractionHand.MAIN_HAND);
       }
    }
 
-   private boolean hasLineOfSightFromBlock(BlockPos pos, Vec3d vec) {
-      Vec3d vec3d = new Vec3d(pos.getX() + 0.5, pos.getY() + 1.62, pos.getZ() + 0.5);
-      BlockHitResult raycast = mc.world.raycast(new RaycastContext(vec3d, vec, ShapeType.COLLIDER, FluidHandling.NONE, mc.player));
-      return raycast.getType() == Type.MISS || raycast.getPos().squaredDistanceTo(vec3d) >= vec.squaredDistanceTo(vec3d) - 0.3;
+   private boolean hasLineOfSightFromBlock(BlockPos pos, Vec3 vec) {
+      Vec3 vec3d = new Vec3(pos.getX() + 0.5, pos.getY() + 1.62, pos.getZ() + 0.5);
+      BlockHitResult raycast = mc.level.clip(new ClipContext(vec3d, vec, Block.COLLIDER, Fluid.NONE, mc.player));
+      return raycast.getType() == Type.MISS || raycast.getLocation().distanceToSqr(vec3d) >= vec.distanceToSqr(vec3d) - 0.3;
    }
 
    public void clearPause(VillagerTradeRule enchantJsonProfession) {
@@ -3392,14 +3392,14 @@ public class VillagerTradeBot extends Module {
    }
 
    private boolean isStorageScreenOpen() {
-      return mc.currentScreen instanceof HandledScreen
-         && !(mc.currentScreen instanceof InventoryScreen)
-         && !(mc.currentScreen instanceof MerchantScreen)
-         && mc.player.currentScreenHandler != null
-         && mc.player.currentScreenHandler != mc.player.playerScreenHandler;
+      return mc.screen instanceof AbstractContainerScreen
+         && !(mc.screen instanceof InventoryScreen)
+         && !(mc.screen instanceof MerchantScreen)
+         && mc.player.containerMenu != null
+         && mc.player.containerMenu != mc.player.inventoryMenu;
    }
 
-   private void renderVillagerLabels(MatrixStack matrixStack) {
+   private void renderVillagerLabels(PoseStack matrixStack) {
       UUID uuid = this.goalStack.peek() != null ? this.goalStack.peek().villagerUuid : null;
       var tradesTrade = this.getRunnableTargets();
 
@@ -3407,11 +3407,11 @@ public class VillagerTradeBot extends Module {
          boolean villagerEntityFlag = uuid != null && uuid.equals(villagerExperience.uuid);
          VillagerTradeRule tradeOpen = this.findMatchingTarget(villagerExperience, tradesTrade);
          if (tradeOpen != null || villagerEntityFlag) {
-            VillagerEntity byId = this.villagerEntityHelper.findVillagerEntity(villagerExperience.uuid);
+            Villager byId = this.villagerEntityHelper.findVillagerEntity(villagerExperience.uuid);
             if (byId != null) {
-               double sqrt = Math.sqrt(byId.squaredDistanceTo(mc.player));
+               double sqrt = Math.sqrt(byId.distanceToSqr(mc.player));
                if (!(sqrt > 32.0)) {
-                  Vec3d windowFramebuffer = VertexConsumerUtilsVector.getWindowFramebuffer(byId.getEntityPos().add(0.0, byId.getHeight() + 0.55, 0.0));
+                  Vec3 windowFramebuffer = VertexConsumerUtilsVector.getWindowFramebuffer(byId.position().add(0.0, byId.getBbHeight() + 0.55, 0.0));
                   if (windowFramebuffer != null && !(windowFramebuffer.z < 0.0) && !(windowFramebuffer.z > 1.0)) {
                      String villagerEntityText = villagerEntityFlag ? villagerExperience.professionName + " \u00b7 Target" : villagerExperience.professionName;
                      ChestStorageUtils.handleTranslatePush(
@@ -3459,9 +3459,9 @@ public class VillagerTradeBot extends Module {
       }
    }
 
-   private static boolean isVillagerWorkSound(RegistryEntry<SoundEvent> registryEntry) {
+   private static boolean isVillagerWorkSound(Holder<SoundEvent> registryEntry) {
       try {
-         return registryEntry != null && ((SoundEvent)registryEntry.value()).id().getPath().startsWith("entity.villager.work_");
+         return registryEntry != null && ((SoundEvent)registryEntry.value()).location().getPath().startsWith("entity.villager.work_");
       } catch (Exception e) {
          return false;
       }
@@ -3559,18 +3559,18 @@ public class VillagerTradeBot extends Module {
       }
    }
 
-   private Vec3d getStorageTopCenter(RoleDimension roleDimension) {
-      return new Vec3d(roleDimension.asIntRoleDimension + 0.5, roleDimension.intValue + 1.0, roleDimension.asInt + 0.5);
+   private Vec3 getStorageTopCenter(RoleDimension roleDimension) {
+      return new Vec3(roleDimension.asIntRoleDimension + 0.5, roleDimension.intValue + 1.0, roleDimension.asInt + 0.5);
    }
 
-   private void renderStorageHint(MatrixStack matrixStack) {
-      if (mc.crosshairTarget instanceof BlockHitResult blockHitResult && blockHitResult.getType() == Type.BLOCK) {
+   private void renderStorageHint(PoseStack matrixStack) {
+      if (mc.hitResult instanceof BlockHitResult blockHitResult && blockHitResult.getType() == Type.BLOCK) {
          BlockPos blockPos = blockHitResult.getBlockPos();
          boolean chestOutputsFlag = this.pickStorageRole == Role.DROP;
          boolean chestOutputsFlag2 = chestOutputsFlag || this.isContainerBlock(blockPos);
-         Box box = chestOutputsFlag ? new Box(blockPos) : ChestStorageUtils.getUnion(blockPos);
-         Vec3d vec3d = chestOutputsFlag ? new Vec3d(blockPos.getX() + 0.5, blockPos.getY() + 1.6, blockPos.getZ() + 0.5) : ChestStorageUtils.getMaxMin(box);
-         Vec3d windowFramebuffer = VertexConsumerUtilsVector.getWindowFramebuffer(vec3d);
+         AABB box = chestOutputsFlag ? new AABB(blockPos) : ChestStorageUtils.getUnion(blockPos);
+         Vec3 vec3d = chestOutputsFlag ? new Vec3(blockPos.getX() + 0.5, blockPos.getY() + 1.6, blockPos.getZ() + 0.5) : ChestStorageUtils.getMaxMin(box);
+         Vec3 windowFramebuffer = VertexConsumerUtilsVector.getWindowFramebuffer(vec3d);
          if (windowFramebuffer != null && !(windowFramebuffer.z < 0.0) && !(windowFramebuffer.z > 1.0)) {
             String formatChestStorage = ChestStorageUtils.formatChestStorage(this.pickStorageRole);
             String chestOutputsText = chestOutputsFlag2 ? "Right-click to mark" : "Not a chest";
@@ -3583,17 +3583,17 @@ public class VillagerTradeBot extends Module {
    }
 
    private void releaseMovementKeys() {
-      mc.options.forwardKey.setPressed(false);
-      mc.options.backKey.setPressed(false);
-      mc.options.leftKey.setPressed(false);
-      mc.options.rightKey.setPressed(false);
-      mc.options.jumpKey.setPressed(false);
-      ElytraAutoUtils.handleRawPressed(mc.options.sneakKey, false);
-      ElytraAutoUtils.handleRawPressed(mc.options.sprintKey, false);
+      mc.options.keyUp.setDown(false);
+      mc.options.keyDown.setDown(false);
+      mc.options.keyLeft.setDown(false);
+      mc.options.keyRight.setDown(false);
+      mc.options.keyJump.setDown(false);
+      ElytraAutoUtils.handleRawPressed(mc.options.keyShift, false);
+      ElytraAutoUtils.handleRawPressed(mc.options.keySprint, false);
    }
 
    private boolean shouldPauseForGui() {
-      if (!(mc.currentScreen instanceof HandledScreen)) {
+      if (!(mc.screen instanceof AbstractContainerScreen)) {
          return false;
       } else {
          return this.isBotScreenOpen() ? false : !this.automationMode.getCurrentOption().equals("Assisted") || !this.isMerchantScreenOpen();
@@ -3660,10 +3660,10 @@ public class VillagerTradeBot extends Module {
    }
 
    private boolean hasStorageForRole(Role role) {
-      if (mc.world == null) {
+      if (mc.level == null) {
          return false;
       } else {
-         String registryTraderText = mc.world.getRegistryKey().getValue().toString();
+         String registryTraderText = mc.level.dimension().identifier().toString();
 
          for (RoleDimension roleDimension : this.markedStorages) {
             if (roleDimension.canDimension(registryTraderText) && storageMatchesRole(roleDimension, role)) {
@@ -3676,7 +3676,7 @@ public class VillagerTradeBot extends Module {
    }
 
    private float[] computeAimToStorage(RoleDimension roleDimension) {
-      Vec3d vec3d = this.getStorageTopCenter(roleDimension);
+      Vec3 vec3d = this.getStorageTopCenter(roleDimension);
       double deltaX = vec3d.x - mc.player.getX();
       double deltaZ = vec3d.z - mc.player.getZ();
       float degrees = (float)Math.toDegrees(Math.atan2(-deltaX, deltaZ));
@@ -3707,15 +3707,15 @@ public class VillagerTradeBot extends Module {
 
    public void handleKeybindScreen(SwordBot swordBot) {
       if (swordBot.getValue() == 1) {
-         if (mc.player != null && mc.world != null) {
+         if (mc.player != null && mc.level != null) {
             int keybindScreenValue = swordBot.getKey();
-            if (this.pick != VillagerTradeBot.Pick.NONE && mc.currentScreen == null && keybindScreenValue == 256) {
+            if (this.pick != VillagerTradeBot.Pick.NONE && mc.screen == null && keybindScreenValue == 256) {
                swordBot.updateFlag();
                this.cancelPick(null);
                this.openTraderScreenPending = true;
                this.pickConfirmedMillis = System.currentTimeMillis();
-            } else if (mc.currentScreen != null) {
-               if (mc.currentScreen instanceof MerchantScreen && this.addLookedAtTradeKey.isBoundTo(keybindScreenValue)) {
+            } else if (mc.screen != null) {
+               if (mc.screen instanceof MerchantScreen && this.addLookedAtTradeKey.isBoundTo(keybindScreenValue)) {
                   this.addLookedAtTrade();
                }
             } else {
@@ -3734,15 +3734,15 @@ public class VillagerTradeBot extends Module {
       return offset == null ? pos.asLong() : Math.min(pos.asLong(), offset.asLong());
    }
 
-   private EntityHitResult getVillagerHitResult(VillagerEntity villagerEntity) {
-      if (mc.crosshairTarget instanceof EntityHitResult crosshairTarget && crosshairTarget.getEntity() == villagerEntity) {
+   private EntityHitResult getVillagerHitResult(Villager villagerEntity) {
+      if (mc.hitResult instanceof EntityHitResult crosshairTarget && crosshairTarget.getEntity() == villagerEntity) {
          return crosshairTarget;
       } else {
-         Vec3d eyePos = mc.player.getEyePos();
-         Vec3d cosSin = MathClampUtils.getCosSin(mc.player.getYaw(), mc.player.getPitch());
-         Vec3d add = eyePos.add(cosSin.multiply(mc.player.getEntityInteractionRange()));
-         Box expand = villagerEntity.getBoundingBox().expand(villagerEntity.getTargetingMargin());
-         return expand.raycast(eyePos, add).map(vec -> new EntityHitResult(villagerEntity, vec)).orElse(null);
+         Vec3 eyePos = mc.player.getEyePosition();
+         Vec3 cosSin = MathClampUtils.getCosSin(mc.player.getYRot(), mc.player.getXRot());
+         Vec3 add = eyePos.add(cosSin.scale(mc.player.entityInteractionRange()));
+         AABB expand = villagerEntity.getBoundingBox().inflate(villagerEntity.getPickRadius());
+         return expand.clip(eyePos, add).map(vec -> new EntityHitResult(villagerEntity, vec)).orElse(null);
       }
    }
 
@@ -3761,12 +3761,12 @@ public class VillagerTradeBot extends Module {
    }
 
    private BlockPos getOtherChestHalf(BlockPos pos2) {
-      if (mc.world == null) {
+      if (mc.level == null) {
          return null;
       } else {
-         BlockState blockState = mc.world.getBlockState(pos2);
-         if (blockState.getBlock() instanceof ChestBlock && blockState.contains(ChestBlock.CHEST_TYPE)) {
-            return blockState.get(ChestBlock.CHEST_TYPE) == ChestType.SINGLE ? null : pos2.offset(ChestBlock.getFacing(blockState));
+         BlockState blockState = mc.level.getBlockState(pos2);
+         if (blockState.getBlock() instanceof ChestBlock && blockState.hasProperty(ChestBlock.TYPE)) {
+            return blockState.getValue(ChestBlock.TYPE) == ChestType.SINGLE ? null : pos2.relative(ChestBlock.getConnectedDirection(blockState));
          } else {
             return null;
          }
@@ -3783,12 +3783,12 @@ public class VillagerTradeBot extends Module {
          this.stackMerchant.start(deque.target, this.tradeDelay.getValue());
          this.setBotState(VillagerTradeBot.State.TRADE);
       } else {
-         VillagerEntity byId = this.villagerEntityHelper.findVillagerEntity(deque.villagerUuid);
+         Villager byId = this.villagerEntityHelper.findVillagerEntity(deque.villagerUuid);
          if (byId == null) {
             this.abandonGoal(deque);
          } else {
-            Vec3d eyePos = byId.getEyePos();
-            double distanceTo = eyePos.distanceTo(mc.player.getEyePos());
+            Vec3 eyePos = byId.getEyePosition();
+            double distanceTo = eyePos.distanceTo(mc.player.getEyePosition());
             if (distanceTo > 4.0) {
                if (this.navigation.isEnabled()) {
                   this.setBotState(VillagerTradeBot.State.TO_VILLAGER);
@@ -3822,11 +3822,11 @@ public class VillagerTradeBot extends Module {
       if (mc.player == null) {
          return 0;
       } else {
-         PlayerInventory inventory = mc.player.getInventory();
+         Inventory inventory = mc.player.getInventory();
          int inventoryPlayer = 0;
 
          for (int i = 0; i <= 35; i++) {
-            if (inventory.getStack(i).isEmpty()) {
+            if (inventory.getItem(i).isEmpty()) {
                inventoryPlayer++;
             }
          }
@@ -3940,7 +3940,7 @@ public class VillagerTradeBot extends Module {
       if (!this.isMerchantScreenOpen()) {
          return null;
       } else {
-         TradeOfferList recipes = ((MerchantScreenHandler)mc.player.currentScreenHandler).getRecipes();
+         MerchantOffers recipes = ((MerchantMenu)mc.player.containerMenu).getOffers();
          var arrayList = new ArrayList();
 
          for (int i = 0; i < recipes.size(); i++) {
@@ -4018,14 +4018,14 @@ public class VillagerTradeBot extends Module {
    }
 
    private void addLookedAtTrade() {
-      VillagerEntity entity = this.getTargetedVillager();
+      Villager entity = this.getTargetedVillager();
       if (entity == null) {
          this.notifyUser("Look at a villager to add its trade.", false);
       } else {
-         TrackedVillager ifAbsent = this.villagerEntityHelper.getOrCreate(entity.getUuid());
+         TrackedVillager ifAbsent = this.villagerEntityHelper.getOrCreate(entity.getUUID());
          ifAbsent.updateFromEntity(entity, this.tickCounter);
          if (this.isMerchantScreenOpen()) {
-            this.recordVillagerOffers(entity.getUuid());
+            this.recordVillagerOffers(entity.getUUID());
          }
 
          if (ifAbsent.offers.isEmpty()) {
@@ -4118,11 +4118,11 @@ public class VillagerTradeBot extends Module {
    }
 
    private ItemEntity findStrayItem(RoleDimension roleDimension) {
-      Vec3d vec3d = roleDimension.getVec3d();
+      Vec3 vec3d = roleDimension.getVec3d();
 
-      for (ItemEntity next : mc.world
-         .getEntitiesByClass(
-            ItemEntity.class, new Box(vec3d, vec3d).expand(5.0, 3.0, 5.0), itemEntity -> itemEntity.isAlive() && itemEntity.isOnGround() && this.isTradeOutputStack(itemEntity.getStack())
+      for (ItemEntity next : mc.level
+         .getEntitiesOfClass(
+            ItemEntity.class, new AABB(vec3d, vec3d).inflate(5.0, 3.0, 5.0), itemEntity -> itemEntity.isAlive() && itemEntity.onGround() && this.isTradeOutputStack(itemEntity.getItem())
          )) {
          boolean villagerTradeFlag = Math.abs(next.getX() - vec3d.x) < 0.7
             && Math.abs(next.getZ() - vec3d.z) < 0.7
@@ -4137,10 +4137,10 @@ public class VillagerTradeBot extends Module {
    }
 
    private boolean isPlayerStandingStill() {
-      return mc.player.isOnGround()
-         && !mc.player.isSneaking()
-         && mc.player.getPose() == EntityPose.STANDING
-         && mc.player.getVelocity().horizontalLengthSquared() < 1.0E-4;
+      return mc.player.onGround()
+         && !mc.player.isShiftKeyDown()
+         && mc.player.getPose() == Pose.STANDING
+         && mc.player.getDeltaMovement().horizontalDistanceSqr() < 1.0E-4;
    }
 
    private void pauseTarget(VillagerTradeRule enchantJsonProfession, String emeraldsOutputText, long emeraldsOutputBound) {
@@ -4157,10 +4157,10 @@ public class VillagerTradeBot extends Module {
       if (mc.player == null) {
          return false;
       } else {
-         PlayerInventory inventory = mc.player.getInventory();
+         Inventory inventory = mc.player.getInventory();
 
          for (int i = 0; i <= 35; i++) {
-            if (this.isDepositableStack(inventory.getStack(i))) {
+            if (this.isDepositableStack(inventory.getItem(i))) {
                return true;
             }
          }

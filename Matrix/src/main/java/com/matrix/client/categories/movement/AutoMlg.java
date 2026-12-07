@@ -5,16 +5,16 @@ import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.DoubleSetting;
 import com.matrix.client.inventory.SelectedInventoryUtils;
 import com.matrix.client.utils.IconsPngType;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import ai.auth.Module;
-import net.minecraft.block.BlockState;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
 
 /**
  * Water bucket MLG: simulates the fall, finds the block you are about to hit and places water
@@ -44,7 +44,7 @@ public class AutoMlg extends Module {
 
    @Override
    protected void onReset() {
-      if (mc.player == null || mc.world == null || mc.interactionManager == null) {
+      if (mc.player == null || mc.level == null || mc.gameMode == null) {
          return;
       }
 
@@ -54,13 +54,13 @@ public class AutoMlg extends Module {
 
       if (this.waterPos != null) {
          if (!this.pickUp.isEnabled()) {
-            if (mc.player.isOnGround() || mc.player.isTouchingWater()) {
+            if (mc.player.onGround() || mc.player.isInWater()) {
                this.waterPos = null;
                this.cooldown = 8;
             }
          } else if (this.pickupTicks > 0) {
             this.pickupTicks--;
-         } else if (mc.player.isOnGround() || mc.player.isTouchingWater()) {
+         } else if (mc.player.onGround() || mc.player.isInWater()) {
             this.pickUpWater(this.waterPos);
             this.waterPos = null;
             this.cooldown = 8;
@@ -71,13 +71,13 @@ public class AutoMlg extends Module {
          return;
       }
 
-      if (mc.player.isOnGround()
+      if (mc.player.onGround()
          || mc.player.getAbilities().flying
-         || mc.player.isGliding()
+         || mc.player.isFallFlying()
          || mc.player.isSwimming()
-         || mc.player.isTouchingWater()
-         || mc.player.hasVehicle()
-         || mc.player.getVelocity().y > -0.5
+         || mc.player.isInWater()
+         || mc.player.isPassenger()
+         || mc.player.getDeltaMovement().y > -0.5
          || mc.player.fallDistance < this.minFall.getValue()) {
          return;
       }
@@ -92,30 +92,30 @@ public class AutoMlg extends Module {
          return;
       }
 
-      int ticks = this.ticksToImpact(mc.player.getY(), mc.player.getVelocity().y, target);
+      int ticks = this.ticksToImpact(mc.player.getY(), mc.player.getDeltaMovement().y, target);
       if (ticks > this.triggerTicks.getValue()) {
          return;
       }
 
-      BlockPos support = BlockPos.ofFloored(mc.player.getX(), target - 1.01, mc.player.getZ());
+      BlockPos support = BlockPos.containing(mc.player.getX(), target - 1.01, mc.player.getZ());
       int previous = mc.player.getInventory().getSelectedSlot();
       SelectedInventoryUtils.handleSelectedSlot(slot);
-      ActionResult result = this.interact(support);
+      InteractionResult result = this.interact(support);
       if (this.switchBack.isEnabled()) {
          SelectedInventoryUtils.handleSelectedSlot(previous);
       }
 
-      if (result.isAccepted()) {
-         this.waterPos = support.up();
+      if (result.consumesAction()) {
+         this.waterPos = support.above();
          this.pickupTicks = 20;
          this.cooldown = 6;
       }
    }
 
-   private ActionResult interact(BlockPos pos) {
-      BlockHitResult hit = new BlockHitResult(Vec3d.ofCenter(pos), Direction.UP, pos, false);
-      ActionResult result = mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, hit);
-      mc.player.swingHand(Hand.MAIN_HAND);
+   private InteractionResult interact(BlockPos pos) {
+      BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
+      InteractionResult result = mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, hit);
+      mc.player.swing(InteractionHand.MAIN_HAND);
       return result;
    }
 
@@ -135,8 +135,8 @@ public class AutoMlg extends Module {
 
    private int emptyBucketSlot() {
       for (int i = 0; i < 9; i++) {
-         ItemStack stack = mc.player.getInventory().getStack(i);
-         if (!stack.isEmpty() && stack.isOf(Items.BUCKET)) {
+         ItemStack stack = mc.player.getInventory().getItem(i);
+         if (!stack.isEmpty() && stack.is(Items.BUCKET)) {
             return i;
          }
       }
@@ -146,8 +146,8 @@ public class AutoMlg extends Module {
 
    private int bucketSlot() {
       for (int i = 0; i < 9; i++) {
-         ItemStack stack = mc.player.getInventory().getStack(i);
-         if (!stack.isEmpty() && stack.isOf(Items.WATER_BUCKET)) {
+         ItemStack stack = mc.player.getInventory().getItem(i);
+         if (!stack.isEmpty() && stack.is(Items.WATER_BUCKET)) {
             return i;
          }
       }
@@ -157,16 +157,16 @@ public class AutoMlg extends Module {
 
    private double groundY(double x, double y, double z) {
       int start = (int)Math.floor(y - 0.2);
-      BlockPos.Mutable pos = new BlockPos.Mutable();
+      BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 
       for (int offset = 0; offset < 96; offset++) {
          pos.set((int)Math.floor(x), start - offset, (int)Math.floor(z));
-         BlockState state = mc.world.getBlockState(pos);
+         BlockState state = mc.level.getBlockState(pos);
          if (state.isAir()) {
             continue;
          }
 
-         if (state.isSolidBlock(mc.world, pos)) {
+         if (state.isRedstoneConductor(mc.level, pos)) {
             return pos.getY() + 1.0;
          }
       }

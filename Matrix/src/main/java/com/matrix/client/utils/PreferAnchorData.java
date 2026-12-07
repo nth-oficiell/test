@@ -1,13 +1,13 @@
 package com.matrix.client.utils;
 
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.phys.Vec3;
 
-public record PreferAnchorData(Vec3d anchor, PreferAnchorData.Kind kind, Vec3d prefer) {
-   public Vec3d getPreferAnchor() {
+public record PreferAnchorData(Vec3 anchor, PreferAnchorData.Kind kind, Vec3 prefer) {
+   public Vec3 getPreferAnchor() {
       return this.prefer != null ? this.prefer : this.anchor;
    }
 
-   public PreferAnchorData(Vec3d anchor, PreferAnchorData.Kind kind, Vec3d prefer) {
+   public PreferAnchorData(Vec3 anchor, PreferAnchorData.Kind kind, Vec3 prefer) {
       if (kind == null) {
          kind = PreferAnchorData.Kind.CELL;
       }
@@ -17,19 +17,19 @@ public record PreferAnchorData(Vec3d anchor, PreferAnchorData.Kind kind, Vec3d p
       this.prefer = prefer;
    }
 
-   public static PreferAnchorData getLowMelee(Vec3d prefer, Vec3d targetFeet) {
+   public static PreferAnchorData getLowMelee(Vec3 prefer, Vec3 targetFeet) {
       return new PreferAnchorData(prefer, PreferAnchorData.Kind.MELEE_LOW, targetFeet);
    }
 
-   public static PreferAnchorData getMelee(Vec3d prefer, Vec3d targetFeet) {
+   public static PreferAnchorData getMelee(Vec3 prefer, Vec3 targetFeet) {
       return new PreferAnchorData(prefer, PreferAnchorData.Kind.MELEE, targetFeet);
    }
 
-   public static PreferAnchorData getCell(Vec3d at) {
+   public static PreferAnchorData getCell(Vec3 at) {
       return new PreferAnchorData(at, PreferAnchorData.Kind.CELL, at);
    }
 
-   public static PreferAnchorData getCrystal(Vec3d prefer, Vec3d crystalCentre) {
+   public static PreferAnchorData getCrystal(Vec3 prefer, Vec3 crystalCentre) {
       return new PreferAnchorData(prefer, PreferAnchorData.Kind.CRYSTAL, crystalCentre);
    }
 

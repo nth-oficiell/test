@@ -9,20 +9,20 @@ import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Set;
 import java.util.UUID;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.PlayerListEntry;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.PlayerInfo;
 import com.matrix.client.categories.donutsmp.StaffList;
 
 public final class StaffPresenceTracker {
    private Set<UUID> previousPlayerIds;
    private final Map<UUID, StaffPresenceTracker.SeenPlayer> seenPlayers = new HashMap<>();
 
-   public Set<String> getOnlinePlayerNames(MinecraftClient client) {
+   public Set<String> getOnlinePlayerNames(Minecraft client) {
       HashSet hashSet = new HashSet();
-      if (client.getNetworkHandler() == null) {
+      if (client.getConnection() == null) {
          return hashSet;
       } else {
-         for (PlayerListEntry playerListEntry : client.getNetworkHandler().getPlayerList()) {
+         for (PlayerInfo playerListEntry : client.getConnection().getOnlinePlayers()) {
             if (playerListEntry.getProfile() != null && playerListEntry.getProfile().name() != null) {
                hashSet.add(playerListEntry.getProfile().name().toLowerCase(Locale.ROOT));
             }
@@ -37,14 +37,14 @@ public final class StaffPresenceTracker {
       this.previousPlayerIds = Set.of();
    }
 
-   public List<StaffPresenceTracker.Departure> pollStaffDepartures(MinecraftClient client, long profileNetworkValue) {
-      if (client.player != null && client.getNetworkHandler() != null) {
+   public List<StaffPresenceTracker.Departure> pollStaffDepartures(Minecraft client, long profileNetworkValue) {
+      if (client.player != null && client.getConnection() != null) {
          HashSet hashSet = new HashSet();
 
-         for (PlayerListEntry playerListEntry : client.getNetworkHandler().getListedPlayerListEntries()) {
+         for (PlayerInfo playerListEntry : client.getConnection().getListedOnlinePlayers()) {
             if (playerListEntry != null && playerListEntry.getProfile() != null && playerListEntry.getProfile().id() != null) {
                UUID id = playerListEntry.getProfile().id();
-               if (!id.equals(client.player.getUuid())) {
+               if (!id.equals(client.player.getUUID())) {
                   hashSet.add(id);
                   String name = playerListEntry.getProfile().name();
                   StaffPresenceTracker.SeenPlayer seenPlayer = this.seenPlayers.get(id);

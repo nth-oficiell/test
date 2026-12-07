@@ -4,9 +4,6 @@ import com.matrix.client.gui.Button;
 import com.matrix.client.gui.ZoomHud;
 import com.matrix.client.render.ClampMatrixUtils;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
-import net.minecraft.client.Mouse;
-import net.minecraft.client.input.MouseInput;
-import net.minecraft.client.util.Window;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -15,17 +12,20 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import ai.auth.ModuleRegistry;
 import com.matrix.client.utils.PlayerScaffold;
+import com.mojang.blaze3d.platform.Window;
+import net.minecraft.client.MouseHandler;
+import net.minecraft.client.input.MouseButtonInfo;
 
-@Mixin({Mouse.class})
+@Mixin({MouseHandler.class})
 public class MixinMouse {
    @Shadow
-   private double x;
+   private double xpos;
    @Shadow
-   private double y;
+   private double ypos;
    @Shadow
-   private double cursorDeltaX;
+   private double accumulatedDX;
    @Shadow
-   private double cursorDeltaY;
+   private double accumulatedDY;
    @Unique
    private double matrix$cursorDeltaXBefore;
    @Unique
@@ -36,8 +36,8 @@ public class MixinMouse {
       at = {@At("HEAD")}
    )
    private void onCursorPos(long cursorPosValue, double cursorPosValue2, double cursorPosValue3, CallbackInfo callbackInfo) {
-      this.matrix$cursorDeltaXBefore = this.cursorDeltaX;
-      this.matrix$cursorDeltaYBefore = this.cursorDeltaY;
+      this.matrix$cursorDeltaXBefore = this.accumulatedDX;
+      this.matrix$cursorDeltaYBefore = this.accumulatedDY;
    }
 
    @Inject(
@@ -45,8 +45,8 @@ public class MixinMouse {
       at = {@At("RETURN")}
    )
    private void matrixAfterCursorPos(long matrixAfterValue, double matrixAfterValue2, double matrixAfterValue3, CallbackInfo callbackInfo) {
-      double deltaX = this.cursorDeltaX - this.matrix$cursorDeltaXBefore;
-      double deltaY = this.cursorDeltaY - this.matrix$cursorDeltaYBefore;
+      double deltaX = this.accumulatedDX - this.matrix$cursorDeltaXBefore;
+      double deltaY = this.accumulatedDY - this.matrix$cursorDeltaYBefore;
       if (deltaX != 0.0 || deltaY != 0.0) {
          PlayerScaffold event = new PlayerScaffold(deltaX, deltaY);
          ModuleRegistry.dispatchPlayerScaffold(event);
@@ -70,7 +70,7 @@ public class MixinMouse {
       method = {"method_1601(JLnet/minecraft/class_11910;I)V"},
       at = {@At("HEAD")}
    )
-   private void onMouseButton(long mouseButtonValue, MouseInput mouseInput, int mouseButtonValue2, CallbackInfo callbackInfo) {
+   private void onMouseButton(long mouseButtonValue, MouseButtonInfo mouseInput, int mouseButtonValue2, CallbackInfo callbackInfo) {
       Button event = new Button(mouseInput.button(), mouseButtonValue2);
       ModuleRegistry.dispatchButtonClick(event);
    }
@@ -80,7 +80,7 @@ public class MixinMouse {
       at = {@At("RETURN")}
    )
    private double matrix$gui3dScaledX(double matrixgui3dScaledValue, Window window) {
-      return ClampMatrixUtils.getAmountFlag(matrixgui3dScaledValue, this.y, window);
+      return ClampMatrixUtils.getAmountFlag(matrixgui3dScaledValue, this.ypos, window);
    }
 
    @ModifyReturnValue(
@@ -88,6 +88,6 @@ public class MixinMouse {
       at = {@At("RETURN")}
    )
    private double matrix$gui3dScaledY(double matrixgui3dScaledValue, Window window) {
-      return ClampMatrixUtils.getAmountFlagForDoubleWindow(this.x, matrixgui3dScaledValue, window);
+      return ClampMatrixUtils.getAmountFlagForDoubleWindow(this.xpos, matrixgui3dScaledValue, window);
    }
 }

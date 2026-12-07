@@ -4,34 +4,6 @@ import com.matrix.client.gui.MatrixPeekUtilsRender;
 import com.matrix.client.gui.MatrixStackUtilsRelease;
 import com.matrix.client.inventory.DrawMatricesUtils;
 import com.matrix.client.inventory.StackRegistryUtils;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.model.ModelPart;
-import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.RenderLayers;
-import net.minecraft.client.render.command.OrderedRenderCommandQueue;
-import net.minecraft.client.render.entity.EndCrystalEntityRenderer;
-import net.minecraft.client.render.entity.model.BipedEntityModel.ArmPose;
-import net.minecraft.client.render.entity.model.EndCrystalEntityModel;
-import net.minecraft.client.render.entity.model.EntityModelLayer;
-import net.minecraft.client.render.entity.model.EntityModelLayers;
-import net.minecraft.client.render.entity.model.VillagerResemblingModel;
-import net.minecraft.client.render.entity.model.WitchEntityModel;
-import net.minecraft.client.render.entity.state.EndCrystalEntityRenderState;
-import net.minecraft.client.render.entity.state.PlayerEntityRenderState;
-import net.minecraft.client.render.entity.state.VillagerEntityRenderState;
-import net.minecraft.client.render.item.ItemRenderState;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.client.util.math.MatrixStack.Entry;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.EndCrystalItem;
-import net.minecraft.item.ItemDisplayContext;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.Arm;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.Box;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -40,26 +12,54 @@ import com.matrix.client.utils.CpxVillagerData;
 import com.matrix.client.utils.RotateQuaternionfUtils;
 import com.matrix.client.utils.ScissorTgtHandler;
 import com.matrix.client.utils.StandbyDanger;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.PoseStack.Pose;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.model.HumanoidModel.ArmPose;
+import net.minecraft.client.model.geom.ModelLayerLocation;
+import net.minecraft.client.model.geom.ModelLayers;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.monster.witch.WitchModel;
+import net.minecraft.client.model.npc.VillagerModel;
+import net.minecraft.client.model.object.crystal.EndCrystalModel;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.EndCrystalRenderer;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.client.renderer.entity.state.EndCrystalRenderState;
+import net.minecraft.client.renderer.entity.state.VillagerRenderState;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.EndCrystalItem;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.AABB;
 
 public final class MatrixRender {
    private double lastPosX;
    private ItemStack empty;
-   private RenderLayer eyes;
+   private RenderType eyes;
    private final Vector3f vectorQuaternionfVector3f;
-   private RenderLayer renderLayer;
+   private RenderType renderLayer;
    private float leftMultiplyAmount;
-   private RenderLayer entityRenderLayer;
-   private static final EntityModelLayer ENTITY_MODEL_LAYER = new EntityModelLayer(Identifier.ofVanilla("player_slim"), "main");
+   private RenderType entityRenderLayer;
+   private static final ModelLayerLocation ENTITY_MODEL_LAYER = new ModelLayerLocation(Identifier.withDefaultNamespace("player_slim"), "main");
    private boolean entityActive;
-   private VillagerResemblingModel villagerResemblingModel;
-   private final EndCrystalEntityRenderState endCrystalEntityRenderSt;
+   private VillagerModel villagerResemblingModel;
+   private final EndCrystalRenderState endCrystalEntityRenderSt;
    private boolean vectorQuaternionfActive;
    private float multiplyRotationAmount;
-   private static final Identifier vanillaEntity = Identifier.ofVanilla("textures/entity/end_crystal/end_crystal.png");
+   private static final Identifier vanillaEntity = Identifier.withDefaultNamespace("textures/entity/end_crystal/end_crystal.png");
    private float botsMatrixAmount;
    private final AmountConstStrain vectorQuaternionfAmountConst;
    private int modelTintColor;
-   private RenderLayer noCull;
+   private RenderType noCull;
    private static final Identifier IDENTIFIER = CpxVillagerData.getIdentifierForString("cpx01");
    private float springFrameDelta;
    private float totemsCrystalsAmount;
@@ -68,7 +68,7 @@ public final class MatrixRender {
    private float vectorAmount;
    private final StageKnife.Scene botsMatrixScene;
    private float crystalsAlphaScale;
-   private EndCrystalEntityModel endCrystalEntityModel;
+   private EndCrystalModel endCrystalEntityModel;
    private double lastPosY;
    private final Vector3f controlPointB;
    private float totemsAmount;
@@ -79,22 +79,22 @@ public final class MatrixRender {
    private boolean totemsActive;
    private final Vector3f springPos;
    private final StandbyDanger matricesCpxStandbyDanger;
-   private RenderLayer entityCutoutNoCull;
+   private RenderType entityCutoutNoCull;
    private float y;
    private float cpxAmount;
    private boolean matrixRenderActive;
    private boolean crystalsActive;
    private float vectorProjectAmount;
    private static final int UNUSED_ONE = 1;
-   private final MatrixStack matrixStack;
-   private RenderLayer entityCutoutNoCullHatCull;
+   private final PoseStack matrixStack;
+   private RenderType entityCutoutNoCullHatCull;
    private static final Identifier CPX01_EYES_TEXTURE = CpxVillagerData.getIdentifierForString("cpx01_eyes");
    private float crystalsTotemsAmount;
    private CpxVillagerData cpxVillagerData;
    private final Vector3f rightEyePos;
    private float scaledVectorAmount;
    private boolean cpxActive;
-   private RenderLayer entityCutoutNoCullModelCull;
+   private RenderType entityCutoutNoCullModelCull;
    private float faceDepthScale;
    private int hatCullValue;
    private float eyesCenterX;
@@ -110,7 +110,7 @@ public final class MatrixRender {
    private final Quaternionf vectorQuaternionf;
    private static final Quaternionf rotationX = new Quaternionf().rotationX((float) Math.PI);
    private final float[] vectorTransformTable;
-   private RenderLayer hatCullRenderLayer;
+   private RenderType hatCullRenderLayer;
    private float modelCenterX;
    private float modelScale;
    private final Vector3f orbitRotationVec;
@@ -126,12 +126,12 @@ public final class MatrixRender {
    private static final Quaternionf rotationXMultiplyRender = new Quaternionf().rotationX((float) (-Math.PI / 2));
    private boolean slimEntity;
    private final Vector3f springTargetPos;
-   private static final Identifier vanillaHatCull = Identifier.ofVanilla("textures/entity/villager/type/plains.png");
+   private static final Identifier vanillaHatCull = Identifier.withDefaultNamespace("textures/entity/villager/type/plains.png");
    private float x;
-   private final VillagerEntityRenderState villagerEntityRenderStat;
+   private final VillagerRenderState villagerEntityRenderStat;
    private boolean totemsFlag;
    private ModelPart modelPart;
-   private static final Identifier vanilla = Identifier.ofVanilla("textures/entity/villager/profession/librarian.png");
+   private static final Identifier vanilla = Identifier.withDefaultNamespace("textures/entity/villager/profession/librarian.png");
    private float vectorTranslateAmount;
    private float matrixVillagerAmount;
    private final StageKnife bots = new StageKnife("bots");
@@ -147,14 +147,14 @@ public final class MatrixRender {
    private final Vector3f noseBasePos;
    private ModelPart child;
    private float rightEyeY;
-   private static final Identifier WITCH_TEXTURE = Identifier.ofVanilla("textures/entity/witch.png");
+   private static final Identifier WITCH_TEXTURE = Identifier.withDefaultNamespace("textures/entity/witch.png");
    private boolean matrixVillagerActive;
    private float crystalsAmount;
    private float crystalsFade;
    private final Quaternionf leftMultiplyQuaternionf;
    private final Vector3f controlPointC;
-   private final PlayerEntityRenderState playerEntityRenderState;
-   private final ItemRenderState itemRenderState;
+   private final AvatarRenderState playerEntityRenderState;
+   private final ItemStackRenderState itemRenderState;
    private boolean crystalsFlag;
    private float vectorTransformAmount;
    private boolean modelCullActive;
@@ -164,8 +164,8 @@ public final class MatrixRender {
    private float crystalsOrbitRadians;
    private float totemsOffsetY;
 
-   private void renderBotsMatrix(DrawContext context, float botsMatrixValue, float peekPositionFactor, float matrixRotateFactor, float amount, float botsMatrixFactor, float panelOverlay) {
-      double scaleFactor = MinecraftClient.getInstance().getWindow().getScaleFactor();
+   private void renderBotsMatrix(GuiGraphics context, float botsMatrixValue, float peekPositionFactor, float matrixRotateFactor, float amount, float botsMatrixFactor, float panelOverlay) {
+      double scaleFactor = Minecraft.getInstance().getWindow().getGuiScale();
       int textureCreateBound = MatrixRotateUtilsHandle.getValue(matrixRotateFactor, scaleFactor, 2);
       int botsMatrixDivisor = MatrixRotateUtilsHandle.getValue(amount, scaleFactor, 2);
       float matrixRotateValue = (float)textureCreateBound / botsMatrixDivisor;
@@ -177,7 +177,7 @@ public final class MatrixRender {
       MatrixRoundedUtils.updateSamplerView();
       this.bots.handleTextureCreate(textureCreateBound, botsMatrixDivisor);
       this.bots.handleShaderProjection(0, 0, textureCreateBound, botsMatrixDivisor, this.botsMatrixMatrix4f, this.botsMatrixScene);
-      Matrix4f positionMatrix = MatrixPeekUtilsRender.getMatrixStack().peek().getPositionMatrix();
+      Matrix4f positionMatrix = MatrixPeekUtilsRender.getMatrixStack().last().pose();
       this.bots
          .handleBufferSampler(
             positionMatrix,
@@ -202,7 +202,7 @@ public final class MatrixRender {
    private void handleOriginTransform(Vector3f vector3f, float originTransformValue, float originTransformValue2, Matrix4f matrix, ModelPart modelPart) {
       vector3f.set(originTransformValue, -0.28125F, originTransformValue2);
       this.quaternionf.transform(vector3f);
-      vector3f.add(modelPart.originX / 16.0F, modelPart.originY / 16.0F, modelPart.originZ / 16.0F);
+      vector3f.add(modelPart.x / 16.0F, modelPart.y / 16.0F, modelPart.z / 16.0F);
       matrix.transformPosition(vector3f);
    }
 
@@ -225,33 +225,33 @@ public final class MatrixRender {
       }
    }
 
-   private void handleHatCull(MinecraftClient client, CpxVillagerData cpxVillagerData) {
+   private void handleHatCull(Minecraft client, CpxVillagerData cpxVillagerData) {
       if (this.villagerResemblingModel == null) {
-         this.villagerResemblingModel = new VillagerResemblingModel(client.getLoadedEntityModels().getModelPart(EntityModelLayers.VILLAGER));
+         this.villagerResemblingModel = new VillagerModel(client.getEntityModels().bakeLayer(ModelLayers.VILLAGER));
          this.child = this.villagerResemblingModel.getHead().getChild("hat");
       }
 
       if (this.hat == null) {
          try {
-            this.hat = new WitchEntityModel(client.getLoadedEntityModels().getModelPart(EntityModelLayers.WITCH)).getHead().getChild("hat");
+            this.hat = new WitchModel(client.getEntityModels().bakeLayer(ModelLayers.WITCH)).getHead().getChild("hat");
          } catch (Throwable e) {
          }
       }
 
       this.itemRenderState.clear();
       this.modelScale = 0.0F;
-      this.noCull = RenderLayers.entityCutoutNoCull(cpxVillagerData.skin());
-      this.entityCutoutNoCullHatCull = RenderLayers.entityCutoutNoCull(vanillaHatCull);
-      this.hatCullRenderLayer = RenderLayers.entityCutoutNoCull(vanilla);
-      this.entityCutoutNoCull = RenderLayers.entityCutoutNoCull(WITCH_TEXTURE);
+      this.noCull = RenderTypes.entityCutoutNoCull(cpxVillagerData.skin());
+      this.entityCutoutNoCullHatCull = RenderTypes.entityCutoutNoCull(vanillaHatCull);
+      this.hatCullRenderLayer = RenderTypes.entityCutoutNoCull(vanilla);
+      this.entityCutoutNoCull = RenderTypes.entityCutoutNoCull(WITCH_TEXTURE);
       this.eyes = this.entityRenderLayer = this.renderLayer = null;
       this.entityActive = false;
       this.hatCullValue = -1;
       this.playerEntityRenderState.rightHandItemState.clear();
       this.playerEntityRenderState.leftHandItemState.clear();
-      this.villagerEntityRenderStat.headRolling = false;
-      this.villagerEntityRenderStat.baby = false;
-      this.villagerEntityRenderStat.invisible = false;
+      this.villagerEntityRenderStat.isUnhappy = false;
+      this.villagerEntityRenderStat.isBaby = false;
+      this.villagerEntityRenderStat.isInvisible = false;
    }
 
    private void updateDispatcherQueue() {
@@ -261,7 +261,7 @@ public final class MatrixRender {
       }
 
       try {
-         MinecraftClient.getInstance().gameRenderer.getEntityRenderDispatcher().getQueue().clear();
+         Minecraft.getInstance().gameRenderer.getFeatureRenderDispatcher().getSubmitNodeStorage().clear();
       } catch (Throwable e2) {
       }
    }
@@ -273,10 +273,10 @@ public final class MatrixRender {
    private void updateLengthAmount() {
       this.modelScale = 0.0F;
       if (!this.itemRenderState.isEmpty()) {
-         Box modelBoundingBox = this.itemRenderState.getModelBoundingBox();
-         double lengthX = modelBoundingBox.getLengthX();
-         double lengthY = modelBoundingBox.getLengthY();
-         double lengthZ = modelBoundingBox.getLengthZ();
+         AABB modelBoundingBox = this.itemRenderState.getModelBoundingBox();
+         double lengthX = modelBoundingBox.getXsize();
+         double lengthY = modelBoundingBox.getYsize();
+         double lengthZ = modelBoundingBox.getZsize();
          float maxSqrt = (float)Math.max(lengthY, Math.sqrt(lengthX * lengthX + lengthZ * lengthZ));
          this.modelScale = 0.9F / Math.max(0.05F, maxSqrt);
          this.modelCenterX = (float)((modelBoundingBox.minX + modelBoundingBox.maxX) * 0.5);
@@ -286,7 +286,7 @@ public final class MatrixRender {
    }
 
    private void handleVectorProject(Matrix4f matrix, ModelPart modelPart) {
-      this.quaternionf.rotationZYX(modelPart.roll, modelPart.yaw, modelPart.pitch);
+      this.quaternionf.rotationZYX(modelPart.zRot, modelPart.yRot, modelPart.xRot);
       this.handleOriginTransform(this.leftEyePos, -0.125F, -0.26875F, matrix, modelPart);
       this.handleOriginTransform(this.rightEyePos, 0.125F, -0.26875F, matrix, modelPart);
       this.handleOriginTransform(this.noseTipPos, 0.0F, -0.26875F, matrix, modelPart);
@@ -318,13 +318,13 @@ public final class MatrixRender {
       return matrixRenderValue2 < 0.3F ? matrixRenderValue2 / 0.3F : 0.0F;
    }
 
-   private void handleVectorTranslate(MatrixStack matrices, OrderedRenderCommandQueue orderedRenderCommandQueue) {
-      ItemRenderState rightHandItemState = this.playerEntityRenderState.rightHandItemState;
-      matrices.push();
+   private void handleVectorTranslate(PoseStack matrices, SubmitNodeCollector orderedRenderCommandQueue) {
+      ItemStackRenderState rightHandItemState = this.playerEntityRenderState.rightHandItemState;
+      matrices.pushPose();
       matrices.translate(0.0F, 1.5F, 0.0F);
-      matrices.multiply(this.vectorTranslateQuaternionf.set(this.vectorQuaternionf).conjugate());
+      matrices.mulPose(this.vectorTranslateQuaternionf.set(this.vectorQuaternionf).conjugate());
       matrices.translate(0.0F, -1.5F, 0.0F);
-      Matrix4f positionMatrix = matrices.peek().getPositionMatrix();
+      Matrix4f positionMatrix = matrices.last().pose();
       this.handleVectorTransform(positionMatrix);
       this.handleVectorTransform(positionMatrix, this.springTargetPos, 1);
       this.handleVectorTransform(positionMatrix, this.controlPointB, 2);
@@ -337,7 +337,7 @@ public final class MatrixRender {
          );
       }
 
-      matrices.pop();
+      matrices.popPose();
    }
 
    private void updateRenderEntity() {
@@ -345,14 +345,14 @@ public final class MatrixRender {
          this.radiansVectorModel.armPitchScale = RadiansVectorModel.getAmount(this.crystalsAmount);
       }
 
-      this.playerEntityRenderState.age = this.crystalsCount * 20.0F;
-      this.playerEntityRenderState.handSwingProgress = this.standbyDangerType == StandbyDanger.Mode.FIGHT ? getAmount(this.crystalsCount) : 0.0F;
-      this.playerEntityRenderState.relativeHeadYaw = this.cpxAmount;
-      this.playerEntityRenderState.pitch = this.cpxPitch;
-      this.endCrystalEntityRenderSt.age = this.crystalsCount * 20.0F * 0.5F;
-      this.villagerEntityRenderStat.age = this.crystalsCount * 20.0F;
-      this.villagerEntityRenderStat.relativeHeadYaw = this.cpxAmount;
-      this.villagerEntityRenderStat.pitch = this.cpxPitch;
+      this.playerEntityRenderState.ageInTicks = this.crystalsCount * 20.0F;
+      this.playerEntityRenderState.attackTime = this.standbyDangerType == StandbyDanger.Mode.FIGHT ? getAmount(this.crystalsCount) : 0.0F;
+      this.playerEntityRenderState.yRot = this.cpxAmount;
+      this.playerEntityRenderState.xRot = this.cpxPitch;
+      this.endCrystalEntityRenderSt.ageInTicks = this.crystalsCount * 20.0F * 0.5F;
+      this.villagerEntityRenderStat.ageInTicks = this.crystalsCount * 20.0F;
+      this.villagerEntityRenderStat.yRot = this.cpxAmount;
+      this.villagerEntityRenderStat.xRot = this.cpxPitch;
       float entityFactor = this.matricesCpxStandbyDanger.getBlendedDanger();
       this.modelTintColor = PositionMatrixCustom.getValueForIntFloat(StandbyDanger.getValue(-12959668, -54742, entityFactor), 0.9F + -0.45F * entityFactor);
       if (this.cpxActive) {
@@ -378,7 +378,7 @@ public final class MatrixRender {
       }
    }
 
-   private void renderMatricesCpx(DrawContext context, float matricesCpxValue, float peekPositionFactor, float matricesCpxBound, float hashHuntBound) {
+   private void renderMatricesCpx(GuiGraphics context, float matricesCpxValue, float peekPositionFactor, float matricesCpxBound, float hashHuntBound) {
       try {
          float cubeBound = Math.min(matricesCpxBound, hashHuntBound) * 0.42F;
          float matricesCpxValue4 = matricesCpxValue + matricesCpxBound / 2.0F;
@@ -396,14 +396,14 @@ public final class MatrixRender {
          );
          if (!this.empty.isEmpty() && !this.canAmount(matricesCpxValue5 - cubeBound / 2.0F, matricesCpxValue5 + cubeBound / 2.0F)) {
             float matricesCpxValue6 = cubeBound / 16.0F;
-            context.getMatrices().pushMatrix();
+            context.pose().pushMatrix();
 
             try {
-               context.getMatrices().translate(matricesCpxValue4, matricesCpxValue5);
-               context.getMatrices().scale(matricesCpxValue6, matricesCpxValue6);
+               context.pose().translate(matricesCpxValue4, matricesCpxValue5);
+               context.pose().scale(matricesCpxValue6, matricesCpxValue6);
                DrawMatricesUtils.render(context, this.empty, -8, -8);
             } finally {
-               context.getMatrices().popMatrix();
+               context.pose().popMatrix();
             }
          }
 
@@ -439,15 +439,15 @@ public final class MatrixRender {
       }
    }
 
-   private void handleMultiplyRender(MatrixStack matrices, OrderedRenderCommandQueue orderedRenderCommandQueue, RadiansVectorModel radiansVectorModel, ItemRenderState itemRenderState, Arm arm) {
+   private void handleMultiplyRender(PoseStack matrices, SubmitNodeCollector orderedRenderCommandQueue, RadiansVectorModel radiansVectorModel, ItemStackRenderState itemRenderState, HumanoidArm arm) {
       if (!itemRenderState.isEmpty()) {
-         matrices.push();
-         radiansVectorModel.setArmAngle(this.playerEntityRenderState, arm, matrices);
-         matrices.multiply(rotationXMultiplyRender);
-         matrices.multiply(rotationY);
-         matrices.translate((arm == Arm.LEFT ? -1.0F : 1.0F) / 16.0F, 0.125F, -0.625F);
-         itemRenderState.render(matrices, orderedRenderCommandQueue, 15728880, OverlayTexture.DEFAULT_UV, 0);
-         matrices.pop();
+         matrices.pushPose();
+         radiansVectorModel.translateToHand(this.playerEntityRenderState, arm, matrices);
+         matrices.mulPose(rotationXMultiplyRender);
+         matrices.mulPose(rotationY);
+         matrices.translate((arm == HumanoidArm.LEFT ? -1.0F : 1.0F) / 16.0F, 0.125F, -0.625F);
+         itemRenderState.submit(matrices, orderedRenderCommandQueue, 15728880, OverlayTexture.NO_OVERLAY, 0);
+         matrices.popPose();
       }
    }
 
@@ -484,7 +484,7 @@ public final class MatrixRender {
       return this.crystalsAmount;
    }
 
-   private void renderAmount(DrawContext context, float matrixRenderValue, float matrixRenderValue2, float matrixRenderValue3, float matrixRenderValue4, float matrixRenderFactor) {
+   private void renderAmount(GuiGraphics context, float matrixRenderValue, float matrixRenderValue2, float matrixRenderValue3, float matrixRenderValue4, float matrixRenderFactor) {
       if (!(matrixRenderValue3 <= 0.0F)) {
          float matrixRenderFactor2 = 0.05859375F * matrixRenderValue3;
          float matrixRenderFactor3 = 1.0F - (1.0F - matrixRenderValue4) * (1.0F - matrixRenderValue4);
@@ -511,7 +511,7 @@ public final class MatrixRender {
       this.totemsActive = false;
    }
 
-   private void renderAmountAmounts(DrawContext context, float matrixRenderValue, float peekPositionFactor, float matrixRotateFactor, float matrixRenderValue4) {
+   private void renderAmountAmounts(GuiGraphics context, float matrixRenderValue, float peekPositionFactor, float matrixRotateFactor, float matrixRenderValue4) {
       float matrixRotateLimit = this.vectorQuaternionfAmountConst.strainAmount * this.scaledVectorAmount * this.vectorTransformAmount * 0.3F;
       float matrixRenderValue6 = this.vectorTransformTable[2];
       if (!(matrixRotateLimit <= 0.01F) && !(matrixRenderValue6 <= 0.0F)) {
@@ -520,26 +520,26 @@ public final class MatrixRender {
       }
    }
 
-   private void handleLeftMultiply(MatrixStack matrices, OrderedRenderCommandQueue orderedRenderCommandQueue, RadiansVectorModel radiansVectorModel, ItemRenderState itemRenderState, Arm arm, float leftMultiplyValue) {
-      boolean leftMultiplyFlag = arm == Arm.RIGHT && this.entityActive && this.endCrystalEntityModel != null;
+   private void handleLeftMultiply(PoseStack matrices, SubmitNodeCollector orderedRenderCommandQueue, RadiansVectorModel radiansVectorModel, ItemStackRenderState itemRenderState, HumanoidArm arm, float leftMultiplyValue) {
+      boolean leftMultiplyFlag = arm == HumanoidArm.RIGHT && this.entityActive && this.endCrystalEntityModel != null;
       if ((leftMultiplyFlag || !itemRenderState.isEmpty()) && !(leftMultiplyValue <= 0.02F)) {
-         ModelPart modelPart = arm == Arm.LEFT ? radiansVectorModel.leftArm : radiansVectorModel.rightArm;
+         ModelPart modelPart = arm == HumanoidArm.LEFT ? radiansVectorModel.leftArm : radiansVectorModel.rightArm;
          float x = 0.95F * leftMultiplyValue;
-         matrices.push();
-         radiansVectorModel.setArmAngle(this.playerEntityRenderState, arm, matrices);
-         matrices.translate(arm == Arm.LEFT ? 0.0625F : -0.0625F, 0.5625F, 0.0F);
-         matrices.multiply(this.leftMultiplyQuaternionf.rotationZYX(modelPart.roll, modelPart.yaw, modelPart.pitch).conjugate());
-         matrices.translate(arm == Arm.LEFT ? 0.125F : -0.125F, arm == Arm.LEFT ? -0.03125F : -0.09375F, -0.15625F);
-         matrices.multiply(this.multiplyRotationQuaternionf.rotationY(this.leftMultiplyAmount));
-         matrices.multiply(rotationX);
+         matrices.pushPose();
+         radiansVectorModel.translateToHand(this.playerEntityRenderState, arm, matrices);
+         matrices.translate(arm == HumanoidArm.LEFT ? 0.0625F : -0.0625F, 0.5625F, 0.0F);
+         matrices.mulPose(this.leftMultiplyQuaternionf.rotationZYX(modelPart.zRot, modelPart.yRot, modelPart.xRot).conjugate());
+         matrices.translate(arm == HumanoidArm.LEFT ? 0.125F : -0.125F, arm == HumanoidArm.LEFT ? -0.03125F : -0.09375F, -0.15625F);
+         matrices.mulPose(this.multiplyRotationQuaternionf.rotationY(this.leftMultiplyAmount));
+         matrices.mulPose(rotationX);
          matrices.scale(x, x, x);
          if (leftMultiplyFlag) {
             this.handleEndTranslate(matrices, orderedRenderCommandQueue);
          } else {
-            itemRenderState.render(matrices, orderedRenderCommandQueue, 15728880, OverlayTexture.DEFAULT_UV, 0);
+            itemRenderState.submit(matrices, orderedRenderCommandQueue, 15728880, OverlayTexture.NO_OVERLAY, 0);
          }
 
-         matrices.pop();
+         matrices.popPose();
       }
    }
 
@@ -547,7 +547,7 @@ public final class MatrixRender {
       return this.totemsFlag;
    }
 
-   private void renderAmountAmountsForDrawContextFloat(DrawContext context, float matrixRenderValue, float peekPositionFactor, float matrixRotateFactor, float matrixRenderValue4) {
+   private void renderAmountAmountsForDrawContextFloat(GuiGraphics context, float matrixRenderValue, float peekPositionFactor, float matrixRotateFactor, float matrixRenderValue4) {
       float matrixRenderFactor = this.vectorTransformTable[5];
       if (!(this.scaledVectorAmount <= 0.01F) && !(matrixRenderFactor <= 0.0F)) {
          float matrixRenderValue5 = 0.05859375F * matrixRenderFactor;
@@ -600,11 +600,11 @@ public final class MatrixRender {
       }
    }
 
-   private void handleMatrixVillager(MatrixStack matrices, OrderedRenderCommandQueue orderedRenderCommandQueue) {
-      Entry entry = matrices.peek();
-      MatrixRotateUtilsHandle.handleRotateTranslate(entry.getPositionMatrix(), entry.getNormalMatrix(), this.botsMatrixAmount, this.matrixVillagerAmount);
-      orderedRenderCommandQueue.getBatchingQueue(1).submitCustom(matrices, RenderLayers.debugQuads(), this.positionMatrixCustom);
-      MatrixRotateUtilsHandle.handleRotate(entry.getPositionMatrix(), entry.getNormalMatrix(), this.vectorTranslateAmount);
+   private void handleMatrixVillager(PoseStack matrices, SubmitNodeCollector orderedRenderCommandQueue) {
+      Pose entry = matrices.last();
+      MatrixRotateUtilsHandle.handleRotateTranslate(entry.pose(), entry.normal(), this.botsMatrixAmount, this.matrixVillagerAmount);
+      orderedRenderCommandQueue.order(1).submitCustomGeometry(matrices, RenderTypes.debugQuads(), this.positionMatrixCustom);
+      MatrixRotateUtilsHandle.handleRotate(entry.pose(), entry.normal(), this.vectorTranslateAmount);
       if (!this.crystalsFlag && this.cpxVillagerData != null) {
          if (this.cpxVillagerData.villager()) {
             this.matrixVillagerActive = false;
@@ -628,59 +628,59 @@ public final class MatrixRender {
    }
 
    private static boolean canWeaponTool(ItemStack stack) {
-      return !stack.isEmpty() && !(stack.getItem() instanceof BlockItem) && !stack.contains(DataComponentTypes.TOOL) && !stack.contains(DataComponentTypes.WEAPON);
+      return !stack.isEmpty() && !(stack.getItem() instanceof BlockItem) && !stack.has(DataComponents.TOOL) && !stack.has(DataComponents.WEAPON);
    }
 
-   private void handleRenderState(MatrixStack matrices, OrderedRenderCommandQueue orderedRenderCommandQueue, RadiansVectorModel radiansVectorModel) {
-      matrices.push();
-      Entry entry = matrices.peek();
-      MatrixRotateUtilsHandle.handleScaleTranslate(entry.getPositionMatrix(), entry.getNormalMatrix());
+   private void handleRenderState(PoseStack matrices, SubmitNodeCollector orderedRenderCommandQueue, RadiansVectorModel radiansVectorModel) {
+      matrices.pushPose();
+      Pose entry = matrices.last();
+      MatrixRotateUtilsHandle.handleScaleTranslate(entry.pose(), entry.normal());
       if (this.cpxActive) {
          VectorRadiansUtils.handleTranslateMultiply(matrices, this.vectorQuaternionf);
       }
 
-      radiansVectorModel.setAngles(this.playerEntityRenderState);
+      radiansVectorModel.setupAnim(this.playerEntityRenderState);
       if (this.cpxActive) {
          this.handleVectorQuaternionf(radiansVectorModel);
       }
 
-      orderedRenderCommandQueue.submitModel(radiansVectorModel, this.playerEntityRenderState, matrices, this.noCull, 15728880, OverlayTexture.DEFAULT_UV, this.hatCullValue, null, 0, null);
+      orderedRenderCommandQueue.submitModel(radiansVectorModel, this.playerEntityRenderState, matrices, this.noCull, 15728880, OverlayTexture.NO_OVERLAY, this.hatCullValue, null, 0, null);
       if (this.eyes != null) {
-         orderedRenderCommandQueue.getBatchingQueue(1)
+         orderedRenderCommandQueue.order(1)
             .submitModel(
-               radiansVectorModel, this.playerEntityRenderState, matrices, this.eyes, 15728880, OverlayTexture.DEFAULT_UV, this.hatCullValue == -1 ? this.amountStandby : -16250613, null, 0, null
+               radiansVectorModel, this.playerEntityRenderState, matrices, this.eyes, 15728880, OverlayTexture.NO_OVERLAY, this.hatCullValue == -1 ? this.amountStandby : -16250613, null, 0, null
             );
       }
 
       if (this.entityRenderLayer != null) {
-         orderedRenderCommandQueue.getBatchingQueue(1).submitModel(radiansVectorModel, this.playerEntityRenderState, matrices, this.entityRenderLayer, 15728880, OverlayTexture.DEFAULT_UV, this.modelTintColor, null, 0, null);
+         orderedRenderCommandQueue.order(1).submitModel(radiansVectorModel, this.playerEntityRenderState, matrices, this.entityRenderLayer, 15728880, OverlayTexture.NO_OVERLAY, this.modelTintColor, null, 0, null);
       }
 
       if (this.matrixRenderActive) {
-         this.handleMultiplyRender(matrices, orderedRenderCommandQueue, radiansVectorModel, this.playerEntityRenderState.rightHandItemState, Arm.RIGHT);
-         this.handleMultiplyRender(matrices, orderedRenderCommandQueue, radiansVectorModel, this.playerEntityRenderState.leftHandItemState, Arm.LEFT);
+         this.handleMultiplyRender(matrices, orderedRenderCommandQueue, radiansVectorModel, this.playerEntityRenderState.rightHandItemState, HumanoidArm.RIGHT);
+         this.handleMultiplyRender(matrices, orderedRenderCommandQueue, radiansVectorModel, this.playerEntityRenderState.leftHandItemState, HumanoidArm.LEFT);
       } else {
          if (this.cpxActive) {
             this.handleVectorTranslate(matrices, orderedRenderCommandQueue);
          } else {
-            this.handleLeftMultiply(matrices, orderedRenderCommandQueue, radiansVectorModel, this.playerEntityRenderState.rightHandItemState, Arm.RIGHT, this.crystalsTotemsAmount);
+            this.handleLeftMultiply(matrices, orderedRenderCommandQueue, radiansVectorModel, this.playerEntityRenderState.rightHandItemState, HumanoidArm.RIGHT, this.crystalsTotemsAmount);
          }
 
-         this.handleLeftMultiply(matrices, orderedRenderCommandQueue, radiansVectorModel, this.playerEntityRenderState.leftHandItemState, Arm.LEFT, this.totemsCrystalsAmount);
+         this.handleLeftMultiply(matrices, orderedRenderCommandQueue, radiansVectorModel, this.playerEntityRenderState.leftHandItemState, HumanoidArm.LEFT, this.totemsCrystalsAmount);
       }
 
-      this.handleVectorProject(entry.getPositionMatrix(), radiansVectorModel.head);
-      matrices.pop();
+      this.handleVectorProject(entry.pose(), radiansVectorModel.head);
+      matrices.popPose();
    }
 
    public MatrixRender() {
       this.botsMatrixScene = this::handleMatrixVillager;
       this.crystalsOrbit = new RotateQuaternionfUtils.Orbit(-16.0F, 10.0F, 1.0F, 1.0F, 1.0F, 14.0F);
       this.matricesCpxStandbyDanger = new StandbyDanger();
-      this.playerEntityRenderState = new PlayerEntityRenderState();
-      this.villagerEntityRenderStat = new VillagerEntityRenderState();
-      this.endCrystalEntityRenderSt = new EndCrystalEntityRenderState();
-      this.itemRenderState = new ItemRenderState();
+      this.playerEntityRenderState = new AvatarRenderState();
+      this.villagerEntityRenderStat = new VillagerRenderState();
+      this.endCrystalEntityRenderSt = new EndCrystalRenderState();
+      this.itemRenderState = new ItemStackRenderState();
       this.positionMatrixCustom = new PositionMatrixCustom();
       this.botsMatrixMatrix4f = new Matrix4f();
       this.quaternionf = new Quaternionf();
@@ -691,7 +691,7 @@ public final class MatrixRender {
       this.noseTipPos = new Vector3f();
       this.noseBasePos = new Vector3f();
       this.vectorQuaternionfAmountConst = new AmountConstStrain();
-      this.matrixStack = new MatrixStack();
+      this.matrixStack = new PoseStack();
       this.vectorQuaternionf = new Quaternionf();
       this.vectorTranslateQuaternionf = new Quaternionf();
       this.orbitRotationVec = new Vector3f();
@@ -747,11 +747,11 @@ public final class MatrixRender {
          : StandbyDanger.getValue(-13183762, -2425089, (amountFloat - 0.8F) / 0.19999999F);
    }
 
-   private static void handleUpdateModel(MinecraftClient client, ItemRenderState itemRenderState, ItemStack itemStack, ItemDisplayContext itemDisplayContext) {
-      client.getItemModelManager().clearAndUpdate(itemRenderState, itemStack, itemDisplayContext, client.world, null, 0);
+   private static void handleUpdateModel(Minecraft client, ItemStackRenderState itemRenderState, ItemStack itemStack, ItemDisplayContext itemDisplayContext) {
+      client.getItemModelResolver().updateForTopItem(itemRenderState, itemStack, itemDisplayContext, client.level, null, 0);
    }
 
-   private static void render(DrawContext context, float matrixRenderValue, float matrixRenderValue2, float cubeBound, int valueForIntFloat) {
+   private static void render(GuiGraphics context, float matrixRenderValue, float matrixRenderValue2, float cubeBound, int valueForIntFloat) {
       MatrixPeekUtilsRender.renderMatrixPeekForDrawContextFloat(context, matrixRenderValue - cubeBound / 2.0F, matrixRenderValue2 - cubeBound / 2.0F, cubeBound, cubeBound, 0.0F, valueForIntFloat, cubeBound, 0.9F);
    }
 
@@ -783,7 +783,7 @@ public final class MatrixRender {
       this.cpxPitch = 0.0F;
    }
 
-   private void renderAmountForDrawContextFloat(DrawContext context, float matrixRenderValue, float amountsForIntFloat, float matrixRenderValue3, float matrixRenderValue4, float matrixRenderFactor) {
+   private void renderAmountForDrawContextFloat(GuiGraphics context, float matrixRenderValue, float amountsForIntFloat, float matrixRenderValue3, float matrixRenderValue4, float matrixRenderFactor) {
       float matrixRenderFactor2 = matrixRenderValue3 - matrixRenderValue;
       float matrixRenderFactor3 = matrixRenderValue4 - amountsForIntFloat;
       float distance = (float)Math.sqrt(matrixRenderFactor2 * matrixRenderFactor2 + matrixRenderFactor3 * matrixRenderFactor3);
@@ -816,12 +816,12 @@ public final class MatrixRender {
       return this.crystalsActive;
    }
 
-   private void handleModelCull(MatrixStack matrices, OrderedRenderCommandQueue orderedRenderCommandQueue) {
+   private void handleModelCull(PoseStack matrices, SubmitNodeCollector orderedRenderCommandQueue) {
       boolean modelCullFlag = this.hat != null && HalloweenMatrixUtils.isHalloween();
       if (!modelCullFlag && this.modelPart == null && !this.modelCullActive && SnowVertexUtils.isChristmas()) {
          try {
             this.modelPart = HatModelUtils.getChild();
-            this.entityCutoutNoCullModelCull = RenderLayers.entityCutoutNoCull(HatModelUtils.getTextureIdentifier(MinecraftClient.getInstance()));
+            this.entityCutoutNoCullModelCull = RenderTypes.entityCutoutNoCull(HatModelUtils.getTextureIdentifier(Minecraft.getInstance()));
          } catch (Throwable e) {
             this.modelPart = null;
             this.entityCutoutNoCullModelCull = null;
@@ -832,42 +832,42 @@ public final class MatrixRender {
       boolean modelCullFlag2 = !modelCullFlag && this.modelPart != null && this.entityCutoutNoCullModelCull != null && SnowVertexUtils.isChristmas();
       boolean modelCullFlag3 = modelCullFlag || modelCullFlag2;
       float x = modelCullFlag ? 0.76F : 0.88F;
-      matrices.push();
+      matrices.pushPose();
       if (modelCullFlag3) {
          matrices.scale(x, x, x);
       }
 
-      Entry entry = matrices.peek();
-      MatrixRotateUtilsHandle.handleScaleTranslate(entry.getPositionMatrix(), entry.getNormalMatrix());
-      this.villagerResemblingModel.setAngles(this.villagerEntityRenderStat);
+      Pose entry = matrices.last();
+      MatrixRotateUtilsHandle.handleScaleTranslate(entry.pose(), entry.normal());
+      this.villagerResemblingModel.setupAnim(this.villagerEntityRenderStat);
       if (this.child != null) {
          this.child.visible = !modelCullFlag3;
       }
 
-      orderedRenderCommandQueue.submitModel(this.villagerResemblingModel, this.villagerEntityRenderStat, matrices, this.noCull, 15728880, OverlayTexture.DEFAULT_UV, -1, null, 0, null);
-      orderedRenderCommandQueue.submitModel(this.villagerResemblingModel, this.villagerEntityRenderStat, matrices, this.entityCutoutNoCullHatCull, 15728880, OverlayTexture.DEFAULT_UV, -1, null, 0, null);
-      orderedRenderCommandQueue.submitModel(this.villagerResemblingModel, this.villagerEntityRenderStat, matrices, this.hatCullRenderLayer, 15728880, OverlayTexture.DEFAULT_UV, -1, null, 0, null);
+      orderedRenderCommandQueue.submitModel(this.villagerResemblingModel, this.villagerEntityRenderStat, matrices, this.noCull, 15728880, OverlayTexture.NO_OVERLAY, -1, null, 0, null);
+      orderedRenderCommandQueue.submitModel(this.villagerResemblingModel, this.villagerEntityRenderStat, matrices, this.entityCutoutNoCullHatCull, 15728880, OverlayTexture.NO_OVERLAY, -1, null, 0, null);
+      orderedRenderCommandQueue.submitModel(this.villagerResemblingModel, this.villagerEntityRenderStat, matrices, this.hatCullRenderLayer, 15728880, OverlayTexture.NO_OVERLAY, -1, null, 0, null);
       if (modelCullFlag3) {
-         matrices.push();
-         this.villagerResemblingModel.getHead().applyTransform(matrices);
-         orderedRenderCommandQueue.submitModelPart(modelCullFlag ? this.hat : this.modelPart, matrices, modelCullFlag ? this.entityCutoutNoCull : this.entityCutoutNoCullModelCull, 15728880, OverlayTexture.DEFAULT_UV, null);
-         matrices.pop();
+         matrices.pushPose();
+         this.villagerResemblingModel.getHead().translateAndRotate(matrices);
+         orderedRenderCommandQueue.submitModelPart(modelCullFlag ? this.hat : this.modelPart, matrices, modelCullFlag ? this.entityCutoutNoCull : this.entityCutoutNoCullModelCull, 15728880, OverlayTexture.NO_OVERLAY, null);
+         matrices.popPose();
       }
 
-      matrices.pop();
+      matrices.popPose();
    }
 
    private float getAmounts(int matrixRenderValue, float matrixRenderValue2, float matrixRotateFactor) {
       return MatrixRotateUtilsHandle.getAmountForFloat(this.vectorTransformTable[matrixRenderValue * 3], matrixRenderValue2, matrixRotateFactor);
    }
 
-   private void handleEndTranslate(MatrixStack matrices, OrderedRenderCommandQueue orderedRenderCommandQueue) {
-      float yOffsetScaled = EndCrystalEntityRenderer.getYOffset(this.endCrystalEntityRenderSt.age) * 0.5F;
+   private void handleEndTranslate(PoseStack matrices, SubmitNodeCollector orderedRenderCommandQueue) {
+      float yOffsetScaled = EndCrystalRenderer.getY(this.endCrystalEntityRenderSt.ageInTicks) * 0.5F;
       matrices.translate(0.0F, 0.28125F, 0.0F);
       matrices.scale(0.52F, 0.52F, 0.52F);
       matrices.translate(0.0F, -1.5F - yOffsetScaled + (yOffsetScaled - -0.525F) * 0.35F, 0.0F);
       orderedRenderCommandQueue.submitModel(
-         this.endCrystalEntityModel, this.endCrystalEntityRenderSt, matrices, this.renderLayer, 15728880, OverlayTexture.DEFAULT_UV, this.hatCullValue, null, 0, null
+         this.endCrystalEntityModel, this.endCrystalEntityRenderSt, matrices, this.renderLayer, 15728880, OverlayTexture.NO_OVERLAY, this.hatCullValue, null, 0, null
       );
    }
 
@@ -886,26 +886,26 @@ public final class MatrixRender {
       }
 
       VectorRadiansUtils.getInverseTransform(radiansVectorModel.handTargetPos, this.springPos, this.vectorQuaternionf);
-      radiansVectorModel.setAngles(this.playerEntityRenderState);
+      radiansVectorModel.setupAnim(this.playerEntityRenderState);
    }
 
-   private void handleAmountRender(MatrixStack matrices, OrderedRenderCommandQueue orderedRenderCommandQueue) {
+   private void handleAmountRender(PoseStack matrices, SubmitNodeCollector orderedRenderCommandQueue) {
       this.matrixVillagerActive = false;
       if (!this.itemRenderState.isEmpty() && !(this.modelScale <= 0.0F)) {
-         matrices.push();
+         matrices.pushPose();
          matrices.translate(0.0F, 0.85F + 0.035F * (float)Math.sin(this.crystalsCount * 0.27F * (float) (Math.PI * 2)), 0.0F);
          matrices.scale(this.modelScale, this.modelScale, this.modelScale);
-         matrices.multiply(rotationY);
+         matrices.mulPose(rotationY);
          matrices.translate(-this.modelCenterX, -this.modelCenterY, -this.lengthAmount);
-         this.itemRenderState.render(matrices, orderedRenderCommandQueue, 15728880, OverlayTexture.DEFAULT_UV, 0);
-         matrices.pop();
+         this.itemRenderState.submit(matrices, orderedRenderCommandQueue, 15728880, OverlayTexture.NO_OVERLAY, 0);
+         matrices.popPose();
       }
    }
 
    private void updateAmountState() {
       this.multiplyRotationAmount = this.multiplyCenterY = this.multiplyCenterZ = 0.0F;
       if (!this.playerEntityRenderState.rightHandItemState.isEmpty()) {
-         Box modelBoundingBox = this.playerEntityRenderState.rightHandItemState.getModelBoundingBox();
+         AABB modelBoundingBox = this.playerEntityRenderState.rightHandItemState.getModelBoundingBox();
          this.multiplyRotationAmount = (float)((modelBoundingBox.minX + modelBoundingBox.maxX) * 0.5);
          this.multiplyCenterY = (float)((modelBoundingBox.minY + modelBoundingBox.maxY) * 0.5);
          this.multiplyCenterZ = (float)((modelBoundingBox.minZ + modelBoundingBox.maxZ) * 0.5);
@@ -913,7 +913,7 @@ public final class MatrixRender {
    }
 
    private void handleRenderEntity(CpxVillagerData cpxVillagerData) {
-      MinecraftClient instance = MinecraftClient.getInstance();
+      Minecraft instance = Minecraft.getInstance();
       this.matrixVillagerActive = false;
       this.cpxActive = false;
       if (!cpxVillagerData.isSkin()) {
@@ -928,17 +928,17 @@ public final class MatrixRender {
       } else {
          if (this.radiansVectorModel == null || this.slimEntity != cpxVillagerData.slim()) {
             this.radiansVectorModel = new RadiansVectorModel(
-               instance.getLoadedEntityModels().getModelPart(cpxVillagerData.slim() ? ENTITY_MODEL_LAYER : EntityModelLayers.PLAYER), cpxVillagerData.slim()
+               instance.getEntityModels().bakeLayer(cpxVillagerData.slim() ? ENTITY_MODEL_LAYER : ModelLayers.PLAYER), cpxVillagerData.slim()
             );
             this.slimEntity = cpxVillagerData.slim();
          }
 
          this.itemRenderState.clear();
          this.modelScale = 0.0F;
-         this.noCull = RenderLayers.entityCutoutNoCull(cpxVillagerData.skin());
+         this.noCull = RenderTypes.entityCutoutNoCull(cpxVillagerData.skin());
          Identifier identifier = cpxVillagerData.eyes() != null ? cpxVillagerData.eyes() : (IDENTIFIER.equals(cpxVillagerData.skin()) ? CPX01_EYES_TEXTURE : null);
-         this.eyes = identifier == null ? null : RenderLayers.eyes(identifier);
-         this.entityRenderLayer = !cpxVillagerData.planned() && cpxVillagerData.core() != null ? RenderLayers.eyes(cpxVillagerData.core()) : null;
+         this.eyes = identifier == null ? null : RenderTypes.eyes(identifier);
+         this.entityRenderLayer = !cpxVillagerData.planned() && cpxVillagerData.core() != null ? RenderTypes.eyes(cpxVillagerData.core()) : null;
          this.hatCullValue = cpxVillagerData.planned() ? -15065822 : -1;
          ItemStack rightHandItem = StackRegistryUtils.getGlintPotion(cpxVillagerData);
          ItemStack leftHandItem = StackRegistryUtils.getPotionEmpty(cpxVillagerData);
@@ -961,29 +961,29 @@ public final class MatrixRender {
 
          this.entityActive = rightHandItem.getItem() instanceof EndCrystalItem;
          if (this.entityActive && this.endCrystalEntityModel == null) {
-            this.endCrystalEntityModel = new EndCrystalEntityModel(instance.getLoadedEntityModels().getModelPart(EntityModelLayers.END_CRYSTAL));
+            this.endCrystalEntityModel = new EndCrystalModel(instance.getEntityModels().bakeLayer(ModelLayers.END_CRYSTAL));
          }
 
-         this.renderLayer = this.entityActive ? RenderLayers.entityCutoutNoCull(vanillaEntity) : null;
-         this.endCrystalEntityRenderSt.baseVisible = false;
-         this.playerEntityRenderState.rightHandItem = rightHandItem;
-         this.playerEntityRenderState.leftHandItem = leftHandItem;
-         this.playerEntityRenderState.mainArm = Arm.RIGHT;
+         this.renderLayer = this.entityActive ? RenderTypes.entityCutoutNoCull(vanillaEntity) : null;
+         this.endCrystalEntityRenderSt.showsBottom = false;
+         this.playerEntityRenderState.rightHandItemStack = rightHandItem;
+         this.playerEntityRenderState.leftHandItemStack = leftHandItem;
+         this.playerEntityRenderState.mainArm = HumanoidArm.RIGHT;
          this.playerEntityRenderState.rightArmPose = this.playerEntityRenderState.rightHandItemState.isEmpty() ? ArmPose.EMPTY : ArmPose.ITEM;
          this.playerEntityRenderState.leftArmPose = this.playerEntityRenderState.leftHandItemState.isEmpty() ? ArmPose.EMPTY : ArmPose.ITEM;
-         this.playerEntityRenderState.hatVisible = true;
-         this.playerEntityRenderState.jacketVisible = true;
-         this.playerEntityRenderState.leftSleeveVisible = true;
-         this.playerEntityRenderState.rightSleeveVisible = true;
-         this.playerEntityRenderState.leftPantsLegVisible = true;
-         this.playerEntityRenderState.rightPantsLegVisible = true;
-         this.playerEntityRenderState.capeVisible = false;
-         this.playerEntityRenderState.spectator = false;
-         this.playerEntityRenderState.invisible = false;
+         this.playerEntityRenderState.showHat = true;
+         this.playerEntityRenderState.showJacket = true;
+         this.playerEntityRenderState.showLeftSleeve = true;
+         this.playerEntityRenderState.showRightSleeve = true;
+         this.playerEntityRenderState.showLeftPants = true;
+         this.playerEntityRenderState.showRightPants = true;
+         this.playerEntityRenderState.showCape = false;
+         this.playerEntityRenderState.isSpectator = false;
+         this.playerEntityRenderState.isInvisible = false;
       }
    }
 
-   private static void render(DrawContext context, float matrixRenderValue, float matrixRenderValue2, float cubeBound, float fontOffset, int valueForIntFloat) {
+   private static void render(GuiGraphics context, float matrixRenderValue, float matrixRenderValue2, float cubeBound, float fontOffset, int valueForIntFloat) {
       MatrixPeekUtilsRender.renderMatrixPeekForDrawContextFloat(context, matrixRenderValue - cubeBound / 2.0F, matrixRenderValue2 - fontOffset / 2.0F, cubeBound, fontOffset, fontOffset / 2.0F, valueForIntFloat, cubeBound * 1.1F, 0.9F);
    }
 
@@ -1024,7 +1024,7 @@ public final class MatrixRender {
    }
 
    public void renderCrystalsAmount(
-      DrawContext context, float crystalsValue, float peekPositionFactor, float matricesCpxBound, float hashHuntBound, float botsMatrixFactor, CpxVillagerData cpxVillagerData, boolean crystalsFlag, ScissorTgtHandler.Snapshot snapshot
+      GuiGraphics context, float crystalsValue, float peekPositionFactor, float matricesCpxBound, float hashHuntBound, float botsMatrixFactor, CpxVillagerData cpxVillagerData, boolean crystalsFlag, ScissorTgtHandler.Snapshot snapshot
    ) {
       long nanoTime = System.nanoTime();
       float min = this.lastNanoTime == 0L ? 0.0F : Math.min(0.1F, (float)(nanoTime - this.lastNanoTime) / 1.0E9F);
@@ -1090,17 +1090,17 @@ public final class MatrixRender {
       return this.totemsActive;
    }
 
-   private void handleMultiplyRotation(MatrixStack matrices, OrderedRenderCommandQueue orderedRenderCommandQueue, ItemRenderState itemRenderState, Vector3f vector3f, float x, float multiplyRotationValue, float multiplyRotationValue2) {
+   private void handleMultiplyRotation(PoseStack matrices, SubmitNodeCollector orderedRenderCommandQueue, ItemStackRenderState itemRenderState, Vector3f vector3f, float x, float multiplyRotationValue, float multiplyRotationValue2) {
       if (!(x <= 0.02F)) {
-         matrices.push();
+         matrices.pushPose();
          matrices.translate(vector3f.x, vector3f.y, vector3f.z);
-         matrices.multiply(this.multiplyRotationQuaternionf.rotationY(multiplyRotationValue));
-         matrices.multiply(rotationX);
-         matrices.multiply(this.multiplyRotationQuaternionf.rotationZ(multiplyRotationValue2));
+         matrices.mulPose(this.multiplyRotationQuaternionf.rotationY(multiplyRotationValue));
+         matrices.mulPose(rotationX);
+         matrices.mulPose(this.multiplyRotationQuaternionf.rotationZ(multiplyRotationValue2));
          matrices.scale(x, x, x);
          matrices.translate(-this.multiplyRotationAmount, -this.multiplyCenterY, -this.multiplyCenterZ);
-         itemRenderState.render(matrices, orderedRenderCommandQueue, 15728880, OverlayTexture.DEFAULT_UV, 0);
-         matrices.pop();
+         itemRenderState.submit(matrices, orderedRenderCommandQueue, 15728880, OverlayTexture.NO_OVERLAY, 0);
+         matrices.popPose();
       }
    }
 
@@ -1108,7 +1108,7 @@ public final class MatrixRender {
       return MatrixRotateUtilsHandle.getAmount(this.vectorTransformTable[matrixRenderValue * 3 + 1], peekPositionFactor, matrixRotateFactor);
    }
 
-   private void renderCpxAmount(DrawContext context, float cpxValue, float peekPositionFactor, float matrixRotateFactor, float cpxValue4) {
+   private void renderCpxAmount(GuiGraphics context, float cpxValue, float peekPositionFactor, float matrixRotateFactor, float cpxValue4) {
       if (!this.crystalsFlag && this.cpxVillagerData != null && this.cpxVillagerData.isSkin() && !this.cpxVillagerData.planned()) {
          if (this.cpxActive) {
             this.renderAmountAmounts(context, cpxValue, peekPositionFactor, matrixRotateFactor, cpxValue4);

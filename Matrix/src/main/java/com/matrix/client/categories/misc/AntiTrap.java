@@ -6,9 +6,9 @@ import com.matrix.client.config.BooleanSetting;
 import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.gui.DisabledEnabled;
 import com.matrix.client.utils.IconsPngType;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.decoration.ArmorStandEntity;
-import net.minecraft.entity.vehicle.ChestMinecartEntity;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.vehicle.minecart.MinecartChest;
 
 public class AntiTrap extends Module {
    private static final int SWEEP_INTERVAL_TICKS = 20;
@@ -36,7 +36,7 @@ public class AntiTrap extends Module {
 
    @Override
    protected void onReset() {
-      if (mc.world == null || mc.player == null) {
+      if (mc.level == null || mc.player == null) {
          return;
       }
 
@@ -49,7 +49,7 @@ public class AntiTrap extends Module {
    }
 
    private int sweep() {
-      if (mc.world == null || mc.player == null) {
+      if (mc.level == null || mc.player == null) {
          return 0;
       }
 
@@ -69,8 +69,8 @@ public class AntiTrap extends Module {
       if (entity == null) {
          return false;
       } else {
-         return this.armorStands.isEnabled() && entity instanceof ArmorStandEntity
-            || this.chestMinecarts.isEnabled() && entity instanceof ChestMinecartEntity;
+         return this.armorStands.isEnabled() && entity instanceof ArmorStand
+            || this.chestMinecarts.isEnabled() && entity instanceof MinecartChest;
       }
    }
 

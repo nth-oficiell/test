@@ -3,11 +3,11 @@ package com.matrix.client.gui;
 import com.matrix.client.inventory.DequeEmpty;
 import com.matrix.client.inventory.InventoryStackUtilsHandle;
 import java.util.concurrent.ThreadLocalRandom;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.ingame.InventoryScreen;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.item.ItemStack;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.item.ItemStack;
 import com.matrix.client.utils.ExtUtils;
 
 public final class ScreenCursor {
@@ -32,11 +32,11 @@ public final class ScreenCursor {
    private int previousSlot = -1;
    private int switchTickCount;
 
-   public void handleScreenPlayer(MinecraftClient client) {
-      if (client.player != null && client.currentScreen == null) {
+   public void handleScreenPlayer(Minecraft client) {
+      if (client.player != null && client.screen == null) {
          InventoryScreen screen = new InventoryScreen(client.player);
          client.setScreen(screen);
-         if (client.currentScreen == screen) {
+         if (client.screen == screen) {
             this.screen = screen;
             this.screenPlayerCount = -1;
             this.inventoryScreenTicks = 0;
@@ -54,13 +54,13 @@ public final class ScreenCursor {
       return screenCursorFlag;
    }
 
-   public void handleScreenCursor(MinecraftClient client) {
+   public void handleScreenCursor(Minecraft client) {
       Screen screen = this.screen;
       this.screen = null;
       this.screenPlayerCount = -1;
-      if (screen != null && client.player != null && client.currentScreen == screen) {
-         if (client.player.currentScreenHandler.getCursorStack().isEmpty()) {
-            client.player.closeHandledScreen();
+      if (screen != null && client.player != null && client.screen == screen) {
+         if (client.player.containerMenu.getCarried().isEmpty()) {
+            client.player.closeContainer();
          }
       }
    }
@@ -103,14 +103,14 @@ public final class ScreenCursor {
       return this.switchTickCount;
    }
 
-   public boolean canScreenCursor(MinecraftClient client) {
+   public boolean canScreenCursor(Minecraft client) {
       if (this.screen == null) {
          return true;
-      } else if (client.player == null || client.currentScreen != this.screen) {
+      } else if (client.player == null || client.screen != this.screen) {
          this.screen = null;
          this.screenPlayerCount = -1;
          return true;
-      } else if (!client.player.currentScreenHandler.getCursorStack().isEmpty()) {
+      } else if (!client.player.containerMenu.getCarried().isEmpty()) {
          return false;
       } else if (this.screenPlayerCount < 0) {
          this.screenPlayerCount = CursorScreenUtils.getValue(ThreadLocalRandom.current().nextDouble());
@@ -165,15 +165,15 @@ public final class ScreenCursor {
       return this.tickCounter - this.screenCursorValue < 20L;
    }
 
-   public boolean canTimeScreen(MinecraftClient client) {
-      if (client.world != this.world) {
+   public boolean canTimeScreen(Minecraft client) {
+      if (client.level != this.world) {
          this.updateFlagTime();
-         this.world = client.world;
+         this.world = client.level;
       }
 
       this.tickCounter++;
       this.switchTickCount++;
-      ClientPlayerEntity player = client.player;
+      LocalPlayer player = client.player;
       if (player.hurtTime > 0) {
          this.screenCursorValue = this.tickCounter;
       }
@@ -186,8 +186,8 @@ public final class ScreenCursor {
       }
 
       this.screenDequeEmpty.handleTime(this.tickCounter);
-      this.inventoryScreenTicks = client.currentScreen instanceof InventoryScreen ? this.inventoryScreenTicks + 1 : 0;
-      if (this.screen != null && client.currentScreen != this.screen) {
+      this.inventoryScreenTicks = client.screen instanceof InventoryScreen ? this.inventoryScreenTicks + 1 : 0;
+      if (this.screen != null && client.screen != this.screen) {
          this.screen = null;
          this.screenPlayerCount = -1;
          this.screenActive = true;

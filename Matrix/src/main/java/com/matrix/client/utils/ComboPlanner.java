@@ -31,20 +31,20 @@ import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Random;
 import java.util.function.Predicate;
-import net.minecraft.block.Blocks;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayNetworkHandler;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.network.PlayerListEntry;
-import net.minecraft.enchantment.Enchantments;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.ServerPacketEventQueue;
 import com.matrix.client.utils.RayBudget;
 import com.matrix.client.utils.RoutedBreachingApi;
@@ -92,7 +92,7 @@ public final class ComboPlanner {
    private final DeflectZone pearlShotPlanner;
    private final CrystalBotCombatStats eatabEatbad;
    private AnchorStandPlanner.Plan anchorPlan;
-   private Vec3d selfPosAtStrike;
+   private Vec3 selfPosAtStrike;
    private long launchBreakTick;
    private int targetEntityId;
    private long lastPrestageSearchTick;
@@ -198,7 +198,7 @@ public final class ComboPlanner {
       CenterVecData.State followJuggleType = this.episodeStateMachine.getCurrentPhase();
       PosVecUtils.Sample sample = this.targetTracker.getDataGroundMax() == null ? null : this.targetTracker.getDataGroundMax().sample();
       if (sample != null && this.targetEntityId >= 0) {
-         Vec3d vec3d = BlockEntityUtils.getVec3d(pos);
+         Vec3 vec3d = BlockEntityUtils.getVec3d(pos);
          double livingEntityValue = pos.getY() + 1.0;
          double vecPosFactor = (double)EntityHeightSamples.countSamplesAbove(sample.y(), livingEntityValue) / EntityHeightSamples.HEIGHT_SAMPLE_OFFSETS.length;
          double rExpl = this.targetTracker.getDataGroundMax().rExpl();
@@ -394,7 +394,7 @@ public final class ComboPlanner {
       SelfPopData selfPopData,
       VecBlockingData vecBlockingData,
       AbsorptionPosData absorptionPosData,
-      ClientPlayerEntity clientPlayerEntity,
+      LocalPlayer clientPlayerEntity,
       PearlsPlaystyleData pearlsPlaystyleData,
       CarefulBalancedType carefulBalancedType,
       SelfHazData selfHazData,
@@ -406,16 +406,16 @@ public final class ComboPlanner {
       boolean chasingBelowFlag5,
       int counterVecLimit,
       TickStatusData tickStatusData,
-      Predicate<Vec3d> predicate
+      Predicate<Vec3> predicate
    ) {
       this.subPhase = ComboPlanner.SubPhase.NONE;
       int ordinal = carefulBalancedType.ordinal();
-      Vec3d blockingVec = this.getTargetPos();
+      Vec3 blockingVec = this.getTargetPos();
       if (chasingBelowLimit > ConstVec.frozenAmounts[ordinal] && chasingBelowFlag) {
          CenterVecData.PearlShot pearlShot = pearlsPlaystyleData.aggroPearls() ? this.counter : null;
          CenterVecData.State state = pearlShot != null ? CenterVecData.State.PEARL_FOLLOW : CenterVecData.State.FOLLOW;
          this.pendingProposal = new ComboPlanner.Proposal(CenterVecData.Proposal.PURSUE, state, 0.0, null, null, null, null, this.currentSpacing);
-         Vec3d subtractLength = this.getApproachPoint(blockingVec, absorptionPosData.pos());
+         Vec3 subtractLength = this.getApproachPoint(blockingVec, absorptionPosData.pos());
          CenterVecData.Stand stand = new CenterVecData.Stand(CenterVecData.StandKind.FOLLOW, subtractLength, 0.8, true, false, Long.MIN_VALUE);
          SurroundKitType surroundKitType = pearlShot != null ? SurroundKitType.PEARL : SurroundKitType.CRYSTAL;
          return this.buildDecision(
@@ -475,8 +475,8 @@ public final class ComboPlanner {
    }
 
    private boolean isRespawnAnchorAt(BlockPos pos) {
-      World world = this.worldView.getWorld();
-      return world != null && pos != null && world.getBlockState(pos).isOf(Blocks.RESPAWN_ANCHOR);
+      Level world = this.worldView.getWorld();
+      return world != null && pos != null && world.getBlockState(pos).is(Blocks.RESPAWN_ANCHOR);
    }
 
    private CenterVecData.PearlShot planAggroPearlShot(
@@ -494,16 +494,16 @@ public final class ComboPlanner {
    ) {
       if (pearlsPlaystyleData.aggroPearls() && this.canThrowAggroPearl(absorptionPosData, pearlsPlaystyleData, aggroPreemptValue, carefulBalancedType)) {
          int ordinal = carefulBalancedType.ordinal();
-         Vec3d pos = absorptionPosData.pos();
-         Vec3d blockingVec = this.getTargetPos();
+         Vec3 pos = absorptionPosData.pos();
+         Vec3 blockingVec = this.getTargetPos();
          double aggroPreemptLimit = WorldCollisionHelper.horizontalDistance(pos, blockingVec);
          if (aggroPreemptLimit > ConstVec.frozenAmounts[ordinal] && this.isPearlDistanceAllowed(carefulBalancedType, absorptionPosData, vecBlockingData, aggroPreemptLimit)) {
             int aggroPreemptBound = DeflectAmountsUtils.getAmounts(aggroPreemptLimit - 2.6);
             double hashRegistryValue = (aggroPreemptLimit - 3.0) / 0.26;
             if (hashRegistryValue > aggroPreemptBound + ConstVec.aggroValues[ordinal]) {
-               Vec3d vec3d = LivingEntityHelperVisible.getVec3d(pos.subtract(blockingVec));
+               Vec3 vec3d = LivingEntityHelperVisible.getVec3d(pos.subtract(blockingVec));
                PosVecUtils.Path sampleTick = this.targetTracker.getSampleTick(Math.max(aggroPreemptBound, 1) + 1, this.worldView, this.getActiveKnockbackCalibration(), vec3d, null);
-               Vec3d vec3d2 = sampleTick == null ? blockingVec : getSamplePos(sampleTick.getDataForInt(aggroPreemptBound));
+               Vec3 vec3d2 = sampleTick == null ? blockingVec : getSamplePos(sampleTick.getDataForInt(aggroPreemptBound));
                int deflectZoneValue = (int)Math.floor(hashRegistryValue) - ConstVec.aggroValues[ordinal];
                CenterVecData.PearlShot instance = this.pearlShotPlanner.getInstance(vec3d2, pos, deflectZoneValue, aggroPreemptValue, this.worldView, vecBlock, list, absorptionPosData, 1.5, "aggro");
                if (instance != null) {
@@ -516,7 +516,7 @@ public final class ComboPlanner {
             && carefulBalancedType != CarefulBalancedType.CAREFUL
             && this.targetTracker.isSampleGround()) {
             boolean aggroPreemptFlag = this.currentStep == null || this.currentStep.breakTick() - aggroPreemptValue > 6L;
-            Vec3d livingSubtract = this.getPredictedTargetPos(livingSubtractBound, blockingVec);
+            Vec3 livingSubtract = this.getPredictedTargetPos(livingSubtractBound, blockingVec);
             if (aggroPreemptFlag && pos.distanceTo(livingSubtract) - 3.0 > 0.26 * (livingSubtractBound + 6)) {
                return this.pearlShotPlanner.getInstance(livingSubtract, pos, livingSubtractBound + 4, aggroPreemptValue, this.worldView, vecBlock, list, absorptionPosData, 1.5, "preempt");
             }
@@ -588,7 +588,7 @@ public final class ComboPlanner {
       CenterVecData.PearlShot pearlShot,
       CenterVecData.AnchorStep anchorStep,
       CenterVecData.Stand stand,
-      Vec3d vec,
+      Vec3 vec,
       int pshotOverrideValue2,
       String pshotOverrideText,
       String pshotOverrideText2
@@ -628,12 +628,12 @@ public final class ComboPlanner {
       } else if (tickStatusData.lastActionTick() != this.lastActionTick) {
          return true;
       } else {
-         Vec3d blockingVec = this.getTargetPos();
+         Vec3 blockingVec = this.getTargetPos();
          return blockingVec != null && this.worldView.getCrystalsInRadius(blockingVec, 3.0).size() != this.nearbyEntityCount;
       }
    }
 
-   private boolean isTargetAbovePrestage(ComboPlanner.Prestage prestage, Vec3d vec) {
+   private boolean isTargetAbovePrestage(ComboPlanner.Prestage prestage, Vec3 vec) {
       if (prestage != null && vec != null && this.targetTracker.isFlag() && !this.targetTracker.isSampleGround()) {
          double livingEntityValue = WorldCollisionHelper.getAmount(vec.x, vec.z, prestage.base().getX() + 0.5, prestage.base().getZ() + 0.5);
          return livingEntityValue <= 1.6 && Math.abs(vec.y - prestage.top()) <= 1.6;
@@ -650,15 +650,15 @@ public final class ComboPlanner {
       return this.targetTracker.canTime(livingValue) ? true : livingValue != Long.MIN_VALUE && this.targetPearlLandedTick != Long.MIN_VALUE && this.targetPearlLandedTick >= livingValue;
    }
 
-   private int getTicksUntilAttackReady(ClientPlayerEntity clientPlayerEntity, int attackProgressLimit, double attackProgressValue) {
+   private int getTicksUntilAttackReady(LocalPlayer clientPlayerEntity, int attackProgressLimit, double attackProgressValue) {
       if (clientPlayerEntity == null) {
          return VecPosUtilsAmount.getValue(attackProgressValue) + 2;
       } else if (attackProgressLimit >= 0 && clientPlayerEntity.getInventory().getSelectedSlot() == attackProgressLimit) {
-         float attackCooldownProgress = clientPlayerEntity.getAttackCooldownProgress(0.5F);
+         float attackCooldownProgress = clientPlayerEntity.getAttackStrengthScale(0.5F);
          if (attackCooldownProgress >= 0.95F) {
             return 0;
          } else {
-            float attackProgressFactor = clientPlayerEntity.getAttackCooldownProgressPerTick();
+            float attackProgressFactor = clientPlayerEntity.getCurrentItemAttackStrengthDelay();
             return Math.max(0, (int)Math.ceil((0.95F - attackCooldownProgress) * attackProgressFactor));
          }
       } else {
@@ -676,7 +676,7 @@ public final class ComboPlanner {
          if (entity == null) {
             return true;
          } else if (entity.isAlive() && !entity.isRemoved()) {
-            if (entity instanceof PlayerEntity playerEntity) {
+            if (entity instanceof Player playerEntity) {
                if (playerEntity.isCreative() || playerEntity.isSpectator()) {
                   return false;
                }
@@ -707,12 +707,12 @@ public final class ComboPlanner {
       return this.hitLoopCombo.getFormat();
    }
 
-   private void refreshTargetLatency(MinecraftClient client, VecBlockingData vecBlockingData, long time) {
+   private void refreshTargetLatency(Minecraft client, VecBlockingData vecBlockingData, long time) {
       if (this.lastLatencyCheckTick == Long.MIN_VALUE || time - this.lastLatencyCheckTick >= 100L || time < this.lastLatencyCheckTick) {
          this.lastLatencyCheckTick = time;
-         ClientPlayNetworkHandler networkHandler = client.getNetworkHandler();
+         ClientPacketListener networkHandler = client.getConnection();
          if (networkHandler != null && vecBlockingData.entity() != null) {
-            PlayerListEntry playerListEntry = networkHandler.getPlayerListEntry(vecBlockingData.entity().getUuid());
+            PlayerInfo playerListEntry = networkHandler.getPlayerInfo(vecBlockingData.entity().getUUID());
             if (playerListEntry != null) {
                int latency = playerListEntry.getLatency();
                this.targetLatencyMs = latency > 0 ? latency : 100;
@@ -729,8 +729,8 @@ public final class ComboPlanner {
       ComboPlanner.MeleeCheck data141 = this.pendingMeleeKnockbackCheck;
       if (data141 != null && predictedLivingLimit >= data141.at()) {
          this.pendingMeleeKnockbackCheck = null;
-         Vec3d tickForLong = this.targetTracker.getTickForLong(data141.kickTick());
-         Vec3d vec3d = this.targetTracker.getVec3dGroundHistList();
+         Vec3 tickForLong = this.targetTracker.getTickForLong(data141.kickTick());
+         Vec3 vec3d = this.targetTracker.getVec3dGroundHistList();
          if (tickForLong != null && vec3d != null && !this.targetTracker.canTime(data141.kickTick())) {
             double predictedLivingValue = WorldCollisionHelper.horizontalDistance(tickForLong, vec3d);
             this.getActiveKnockbackCalibration().handleAmount(data141.predicted(), predictedLivingValue);
@@ -748,33 +748,33 @@ public final class ComboPlanner {
       return finishingVecValue != Long.MIN_VALUE && finishingVecLimit >= finishingVecValue && finishingVecLimit - finishingVecValue <= 2L ? finishingVecValue2 + 1L >= finishingVecLimit : false;
    }
 
-   private static boolean doesPathPassNearCell(BlockPos pos, List<Vec3d> list) {
+   private static boolean doesPathPassNearCell(BlockPos pos, List<Vec3> list) {
       if (list != null && !list.isEmpty()) {
-         Box expand = BlockEntityUtils.getBox(pos).expand(0.3);
+         AABB expand = BlockEntityUtils.getBox(pos).inflate(0.3);
 
          for (int i = 0; i + 1 < list.size(); i++) {
-            Vec3d base2 = (Vec3d)list.get(i);
-            Vec3d base3 = (Vec3d)list.get(i + 1);
-            if (expand.contains(base2) || expand.contains(base3) || expand.raycast(base2, base3).isPresent()) {
+            Vec3 base2 = (Vec3)list.get(i);
+            Vec3 base3 = (Vec3)list.get(i + 1);
+            if (expand.contains(base2) || expand.contains(base3) || expand.clip(base2, base3).isPresent()) {
                return true;
             }
          }
 
-         return expand.contains((Vec3d)list.get(list.size() - 1));
+         return expand.contains((Vec3)list.get(list.size() - 1));
       } else {
          return false;
       }
    }
 
    private CenterVecData planOpenerDecision(
-      ComboPlanner.SubPhase sub, VecPos.Offer offer, long openingOpenerValue, SelfPopData selfPopData, VecBlockingData vecBlockingData, AbsorptionPosData absorptionPosData, ClientPlayerEntity clientPlayerEntity, TickStatusData tickStatusData
+      ComboPlanner.SubPhase sub, VecPos.Offer offer, long openingOpenerValue, SelfPopData selfPopData, VecBlockingData vecBlockingData, AbsorptionPosData absorptionPosData, LocalPlayer clientPlayerEntity, TickStatusData tickStatusData
    ) {
-      Vec3d blockingVec = this.getTargetPos();
-      Vec3d lengthSquared = this.getOfferDirection(blockingVec, offer);
+      Vec3 blockingVec = this.getTargetPos();
+      Vec3 lengthSquared = this.getOfferDirection(blockingVec, offer);
       double spacing = offer.spacing();
-      Vec3d vec3d = new Vec3d(blockingVec.x - lengthSquared.x * spacing, blockingVec.y, blockingVec.z - lengthSquared.z * spacing);
-      Vec3d vec3d2 = new Vec3d(blockingVec.x - lengthSquared.x * (spacing + 0.6), blockingVec.y, blockingVec.z - lengthSquared.z * (spacing + 0.6));
-      Vec3d add = blockingVec.add(0.0, 1.2, 0.0);
+      Vec3 vec3d = new Vec3(blockingVec.x - lengthSquared.x * spacing, blockingVec.y, blockingVec.z - lengthSquared.z * spacing);
+      Vec3 vec3d2 = new Vec3(blockingVec.x - lengthSquared.x * (spacing + 0.6), blockingVec.y, blockingVec.z - lengthSquared.z * (spacing + 0.6));
+      Vec3 add = blockingVec.add(0.0, 1.2, 0.0);
       if (sub == ComboPlanner.SubPhase.LAUNCH_NOW) {
          CenterVecData.CrystalStep livingEntity = this.buildCrystalStep(offer.base(), offer.obsidianCell(), this.getPlacementFace(offer.base(), absorptionPosData.eye()), false, true);
          CenterVecData.Stand stand = new CenterVecData.Stand(CenterVecData.StandKind.HOLD, absorptionPosData.pos(), 0.1, false, true, Long.MIN_VALUE);
@@ -822,7 +822,7 @@ public final class ComboPlanner {
             long openingOpenerValue5 = !offer.sprintHit() || this.strikeReadyTick == Long.MIN_VALUE || sub != ComboPlanner.SubPhase.CHARGE && sub != ComboPlanner.SubPhase.STRIKE
                ? Long.MIN_VALUE
                : FinishingPressUtils.getPressLeadTime(this.strikeReadyTick);
-            Vec3d vec3d3 = offer.sprintHit() ? vec3d2 : vec3d;
+            Vec3 vec3d3 = offer.sprintHit() ? vec3d2 : vec3d;
             CenterVecData.Stand stand3 = new CenterVecData.Stand(CenterVecData.StandKind.LINE_UP, vec3d3, 0.35, false, false, openingOpenerValue5);
             return this.buildDecision(
                CenterVecData.State.OPENER,
@@ -843,7 +843,7 @@ public final class ComboPlanner {
       }
    }
 
-   private boolean isTargetOffAnchorLayer(Vec3d vec, Vec3d vec2, double livingVecLimit) {
+   private boolean isTargetOffAnchorLayer(Vec3 vec, Vec3 vec2, double livingVecLimit) {
       AnchorStandPlanner.Plan vecPosData = this.anchorPlan;
       if (vecPosData == null) {
          return true;
@@ -875,7 +875,7 @@ public final class ComboPlanner {
       this.cachedSpacingChoice = null;
    }
 
-   private ComboPlanner.SubPhase computeOpenerSubPhase(long strikePrestageLimit, SelfPopData selfPopData, VecBlockingData vecBlockingData, AbsorptionPosData absorptionPosData, ClientPlayerEntity clientPlayerEntity) {
+   private ComboPlanner.SubPhase computeOpenerSubPhase(long strikePrestageLimit, SelfPopData selfPopData, VecBlockingData vecBlockingData, AbsorptionPosData absorptionPosData, LocalPlayer clientPlayerEntity) {
       if (this.activeOffer == null) {
          return ComboPlanner.SubPhase.NONE;
       } else if (this.activeOffer.arm() == VecPos.Arm.CRYSTAL_LAUNCH) {
@@ -885,12 +885,12 @@ public final class ComboPlanner {
          this.subPhase = ComboPlanner.SubPhase.STAGE;
          return this.subPhase;
       } else {
-         Vec3d blockingVec = this.getTargetPos();
-         Vec3d lengthSquared = this.getOfferDirection(blockingVec, this.activeOffer);
+         Vec3 blockingVec = this.getTargetPos();
+         Vec3 lengthSquared = this.getOfferDirection(blockingVec, this.activeOffer);
          double spacing = this.activeOffer.spacing();
-         Vec3d vec3d = new Vec3d(blockingVec.x - lengthSquared.x * spacing, blockingVec.y, blockingVec.z - lengthSquared.z * spacing);
-         Vec3d vec3d2 = new Vec3d(blockingVec.x - lengthSquared.x * (spacing + 0.6), blockingVec.y, blockingVec.z - lengthSquared.z * (spacing + 0.6));
-         Vec3d vec3d3 = this.activeOffer.sprintHit() ? vec3d2 : vec3d;
+         Vec3 vec3d = new Vec3(blockingVec.x - lengthSquared.x * spacing, blockingVec.y, blockingVec.z - lengthSquared.z * spacing);
+         Vec3 vec3d2 = new Vec3(blockingVec.x - lengthSquared.x * (spacing + 0.6), blockingVec.y, blockingVec.z - lengthSquared.z * (spacing + 0.6));
+         Vec3 vec3d3 = this.activeOffer.sprintHit() ? vec3d2 : vec3d;
          boolean strikePrestageFlag = WorldCollisionHelper.horizontalDistance(absorptionPosData.pos(), vec3d3) <= 0.35;
          if (this.strikeReadyTick != Long.MIN_VALUE && strikePrestageLimit > this.strikeReadyTick + 6L) {
             this.strikeReadyTick = Long.MIN_VALUE;
@@ -921,7 +921,7 @@ public final class ComboPlanner {
    private CenterVecData buildAnchorDecision(
       AnchorStandPlanner.Plan plan, long anchoringBelowValue, SelfPopData selfPopData, VecBlockingData vecBlockingData, AbsorptionPosData absorptionPosData, TickStatusData tickStatusData
    ) {
-      Vec3d center = Vec3d.ofCenter(plan.anchor());
+      Vec3 center = Vec3.atCenterOf(plan.anchor());
       if (!plan.arrived()) {
          CenterVecData.Stand stand = new CenterVecData.Stand(CenterVecData.StandKind.BELOW_LAYER, plan.stand(), 0.25, false, true, Long.MIN_VALUE);
          return this.buildDecision(
@@ -1065,14 +1065,14 @@ public final class ComboPlanner {
       this.aggro = CenterVecData.INSTANCE;
    }
 
-   private Vec3d getTargetPos() {
+   private Vec3 getTargetPos() {
       LivingEntityHelperVisible.Seed seed = this.targetTracker.getDataGroundMax();
       if (seed != null) {
          return getSamplePos(seed.sample());
       } else if (this.currentTarget != null && this.currentTarget.serverPos() != null) {
          return this.currentTarget.serverPos();
       } else {
-         return this.currentTarget != null && this.currentTarget.pos() != null ? this.currentTarget.pos() : new Vec3d(0.0, 0.0, 0.0);
+         return this.currentTarget != null && this.currentTarget.pos() != null ? this.currentTarget.pos() : new Vec3(0.0, 0.0, 0.0);
       }
    }
 
@@ -1129,7 +1129,7 @@ public final class ComboPlanner {
                this.pearlTracker.handle(spawn.entityId(), spawn.data(), time);
                if (spawn.data() == this.targetEntityId && this.targetEntityId >= 0) {
                   boolean aggroVecFlag = this.currentTarget != null && this.currentTarget.getHealthTrusted() <= 10.0F;
-                  this.targetPearl = new ComboPlanner.TargetPearl(spawn.entityId(), new Vec3d(spawn.x(), spawn.y(), spawn.z()), time, aggroVecFlag);
+                  this.targetPearl = new ComboPlanner.TargetPearl(spawn.entityId(), new Vec3(spawn.x(), spawn.y(), spawn.z()), time, aggroVecFlag);
                   this.targetPearlLandedTick = Long.MIN_VALUE;
                   this.targetPearlThrown = true;
                } else if (spawn.data() == aggroVecValue) {
@@ -1147,7 +1147,7 @@ public final class ComboPlanner {
                   ComboPlanner.OwnPearl ownPearl = this.ownPearlsById.remove(vecValue);
                   if (ownPearl != null) {
                      VecMax.Forecast vecMax = this.pearlTracker.getVecMaxVecEntryMap(vecValue);
-                     Vec3d blockingVec = this.getTargetPos();
+                     Vec3 blockingVec = this.getTargetPos();
                      boolean aggroVecBound = vecMax != null && blockingVec != null && vecMax.landing().distanceTo(blockingVec) <= 4.0;
                      this.eatabEatbad.recordJmax(ownPearl.aggro(), aggroVecBound);
                   }
@@ -1160,7 +1160,7 @@ public final class ComboPlanner {
                      }
 
                      if (vecMaxVecEntryMap != null) {
-                        Vec3d entityPos = this.getSelfPos();
+                        Vec3 entityPos = this.getSelfPos();
                         double aggroVecValue4 = entityPos == null ? 0.0 : WorldCollisionHelper.horizontalDistance(this.targetPearl.from(), entityPos);
                         double aggroVecValue5 = entityPos == null ? 0.0 : WorldCollisionHelper.horizontalDistance(vecMaxVecEntryMap.landing(), entityPos);
                         int limit = MaxMin.getValue(vecMaxVecEntryMap.landing().y - this.targetPearl.from().y, aggroVecValue5 - aggroVecValue4);
@@ -1221,7 +1221,7 @@ public final class ComboPlanner {
       PearlsPlaystyleData pearlsPlaystyleData,
       CarefulBalancedType carefulBalancedType,
       VecMax.Forecast forecast,
-      Vec3d vec
+      Vec3 vec
    ) {
       if (forecast == null) {
          return ComboPlanner.SubPhase.RUN;
@@ -1249,7 +1249,7 @@ public final class ComboPlanner {
       if (seed != null && seed.grounded()) {
          PosVecUtils.Sample sample = seed.sample();
          int flooredLivingValue = (int)Math.floor(sample.y() + 1.0E-6);
-         return areCellsAdjacent(pos, BlockPos.ofFloored(sample.x(), flooredLivingValue + 0.01, sample.z()));
+         return areCellsAdjacent(pos, BlockPos.containing(sample.x(), flooredLivingValue + 0.01, sample.z()));
       } else {
          return true;
       }
@@ -1318,13 +1318,13 @@ public final class ComboPlanner {
       } else {
          BlockPos blockPos = pos2 != null && !this.worldView.canPlaceOnBedrockObsidian(pos2) ? pos2 : null;
          PosVecUtils.Sample sample = this.targetTracker.getDataGroundMax() == null ? null : this.targetTracker.getDataGroundMax().sample();
-         Vec3d vec3d = sample == null ? null : new Vec3d(sample.x(), sample.y(), sample.z());
-         Box box = sample == null ? null : WorldCollisionHelper.getBoxFromSample(sample, 0.0);
+         Vec3 vec3d = sample == null ? null : new Vec3(sample.x(), sample.y(), sample.z());
+         AABB box = sample == null ? null : WorldCollisionHelper.getBoxFromSample(sample, 0.0);
          return new CenterVecData.CrystalStep(pos, blockPos, direction, livingEntityFlag, chasingCounterFlag, true, vec3d, box);
       }
    }
 
-   private boolean selectCandidateOffer(ClientPlayerEntity clientPlayerEntity, AbsorptionPosData absorptionPosData, VecBlockingData vecBlockingData, SelfPopData selfPopData, Vec3d vec, Vec3d vec2) {
+   private boolean selectCandidateOffer(LocalPlayer clientPlayerEntity, AbsorptionPosData absorptionPosData, VecBlockingData vecBlockingData, SelfPopData selfPopData, Vec3 vec, Vec3 vec2) {
       this.candidateOffer = null;
       LivingEntityHelperVisible.Seed seed = this.targetTracker.getDataGroundMax();
       if (seed != null && seed.grounded() && seed.groundedUpdates() >= 1) {
@@ -1364,9 +1364,9 @@ public final class ComboPlanner {
       }
    }
 
-   private Predicate<Vec3d> combineWithBlockedPositions(Predicate<Vec3d> predicate) {
+   private Predicate<Vec3> combineWithBlockedPositions(Predicate<Vec3> predicate) {
       Predicate predicate2 = predicate == null ? obj -> false : predicate;
-      return vec -> predicate2.test(vec) || this.isPositionBlocked(BlockPos.ofFloored(vec.x, vec.y - 0.5, vec.z));
+      return vec -> predicate2.test(vec) || this.isPositionBlocked(BlockPos.containing(vec.x, vec.y - 0.5, vec.z));
    }
 
    public ComboPlanner(RayBudget max, Random random) {
@@ -1438,7 +1438,7 @@ public final class ComboPlanner {
 
    private CenterVecData planJuggleDecision(long jugglingJuggleValue, SelfPopData selfPopData, VecBlockingData vecBlockingData, AbsorptionPosData absorptionPosData) {
       CrystalStepPlanner.Step directionVecData = this.currentStep;
-      Vec3d blockingVec = this.getTargetPos();
+      Vec3 blockingVec = this.getTargetPos();
       if (directionVecData == null) {
          CenterVecData.Stand stand = new CenterVecData.Stand(CenterVecData.StandKind.UNDER_TARGET, absorptionPosData.pos(), 0.4, false, true, Long.MIN_VALUE);
          return this.buildDecision(
@@ -1558,18 +1558,18 @@ public final class ComboPlanner {
       this.lastHelperTick = this.targetTracker.getFullValue();
       this.sampleGround = this.targetTracker.isSampleGround();
       this.lastActionTick = tickStatusData.lastActionTick();
-      Vec3d blockingVec = this.getTargetPos();
+      Vec3 blockingVec = this.getTargetPos();
       this.nearbyEntityCount = blockingVec == null ? -1 : this.worldView.getCrystalsInRadius(blockingVec, 3.0).size();
    }
 
    private CenterVecData planAnchorBelowDecision(long anchoringBelowValue, SelfPopData selfPopData, VecBlockingData vecBlockingData, AbsorptionPosData absorptionPosData, TickStatusData tickStatusData) {
       AnchorStandPlanner.Plan vecPosData = this.anchorPlan;
-      Vec3d blockingVec = this.getTargetPos();
+      Vec3 blockingVec = this.getTargetPos();
       if (this.subPhase == ComboPlanner.SubPhase.CRYSTAL_BELOW) {
-         Vec3d vec3d = vecPosData != null ? vecPosData.stand() : absorptionPosData.pos();
+         Vec3 vec3d = vecPosData != null ? vecPosData.stand() : absorptionPosData.pos();
          CenterVecData.Stand stand = new CenterVecData.Stand(CenterVecData.StandKind.BELOW_LAYER, vec3d, 0.25, false, true, Long.MIN_VALUE);
          CenterVecData.CrystalStep crystalStep = this.currentStep == null ? null : this.buildStepCrystalStep(anchoringBelowValue, this.currentStep, false);
-         Vec3d vec3d2 = this.currentStep == null ? blockingVec.add(0.0, 1.2, 0.0) : BlockEntityUtils.getVec3d(this.currentStep.base()).add(0.0, 1.0, 0.0);
+         Vec3 vec3d2 = this.currentStep == null ? blockingVec.add(0.0, 1.2, 0.0) : BlockEntityUtils.getVec3d(this.currentStep.base()).add(0.0, 1.0, 0.0);
          return this.buildDecision(
             CenterVecData.State.ANCHOR_BELOW,
             CenterVecData.Proposal.NONE,
@@ -1625,26 +1625,26 @@ public final class ComboPlanner {
       }
    }
 
-   private Vec3d getSelfPos() {
-      ClientPlayerEntity player = MinecraftClient.getInstance().player;
-      return player == null ? null : player.getEntityPos();
+   private Vec3 getSelfPos() {
+      LocalPlayer player = Minecraft.getInstance().player;
+      return player == null ? null : player.position();
    }
 
-   private Vec3d getPredictedTargetPos(int livingSubtractBound, Vec3d livingSubtract) {
+   private Vec3 getPredictedTargetPos(int livingSubtractBound, Vec3 livingSubtract) {
       if (!this.targetTracker.isSampleGround()) {
          return livingSubtract;
       } else {
-         Vec3d entityPos = this.getSelfPos();
-         Vec3d vec3d = entityPos == null ? new Vec3d(0.0, 0.0, 0.0) : LivingEntityHelperVisible.getVec3d(entityPos.subtract(livingSubtract));
+         Vec3 entityPos = this.getSelfPos();
+         Vec3 vec3d = entityPos == null ? new Vec3(0.0, 0.0, 0.0) : LivingEntityHelperVisible.getVec3d(entityPos.subtract(livingSubtract));
          PosVecUtils.Path sampleTick = this.targetTracker.getSampleTick(Math.max(1, Math.min(livingSubtractBound, 60)), this.worldView, this.getActiveKnockbackCalibration(), vec3d, null);
          return sampleTick == null ? livingSubtract : getSamplePos(sampleTick.getDataForInt(Math.max(0, Math.min(livingSubtractBound, sampleTick.getValue() - 1))));
       }
    }
 
-   private CenterVecData planPearlFollowDecision(long pearlingChasingValue, AbsorptionPosData absorptionPosData, Vec3d vec, Vec3d vec2, int livingSubtractBound) {
+   private CenterVecData planPearlFollowDecision(long pearlingChasingValue, AbsorptionPosData absorptionPosData, Vec3 vec, Vec3 vec2, int livingSubtractBound) {
       CenterVecData.PearlShot pearlShot = this.counter != null && this.counter.validUntil() >= pearlingChasingValue ? this.counter : null;
       if (pearlShot == null) {
-         Vec3d livingSubtract = this.getPredictedTargetPos(livingSubtractBound, vec);
+         Vec3 livingSubtract = this.getPredictedTargetPos(livingSubtractBound, vec);
          CenterVecData.Stand stand = new CenterVecData.Stand(CenterVecData.StandKind.FOLLOW, this.getApproachPoint(livingSubtract, vec2), 0.8, true, false, Long.MIN_VALUE);
          return this.buildDecision(
             CenterVecData.State.PEARL_FOLLOW,
@@ -1715,17 +1715,17 @@ public final class ComboPlanner {
 
    private static boolean isProfileForTarget(MinVec minVec, VecBlockingData vecBlockingData) {
       if (minVec != null && vecBlockingData != null && vecBlockingData.name() != null && minVec.getUidText() != null) {
-         return !minVec.getUidText().equalsIgnoreCase(vecBlockingData.name()) ? false : vecBlockingData.entity() == null || minVec.getUUID() == null || minVec.getUUID().equals(vecBlockingData.entity().getUuid());
+         return !minVec.getUidText().equalsIgnoreCase(vecBlockingData.name()) ? false : vecBlockingData.entity() == null || minVec.getUUID() == null || minVec.getUUID().equals(vecBlockingData.entity().getUUID());
       } else {
          return false;
       }
    }
 
-   private CenterVecData planRecomboDecision(long chasingCounterValue, SelfPopData selfPopData, VecBlockingData vecBlockingData, AbsorptionPosData absorptionPosData, Vec3d vec, Vec3d vec2) {
+   private CenterVecData planRecomboDecision(long chasingCounterValue, SelfPopData selfPopData, VecBlockingData vecBlockingData, AbsorptionPosData absorptionPosData, Vec3 vec, Vec3 vec2) {
       VecMax.Forecast forecast = this.targetPearl == null
          ? this.pearlTracker.getVecMaxForInt(this.targetEntityId)
          : this.pearlTracker.getVecMaxVecEntryMap(this.targetPearl.id());
-      Vec3d vec3d = forecast != null ? forecast.landing() : vec;
+      Vec3 vec3d = forecast != null ? forecast.landing() : vec;
       if (this.subPhase == ComboPlanner.SubPhase.PRESTAGE && this.prestagePlan != null) {
          ComboPlanner.Prestage prestage = this.prestagePlan;
          boolean chasingCounterFlag = this.hasTargetLandedSince(this.recomboStartTick) && this.worldView.findCrystalAt(prestage.base()) != null;
@@ -1788,13 +1788,13 @@ public final class ComboPlanner {
    private void onStrikeLanded(ComboPlanner.Feedback feedback, long time) {
       this.strikeLanded = true;
       this.lastStrikeTick = time;
-      Vec3d vec3d = this.getSelfPos();
+      Vec3 vec3d = this.getSelfPos();
       if (vec3d != null) {
          this.selfPosAtStrike = vec3d;
       }
 
       this.markEatabIfLaunched(time);
-      ClientPlayerEntity player = MinecraftClient.getInstance().player;
+      LocalPlayer player = Minecraft.getInstance().player;
       if (feedback.strikeWasSprint()) {
          long entityLivingLimit = this.sprintTimer.getSprintStartTime();
          boolean entityLivingFlag = entityLivingLimit == Long.MIN_VALUE || entityLivingLimit > time || this.lastSprintStrikeTick != Long.MIN_VALUE && entityLivingLimit <= this.lastSprintStrikeTick;
@@ -1805,16 +1805,16 @@ public final class ComboPlanner {
       LivingEntityHelperVisible.Seed seed = this.targetTracker.getDataGroundMax();
       if (player != null && seed != null) {
          PosVecUtils.Sample sample = seed.sample();
-         int enchantmentsDefault = InventoryStackUtilsEmpty.getEnchantmentsDefault(player.getMainHandStack(), Enchantments.KNOCKBACK);
+         int enchantmentsDefault = InventoryStackUtilsEmpty.getEnchantmentsDefault(player.getMainHandItem(), Enchantments.KNOCKBACK);
          double entityLivingValue = VecPosUtilsAmount.getAmount(0.0, enchantmentsDefault, feedback.strikeWasSprint());
-         Vec3d entityPos = player.getEntityPos();
+         Vec3 entityPos = player.position();
          double[] freshBlocked = VecPosUtilsAmount.getFreshBlocked(
             new double[]{sample.vx(), sample.onGround() ? -0.0784 : sample.vy(), sample.vz()},
             sample.onGround(),
             seed.rMelee(),
             entityPos.x - sample.x(),
             entityPos.z - sample.z(),
-            player.getYaw(),
+            player.getYRot(),
             entityLivingValue,
             VecPosUtilsAmount.HitKind.FRESH
          );
@@ -1830,7 +1830,7 @@ public final class ComboPlanner {
       }
    }
 
-   private ComboPlanner.Finish findBestFinish(long entityCalibrationValue, SelfPopData selfPopData, VecBlockingData vecBlockingData, ClientPlayerEntity clientPlayerEntity, TickStatusData tickStatusData, int counterVecLimit) {
+   private ComboPlanner.Finish findBestFinish(long entityCalibrationValue, SelfPopData selfPopData, VecBlockingData vecBlockingData, LocalPlayer clientPlayerEntity, TickStatusData tickStatusData, int counterVecLimit) {
       ArrayList arrayList = new ArrayList(5);
       float healthTrusted = vecBlockingData.getHealthTrusted();
       int maxTargetReadyIn = Math.max(0, selfPopData.targetReadyIn());
@@ -1843,7 +1843,7 @@ public final class ComboPlanner {
          boolean entityCalibrationFlag = vecBlockingData.awaitingTotem() || !vecBlockingData.totemInHand();
          if (tickStatusData.holding() && tickStatusData.base() != null && this.worldView.findCrystalAt(tickStatusData.base()) != null) {
             BlockPos base = tickStatusData.base();
-            Vec3d vec3d = BlockEntityUtils.getVec3d(base);
+            Vec3 vec3d = BlockEntityUtils.getVec3d(base);
             PosVecUtils.Sample sample = sampleTick.getDataForInt(maxTargetReadyIn);
             float readyValue = BlockEntityUtils.getAmount(vecBlockingData.entity(), getSamplePos(sample).distanceTo(vec3d), 6.0F)
                * (float)((double)EntityHeightSamples.countSamplesAbove(sample.y(), base.getY() + 1.0) / EntityHeightSamples.HEIGHT_SAMPLE_OFFSETS.length);
@@ -1890,10 +1890,10 @@ public final class ComboPlanner {
             );
          }
 
-         double minMax = BlockEntityUtils.getMinMax(clientPlayerEntity.getEyePos(), vecBlockingData.entity().getBoundingBox());
+         double minMax = BlockEntityUtils.getMinMax(clientPlayerEntity.getEyePosition(), vecBlockingData.entity().getBoundingBox());
          if (minMax < 3.0 && maxTargetReadyIn <= 0) {
             VecPos.Loadout stackKnockback = VecPos.getStackKnockback(clientPlayerEntity, false);
-            float toughnessAmpValue = stackKnockback.swordSlot() >= 0 ? VecPos.getAxeSword(stackKnockback.sword()) : VecPos.getAxeSword(clientPlayerEntity.getMainHandStack());
+            float toughnessAmpValue = stackKnockback.swordSlot() >= 0 ? VecPos.getAxeSword(stackKnockback.sword()) : VecPos.getAxeSword(clientPlayerEntity.getMainHandItem());
             float entityCalibrationLimit3 = VecShieldUtilsToughness.getToughnessAmp(toughnessAmpValue, 0.0F, 1.0F, false, vecBlockingData.armor(), vecBlockingData.meleeEpf()) * vecBlockingData.calibration();
             if (entityCalibrationLimit3 >= healthTrusted) {
                int attackProgressLimit = stackKnockback.swordSlot() >= 0 ? stackKnockback.swordSlot() : clientPlayerEntity.getInventory().getSelectedSlot();
@@ -1941,19 +1941,19 @@ public final class ComboPlanner {
       return this.pearlTracker;
    }
 
-   private static Vec3d getSamplePos(PosVecUtils.Sample sample) {
-      return new Vec3d(sample.x(), sample.y(), sample.z());
+   private static Vec3 getSamplePos(PosVecUtils.Sample sample) {
+      return new Vec3(sample.x(), sample.y(), sample.z());
    }
 
    private boolean isFriendlyPlayerNearTarget(VecBlockingData vecBlockingData) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      if (instance.world != null && vecBlockingData != null && vecBlockingData.entity() != null) {
-         Vec3d entityPos = vecBlockingData.entity().getEntityPos();
+      Minecraft instance = Minecraft.getInstance();
+      if (instance.level != null && vecBlockingData != null && vecBlockingData.entity() != null) {
+         Vec3 entityPos = vecBlockingData.entity().position();
 
-         for (PlayerEntity playerEntity : instance.world.getPlayers()) {
+         for (Player playerEntity : instance.level.players()) {
             if (playerEntity != instance.player
                && playerEntity != vecBlockingData.entity()
-               && !(playerEntity.getEntityPos().distanceTo(entityPos) > 7.0)
+               && !(playerEntity.position().distanceTo(entityPos) > 7.0)
                && (FriendNameStore.canFlag(playerEntity) || EntityPlayerUtilsLiving.canScoreboardTeam(playerEntity))) {
                return true;
             }
@@ -1969,12 +1969,12 @@ public final class ComboPlanner {
       return this.aggro.state() == CenterVecData.State.HIT_LOOP ? this.hitLoopCombo.getLoopText() : "-";
    }
 
-   private Vec3d getOfferDirection(Vec3d vec, VecPos.Offer offer) {
-      Vec3d vec3d = LivingEntityHelperVisible.getVec3d(new Vec3d(offer.base().getX() + 0.5 - vec.x, 0.0, offer.base().getZ() + 0.5 - vec.z));
-      if (vec3d.lengthSquared() < 0.5) {
+   private Vec3 getOfferDirection(Vec3 vec, VecPos.Offer offer) {
+      Vec3 vec3d = LivingEntityHelperVisible.getVec3d(new Vec3(offer.base().getX() + 0.5 - vec.x, 0.0, offer.base().getZ() + 0.5 - vec.z));
+      if (vec3d.lengthSqr() < 0.5) {
          float degrees = offer.launchYaw();
          double angle = Math.toRadians(degrees);
-         vec3d = new Vec3d(-Math.sin(angle), 0.0, Math.cos(angle));
+         vec3d = new Vec3(-Math.sin(angle), 0.0, Math.cos(angle));
       }
 
       return vec3d;
@@ -1994,9 +1994,9 @@ public final class ComboPlanner {
       return this.opponentProfile != null ? this.opponentProfile.getArmsAmountAmounts() : this.defaultKnockbackCalibration;
    }
 
-   private Vec3d getApproachPoint(Vec3d vec, Vec3d vec2) {
-      Vec3d vec3d = LivingEntityHelperVisible.getVec3d(vec2.subtract(vec));
-      return vec3d.lengthSquared() < 0.5 ? vec2 : new Vec3d(vec.x + vec3d.x * 2.6, vec.y, vec.z + vec3d.z * 2.6);
+   private Vec3 getApproachPoint(Vec3 vec, Vec3 vec2) {
+      Vec3 vec3d = LivingEntityHelperVisible.getVec3d(vec2.subtract(vec));
+      return vec3d.lengthSqr() < 0.5 ? vec2 : new Vec3(vec.x + vec3d.x * 2.6, vec.y, vec.z + vec3d.z * 2.6);
    }
 
    private ComboPlanner.SubPhase getOfferEntrySubPhase(VecPos.Offer offer) {
@@ -2047,9 +2047,9 @@ public final class ComboPlanner {
       }
    }
 
-   private Vec3d getLandingApproachPoint(ComboPlanner.Prestage prestage, Vec3d vec) {
-      Vec3d vec3d = LivingEntityHelperVisible.getVec3d(prestage.landing().subtract(vec));
-      return new Vec3d(prestage.landing().x - vec3d.x * 2.6, prestage.landing().y, prestage.landing().z - vec3d.z * 2.6);
+   private Vec3 getLandingApproachPoint(ComboPlanner.Prestage prestage, Vec3 vec) {
+      Vec3 vec3d = LivingEntityHelperVisible.getVec3d(prestage.landing().subtract(vec));
+      return new Vec3(prestage.landing().x - vec3d.x * 2.6, prestage.landing().y, prestage.landing().z - vec3d.z * 2.6);
    }
 
    private ComboPlanner.Proposal chooseProposal(
@@ -2062,7 +2062,7 @@ public final class ComboPlanner {
       boolean belowAnchorFlag,
       boolean belowAnchorFlag2,
       WeakFullUtils.Lift lift,
-      Predicate<Vec3d> predicate,
+      Predicate<Vec3> predicate,
       SelfHazData selfHazData
    ) {
       boolean spacingPopFlag = pearlsPlaystyleData.learnOpponents() && carefulBalancedType != CarefulBalancedType.CAREFUL && absorptionPosData.getAbsorptionHealth() >= 16.0;
@@ -2160,10 +2160,10 @@ public final class ComboPlanner {
    }
 
    private ComboPlanner.Prestage findPrestagePlan(
-      long intersectsPosValue, AbsorptionPosData absorptionPosData, VecBlockingData vecBlockingData, CenterVecData.State followJuggleType, int livingSubtractBound, Predicate<Vec3d> predicate
+      long intersectsPosValue, AbsorptionPosData absorptionPosData, VecBlockingData vecBlockingData, CenterVecData.State followJuggleType, int livingSubtractBound, Predicate<Vec3> predicate
    ) {
       List list = null;
-      Vec3d vec3d;
+      Vec3 vec3d;
       int intersectsPosBound;
       if (followJuggleType == CenterVecData.State.RECOMBO) {
          VecMax.Forecast forecast = this.targetPearl == null
@@ -2181,13 +2181,13 @@ public final class ComboPlanner {
          intersectsPosBound = this.targetTracker.isSampleGround() ? livingSubtractBound : 0;
       }
 
-      Vec3d pos = absorptionPosData.pos();
-      Vec3d vec3d2 = LivingEntityHelperVisible.getVec3d(vec3d.subtract(pos));
+      Vec3 pos = absorptionPosData.pos();
+      Vec3 vec3d2 = LivingEntityHelperVisible.getVec3d(vec3d.subtract(pos));
       int floor3 = (int)Math.floor(vec3d.y + 1.0E-6);
-      Box box = WorldCollisionHelper.getPlayerBoxAt(vec3d.x, vec3d.y, vec3d.z, 0.2);
-      Box box2 = absorptionPosData.box();
+      AABB box = WorldCollisionHelper.getPlayerBoxAt(vec3d.x, vec3d.y, vec3d.z, 0.2);
+      AABB box2 = absorptionPosData.box();
       boolean intersectsPosFlag = false;
-      ClientPlayerEntity player = MinecraftClient.getInstance().player;
+      LocalPlayer player = Minecraft.getInstance().player;
       if (player != null) {
          intersectsPosFlag = VecPos.getStackKnockback(player, true).obsidianSlot() >= 0;
       }
@@ -2208,12 +2208,12 @@ public final class ComboPlanner {
                if (!this.isPositionBlocked(blockPos)) {
                   boolean intersectsPosFlag3 = this.worldView.canPlaceOnBedrockObsidian(blockPos) && this.worldView.findCrystalAt(blockPos) != null;
                   if (!intersectsPosFlag2
-                     ? this.worldView.canPlaceOnBedrockObsidian(blockPos) && (intersectsPosFlag3 || this.worldView.isAirAt(blockPos.up()))
+                     ? this.worldView.canPlaceOnBedrockObsidian(blockPos) && (intersectsPosFlag3 || this.worldView.isAirAt(blockPos.above()))
                      : intersectsPosFlag && this.worldView.isReplaceableWithSupportBelow(blockPos)) {
-                     Box box3 = BlockEntityUtils.getBox3(blockPos);
+                     AABB box3 = BlockEntityUtils.getBox3(blockPos);
                      if ((intersectsPosFlag3 || !box3.intersects(box) && (box2 == null || !box3.intersects(box2)))
                         && (!intersectsPosFlag2 || !BlockEntityUtils.getBoxForBlockPos(blockPos).intersects(box))) {
-                        Vec3d vec3d3 = BlockEntityUtils.getVec3d(blockPos);
+                        Vec3 vec3d3 = BlockEntityUtils.getVec3d(blockPos);
                         if (!predicate.test(vec3d3) && !doesPathPassNearCell(blockPos, list) && !this.isOnPearlPath(blockPos)) {
                            double max8 = Math.max(0.0, WorldCollisionHelper.getAmount(pos.x, pos.z, vec3d3.x, vec3d3.z) - 3.5);
                            if (!(max8 / 0.26 > Math.max(intersectsPosBound, 1))) {
@@ -2223,7 +2223,7 @@ public final class ComboPlanner {
                                  double intersectsPosLimit = 2.0 * intersectsPosValue7 - Math.abs(intersectsPosFactor - 1.1) - (intersectsPosFlag2 ? 0.5 : 0.0) + (intersectsPosFlag3 ? 1.0 : 0.0);
                                  if (intersectsPosLimit > negativeInfinity) {
                                     negativeInfinity = intersectsPosLimit;
-                                    Vec3d vec3d4 = new Vec3d(vec3d.x - vec3d2.x * 2.6, vec3d.y, vec3d.z - vec3d2.z * 2.6);
+                                    Vec3 vec3d4 = new Vec3(vec3d.x - vec3d2.x * 2.6, vec3d.y, vec3d.z - vec3d2.z * 2.6);
                                     intersectsPos = new ComboPlanner.Prestage(
                                        blockPos,
                                        intersectsPosFlag2,
@@ -2296,25 +2296,25 @@ public final class ComboPlanner {
 
    private CenterVecData planLaunchDecision(long launchingLaunchLimit, SelfPopData selfPopData, VecBlockingData vecBlockingData, AbsorptionPosData absorptionPosData, TickStatusData tickStatusData) {
       BlockPos blockPos = this.launchBase;
-      Vec3d blockingVec = this.getTargetPos();
+      Vec3 blockingVec = this.getTargetPos();
       if (blockPos == null) {
          return this.planJuggleDecision(launchingLaunchLimit, selfPopData, vecBlockingData, absorptionPosData);
       } else {
-         Vec3d vec3d = LivingEntityHelperVisible.getVec3d(new Vec3d(blockPos.getX() + 0.5 - blockingVec.x, 0.0, blockPos.getZ() + 0.5 - blockingVec.z));
+         Vec3 vec3d = LivingEntityHelperVisible.getVec3d(new Vec3(blockPos.getX() + 0.5 - blockingVec.x, 0.0, blockPos.getZ() + 0.5 - blockingVec.z));
          double launchingLaunchFactor = this.activeOffer != null ? this.activeOffer.spacing() : this.currentSpacing;
-         Vec3d vec3d2 = this.selfPosAtStrike != null && this.lastStrikeTick != Long.MIN_VALUE && this.lastStrikeTick >= this.episodeStartTick - 1L ? this.selfPosAtStrike : null;
-         Vec3d vec3d3;
+         Vec3 vec3d2 = this.selfPosAtStrike != null && this.lastStrikeTick != Long.MIN_VALUE && this.lastStrikeTick >= this.episodeStartTick - 1L ? this.selfPosAtStrike : null;
+         Vec3 vec3d3;
          if (this.usingLaunchCrystal) {
             vec3d3 = absorptionPosData.pos();
          } else if (vec3d2 != null) {
-            Vec3d vec3d4 = LivingEntityHelperVisible.getVec3d(new Vec3d(blockPos.getX() + 0.5 - vec3d2.x, 0.0, blockPos.getZ() + 0.5 - vec3d2.z));
-            vec3d3 = new Vec3d(vec3d2.x + vec3d4.x * 0.6, vec3d2.y, vec3d2.z + vec3d4.z * 0.6);
+            Vec3 vec3d4 = LivingEntityHelperVisible.getVec3d(new Vec3(blockPos.getX() + 0.5 - vec3d2.x, 0.0, blockPos.getZ() + 0.5 - vec3d2.z));
+            vec3d3 = new Vec3(vec3d2.x + vec3d4.x * 0.6, vec3d2.y, vec3d2.z + vec3d4.z * 0.6);
          } else {
-            vec3d3 = new Vec3d(blockingVec.x - vec3d.x * launchingLaunchFactor, absorptionPosData.pos().y, blockingVec.z - vec3d.z * launchingLaunchFactor);
+            vec3d3 = new Vec3(blockingVec.x - vec3d.x * launchingLaunchFactor, absorptionPosData.pos().y, blockingVec.z - vec3d.z * launchingLaunchFactor);
          }
 
          CenterVecData.Stand stand = new CenterVecData.Stand(CenterVecData.StandKind.LINE_UP, vec3d3, 0.35, false, true, Long.MIN_VALUE);
-         Vec3d add = BlockEntityUtils.getVec3d(blockPos).add(0.0, 1.0, 0.0);
+         Vec3 add = BlockEntityUtils.getVec3d(blockPos).add(0.0, 1.0, 0.0);
          if (this.launchBreakTick != Long.MIN_VALUE) {
             if (this.currentStep != null) {
                CenterVecData.CrystalStep noneBreak = this.buildStepCrystalStep(launchingLaunchLimit, this.currentStep, true);
@@ -2424,11 +2424,11 @@ public final class ComboPlanner {
       String obsHoleText = seed == null ? WeakFullUtils.Lift.FULL.name() : seed.lift().name();
       String obsHoleText2 = vecBlockingData != null && vecBlockingData.isHoleSides() ? "hole" : "open";
       String obsHoleText3 = "OTHER";
-      World world = this.worldView.getWorld();
-      Vec3d blockingVec = this.getTargetPos();
+      Level world = this.worldView.getWorld();
+      Vec3 blockingVec = this.getTargetPos();
       if (world != null && blockingVec != null) {
-         BlockPos floored = BlockPos.ofFloored(blockingVec.x, blockingVec.y - 0.5, blockingVec.z);
-         if (world.getBlockState(floored).isOf(Blocks.OBSIDIAN) || world.getBlockState(floored).isOf(Blocks.BEDROCK)) {
+         BlockPos floored = BlockPos.containing(blockingVec.x, blockingVec.y - 0.5, blockingVec.z);
+         if (world.getBlockState(floored).is(Blocks.OBSIDIAN) || world.getBlockState(floored).is(Blocks.BEDROCK)) {
             obsHoleText3 = "OBS";
          }
       }
@@ -2441,19 +2441,19 @@ public final class ComboPlanner {
       SelfPopData selfPopData,
       VecBlockingData vecBlockingData,
       AbsorptionPosData absorptionPosData,
-      ClientPlayerEntity clientPlayerEntity,
+      LocalPlayer clientPlayerEntity,
       PearlsPlaystyleData pearlsPlaystyleData,
       TickStatusData tickStatusData,
       int followingFollowLimit,
-      Vec3d vec,
-      Vec3d vec2
+      Vec3 vec,
+      Vec3 vec2
    ) {
-      Vec3d livingSubtract = this.getPredictedTargetPos(followingFollowLimit, vec);
-      Vec3d subtractLength = this.getApproachPoint(livingSubtract, vec2);
+      Vec3 livingSubtract = this.getPredictedTargetPos(followingFollowLimit, vec);
+      Vec3 subtractLength = this.getApproachPoint(livingSubtract, vec2);
       VecPos.Loadout stackKnockback = VecPos.getStackKnockback(clientPlayerEntity, pearlsPlaystyleData.buildObsidian());
       boolean sampleGround = this.targetTracker.isSampleGround();
       if (pearlsPlaystyleData.combos() && sampleGround && followingFollowLimit >= 12 && this.currentStep == null && stackKnockback.swordSlot() >= 0) {
-         Vec3d vec3d = LivingEntityHelperVisible.getVec3d(livingSubtract.subtract(subtractLength));
+         Vec3 vec3d = LivingEntityHelperVisible.getVec3d(livingSubtract.subtract(subtractLength));
          float followingFollowValue2 = VecShieldUtilsAmounts.getAmount(vec3d.x, vec3d.z);
          float min3 = (float)VecShieldUtilsAmounts.getMin(2.6);
          CenterVecData.Strike strike = new CenterVecData.Strike(stackKnockback.swordSlot(), true, followingFollowValue2, min3, true);
@@ -2505,7 +2505,7 @@ public final class ComboPlanner {
       }
    }
 
-   private void trackSelectedSlot(ClientPlayerEntity clientPlayerEntity, long time) {
+   private void trackSelectedSlot(LocalPlayer clientPlayerEntity, long time) {
       int selectedSlot = clientPlayerEntity.getInventory().getSelectedSlot();
       if (selectedSlot != this.selectedSlot) {
          this.selectedSlot = selectedSlot;
@@ -2513,7 +2513,7 @@ public final class ComboPlanner {
       }
    }
 
-   private Direction getPlacementFace(BlockPos pos, Vec3d vec) {
+   private Direction getPlacementFace(BlockPos pos, Vec3 vec) {
       if (pos == null) {
          return Direction.UP;
       } else if (vec != null && !(vec.y > pos.getY() + 1.05)) {
@@ -2547,13 +2547,13 @@ public final class ComboPlanner {
          || state == CenterVecData.State.FINISHER;
    }
 
-   public CenterVecData computeDecision(SelfPopData selfPopData, List<VecBlockingData> list, VecBlock vecBlock, TickStatusData tickStatusData, long fightRetargetTime, Predicate<Vec3d> predicate) {
+   public CenterVecData computeDecision(SelfPopData selfPopData, List<VecBlockingData> list, VecBlock vecBlock, TickStatusData tickStatusData, long fightRetargetTime, Predicate<Vec3> predicate) {
       this.currentTick = fightRetargetTime;
       this.pendingAbort = CenterVecData.Abort.NONE;
       if (selfPopData != null && selfPopData.cfg() != null && selfPopData.self() != null) {
-         MinecraftClient instance = MinecraftClient.getInstance();
-         ClientPlayerEntity player = instance.player;
-         if (player != null && instance.world != null) {
+         Minecraft instance = Minecraft.getInstance();
+         LocalPlayer player = instance.player;
+         if (player != null && instance.level != null) {
             this.selfPlayerId = player.getId();
             PearlsPlaystyleData cfg = selfPopData.cfg();
             AbsorptionPosData self = selfPopData.self();
@@ -2561,9 +2561,9 @@ public final class ComboPlanner {
             this.trackSelectedSlot(player, fightRetargetTime);
             TickStatusData tickStatusData2 = tickStatusData == null ? TickStatusData.INSTANCE : tickStatusData;
             VecBlockingData vecBlockingData = selfPopData.target();
-            this.worldView.updateCacheForWorld(fightRetargetTime, instance.world);
+            this.worldView.updateCacheForWorld(fightRetargetTime, instance.level);
             this.expireBlockedPositions(fightRetargetTime);
-            this.pearlTracker.handleVecMax(fightRetargetTime, instance.world);
+            this.pearlTracker.handleVecMax(fightRetargetTime, instance.level);
             this.expireStalePearlRecords(fightRetargetTime);
             if (vecBlockingData == null) {
                if (this.episodeStateMachine.getCurrentPhase() != CenterVecData.State.IDLE) {
@@ -2641,14 +2641,14 @@ public final class ComboPlanner {
                         double counterVecValue = cfg.fightRange() + PlaystyleTuning.COUNTER_RANGE_BONUS_BY_STYLE[ordinal];
                         boolean carefulDistanceFlag = selfPopData.lastPosture() == DefensiveAggressiveType.DEFENSIVE || selfPopData.lastPosture() == DefensiveAggressiveType.ESCAPE;
                         boolean counterVecFlag3 = cfg.eatGapples() && AbsorptionFoodUtils.needsHealingOrFood(self, carefulBalancedType) && AbsorptionFoodUtils.isSafeToEatByThreatAndCombo(selfPopData);
-                        Vec3d blockingVec = this.getTargetPos();
-                        Vec3d pos = self.pos();
+                        Vec3 blockingVec = this.getTargetPos();
+                        Vec3 pos = self.pos();
                         double distanceTo = blockingVec.distanceTo(pos);
-                        Vec3d vec3d = LivingEntityHelperVisible.getVec3d(pos.subtract(blockingVec));
+                        Vec3 vec3d = LivingEntityHelperVisible.getVec3d(pos.subtract(blockingVec));
                         int counterVecLimit = this.targetTracker.getValue(this.worldView, minMax, vec3d);
                         int livingValue = this.targetTracker.getInterpolatorPingTargetData().getMax();
                         this.targetFarTicks = vecBlockingData.distance() > counterVecValue ? this.targetFarTicks + 1 : 0;
-                        boolean counterVecFlag4 = vecBlockingData.entity() != null && (vecBlockingData.entity().isDead() || vecBlockingData.entity().getHealth() <= 0.0F);
+                        boolean counterVecFlag4 = vecBlockingData.entity() != null && (vecBlockingData.entity().isDeadOrDying() || vecBlockingData.entity().getHealth() <= 0.0F);
                         boolean counterVecFlag5 = counterVecFlag4 || this.isTargetAttackable(vecBlockingData) && this.targetFarTicks < 40;
                         if (counterVecFlag4
                            && this.episodeStateMachine.getCurrentPhase() != CenterVecData.State.IDLE
@@ -2670,7 +2670,7 @@ public final class ComboPlanner {
                         if (followJuggleType == CenterVecData.State.IDLE && !counterVecFlag7 && cfg.combos() && !carefulDistanceFlag) {
                            WeakFullUtils.Lift lift = this.targetTracker.getDataGroundMax().lift();
                            boolean entityPos = this.isFriendlyPlayerNearTarget(vecBlockingData);
-                           boolean counterVecFlag10 = player.isTouchingWater() || player.isInLava() || player.getBlockStateAtPos().isOf(Blocks.COBWEB);
+                           boolean counterVecFlag10 = player.isInWater() || player.isInLava() || player.getInBlockState().is(Blocks.COBWEB);
                            belowAnchorFlag = EngagementGateRules.checkEngageGate(carefulBalancedType, self, selfPopData.threat(), vecBlockingData, entityPos, counterVecFlag10, true, lift).ok()
                               && distanceTo <= ConstVec.frozenAmounts[ordinal] + 1.5;
                            counterVecFlag9 = EngagementGateRules.checkEngageGate(carefulBalancedType, self, selfPopData.threat(), vecBlockingData, entityPos, counterVecFlag10, false, lift).ok() && !selfPopData.nether();
@@ -2964,12 +2964,12 @@ public final class ComboPlanner {
       SelfPopData selfPopData,
       VecBlockingData vecBlockingData,
       AbsorptionPosData absorptionPosData,
-      ClientPlayerEntity clientPlayerEntity,
+      LocalPlayer clientPlayerEntity,
       PearlsPlaystyleData pearlsPlaystyleData,
       TickStatusData tickStatusData,
       int followingFollowLimit,
-      Vec3d vec,
-      Vec3d vec2,
+      Vec3 vec,
+      Vec3 vec2,
       int finishingVecValue3
    ) {
       return switch (currentPhase) {
@@ -2990,7 +2990,7 @@ public final class ComboPlanner {
       };
    }
 
-   private List<List<Vec3d>> getPearlTails() {
+   private List<List<Vec3>> getPearlTails() {
       ArrayList arrayList = new ArrayList();
 
       for (VecMax.Forecast forecast : this.pearlTracker.getVecMax(this.selfPlayerId)) {
@@ -3055,10 +3055,10 @@ public final class ComboPlanner {
    }
 
    private CenterVecData planFinisherDecision(
-      long finishingFinisherValue, SelfPopData selfPopData, VecBlockingData vecBlockingData, AbsorptionPosData absorptionPosData, ClientPlayerEntity clientPlayerEntity, TickStatusData tickStatusData, int finishingFinisherValue2
+      long finishingFinisherValue, SelfPopData selfPopData, VecBlockingData vecBlockingData, AbsorptionPosData absorptionPosData, LocalPlayer clientPlayerEntity, TickStatusData tickStatusData, int finishingFinisherValue2
    ) {
       ComboPlanner.Finish maxPosData = this.bestFinish;
-      Vec3d blockingVec = this.getTargetPos();
+      Vec3 blockingVec = this.getTargetPos();
       CenterVecData.Stand stand = this.aggro.stand() != null
          ? this.aggro.stand()
          : new CenterVecData.Stand(CenterVecData.StandKind.HOLD, absorptionPosData.pos(), 0.1, false, true, Long.MIN_VALUE);
@@ -3111,7 +3111,7 @@ public final class ComboPlanner {
                   null,
                   anchorStep,
                   stand,
-                  Vec3d.ofCenter(maxPosData.cell()),
+                  Vec3.atCenterOf(maxPosData.cell()),
                   finishingFinisherValue2,
                   "Finishing",
                   this.getProposalArmIfActive()
@@ -3150,7 +3150,7 @@ public final class ComboPlanner {
             case MELEE:
                VecPos.Loadout stackKnockback = VecPos.getStackKnockback(clientPlayerEntity, false);
                int finishingFinisherValue3 = stackKnockback.swordSlot() >= 0 ? stackKnockback.swordSlot() : clientPlayerEntity.getInventory().getSelectedSlot();
-               Vec3d vec3d = LivingEntityHelperVisible.getVec3d(blockingVec.subtract(absorptionPosData.pos()));
+               Vec3 vec3d = LivingEntityHelperVisible.getVec3d(blockingVec.subtract(absorptionPosData.pos()));
                float finishingFinisherValue4 = VecShieldUtilsAmounts.getAmount(vec3d.x, vec3d.z);
                double degreesLimit = Math.max(0.5, WorldCollisionHelper.horizontalDistance(absorptionPosData.pos(), blockingVec));
                CenterVecData.Strike strike = new CenterVecData.Strike(finishingFinisherValue3, this.sprintTimer.isSprinting(), finishingFinisherValue4, (float)VecShieldUtilsAmounts.getDegrees(degreesLimit), false);
@@ -3214,7 +3214,7 @@ public final class ComboPlanner {
       this.stateBeforePearlFollow = CenterVecData.State.FOLLOW;
    }
 
-   private record Break(Vec3d centre, long tick) {
+   private record Break(Vec3 centre, long tick) {
    }
 
    public record Feedback(
@@ -3281,7 +3281,7 @@ public final class ComboPlanner {
    private record OwnPearl(boolean aggro, long tick) {
    }
 
-   private record Prestage(BlockPos base, boolean build, Vec3d landing, int top, Direction face, long until) {
+   private record Prestage(BlockPos base, boolean build, Vec3 landing, int top, Direction face, long until) {
    }
 
    private record Proposal(
@@ -3310,6 +3310,6 @@ public final class ComboPlanner {
       RUN;
    }
 
-   private record TargetPearl(int id, Vec3d from, long tick, boolean low) {
+   private record TargetPearl(int id, Vec3 from, long tick, boolean low) {
    }
 }

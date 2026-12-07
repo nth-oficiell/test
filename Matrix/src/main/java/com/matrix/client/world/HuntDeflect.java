@@ -9,8 +9,8 @@ import com.matrix.client.inventory.LivingEntityHelperVisible;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.HeightDeltaMath;
 import com.matrix.client.utils.HuntEhpTables;
 import com.matrix.client.utils.FallDamageMath;
@@ -35,7 +35,7 @@ public final class HuntDeflect {
    public static final String HUNT = "hunt";
    private final long[] timesVecNoshot;
    public static final String RESERVE = "reserve";
-   private Vec3d centre;
+   private Vec3 centre;
    public static final String COUNTER = "counter";
    public static final String CFG = "cfg";
    public static final String SELFDMG = "selfdmg";
@@ -69,7 +69,7 @@ public final class HuntDeflect {
 
    private static HuntDeflect.Trigger getLowAnchor(HuntDeflect.In in2) {
       ComboingIntersects.Ctx ctx = in2.c();
-      Vec3d vec3d = in2.anchor() != null ? in2.anchor() : in2.feet();
+      Vec3 vec3d = in2.anchor() != null ? in2.anchor() : in2.feet();
       if (vec3d == null) {
          return null;
       } else {
@@ -98,7 +98,7 @@ public final class HuntDeflect {
       if (!in2.stuck()) {
          return null;
       } else {
-         Vec3d vec3d = in2.anchor() != null ? in2.anchor() : in2.feet();
+         Vec3 vec3d = in2.anchor() != null ? in2.anchor() : in2.feet();
          if (vec3d == null) {
             return null;
          } else {
@@ -189,7 +189,7 @@ public final class HuntDeflect {
             return null;
          } else {
             PosVecUtils.Sample sample = seed.sample();
-            Vec3d towardZero = getTowardZero(in2);
+            Vec3 towardZero = getTowardZero(in2);
             double aggroTrackerValue = IframeComboUtils.getAmount(sample.vx(), sample.vz(), towardZero.x, towardZero.z);
             PosVecUtils.Path sampleTick = ctx.tracker().getSampleTick(16, ctx.world(), ctx.cal(), towardZero, null);
             if (sampleTick == null) {
@@ -210,7 +210,7 @@ public final class HuntDeflect {
       }
    }
 
-   public static boolean canDistance(Vec3d vec, Vec3d vec2, long distanceLimit, long distanceValue) {
+   public static boolean canDistance(Vec3 vec, Vec3 vec2, long distanceLimit, long distanceValue) {
       return vec != null && vec2 != null && distanceValue != Long.MIN_VALUE && distanceLimit >= distanceValue
          ? distanceLimit - distanceValue < 2L && vec.distanceTo(vec2) <= 1.2
          : false;
@@ -218,7 +218,7 @@ public final class HuntDeflect {
 
    private static HuntDeflect.Trigger getReachOption(HuntDeflect.In in2) {
       ComboingIntersects.Ctx ctx = in2.c();
-      Vec3d vec3d = in2.anchor() != null ? in2.anchor() : in2.feet();
+      Vec3 vec3d = in2.anchor() != null ? in2.anchor() : in2.feet();
       if (vec3d == null) {
          return null;
       } else {
@@ -238,8 +238,8 @@ public final class HuntDeflect {
       }
    }
 
-   private static Vec3d getVec3d(PosVecUtils.Sample sample) {
-      return new Vec3d(sample.x(), sample.y(), sample.z());
+   private static Vec3 getVec3d(PosVecUtils.Sample sample) {
+      return new Vec3(sample.x(), sample.y(), sample.z());
    }
 
    public static boolean canFlag(double huntDeflectLimit, double huntDeflectValue, double groundY, int huntDeflectBound, int rocketsBuyBound, boolean huntDeflectFlag, int huntDeflectValue3) {
@@ -364,8 +364,8 @@ public final class HuntDeflect {
                                        pearls.setVec3d(in2.feet());
                                        pearls.handle(counterLanding.why());
                                        DeflectZone.Spec totemsConfirmed = getTotemsConfirmed(counterLanding.why(), self);
-                                       Vec3d add = counterLanding.centre().add(0.0, 1.62, 0.0);
-                                       Vec3d aggroHunt = getAggroHunt(counterLanding.why(), counterLanding.centre(), in2);
+                                       Vec3 add = counterLanding.centre().add(0.0, 1.62, 0.0);
+                                       Vec3 aggroHunt = getAggroHunt(counterLanding.why(), counterLanding.centre(), in2);
                                        if (!"counter".equals(counterLanding.why()) && in2.combo() != null) {
                                           DeflectZone.ComboShot posBlockData = pearls.getPosBlockDataForVec3dInt(
                                              counterLanding.centre(),
@@ -503,7 +503,7 @@ public final class HuntDeflect {
       if (nav == null) {
          return null;
       } else {
-         Vec3d vec3d = in2.anchor() != null ? in2.anchor() : in2.feet();
+         Vec3 vec3d = in2.anchor() != null ? in2.anchor() : in2.feet();
          if (vec3d == null) {
             return null;
          } else {
@@ -513,11 +513,11 @@ public final class HuntDeflect {
       }
    }
 
-   public static boolean canDistanceForVec3dLong(Vec3d vec, Vec3d vec2, long distanceValue, long distanceLimit) {
+   public static boolean canDistanceForVec3dLong(Vec3 vec, Vec3 vec2, long distanceValue, long distanceLimit) {
       return vec != null && vec2 != null && distanceValue <= distanceLimit ? vec.distanceTo(vec2) <= 1.2 : false;
    }
 
-   private static Vec3d getAggroHunt(String aggroHuntText, Vec3d vec, HuntDeflect.In in2) {
+   private static Vec3 getAggroHunt(String aggroHuntText, Vec3 vec, HuntDeflect.In in2) {
       if (!"hunt".equals(aggroHuntText) && !"aggro".equals(aggroHuntText)) {
          return in2.us();
       } else {
@@ -527,7 +527,7 @@ public final class HuntDeflect {
             return in2.us();
          } else {
             PosVecUtils.Sample sample = seed.sample();
-            Vec3d towardZero = getTowardZero(in2);
+            Vec3 towardZero = getTowardZero(in2);
             return getVec3d(vec, in2.us(), sample.vx(), sample.vz(), IframeComboUtils.getAmount(sample.vx(), sample.vz(), towardZero.x, towardZero.z));
          }
       }
@@ -543,7 +543,7 @@ public final class HuntDeflect {
 
    private static HuntDeflect.Trigger getLowGround(HuntDeflect.In in2) {
       ComboingIntersects.Ctx ctx = in2.c();
-      Vec3d vec3d = in2.anchor() != null ? in2.anchor() : in2.feet();
+      Vec3 vec3d = in2.anchor() != null ? in2.anchor() : in2.feet();
       if (vec3d == null) {
          return null;
       } else {
@@ -551,7 +551,7 @@ public final class HuntDeflect {
          double lowGroundValue = WorldCollisionHelper.horizontalDistance(in2.us(), vec3d);
          int huntDeflectBound = DeflectAmountsUtils.getAmounts(Math.max(0.0, lowGroundValue - 1.3));
          double deltaY = in2.us().y - vec3d.y;
-         Vec3d velocity = self.velocity();
+         Vec3 velocity = self.velocity();
          int estimateFallTicks = HeightDeltaMath.estimateFallTicks(self.onGround(), velocity == null ? 0.0 : velocity.y, deltaY - 0.75);
          return !canFlag(self.onGround(), deltaY, lowGroundValue, estimateFallTicks, huntDeflectBound)
             ? null
@@ -622,7 +622,7 @@ public final class HuntDeflect {
       if (this.vecData != null && this.whyCentreText != null && this.centre != null && this.vecData.landing() != null) {
          ComboingIntersects.Ctx ctx = in2.c();
          if (ctx.s().committed() == SurroundKitType.PEARL && ctx.tick() <= this.vecData.validUntil()) {
-            Vec3d vec3d = in2.anchor() != null ? in2.anchor() : in2.feet();
+            Vec3 vec3d = in2.anchor() != null ? in2.anchor() : in2.feet();
             if (vec3d == null || !(in2.h() > 4.0)) {
                return null;
             } else {
@@ -680,8 +680,8 @@ public final class HuntDeflect {
       }
    }
 
-   private static Vec3d getTowardZero(HuntDeflect.In in2) {
-      return in2.towardUs() == null ? Vec3d.ZERO : in2.towardUs();
+   private static Vec3 getTowardZero(HuntDeflect.In in2) {
+      return in2.towardUs() == null ? Vec3.ZERO : in2.towardUs();
    }
 
    public static int getTerminator(CarefulBalancedType carefulBalancedType) {
@@ -698,7 +698,7 @@ public final class HuntDeflect {
             return null;
          } else {
             PosVecUtils.Sample sample = seed.sample();
-            Vec3d towardZero = getTowardZero(in2);
+            Vec3 towardZero = getTowardZero(in2);
             double huntTrackerValue = IframeComboUtils.getAmount(sample.vx(), sample.vz(), towardZero.x, towardZero.z);
             RoutedBreachingApi nav = ctx.nav();
             boolean huntTrackerFlag2 = nav != null && (nav.getRouteMode() == AnchorRoutePlanner.Mode.PARTIAL || nav.getTimeUnreachable() >= 2);
@@ -793,10 +793,10 @@ public final class HuntDeflect {
       }
    }
 
-   public static Vec3d getVec3d(Vec3d vec, Vec3d vec3d, double vec3dFactor, double vec3dFactor2, double vec3dValue) {
+   public static Vec3 getVec3d(Vec3 vec, Vec3 vec3d, double vec3dFactor, double vec3dFactor2, double vec3dValue) {
       if (vec != null && !Double.isNaN(vec3dValue) && vec3dValue < -0.05) {
          double distance = Math.sqrt(vec3dFactor * vec3dFactor + vec3dFactor2 * vec3dFactor2);
-         return !(distance > 0.1) ? vec3d : new Vec3d(vec.x + vec3dFactor / distance * 4.0, vec.y, vec.z + vec3dFactor2 / distance * 4.0);
+         return !(distance > 0.1) ? vec3d : new Vec3(vec.x + vec3dFactor / distance * 4.0, vec.y, vec.z + vec3dFactor2 / distance * 4.0);
       } else {
          return vec3d;
       }
@@ -805,7 +805,7 @@ public final class HuntDeflect {
    private static HuntDeflect.Trigger getCounterLandingForIn(HuntDeflect.In in2) {
       ComboingIntersects.Ctx ctx = in2.c();
       VecMax.Forecast owner = ctx.watch().getOwner(ctx.target().id(), ctx.tick(), 20);
-      Vec3d vec3d = in2.anchor() != null ? in2.anchor() : in2.feet();
+      Vec3 vec3d = in2.anchor() != null ? in2.anchor() : in2.feet();
       if (owner != null && owner.landing() != null && vec3d != null) {
          if (WorldCollisionHelper.horizontalDistance(vec3d, owner.landing()) > 4.0) {
             return null;
@@ -818,21 +818,21 @@ public final class HuntDeflect {
       }
    }
 
-   public record Call(CenterVecData.PearlShot shot, String why, Vec3d landing, int landIndex, BlockPos comboBase) {
+   public record Call(CenterVecData.PearlShot shot, String why, Vec3 landing, int landIndex, BlockPos comboBase) {
    }
 
    public interface ComboGoal {
-      BlockPos base(Vec3d vec, Vec3d vec2);
+      BlockPos base(Vec3 vec, Vec3 vec2);
    }
 
    public record In(
       ComboingIntersects.Ctx c,
-      Vec3d us,
-      Vec3d eye,
-      Vec3d feet,
-      Vec3d anchor,
+      Vec3 us,
+      Vec3 eye,
+      Vec3 feet,
+      Vec3 anchor,
       double h,
-      Vec3d towardUs,
+      Vec3 towardUs,
       float yaw,
       float pitch,
       int blockedStrikeTicks,
@@ -842,12 +842,12 @@ public final class HuntDeflect {
    ) {
       public In(
          ComboingIntersects.Ctx h,
-         Vec3d yaw,
-         Vec3d combo,
-         Vec3d rangeOption,
-         Vec3d towardUs,
+         Vec3 yaw,
+         Vec3 combo,
+         Vec3 rangeOption,
+         Vec3 towardUs,
          double pitch,
-         Vec3d c,
+         Vec3 c,
          float anchor,
          float blockedStrikeTicks,
          int eye,
@@ -858,9 +858,9 @@ public final class HuntDeflect {
       }
    }
 
-   private record Miss(long tick, Vec3d centre, String deny, long blind) {
+   private record Miss(long tick, Vec3 centre, String deny, long blind) {
    }
 
-   private record Trigger(Vec3d centre, int arriveBy, double h, String why, boolean always, int landIndex) {
+   private record Trigger(Vec3 centre, int arriveBy, double h, String why, boolean always, int landIndex) {
    }
 }

@@ -4,24 +4,24 @@ import com.matrix.client.entity.CharacterReleaseUtils;
 import com.matrix.client.gui.DisabledEnabled;
 import com.matrix.client.gui.MatrixMatricesScreen;
 import com.matrix.client.gui.PanelGuiUtils;
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.platform.Window;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.Mouse;
-import net.minecraft.client.gl.Framebuffer;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.client.util.Window;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult.Type;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.RaycastContext;
-import net.minecraft.world.RaycastContext.FluidHandling;
-import net.minecraft.world.RaycastContext.ShapeType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.MouseHandler;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.ClipContext.Block;
+import net.minecraft.world.level.ClipContext.Fluid;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult.Type;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 import com.matrix.client.categories.movement.Freecam;
@@ -128,7 +128,7 @@ public final class ClampMatrixUtils {
    private static float offsetX;
    private static boolean toggleHandled;
    private static int button = -1;
-   private static DrawContext drawContext;
+   private static GuiGraphics drawContext;
 
    public static void handleClampMatrix(ClampMatrixUtils.Panel panel) {
       PANELS.remove(panel);
@@ -161,7 +161,7 @@ public final class ClampMatrixUtils {
    }
 
    public static void handleClampAmount(float value, int clampFactor) {
-      clampContext = MathHelper.clamp(value, 0.0F, 1.0F);
+      clampContext = Mth.clamp(value, 0.0F, 1.0F);
       contextAmount = (int)(clampContext * clampFactor) / 255.0F;
    }
 
@@ -171,10 +171,10 @@ public final class ClampMatrixUtils {
          lastNanoTimeFrame = nanoTime;
       }
 
-      clamp = lastNanoTime == 0L ? 0.0F : MathHelper.clamp((float)(nanoTime - lastNanoTime) / 1.0E9F, 0.0F, 0.05F);
+      clamp = lastNanoTime == 0L ? 0.0F : Mth.clamp((float)(nanoTime - lastNanoTime) / 1.0E9F, 0.0F, 0.05F);
       lastNanoTime = nanoTime;
-      MinecraftClient instance = MinecraftClient.getInstance();
-      if (instance.world != null && instance.player != null) {
+      Minecraft instance = Minecraft.getInstance();
+      if (instance.level != null && instance.player != null) {
          boolean canSleepingCamera3 = canSleepingCamera(instance);
          if (canSleepingCamera3 != frameFlag) {
             frameFlag = canSleepingCamera3;
@@ -218,8 +218,8 @@ public final class ClampMatrixUtils {
          float frameValue = 0.0F;
          float clamp2 = 0.0F;
          if (panelsFrameAmount > 0.0F && viewWidth > 1.0F && viewHeight > 1.0F) {
-            frameValue = MathHelper.clamp((float)(getScaleX() / viewWidth) * 2.0F - 1.0F, -1.0F, 1.0F);
-            clamp2 = MathHelper.clamp((float)(getScaleY() / viewHeight) * 2.0F - 1.0F, -1.0F, 1.0F);
+            frameValue = Mth.clamp((float)(getScaleX() / viewWidth) * 2.0F - 1.0F, -1.0F, 1.0F);
+            clamp2 = Mth.clamp((float)(getScaleY() / viewHeight) * 2.0F - 1.0F, -1.0F, 1.0F);
          }
 
          frameYawOffset = (float)MatrixIdentifierUtils.getAmount(frameYawOffset, frameValue * 2.5F, 5.0, clamp);
@@ -307,7 +307,7 @@ public final class ClampMatrixUtils {
       }
    }
 
-   public static void renderPanelsAmount(DrawContext context) {
+   public static void renderPanelsAmount(GuiGraphics context) {
       if (!PANELS.isEmpty() && FramebufferSimpleUtils.isCompositeBegin() && !(panelsFrameAmount <= 0.0F)) {
          ClampMatrixUtils.Panel panel = null;
          boolean panelsFlag = false;
@@ -359,8 +359,8 @@ public final class ClampMatrixUtils {
    }
 
    public static void handleClamp(float value, float value2) {
-      clampFrame = MathHelper.clamp(value, -45.0F, 45.0F);
-      pitchTargetDegrees = MathHelper.clamp(value2, -12.0F, 28.0F) - 8.0F;
+      clampFrame = Mth.clamp(value, -45.0F, 45.0F);
+      pitchTargetDegrees = Mth.clamp(value2, -12.0F, 28.0F) - 8.0F;
    }
 
    public static boolean canClampMatrix(ClampMatrixUtils.Panel panel) {
@@ -371,13 +371,13 @@ public final class ClampMatrixUtils {
       return frameCount;
    }
 
-   static void handleAmountMatrix(Framebuffer framebuffer, Framebuffer framebuffer2) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      Framebuffer framebuffer3 = instance.getFramebuffer();
+   static void handleAmountMatrix(RenderTarget framebuffer, RenderTarget framebuffer2) {
+      Minecraft instance = Minecraft.getInstance();
+      RenderTarget framebuffer3 = instance.getMainRenderTarget();
       Window window = instance.getWindow();
-      float scaleFactor = window.getScaleFactor();
-      int framebufferWidth = window.getFramebufferWidth();
-      int framebufferHeight = window.getFramebufferHeight();
+      float scaleFactor = window.getGuiScale();
+      int framebufferWidth = window.getWidth();
+      int framebufferHeight = window.getHeight();
       float amount = framebufferWidth / scaleFactor;
       float amount2 = framebufferHeight / scaleFactor;
       if (!(amount <= 1.0F) && !(amount2 <= 1.0F) && framebuffer != null) {
@@ -408,11 +408,11 @@ public final class ClampMatrixUtils {
             handleAmountTranslate(amount, amount2);
             float matrixValue14 = (matrixValue9 + matrixValue11) * 0.5F - matrixValue7;
             float matrixValue15 = matrixValue8 - (matrixValue10 + matrixValue12) * 0.5F;
-            float clamp = MathHelper.clamp(8.0F + clampMatrixAmount, -12.0F, 28.0F);
+            float clamp = Mth.clamp(8.0F + clampMatrixAmount, -12.0F, 28.0F);
             float matrixFactor = (-18.0F + followYawOffset * 0.1F + frameYawOffset) * overlayValue;
             float matrixFactor2 = (5.0F + (clamp - 8.0F) * 0.18F + framePitchOffset) * overlayValue;
-            float matrixValue16 = MathHelper.sin(seconds * (float) (Math.PI * 2) / 7.0F) * 0.6F * overlayValue;
-            float matrixValue17 = MathHelper.sin(seconds * (float) (Math.PI * 2) / 11.2F + 1.3F) * 0.6F * 0.55F * overlayValue;
+            float matrixValue16 = Mth.sin(seconds * (float) (Math.PI * 2) / 7.0F) * 0.6F * overlayValue;
+            float matrixValue17 = Mth.sin(seconds * (float) (Math.PI * 2) / 11.2F + 1.3F) * 0.6F * 0.55F * overlayValue;
             MATRIX_CLAMP.modelMatrix
                .set(MATRIX4_FMATRIX4F)
                .translate(matrixValue14 + offsetX * overlayValue + matrixValue17, matrixValue15 + matrixAmount * overlayValue + matrixValue16, offsetZ * overlayValue)
@@ -425,8 +425,8 @@ public final class ClampMatrixUtils {
 
          MATRIX_CLAMP.matrixMatrix4f.set(MATRIX_CLAMP.modelMatrix).invert();
          MATRIX_CLAMP.matrixActive = true;
-         GpuTextureView gpuTextureView = framebuffer2 != null ? framebuffer2.getColorAttachmentView() : null;
-         float clamp3 = MathHelper.clamp((overlayValue - 0.2F) / 0.8F, 0.0F, 1.0F);
+         GpuTextureView gpuTextureView = framebuffer2 != null ? framebuffer2.getColorTextureView() : null;
+         float clamp3 = Mth.clamp((overlayValue - 0.2F) / 0.8F, 0.0F, 1.0F);
          float matrixFactor3 = clamp3 * clamp3 * (3.0F - 2.0F * clamp3);
          boolean matrixFlag2 = clampActive && matrixActive && clampMatrix > 0.02F;
 
@@ -437,7 +437,7 @@ public final class ClampMatrixUtils {
                float matrixValue18 = 700.0F / Math.max(0.05F, panel.clamp);
                float matrixFactor4 = matrixValue18 / 700.0F;
                float matrixValue19 = (1.0F - matrixFactor3) * -18.0F;
-               float matrixValue20 = MathHelper.sin(seconds * (float) (Math.PI * 2) / 8.05F + 1.7F * (i + 1)) * 0.6F * overlayValue;
+               float matrixValue20 = Mth.sin(seconds * (float) (Math.PI * 2) / 8.05F + 1.7F * (i + 1)) * 0.6F * overlayValue;
                float x = (panel.modeAmount + matrixValue19 - matrixValue7) * matrixFactor4;
                float matrixValue21 = (matrixValue8 - panel.panelCenterY) * matrixFactor4;
                panel.modelMatrix
@@ -467,8 +467,8 @@ public final class ClampMatrixUtils {
                // Half-resolution source: the blur is upscaled by the panel sampler, so the look is
                // the same and the four passes cost a quarter of the pixels.
                kawaseFinal2 = kawaseGpu.getKawaseFinal(
-                  framebuffer3.getColorAttachment(),
-                  framebuffer3.getColorAttachmentView(),
+                  framebuffer3.getColorTexture(),
+                  framebuffer3.getColorTextureView(),
                   Math.max(1, framebufferWidth / 2),
                   Math.max(1, framebufferHeight / 2),
                   4,
@@ -480,7 +480,7 @@ public final class ClampMatrixUtils {
             }
          }
 
-         GpuTextureView colorAttachmentView = framebuffer.getColorAttachmentView();
+         GpuTextureView colorAttachmentView = framebuffer.getColorTextureView();
          PanelGuiUtils.updatePanelSampler();
          float matrixLimit = contextAmount * frameDimFactor;
          float matrixLimit2 = clampContext * 0.26F * overlayValue;
@@ -849,7 +849,7 @@ public final class ClampMatrixUtils {
 
          PanelGuiUtils.handleSamplerPanel(framebuffer3);
          lastActiveFrameIndex = frameCount;
-         DrawContext context = drawContext;
+         GuiGraphics context = drawContext;
          drawContext = null;
          if (context != null) {
             if (contextActive) {
@@ -881,8 +881,8 @@ public final class ClampMatrixUtils {
    }
 
    public static void handleClamp(double clampValue, double clampValue2) {
-      clampFrame = MathHelper.clamp(clampFrame + (float)clampValue * 0.3F, -45.0F, 45.0F);
-      pitchTargetDegrees = MathHelper.clamp(pitchTargetDegrees + (float)clampValue2 * 0.22F, -20.0F, 20.0F);
+      clampFrame = Mth.clamp(clampFrame + (float)clampValue * 0.3F, -45.0F, 45.0F);
+      pitchTargetDegrees = Mth.clamp(pitchTargetDegrees + (float)clampValue2 * 0.22F, -20.0F, 20.0F);
    }
 
    public static boolean isFlag() {
@@ -896,14 +896,14 @@ public final class ClampMatrixUtils {
    }
 
    private static float getClamp(float value) {
-      value = MathHelper.clamp(value, 0.0F, 1.0F);
+      value = Mth.clamp(value, 0.0F, 1.0F);
       return value < 0.5F ? 4.0F * value * value * value : 1.0F - (float)Math.pow(-2.0F * value + 2.0F, 3.0) / 2.0F;
    }
 
    public static boolean isFramePanels() {
       if (!framePanelsActive && (frameFlag || panelsFrameAmount > 0.0F)) {
-         MinecraftClient instance = MinecraftClient.getInstance();
-         return instance.currentScreen instanceof MatrixMatricesScreen && instance.world != null && instance.player != null;
+         Minecraft instance = Minecraft.getInstance();
+         return instance.screen instanceof MatrixMatricesScreen && instance.level != null && instance.player != null;
       } else {
          return false;
       }
@@ -914,7 +914,7 @@ public final class ClampMatrixUtils {
    }
 
    public static void handleClamp(float value) {
-      zoomTarget = MathHelper.clamp(value, 2.2F, 8.0F);
+      zoomTarget = Mth.clamp(value, 2.2F, 8.0F);
    }
 
    public static boolean isClampMatrix() {
@@ -944,15 +944,15 @@ public final class ClampMatrixUtils {
    }
 
    public static boolean isInstanceScreen() {
-      return isFrameCamera() && CAMERA_RIG.degreesActive && MinecraftClient.getInstance().currentScreen instanceof MatrixMatricesScreen;
+      return isFrameCamera() && CAMERA_RIG.degreesActive && Minecraft.getInstance().screen instanceof MatrixMatricesScreen;
    }
 
    public static double getScaleX() {
       if (scaleXActive) {
          return scaleXAmount;
       } else {
-         MinecraftClient instance = MinecraftClient.getInstance();
-         return Mouse.scaleX(instance.getWindow(), instance.mouse.getX());
+         Minecraft instance = Minecraft.getInstance();
+         return MouseHandler.getScaledXPos(instance.getWindow(), instance.mouseHandler.xpos());
       }
    }
 
@@ -960,10 +960,10 @@ public final class ClampMatrixUtils {
       return MATRIX_CLAMP;
    }
 
-   private static boolean canSleepingCamera(MinecraftClient client) {
+   private static boolean canSleepingCamera(Minecraft client) {
       if (!GUISettings.isInstanceBase()) {
          return false;
-      } else if (client.currentScreen instanceof MatrixMatricesScreen && !MatrixMatricesScreen.isMatrixMatricesActive()) {
+      } else if (client.screen instanceof MatrixMatricesScreen && !MatrixMatricesScreen.isMatrixMatricesActive()) {
          return client.getCameraEntity() == client.player && !Freecam.isInstanceFlag() && !client.player.isSleeping()
             ? PanelGuiUtils.isShaderValid() && !framePanelsActive
             : false;
@@ -986,7 +986,7 @@ public final class ClampMatrixUtils {
       if (clampDivisor <= 0.001F) {
          return 0.0F;
       } else {
-         float thumbAmount = MathHelper.clamp(clampValue / clampDivisor, 0.0F, 1.0F);
+         float thumbAmount = Mth.clamp(clampValue / clampDivisor, 0.0F, 1.0F);
          degreesAmount = thumbAmount <= degreesAmount ? thumbAmount : (float)MatrixIdentifierUtils.getAmount(degreesAmount, thumbAmount, 7.0, clamp);
          return clampDivisor * degreesAmount;
       }
@@ -999,7 +999,7 @@ public final class ClampMatrixUtils {
       rectHeight = amount4;
       panelZOffset = amount6;
       panelMoveBlend = amount7;
-      clampMatrix = MathHelper.clamp(value, 0.0F, 1.0F);
+      clampMatrix = Mth.clamp(value, 0.0F, 1.0F);
       clampDisabled = flag;
       clampActive = true;
       MATRIX_CLAMP.clampMatrixAmount = amount;
@@ -1016,7 +1016,7 @@ public final class ClampMatrixUtils {
    }
 
    public static void handleClamp(double exponent) {
-      zoomTarget = MathHelper.clamp(zoomTarget * (float)Math.pow(0.88F, exponent), 2.2F, 8.0F);
+      zoomTarget = Mth.clamp(zoomTarget * (float)Math.pow(0.88F, exponent), 2.2F, 8.0F);
    }
 
    public static boolean canButtonClamp(int button2) {
@@ -1075,7 +1075,7 @@ public final class ClampMatrixUtils {
       }
    }
 
-   public static void renderFlag(DrawContext context, float clampMatrixValue) {
+   public static void renderFlag(GuiGraphics context, float clampMatrixValue) {
       if (!overlayShown && isInstanceScreen()) {
          try {
             MatrixRoundedUtils.update();
@@ -1101,7 +1101,7 @@ public final class ClampMatrixUtils {
          if (!isFramePanelsFlag()) {
             return panelsValue;
          } else {
-            handleAmountPanels(panelsValue, scaleXActive ? scaleYAmount : Mouse.scaleY(window, clampMatrixValue));
+            handleAmountPanels(panelsValue, scaleXActive ? scaleYAmount : MouseHandler.getScaledYPos(window, clampMatrixValue));
             return hoveredPanelX;
          }
       }
@@ -1111,8 +1111,8 @@ public final class ClampMatrixUtils {
       if (scaleXActive) {
          return scaleYAmount;
       } else {
-         MinecraftClient instance = MinecraftClient.getInstance();
-         return Mouse.scaleY(instance.getWindow(), instance.mouse.getY());
+         Minecraft instance = Minecraft.getInstance();
+         return MouseHandler.getScaledYPos(instance.getWindow(), instance.mouseHandler.ypos());
       }
    }
 
@@ -1149,12 +1149,12 @@ public final class ClampMatrixUtils {
          degreesActive = false;
          float basePitch2 = degreesValue5;
          if (entity instanceof LivingEntity livingEntity) {
-            float lerpAngleDegrees = MathHelper.lerpAngleDegrees(degreesValue, livingEntity.lastBodyYaw, livingEntity.bodyYaw);
-            float yaw = entity.getYaw(degreesValue);
-            basePitch2 = lerpAngleDegrees + 0.5F * MathHelper.wrapDegrees(yaw - lerpAngleDegrees);
+            float lerpAngleDegrees = Mth.rotLerp(degreesValue, livingEntity.yBodyRotO, livingEntity.yBodyRot);
+            float yaw = entity.getViewYRot(degreesValue);
+            basePitch2 = lerpAngleDegrees + 0.5F * Mth.wrapDegrees(yaw - lerpAngleDegrees);
          }
 
-         wrapDegrees = MathHelper.wrapDegrees(basePitch2 + 202.0F - degreesValue5);
+         wrapDegrees = Mth.wrapDegrees(basePitch2 + 202.0F - degreesValue5);
          lastYawDegrees = degreesValue5 + wrapDegrees;
          degreesAmount = 1.0F;
          clampBlend = 1.0F;
@@ -1171,42 +1171,42 @@ public final class ClampMatrixUtils {
       }
 
       wrapDegrees = wrapDegrees2;
-      float clamp = MathHelper.clamp(8.0F + clampMatrixAmount, -12.0F, 28.0F);
+      float clamp = Mth.clamp(8.0F + clampMatrixAmount, -12.0F, 28.0F);
       amountDegrees.degreesAmount = degreesValue5 + (wrapDegrees2 + followYawOffset) * panelsFrameAmount2;
       amountDegrees.rigAmount = degreesValue6 + (clamp - degreesValue6) * panelsFrameAmount2;
-      double lerp = MathHelper.lerp((double)degreesValue, entity.lastX, entity.getX());
-      double lerp2 = MathHelper.lerp((double)degreesValue, entity.lastY, entity.getY());
-      double lerp3 = MathHelper.lerp((double)degreesValue, entity.lastZ, entity.getZ());
-      double degreesValue7 = lerp2 + entity.getHeight() * 0.64F;
+      double lerp = Mth.lerp((double)degreesValue, entity.xo, entity.getX());
+      double lerp2 = Mth.lerp((double)degreesValue, entity.yo, entity.getY());
+      double lerp3 = Mth.lerp((double)degreesValue, entity.zo, entity.getZ());
+      double degreesValue7 = lerp2 + entity.getBbHeight() * 0.64F;
       amountDegrees.clampAmount = degreesValue2 + (lerp - degreesValue2) * panelsFrameAmount2;
       amountDegrees.posY = degreesValue3 + (degreesValue7 - degreesValue3) * panelsFrameAmount2;
       amountDegrees.posZ = degreesValue4 + (lerp3 - degreesValue4) * panelsFrameAmount2;
       amountDegrees.rigDistance = zoomDistance * panelsFrameAmount2;
       amountDegrees.degreesActive = amountDegrees.rigDistance > 1.0F;
-      MinecraftClient instance = MinecraftClient.getInstance();
-      float degreesFactor = (float)instance.getWindow().getFramebufferWidth() / Math.max(1, instance.getWindow().getFramebufferHeight());
+      Minecraft instance = Minecraft.getInstance();
+      float degreesFactor = (float)instance.getWindow().getWidth() / Math.max(1, instance.getWindow().getHeight());
       float degreesFactor2 = (float)Math.tan(Math.toRadians(degrees) * 0.5) * degreesFactor;
       amountDegrees.matrixFreecamAmount = panelsFrameAmount2 * 0.66F * degreesFactor2;
       float angle = amountDegrees.degreesAmount * (float) (Math.PI / 180.0);
-      amountDegrees.dirX = -MathHelper.cos(angle);
-      amountDegrees.dirZ = -MathHelper.sin(angle);
+      amountDegrees.dirX = -Mth.cos(angle);
+      amountDegrees.dirZ = -Mth.sin(angle);
       return amountDegrees;
    }
 
    public static boolean canVectorMul(double vectorMulValue, double vectorMulValue2, double vectorMulValue3, float[] vectorMulValues) {
-      MinecraftClient instance = MinecraftClient.getInstance();
+      Minecraft instance = Minecraft.getInstance();
       if (instance.gameRenderer != null && vectorMulValues != null && vectorMulValues.length >= 2) {
-         Vec3d cameraPos = instance.gameRenderer.getCamera().getCameraPos();
+         Vec3 cameraPos = instance.gameRenderer.getMainCamera().position();
          Window window = instance.getWindow();
-         float scaleFactor = window.getScaleFactor();
+         float scaleFactor = window.getGuiScale();
          VECTOR4F.set((float)(vectorMulValue - cameraPos.x), (float)(vectorMulValue2 - cameraPos.y), (float)(vectorMulValue3 - cameraPos.z), 1.0F);
          VECTOR4F.mul(NameTags.MATRIX4F3);
          VECTOR4F.mul(NameTags.MATRIX4F);
          if (VECTOR4F.w <= 1.0E-4F) {
             return false;
          } else {
-            vectorMulValues[0] = (VECTOR4F.x / VECTOR4F.w * 0.5F + 0.5F) * window.getFramebufferWidth() / scaleFactor;
-            vectorMulValues[1] = (0.5F - VECTOR4F.y / VECTOR4F.w * 0.5F) * window.getFramebufferHeight() / scaleFactor;
+            vectorMulValues[0] = (VECTOR4F.x / VECTOR4F.w * 0.5F + 0.5F) * window.getWidth() / scaleFactor;
+            vectorMulValues[1] = (0.5F - VECTOR4F.y / VECTOR4F.w * 0.5F) * window.getHeight() / scaleFactor;
             return true;
          }
       } else {
@@ -1253,7 +1253,7 @@ public final class ClampMatrixUtils {
          if (!isFramePanelsFlag()) {
             return scaleY;
          } else {
-            handleAmountPanels(scaleXActive ? scaleXAmount : Mouse.scaleX(window, clampMatrixValue), scaleY);
+            handleAmountPanels(scaleXActive ? scaleXAmount : MouseHandler.getScaledXPos(window, clampMatrixValue), scaleY);
             return hoveredPanelY;
          }
       }
@@ -1271,7 +1271,7 @@ public final class ClampMatrixUtils {
    }
 
    private static float getClampForFloat(float value) {
-      float clampFactor = 1.0F - (float)Math.pow(MathHelper.clamp(value, 0.0F, 1.0F), 1.3);
+      float clampFactor = 1.0F - (float)Math.pow(Mth.clamp(value, 0.0F, 1.0F), 1.3);
       return 1.0F - clampFactor * clampFactor * clampFactor;
    }
 
@@ -1411,7 +1411,7 @@ public final class ClampMatrixUtils {
 
    public static boolean isFramePanelsFlag() {
       return !framePanelsActive && !(panelsFrameAmount <= 0.0F) && lastActiveFrameIndex >= frameCount - 1 && MATRIX_CLAMP.matrixActive
-         ? MinecraftClient.getInstance().currentScreen instanceof MatrixMatricesScreen
+         ? Minecraft.getInstance().screen instanceof MatrixMatricesScreen
          : false;
    }
 
@@ -1474,20 +1474,20 @@ public final class ClampMatrixUtils {
 
    public static boolean isFrameCamera() {
       if (!framePanelsActive && !(panelsFrameAmount <= 0.0F)) {
-         MinecraftClient instance = MinecraftClient.getInstance();
-         return instance.player != null && instance.world != null && instance.getCameraEntity() == instance.player && !Freecam.isInstanceFlag();
+         Minecraft instance = Minecraft.getInstance();
+         return instance.player != null && instance.level != null && instance.getCameraEntity() == instance.player && !Freecam.isInstanceFlag();
       } else {
          return false;
       }
    }
 
-   public static void renderContextDraw(DrawContext context) {
+   public static void renderContextDraw(GuiGraphics context) {
       drawContext = context;
    }
 
    private static boolean isPressedWindow() {
-      Window window = MinecraftClient.getInstance().getWindow();
-      return InputUtil.isKeyPressed(window, 341) || InputUtil.isKeyPressed(window, 345);
+      Window window = Minecraft.getInstance().getWindow();
+      return InputConstants.isKeyDown(window, 341) || InputConstants.isKeyDown(window, 345);
    }
 
    public static float getLerpedPosZ() {
@@ -1506,8 +1506,8 @@ public final class ClampMatrixUtils {
       if (amount <= 0.02F) {
          return amount;
       } else {
-         MinecraftClient instance = MinecraftClient.getInstance();
-         if (instance.world != null && instance.player != null) {
+         Minecraft instance = Minecraft.getInstance();
+         if (instance.level != null && instance.player != null) {
             if (rig.clampAmount != cachedRigX || rig.posY != cachedRigY || rig.posZ != cachedRigZ || rig.degreesAmount != cachedRigYaw || amount != cachedInputAmount) {
                cachedRigX = rig.clampAmount;
                cachedRigY = rig.posY;
@@ -1515,16 +1515,16 @@ public final class ClampMatrixUtils {
                cachedRigYaw = rig.degreesAmount;
                cachedInputAmount = amount;
                float clampFactor = amount + 0.3F;
-               Vec3d vec3d = new Vec3d(rig.clampAmount, rig.posY, rig.posZ);
-               Vec3d vec3d2 = new Vec3d(rig.clampAmount + rig.dirX * clampFactor, rig.posY, rig.posZ + rig.dirZ * clampFactor);
-               BlockHitResult raycast = instance.world.raycast(new RaycastContext(vec3d, vec3d2, ShapeType.VISUAL, FluidHandling.NONE, instance.player));
+               Vec3 vec3d = new Vec3(rig.clampAmount, rig.posY, rig.posZ);
+               Vec3 vec3d2 = new Vec3(rig.clampAmount + rig.dirX * clampFactor, rig.posY, rig.posZ + rig.dirZ * clampFactor);
+               BlockHitResult raycast = instance.level.clip(new ClipContext(vec3d, vec3d2, Block.VISUAL, Fluid.NONE, instance.player));
                allowedCameraDistance = amount;
                if (raycast != null && raycast.getType() != Type.MISS) {
-                  allowedCameraDistance = (float)Math.max(0.0, Math.min((double)amount, raycast.getPos().distanceTo(vec3d) - 0.3));
+                  allowedCameraDistance = (float)Math.max(0.0, Math.min((double)amount, raycast.getLocation().distanceTo(vec3d) - 0.3));
                }
             }
 
-            float thumbAmount = MathHelper.clamp(allowedCameraDistance / amount, 0.0F, 1.0F);
+            float thumbAmount = Mth.clamp(allowedCameraDistance / amount, 0.0F, 1.0F);
             clampBlend = thumbAmount <= clampBlend ? thumbAmount : (float)MatrixIdentifierUtils.getAmount(clampBlend, thumbAmount, 7.0, clamp);
             return amount * clampBlend;
          } else {
@@ -1539,14 +1539,14 @@ public final class ClampMatrixUtils {
 
    private static void updateAmountsLerp() {
       lerpActive = false;
-      MinecraftClient instance = MinecraftClient.getInstance();
+      Minecraft instance = Minecraft.getInstance();
       if (instance.player != null && isFrameCamera() && CAMERA_RIG.degreesActive) {
-         float tickProgress = instance.getRenderTickCounter().getTickProgress(false);
-         double lerp = MathHelper.lerp((double)tickProgress, instance.player.lastX, instance.player.getX());
-         double lerp2 = MathHelper.lerp((double)tickProgress, instance.player.lastY, instance.player.getY());
-         double lerp3 = MathHelper.lerp((double)tickProgress, instance.player.lastZ, instance.player.getZ());
-         float widthScaled = instance.player.getWidth() * 0.5F;
-         float height = instance.player.getHeight();
+         float tickProgress = instance.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+         double lerp = Mth.lerp((double)tickProgress, instance.player.xo, instance.player.getX());
+         double lerp2 = Mth.lerp((double)tickProgress, instance.player.yo, instance.player.getY());
+         double lerp3 = Mth.lerp((double)tickProgress, instance.player.zo, instance.player.getZ());
+         float widthScaled = instance.player.getBbWidth() * 0.5F;
+         float height = instance.player.getBbHeight();
          float amount = Float.MAX_VALUE;
          float maxValue = Float.MAX_VALUE;
          float maxValue4 = -Float.MAX_VALUE;
@@ -1706,7 +1706,7 @@ public final class ClampMatrixUtils {
       default void handle(double overlayValue, double overlayValue2, int panelsClampValue) {
       }
 
-      void render(DrawContext context, float overlayValue);
+      void render(GuiGraphics context, float overlayValue);
 
       default boolean canFlag(double overlayValue, double scaleY) {
          return false;
@@ -1758,7 +1758,7 @@ public final class ClampMatrixUtils {
          return false;
       }
 
-      public void render(DrawContext context, float panelValue, float panelValue2, float panelValue3) {
+      public void render(GuiGraphics context, float panelValue, float panelValue2, float panelValue3) {
       }
 
       public boolean canFlag(float panelValue, float panelValue2, int panelsClampValue, double clampValue, double panelValue5) {

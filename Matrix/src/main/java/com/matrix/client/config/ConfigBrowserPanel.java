@@ -39,15 +39,15 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.client.util.Window;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 import org.joml.Matrix3x2fStack;
 import org.joml.Vector2f;
 import com.matrix.client.categories.configs.Configs;
 import ai.auth.ModuleRegistry;
 import com.matrix.client.utils.AutoRiggerUtils;
+import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.platform.Window;
 
 public class ConfigBrowserPanel {
    private static final ConfigBrowserPanel.Tab[] TABS_IN_ORDER = new ConfigBrowserPanel.Tab[]{
@@ -135,7 +135,7 @@ public class ConfigBrowserPanel {
    private String pendingConfirmKey;
    private String activeConfigKey;
 
-   private void renderShareCodeCard(DrawContext context, Hits hits, CommunityConfigClient.ShareCode shareCode, int revokeRevokedValue, int vectorTransformValue, int identifierText, int matrixStackLimit, int scaledY) {
+   private void renderShareCodeCard(GuiGraphics context, Hits hits, CommunityConfigClient.ShareCode shareCode, int revokeRevokedValue, int vectorTransformValue, int identifierText, int matrixStackLimit, int scaledY) {
       VertexTextureFont fontRenderer = MatrixStackUtilsAmount.getFontRenderer();
       String revokeRevokedText = shareCode.code;
       boolean revokeRevokedFlag = MatrixStackUtilsAmount.canFlag(matrixStackLimit, scaledY, revokeRevokedValue, vectorTransformValue, identifierText, 36.0F);
@@ -197,7 +197,7 @@ public class ConfigBrowserPanel {
       );
    }
 
-   private float renderLikeButton(DrawContext context, Hits hits, SharedConfigEntry versionJsonUtils, float likeUnlikeValue, float matrixStackValue, int matrixStackLimit, int scaledY) {
+   private float renderLikeButton(GuiGraphics context, Hits hits, SharedConfigEntry versionJsonUtils, float likeUnlikeValue, float matrixStackValue, int matrixStackLimit, int scaledY) {
       String valueOf = String.valueOf(Math.max(0L, versionJsonUtils.likeCount));
       float identifierText = 18.0F + (float)Math.ceil(MatrixStackUtilsAmount.getAmount(valueOf, 0.82F)) + 6.0F;
       float likeUnlike = likeUnlikeValue - identifierText;
@@ -322,7 +322,7 @@ public class ConfigBrowserPanel {
       }
    }
 
-   private float renderConfigCardHeader(DrawContext context, String loadedFolderfillText, String loadedFolderfillText2, float loadedFolderfillFactor, int loadedFolderfillValue, int vectorTransformValue, int loadedValue, int matrixStackLimit, int scaledY) {
+   private float renderConfigCardHeader(GuiGraphics context, String loadedFolderfillText, String loadedFolderfillText2, float loadedFolderfillFactor, int loadedFolderfillValue, int vectorTransformValue, int loadedValue, int matrixStackLimit, int scaledY) {
       byte segmentSlider = 16;
       float loadedFolderfillValue7 = 30.0F;
       float loadedFolderfillValue8 = (MatrixStackUtilsAmount.getAmount("Loaded") + 5.0F) * loadedFolderfillFactor;
@@ -402,7 +402,7 @@ public class ConfigBrowserPanel {
       }
    }
 
-   private void renderCommunityTab(DrawContext context, int resultsConfigsValue, int matrixStackLimit, int mouseY, long currentMillis) {
+   private void renderCommunityTab(GuiGraphics context, int resultsConfigsValue, int matrixStackLimit, int mouseY, long currentMillis) {
       if (this.communityPage == null && this.communityLoadError == null && !this.communityLoading) {
          this.reloadCommunityConfigs();
       }
@@ -735,14 +735,14 @@ public class ConfigBrowserPanel {
       }
    }
 
-   private boolean isRowVisibleInScissor(DrawContext context, int vectorTransformValue, int vectorTransformValue2) {
-      Matrix3x2fStack matrices = context.getMatrices();
+   private boolean isRowVisibleInScissor(GuiGraphics context, int vectorTransformValue, int vectorTransformValue2) {
+      Matrix3x2fStack matrices = context.pose();
       float vectorTransformValue3 = this.plus + this.panelWidth / 2.0F;
       int rowHOffset = vectorTransformValue2 + 16;
 
       for (int i = -16; i < rowHOffset + 16; i += 16) {
          matrices.transformPosition(vectorTransformValue3, vectorTransformValue + Math.min(i, rowHOffset), this.scratchVec);
-         if (context.scissorContains(Math.round(this.scratchVec.x), Math.round(this.scratchVec.y))) {
+         if (context.containsPointInScissor(Math.round(this.scratchVec.x), Math.round(this.scratchVec.y))) {
             return true;
          }
       }
@@ -850,7 +850,7 @@ public class ConfigBrowserPanel {
       return configShareLimit >= 'a' && configShareLimit <= 'z' || configShareLimit >= 'A' && configShareLimit <= 'Z' || configShareLimit >= '0' && configShareLimit <= '9' || configShareLimit == ' ' || configShareLimit == '_' || configShareLimit == '-';
    }
 
-   private void renderTabBar(DrawContext context, int tabsPlusValue, int mouseY) {
+   private void renderTabBar(GuiGraphics context, int tabsPlusValue, int mouseY) {
       float amountForDrawContextString = MatrixStackUtilsAmount.getAmountForDrawContextString(context, "Configs", this.plus, this.tabsTopY, 22.0F);
       float tabsPlusValue4 = MatrixStackUtilsAmount.getAmount(
          context,
@@ -905,7 +905,7 @@ public class ConfigBrowserPanel {
       }
    }
 
-   private void renderLocalEntryGrid(DrawContext context, Hits hits, int downloadCommunityValue, int matrixStackLimit, int scaledY, long currentMillis, boolean downloadCommunityFlag) {
+   private void renderLocalEntryGrid(GuiGraphics context, Hits hits, int downloadCommunityValue, int matrixStackLimit, int scaledY, long currentMillis, boolean downloadCommunityFlag) {
       int downloadCommunityValue5 = 1;
 
       for (int i = 0; i < this.visibleEntries.size(); i++) {
@@ -985,7 +985,7 @@ public class ConfigBrowserPanel {
    }
 
    private void renderCommunityConfigCard(
-      DrawContext context, Hits hits, SharedConfigEntry versionJsonUtils, String downloadVerifiedText, int downloadVerifiedValue, int vectorTransformValue, int loadedValue, int matrixStackLimit, int mouseY, float downloadVerifiedValue6, float downloadVerifiedValue7
+      GuiGraphics context, Hits hits, SharedConfigEntry versionJsonUtils, String downloadVerifiedText, int downloadVerifiedValue, int vectorTransformValue, int loadedValue, int matrixStackLimit, int mouseY, float downloadVerifiedValue6, float downloadVerifiedValue7
    ) {
       float loadedFolderfill = this.renderConfigCardHeader(context, versionJsonUtils.id, nullToEmpty(versionJsonUtils.name), 0.0F, downloadVerifiedValue, vectorTransformValue, loadedValue, matrixStackLimit, mouseY);
       float verifiedWOffset = downloadVerifiedValue + 8;
@@ -1123,7 +1123,7 @@ public class ConfigBrowserPanel {
       return "i:" + configShareText + '|' + configShareText2;
    }
 
-   public void renderTooltip(DrawContext context) {
+   public void renderTooltip(GuiGraphics context) {
       long nanoTime = System.nanoTime();
       if (this.hoverTooltipText != null && nanoTime - this.lastRenderNanos <= 400000000L) {
          if (!this.hoverTooltipText.equals(this.lastTooltipText)) {
@@ -1166,7 +1166,7 @@ public class ConfigBrowserPanel {
       }
    }
 
-   private void renderToolbarButtons(DrawContext context, float autosaveImportValue, int matrixStackLimit, int scaledY) {
+   private void renderToolbarButtons(GuiGraphics context, float autosaveImportValue, int matrixStackLimit, int scaledY) {
       float identifierText = 18.0F;
       float targetOffset = this.tabsTopY + (22.0F - identifierText) / 2.0F;
       float autosaveImportValue6 = identifierText + 4.0F;
@@ -1268,7 +1268,7 @@ public class ConfigBrowserPanel {
       }
    }
 
-   private void renderNoticeBlock(DrawContext context, Hits hits, int plusDismissValue, int matrixStackLimit, int scaledY) {
+   private void renderNoticeBlock(GuiGraphics context, Hits hits, int plusDismissValue, int matrixStackLimit, int scaledY) {
       var keptTurned = this.getWrappedNoticeLines();
       if (!keptTurned.isEmpty()) {
          float amountForString = MatrixStackUtilsAmount.getAmountForString("");
@@ -1292,7 +1292,7 @@ public class ConfigBrowserPanel {
    }
 
    private void renderLocalConfigCard(
-      DrawContext context, Hits hits, ConfigBrowserPanel.ConfigListEntry localView, float shareLoadValue, int loadedFolderfillValue, int vectorTransformValue, int loadedValue, int matrixStackLimit, int scaledY, long currentMillis, boolean shareLoadFlag
+      GuiGraphics context, Hits hits, ConfigBrowserPanel.ConfigListEntry localView, float shareLoadValue, int loadedFolderfillValue, int vectorTransformValue, int loadedValue, int matrixStackLimit, int scaledY, long currentMillis, boolean shareLoadFlag
    ) {
       String slug = localView.slug();
       float loadedFolderfill = this.renderConfigCardHeader(context, slug, localView.name(), shareLoadValue, loadedFolderfillValue, vectorTransformValue, loadedValue, matrixStackLimit, scaledY);
@@ -1380,10 +1380,10 @@ public class ConfigBrowserPanel {
    }
 
    private static boolean isSearchShortcutPressed() {
-      Window window = MinecraftClient.getInstance().getWindow();
-      return !InputUtil.isKeyPressed(window, 75)
+      Window window = Minecraft.getInstance().getWindow();
+      return !InputConstants.isKeyDown(window, 75)
          ? false
-         : InputUtil.isKeyPressed(window, 341) || InputUtil.isKeyPressed(window, 345) || InputUtil.isKeyPressed(window, 343) || InputUtil.isKeyPressed(window, 347);
+         : InputConstants.isKeyDown(window, 341) || InputConstants.isKeyDown(window, 345) || InputConstants.isKeyDown(window, 343) || InputConstants.isKeyDown(window, 347);
    }
 
    private void toggleAutosave() {
@@ -1396,7 +1396,7 @@ public class ConfigBrowserPanel {
 
    private static String getUsername() {
       try {
-         return MinecraftClient.getInstance().getSession().getUsername();
+         return Minecraft.getInstance().getUser().getName();
       } catch (Throwable e) {
          return "You";
       }
@@ -1453,7 +1453,7 @@ public class ConfigBrowserPanel {
       }
    }
 
-   private void renderCardBackground(DrawContext context, String configShareText, float configShareValue, float panelOverlayLimit, int releaseRightValue, int vectorTransformValue, int loadedValue) {
+   private void renderCardBackground(GuiGraphics context, String configShareText, float configShareValue, float panelOverlayLimit, int releaseRightValue, int vectorTransformValue, int loadedValue) {
       if (!(panelOverlayLimit <= 0.004F)) {
          float panelOverlay = MatrixRoundedUtils.getPanelOverlay(panelOverlayLimit);
 
@@ -1487,7 +1487,7 @@ public class ConfigBrowserPanel {
       });
    }
 
-   private void renderDeleteButton(DrawContext context, Hits hits, String deleteTrashText, float deleteTrashValue, float targetOffset, boolean deleteTrashFlag, int matrixStackLimit, int mouseY, Runnable runnable) {
+   private void renderDeleteButton(GuiGraphics context, Hits hits, String deleteTrashText, float deleteTrashValue, float targetOffset, boolean deleteTrashFlag, int matrixStackLimit, int mouseY, Runnable runnable) {
       MatrixStackUtilsAmount.renderReleaseRight(
          context,
          hits,
@@ -1507,7 +1507,7 @@ public class ConfigBrowserPanel {
       this.setHoverTooltip(deleteTrashFlag ? "Click again to delete" : "Delete", deleteTrashValue, targetOffset, 16.0F, 16.0F, matrixStackLimit, mouseY, false);
    }
 
-   private void renderSortBar(DrawContext context, int configsLikeValue, int matrixStackLimit, int scaledY, ConfigsPage configsJsonUtils) {
+   private void renderSortBar(GuiGraphics context, int configsLikeValue, int matrixStackLimit, int scaledY, ConfigsPage configsJsonUtils) {
       float plus = this.plus;
       int releaseRightValue = CardMatrixUtils.getValue(MatrixEspUtils.releaseRightValue, -1, 0.3);
 
@@ -1663,7 +1663,7 @@ public class ConfigBrowserPanel {
       }
    }
 
-   private void renderLocalTab(DrawContext context, int stripDownloadValue, int stripValue, int mouseY, long currentMillis) {
+   private void renderLocalTab(GuiGraphics context, int stripDownloadValue, int stripValue, int mouseY, long currentMillis) {
       this.filterLocalEntries();
       if (this.localEntries != this.trackedLocalEntries) {
          this.trackedLocalEntries = this.localEntries;
@@ -1799,7 +1799,7 @@ public class ConfigBrowserPanel {
       }
    }
 
-   private void renderShareView(DrawContext context, int shareConfigValue, int matrixStackLimit, int scaledY) {
+   private void renderShareView(GuiGraphics context, int shareConfigValue, int matrixStackLimit, int scaledY) {
       VertexTextureFont fontRenderer = MatrixStackUtilsAmount.getFontRenderer();
       float shareConfigValue4 = MatrixStackUtilsAmount.getAmount(
             context, this.contentHits, this.like, "share:back", "Back", this.plus + 40.0F, shareConfigValue, 18.0F, matrixStackLimit, scaledY, false, this::closeShareView
@@ -1956,7 +1956,7 @@ public class ConfigBrowserPanel {
       }
    }
 
-   private void renderInputBar(DrawContext context, int focusPlusValue, int stripValue, int mouseY, float panelOverlayLimit, boolean focusPlusFlag) {
+   private void renderInputBar(GuiGraphics context, int focusPlusValue, int stripValue, int mouseY, float panelOverlayLimit, boolean focusPlusFlag) {
       VertexTextureFont fontRenderer = MatrixStackUtilsAmount.getFontRenderer();
       boolean stripFlag = this.inputIsConfigName;
       String focusPlusText = this.inputBarText;
@@ -2075,7 +2075,7 @@ public class ConfigBrowserPanel {
       return configShareLimit < 0.0F ? 0.0F : (configShareLimit > 1.0F ? 1.0F : configShareLimit);
    }
 
-   private void renderTimestampLabel(DrawContext context, String configShareText, float configShareValue, float matrixStackValue, float configShareValue3) {
+   private void renderTimestampLabel(GuiGraphics context, String configShareText, float configShareValue, float matrixStackValue, float configShareValue3) {
       if (configShareText != null) {
          float limitOffset = configShareValue + 12.0F;
          if (!(limitOffset + MatrixStackUtilsAmount.getAmount(configShareText, 0.82F) > configShareValue3)) {
@@ -2161,7 +2161,7 @@ public class ConfigBrowserPanel {
 
    private void copyToClipboard(String clipboard) {
       try {
-         MinecraftClient.getInstance().keyboard.setClipboard(clipboard);
+         Minecraft.getInstance().keyboardHandler.setClipboard(clipboard);
       } catch (Throwable e) {
       }
    }
@@ -2215,7 +2215,7 @@ public class ConfigBrowserPanel {
       }
    }
 
-   public void renderPanel(DrawContext context, int stripValue, int mouseY) {
+   public void renderPanel(GuiGraphics context, int stripValue, int mouseY) {
       long nanoTime = System.nanoTime();
       if (this.lastRenderNanos != 0L && nanoTime - this.lastRenderNanos > 400000000L) {
          this.clearInputFocus();

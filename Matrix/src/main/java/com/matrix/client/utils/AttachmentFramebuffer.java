@@ -1,9 +1,9 @@
 package com.matrix.client.utils;
 
 import com.matrix.client.render.KawaseGpu;
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.textures.GpuTextureView;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.Framebuffer;
+import net.minecraft.client.Minecraft;
 import com.matrix.client.utils.FireSampler;
 import com.matrix.client.utils.TexturePost;
 import com.matrix.client.utils.OutlineSampler;
@@ -21,7 +21,7 @@ public class AttachmentFramebuffer {
    private float fireBrightness;
    private float fireThreshold;
    private float fireSaturation;
-   private final MinecraftClient instancePost = MinecraftClient.getInstance();
+   private final Minecraft instancePost = Minecraft.getInstance();
    private float fireContrast;
    private float trailBlurRadius;
    private float trailGlowStrength;
@@ -170,8 +170,8 @@ public class AttachmentFramebuffer {
 
          boolean amountPost;
          try {
-            Framebuffer framebuffer = this.instancePost.getFramebuffer();
-            if (framebuffer == null || framebuffer.getColorAttachment() == null) {
+            RenderTarget framebuffer = this.instancePost.getMainRenderTarget();
+            if (framebuffer == null || framebuffer.getColorTexture() == null) {
                return false;
             }
 
@@ -190,8 +190,8 @@ public class AttachmentFramebuffer {
             float seconds = (float)(System.nanoTime() - this.nanoTimeSamplerKawase) / 1.0E9F;
             if (this.postActive) {
                float postBound = 0.0F;
-               if (this.instancePost.player != null && this.instancePost.player.handSwinging) {
-                  postBound = 1.0F - Math.min(1.0F, this.instancePost.player.handSwingProgress);
+               if (this.instancePost.player != null && this.instancePost.player.swinging) {
+                  postBound = 1.0F - Math.min(1.0F, this.instancePost.player.attackAnim);
                }
 
                float postValue = Math.max(this.trailIntensity, postBound);
@@ -239,7 +239,7 @@ public class AttachmentFramebuffer {
 
                   this.fireSampler
                      .handleSamplerBind(
-                        framebuffer.getColorAttachmentView(),
+                        framebuffer.getColorTextureView(),
                         this.texturePost.getTexturePostGpuTextureView(),
                         kawaseFinal,
                         this.texturePost.getTextureGpuGpuTextureView(),
@@ -265,7 +265,7 @@ public class AttachmentFramebuffer {
             if (this.attachmentFramebufferActive) {
                this.outlineSampler
                   .handleSamplerDynamic(
-                     framebuffer.getColorAttachmentView(),
+                     framebuffer.getColorTextureView(),
                      this.texturePost.getTexturePostGpuTextureView(),
                      this.texturePost.getTextureGpuGpuTextureView(),
                      textureWidth,

@@ -3,7 +3,7 @@ package com.matrix.client.gui;
 import com.matrix.client.render.CardMatrixUtils;
 import com.matrix.client.render.MatrixAmountUtils;
 import com.matrix.client.render.MatrixEspUtils;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.GuiGraphics;
 
 public final class RenderPillUtils {
 
@@ -18,7 +18,7 @@ public final class RenderPillUtils {
       return MatrixAmountUtils.getValue(pillValue, releaseRightFactor, -7629919, -854534, -14473682);
    }
 
-   public static void render(DrawContext context, int pillValue, int keybindValue, int pillValue3, int pillValue4, double pillLimit, double releaseRightLimit, double pillValue7) {
+   public static void render(GuiGraphics context, int pillValue, int keybindValue, int pillValue3, int pillValue4, double pillLimit, double releaseRightLimit, double pillValue7) {
       renderReleaseRight(context, pillValue - pillValue4 - 22, keybindValue + (pillValue3 - 10) / 2, pillLimit, releaseRightLimit, pillValue7);
    }
 
@@ -30,11 +30,11 @@ public final class RenderPillUtils {
       return pillLimit < 0.0 ? 0.0 : (pillLimit > 1.0 ? 1.0 : pillLimit);
    }
 
-   public static void render(DrawContext context, int pillValue, int matrixStackValue, int pillValue3, int pillValue4, double pillLimit, double releaseRightLimit) {
+   public static void render(GuiGraphics context, int pillValue, int matrixStackValue, int pillValue3, int pillValue4, double pillLimit, double releaseRightLimit) {
       render(context, pillValue, matrixStackValue, pillValue3, pillValue4, pillLimit, releaseRightLimit, 1.0);
    }
 
-   public static void render(DrawContext context, int pillValue, int editValue, double pillLimit, double cardMatrixFactor) {
+   public static void render(GuiGraphics context, int pillValue, int editValue, double pillLimit, double cardMatrixFactor) {
       renderReleaseRight(context, pillValue, editValue, pillLimit, cardMatrixFactor, 1.0);
    }
 
@@ -44,7 +44,7 @@ public final class RenderPillUtils {
       return pillLimit >= pillValue6 - pillValue5 && pillLimit <= pillValue6 + 22 + pillValue5 && betaListeningLimit >= pillValue7 - pillValue5 && betaListeningLimit <= pillValue7 + 10 + pillValue5;
    }
 
-   public static void renderReleaseRight(DrawContext context, int releaseRightValue, int editValue, double pillLimit, double cardMatrixFactor, double releaseRightValue5) {
+   public static void renderReleaseRight(GuiGraphics context, int releaseRightValue, int editValue, double pillLimit, double cardMatrixFactor, double releaseRightValue5) {
       float matrixLimit = (float)getAmount(releaseRightValue5);
       if (!(matrixLimit <= 0.004F)) {
          double releaseRightFactor = getAmount(pillLimit);

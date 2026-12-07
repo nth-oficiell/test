@@ -1,41 +1,41 @@
 package com.matrix.client.inventory;
 
 import com.matrix.client.render.MatrixRoundedUtils;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.item.ItemStack;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.world.item.ItemStack;
 
 public final class DrawMatricesUtils {
 
-   public static void renderMatricesMatrix(DrawContext context, ItemStack itemStack, int matricesMatrixValue, int floorCtx, int matricesMatrixValue3) {
+   public static void renderMatricesMatrix(GuiGraphics context, ItemStack itemStack, int matricesMatrixValue, int floorCtx, int matricesMatrixValue3) {
       float panelOverlay = MatrixRoundedUtils.getPanelOverlay();
       if (panelOverlay >= 0.999F) {
-         context.drawItem(itemStack, matricesMatrixValue, floorCtx);
+         context.renderItem(itemStack, matricesMatrixValue, floorCtx);
       } else if (!(panelOverlay < 0.55F)) {
          float matricesMatrixValue4 = (panelOverlay - 0.55F) / 0.45F;
          float matricesMatrixValue5 = 0.8F + 0.19999999F * matricesMatrixValue4;
          float matricesMatrixValue6 = matricesMatrixValue + matricesMatrixValue3 / 2.0F;
          float matricesMatrixValue7 = floorCtx + matricesMatrixValue3 / 2.0F;
-         context.getMatrices().pushMatrix();
+         context.pose().pushMatrix();
 
          try {
-            context.getMatrices().translate(matricesMatrixValue6, matricesMatrixValue7);
-            context.getMatrices().scale(matricesMatrixValue5, matricesMatrixValue5);
-            context.getMatrices().translate(-matricesMatrixValue6, -matricesMatrixValue7);
-            context.drawItem(itemStack, matricesMatrixValue, floorCtx);
+            context.pose().translate(matricesMatrixValue6, matricesMatrixValue7);
+            context.pose().scale(matricesMatrixValue5, matricesMatrixValue5);
+            context.pose().translate(-matricesMatrixValue6, -matricesMatrixValue7);
+            context.renderItem(itemStack, matricesMatrixValue, floorCtx);
          } finally {
-            context.getMatrices().popMatrix();
+            context.pose().popMatrix();
          }
       }
    }
 
-   public static void renderFill(DrawContext context, int x12, int y12, int x22, int y22, int matricesValue) {
+   public static void renderFill(GuiGraphics context, int x12, int y12, int x22, int y22, int matricesValue) {
       int panelOverlay = MatrixRoundedUtils.getPanelOverlay(matricesValue);
       if (panelOverlay >>> 24 != 0) {
          context.fill(x12, y12, x22, y22, panelOverlay);
       }
    }
 
-   public static void renderGradientFill(DrawContext context, int x12, int y12, int x22, int y22, int gradientFillValue, int panelOverlayValue) {
+   public static void renderGradientFill(GuiGraphics context, int x12, int y12, int x22, int y22, int gradientFillValue, int panelOverlayValue) {
       int panelOverlay = MatrixRoundedUtils.getPanelOverlay(gradientFillValue);
       int panelOverlay2 = MatrixRoundedUtils.getPanelOverlay(panelOverlayValue);
       if (panelOverlay >>> 24 != 0 || panelOverlay2 >>> 24 != 0) {
@@ -43,7 +43,7 @@ public final class DrawMatricesUtils {
       }
    }
 
-   public static void render(DrawContext context, ItemStack itemStack, int matricesValue, int floorCtx) {
+   public static void render(GuiGraphics context, ItemStack itemStack, int matricesValue, int floorCtx) {
       renderMatricesMatrix(context, itemStack, matricesValue, floorCtx, 16);
    }
 

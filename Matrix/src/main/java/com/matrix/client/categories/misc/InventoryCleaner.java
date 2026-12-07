@@ -14,14 +14,14 @@ import com.matrix.client.inventory.StackEnchantmentsUtils;
 import com.matrix.client.utils.CleanerInventoryUtils.Entry;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.gui.screen.ingame.InventoryScreen;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.network.packet.c2s.play.PlayerInteractEntityC2SPacket;
-import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import com.matrix.client.utils.CleanerInventoryUtils;
 import com.matrix.client.utils.InventoryPlayer;
 import com.matrix.client.utils.PlayerCrystalUtils;
@@ -60,10 +60,10 @@ public class InventoryCleaner extends Module {
 
    @Override
    protected void onReset() {
-      if (mc.player != null && mc.world != null && mc.interactionManager != null) {
-         ClientPlayerEntity player = mc.player;
-         if (mc.world != this.world) {
-            this.world = mc.world;
+      if (mc.player != null && mc.level != null && mc.gameMode != null) {
+         LocalPlayer player = mc.player;
+         if (mc.level != this.world) {
+            this.world = mc.level;
             this.equalComponents.update();
          }
 
@@ -82,21 +82,21 @@ public class InventoryCleaner extends Module {
                      }
                   } else {
                      this.screenCursor.update();
-                     Verdict stopTime = this.screenCursor.getStopTime(next, player.getInventory().getStack(next));
+                     Verdict stopTime = this.screenCursor.getStopTime(next, player.getInventory().getItem(next));
                      if (stopTime == Verdict.STOP) {
                         this.screenCursor.handleScreenCursor(mc);
                         if (equals) {
                            this.setEnabled(false);
                         }
                      } else if (stopTime != Verdict.SKIP) {
-                        boolean isInventoryScreen = mc.currentScreen instanceof InventoryScreen;
+                        boolean isInventoryScreen = mc.screen instanceof InventoryScreen;
                         if (equals || !this.screenCursor.isTime()) {
                            if (this.inventoryOnly.isEnabled() && !isInventoryScreen) {
                               if (equals) {
                                  this.screenCursor.handleScreenPlayer(mc);
                               }
                            } else if (!isInventoryScreen || this.screenCursor.isInventoryScreenTicks()) {
-                              boolean cursorInventoryFlag = !isInventoryScreen && equals && !player.isSneaking() && StackEmptyUtilsAbilities.isFlag();
+                              boolean cursorInventoryFlag = !isInventoryScreen && equals && !player.isShiftKeyDown() && StackEmptyUtilsAbilities.isFlag();
                               if (isInventoryScreen || cursorInventoryFlag || StackEmptyUtilsAbilities.canSprinting(player)) {
                                  this.handleCursorInventory(player, next, cursorInventoryFlag);
                               }
@@ -174,22 +174,22 @@ public class InventoryCleaner extends Module {
          );
    }
 
-   private int getNext(ClientPlayerEntity player) {
-      PlayerInventory inventory = player.getInventory();
+   private int getNext(LocalPlayer player) {
+      Inventory inventory = player.getInventory();
       boolean booleanValue = this.booleanBase.isEnabled();
       var arrayList = new ArrayList(41);
       if (booleanValue) {
          for (EquipmentSlot equipmentSlot : equipmentSlots) {
-            this.handle(arrayList, player.getEquippedStack(equipmentSlot));
+            this.handle(arrayList, player.getItemBySlot(equipmentSlot));
          }
       }
 
       for (int i = 0; i < 36; i++) {
-         this.handleEmpty(arrayList, i, inventory.getStack(i), booleanValue);
+         this.handleEmpty(arrayList, i, inventory.getItem(i), booleanValue);
       }
 
       for (int next : (Iterable<Integer>) (CleanerInventoryUtils.getJunkKind(arrayList, booleanValue))) {
-         ItemStack stack = inventory.getStack(next);
+         ItemStack stack = inventory.getItem(next);
          if (!this.screenCursor.canFlag(next, stack) && !this.equalComponents.canEqualComponents(stack)) {
             return next;
          }
@@ -200,7 +200,7 @@ public class InventoryCleaner extends Module {
 
    @Override
    protected void onPacketSend(InventoryPlayer inventoryPlayer) {
-      if (inventoryPlayer.packet instanceof PlayerInteractEntityC2SPacket playerInteractEntityC2SPacke && mc.isOnThread() && PlayerCrystalUtils.canHandleFlag(playerInteractEntityC2SPacke)) {
+      if (inventoryPlayer.packet instanceof ServerboundInteractPacket playerInteractEntityC2SPacke && mc.isSameThread() && PlayerCrystalUtils.canHandleFlag(playerInteractEntityC2SPacke)) {
          this.screenCursor.updateTime();
       }
    }
@@ -230,21 +230,21 @@ public class InventoryCleaner extends Module {
       this.world = null;
    }
 
-   private void handleCursorInventory(ClientPlayerEntity player, int cursorInventoryValue, boolean cursorInventoryFlag) {
-      ItemStack copy = player.getInventory().getStack(cursorInventoryValue).copy();
+   private void handleCursorInventory(LocalPlayer player, int cursorInventoryValue, boolean cursorInventoryFlag) {
+      ItemStack copy = player.getInventory().getItem(cursorInventoryValue).copy();
       this.screenCursor
          .handleFlag(
             () -> {
                if (this.isEnabled() && StackEmptyUtilsAbilities.canAbilitiesInteraction(mc, this)) {
-                  ClientPlayerEntity player2 = mc.player;
+                  LocalPlayer player2 = mc.player;
                   if (player2.canDropItems() && StackEmptyUtilsAbilities.isModifyWorld(player2)) {
                      if (!InventoryStackUtilsConst.canFlagForInt(cursorInventoryValue) && !InventoryStackUtilsConst.canFlag(cursorInventoryValue)) {
-                        ItemStack var4x = player2.getInventory().getStack(cursorInventoryValue);
+                        ItemStack var4x = player2.getInventory().getItem(cursorInventoryValue);
                         if (StackEmptyUtilsAbilities.canEmptyEqual(var4x, copy) && !StackEmptyUtilsAbilities.canEmptyStream(var4x)) {
                            if (InventoryStackUtilsHandle.canFlagForObject(this)) {
                               try {
-                                 int syncId = player2.playerScreenHandler.syncId;
-                                 mc.interactionManager.clickSlot(syncId, StackEmptyUtilsAbilities.getValue(cursorInventoryValue), 1, SlotActionType.THROW, player2);
+                                 int syncId = player2.inventoryMenu.containerId;
+                                 mc.gameMode.handleInventoryMouseClick(syncId, StackEmptyUtilsAbilities.getValue(cursorInventoryValue), 1, ClickType.THROW, player2);
                                  this.screenCursor.updateFlag();
                                  this.screenCursor.handleTime(cursorInventoryValue, copy);
                                  this.equalComponents

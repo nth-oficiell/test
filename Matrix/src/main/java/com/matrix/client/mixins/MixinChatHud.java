@@ -1,7 +1,5 @@
 package com.matrix.client.mixins;
 
-import net.minecraft.client.gui.hud.ChatHud;
-import net.minecraft.text.Text;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
@@ -9,9 +7,11 @@ import com.matrix.client.categories.bots.AutoTpaHere;
 import com.matrix.client.categories.bots.AutoAuctionFlipper;
 import com.matrix.client.categories.bots.AutoBuilder;
 import com.matrix.client.utils.ConfirmScreenHelper;
+import net.minecraft.client.gui.components.ChatComponent;
+import net.minecraft.network.chat.Component;
 import com.matrix.client.categories.misc.NameProtect;
 
-@Mixin({ChatHud.class})
+@Mixin({ChatComponent.class})
 public class MixinChatHud {
    @ModifyVariable(
       method = {"method_44811(Lnet/minecraft/class_2561;Lnet/minecraft/class_7469;Lnet/minecraft/class_7591;)V"},
@@ -19,7 +19,7 @@ public class MixinChatHud {
       argsOnly = true,
       index = 1
    )
-   private Text matrix_maskChatName(Text text) {
+   private Component matrix_maskChatName(Component text) {
       if (text != null && AutoBuilder.isLowerCaseAvailable()) {
          AutoBuilder.onChatPurchaseMessage(text.getString());
       }

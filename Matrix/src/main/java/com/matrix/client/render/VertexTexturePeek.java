@@ -2,8 +2,13 @@ package com.matrix.client.render;
 
 import com.matrix.client.MatrixClient;
 import com.matrix.client.config.MsdfFontData;
+import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat.Mode;
 import com.google.gson.Gson;
-import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
@@ -11,14 +16,9 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Map.Entry;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.texture.NativeImageBackedTexture;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.resources.Identifier;
 import org.joml.Matrix4f;
 
 public final class VertexTexturePeek {
@@ -186,8 +186,8 @@ public final class VertexTexturePeek {
             if (matrixclientAmounts <= 0.0F) {
                this.handlePeekEnd(positionText, positionValue, positionValue2, vertexTextureValue, matrixclientValue);
             } else {
-               MatrixStack matrixStack = MatrixClient.fontManager.getMatrixStack();
-               Matrix4f positionMatrix = matrixStack.peek().getPositionMatrix();
+               PoseStack matrixStack = MatrixClient.fontManager.getMatrixStack();
+               Matrix4f positionMatrix = matrixStack.last().pose();
                float positionFactor = getAmount(matrixclientValue);
                float positionValue6 = positionValue2 + this.parsedMatrixfontAmount * positionFactor;
                float positionTotal = positionValue;
@@ -209,7 +209,7 @@ public final class VertexTexturePeek {
 
                      if (matrixclient.isAmount()) {
                         if (bufferBuilder == null) {
-                           bufferBuilder = Tessellator.getInstance().begin(DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
+                           bufferBuilder = Tesselator.getInstance().begin(Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
                         }
 
                         float positionValue8 = positionValue6 - matrixclient.glyphOffsetY * positionFactor;
@@ -229,7 +229,7 @@ public final class VertexTexturePeek {
                }
 
                if (bufferBuilder != null) {
-                  MatrixRoundedUtils.handleTextureView(bufferBuilder.end(), this.matrixclient);
+                  MatrixRoundedUtils.handleTextureView(bufferBuilder.buildOrThrow(), this.matrixclient);
                }
             }
          }
@@ -238,7 +238,7 @@ public final class VertexTexturePeek {
 
    private static void handleVertexTexture(BufferBuilder buffer, Matrix4f matrix, float vertexTextureValue, float vertexTextureValue2, float vertexTextureValue3, float vertexTextureValue4, int vertexTextureValue5) {
       float vertexTextureValue6 = (vertexTextureValue5 >>> 24 & 0xFF) / 255.0F * MatrixRoundedUtils.panelOverlayAmount;
-      buffer.vertex(matrix, vertexTextureValue, vertexTextureValue2, 0.0F).texture(vertexTextureValue3, vertexTextureValue4).color((vertexTextureValue5 >> 16 & 0xFF) / 255.0F, (vertexTextureValue5 >> 8 & 0xFF) / 255.0F, (vertexTextureValue5 & 0xFF) / 255.0F, vertexTextureValue6);
+      buffer.addVertex(matrix, vertexTextureValue, vertexTextureValue2, 0.0F).setUv(vertexTextureValue3, vertexTextureValue4).setColor((vertexTextureValue5 >> 16 & 0xFF) / 255.0F, (vertexTextureValue5 >> 8 & 0xFF) / 255.0F, (vertexTextureValue5 & 0xFF) / 255.0F, vertexTextureValue6);
    }
 
    public float getAmountFlag(char ch, float vertexTextureValue) {
@@ -280,16 +280,16 @@ public final class VertexTexturePeek {
 
             if (matrixclient.isAmount()) {
                if (amountTexture == null) {
-                  amountTexture = Tessellator.getInstance().begin(DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
+                  amountTexture = Tesselator.getInstance().begin(Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
                }
 
                float textureValue9 = textureValue3 - matrixclient.glyphOffsetY * textureFactor;
                float textureValue10 = matrixclient.glyphAmount * textureFactor;
                float textureValue11 = matrixclient.positionAmount * textureFactor;
-               amountTexture.vertex(matrix4f, x2, textureValue9 + textureValue11, 0.0F).texture(matrixclient.uvLeft, matrixclient.textureAmount).color(textureValue4, textureValue5, textureValue6, textureValue7);
-               amountTexture.vertex(matrix4f, x2 + textureValue10, textureValue9 + textureValue11, 0.0F).texture(matrixclient.uvRight, matrixclient.textureAmount).color(textureValue4, textureValue5, textureValue6, textureValue7);
-               amountTexture.vertex(matrix4f, x2 + textureValue10, textureValue9, 0.0F).texture(matrixclient.uvRight, matrixclient.uvTop).color(textureValue4, textureValue5, textureValue6, textureValue7);
-               amountTexture.vertex(matrix4f, x2, textureValue9, 0.0F).texture(matrixclient.uvLeft, matrixclient.uvTop).color(textureValue4, textureValue5, textureValue6, textureValue7);
+               amountTexture.addVertex(matrix4f, x2, textureValue9 + textureValue11, 0.0F).setUv(matrixclient.uvLeft, matrixclient.textureAmount).setColor(textureValue4, textureValue5, textureValue6, textureValue7);
+               amountTexture.addVertex(matrix4f, x2 + textureValue10, textureValue9 + textureValue11, 0.0F).setUv(matrixclient.uvRight, matrixclient.textureAmount).setColor(textureValue4, textureValue5, textureValue6, textureValue7);
+               amountTexture.addVertex(matrix4f, x2 + textureValue10, textureValue9, 0.0F).setUv(matrixclient.uvRight, matrixclient.uvTop).setColor(textureValue4, textureValue5, textureValue6, textureValue7);
+               amountTexture.addVertex(matrix4f, x2, textureValue9, 0.0F).setUv(matrixclient.uvLeft, matrixclient.uvTop).setColor(textureValue4, textureValue5, textureValue6, textureValue7);
             }
 
             x2 += matrixclient.matrixclientAmount * textureFactor;
@@ -335,8 +335,8 @@ public final class VertexTexturePeek {
       if (this.isMatrixclientFlag() && peekEndText != null && peekEndLimit > 0) {
          this.updateTextureRead();
          if (this.textureReadActive) {
-            MatrixStack matrixStack = MatrixClient.fontManager.getMatrixStack();
-            Matrix4f positionMatrix = matrixStack.peek().getPositionMatrix();
+            PoseStack matrixStack = MatrixClient.fontManager.getMatrixStack();
+            Matrix4f positionMatrix = matrixStack.last().pose();
             float peekEndFactor = getAmount(vertexTextureValue);
             float peekEndValue4 = (peekEndValue2 >>> 24 & 0xFF) / 255.0F * MatrixRoundedUtils.panelOverlayAmount;
             float peekEndValue5 = (peekEndValue2 >> 16 & 0xFF) / 255.0F;
@@ -350,7 +350,7 @@ public final class VertexTexturePeek {
             }
 
             if (bufferBuilder != null) {
-               MatrixRoundedUtils.handleTextureView(bufferBuilder.end(), this.matrixclient);
+               MatrixRoundedUtils.handleTextureView(bufferBuilder.buildOrThrow(), this.matrixclient);
             }
          }
       }
@@ -369,7 +369,7 @@ public final class VertexTexturePeek {
       this.matrixclientTimes = new long[0];
       this.matrixclientAmounts = new float[0];
       this.descriptor = descriptor;
-      this.matrixclient = Identifier.of("matrixclient", "font/hud_" + descriptor);
+      this.matrixclient = Identifier.fromNamespaceAndPath("matrixclient", "font/hud_" + descriptor);
 
       try {
          this.updateParsedMatrixfont();
@@ -397,8 +397,8 @@ public final class VertexTexturePeek {
 
    private void updateTextureRead() {
       if (!this.textureReadActive && this.readParsedMatrixfont != null) {
-         NativeImageBackedTexture nativeImageBackedTexture = new NativeImageBackedTexture(() -> "hud_font_" + this.descriptor, this.readParsedMatrixfont);
-         MinecraftClient.getInstance().getTextureManager().registerTexture(this.matrixclient, nativeImageBackedTexture);
+         DynamicTexture nativeImageBackedTexture = new DynamicTexture(() -> "hud_font_" + this.descriptor, this.readParsedMatrixfont);
+         Minecraft.getInstance().getTextureManager().register(this.matrixclient, nativeImageBackedTexture);
          this.textureReadActive = true;
       }
    }
@@ -407,8 +407,8 @@ public final class VertexTexturePeek {
       if (this.isMatrixclientFlag() && peekEndText != null && !peekEndText.isEmpty()) {
          this.updateTextureRead();
          if (this.textureReadActive) {
-            MatrixStack matrixStack = MatrixClient.fontManager.getMatrixStack();
-            Matrix4f positionMatrix = matrixStack.peek().getPositionMatrix();
+            PoseStack matrixStack = MatrixClient.fontManager.getMatrixStack();
+            Matrix4f positionMatrix = matrixStack.last().pose();
             float peekEndFactor = getAmount(vertexTextureValue);
             float peekEndValue5 = (peekEndValue3 >>> 24 & 0xFF) / 255.0F * MatrixRoundedUtils.panelOverlayAmount;
             float peekEndValue6 = (peekEndValue3 >> 16 & 0xFF) / 255.0F;
@@ -417,7 +417,7 @@ public final class VertexTexturePeek {
             float peekEndValue9 = peekEndValue2 + this.parsedMatrixfontAmount * peekEndFactor;
             BufferBuilder amountTexture = this.getAmountTexture(null, positionMatrix, peekEndText, 0, peekEndText.length(), peekEndValue, peekEndValue9, peekEndFactor, peekEndValue6, peekEndValue7, peekEndValue8, peekEndValue5);
             if (amountTexture != null) {
-               MatrixRoundedUtils.handleTextureView(amountTexture.end(), this.matrixclient);
+               MatrixRoundedUtils.handleTextureView(amountTexture.buildOrThrow(), this.matrixclient);
             }
          }
       }
@@ -425,8 +425,8 @@ public final class VertexTexturePeek {
 
    public void handlePeekEnd(String[] strings, float[] peekEndValues, float[] peekEndValues2, int[] peekEndValues3, int peekEndLimit, float peekEndValue) {
       if (this.isMatrixclientFlag()) {
-         MatrixStack matrixStack = MatrixClient.fontManager.getMatrixStack();
-         Matrix4f positionMatrix = matrixStack.peek().getPositionMatrix();
+         PoseStack matrixStack = MatrixClient.fontManager.getMatrixStack();
+         Matrix4f positionMatrix = matrixStack.last().pose();
          float peekEndFactor = getAmount(peekEndValue);
          BufferBuilder bufferBuilder = null;
 
@@ -449,7 +449,7 @@ public final class VertexTexturePeek {
          }
 
          if (bufferBuilder != null) {
-            MatrixRoundedUtils.handleTextureView(bufferBuilder.end(), this.matrixclient);
+            MatrixRoundedUtils.handleTextureView(bufferBuilder.buildOrThrow(), this.matrixclient);
          }
       }
    }

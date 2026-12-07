@@ -9,11 +9,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.zip.GZIPOutputStream;
-import net.minecraft.block.BlockState;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.registry.Registries;
-import net.minecraft.state.property.Property;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.Property;
 
 /**
  * Client side of the op paste wire format (channel matrixclient:paste).
@@ -44,7 +44,7 @@ public final class SchematicPasteCodec {
       int originZ,
       List<BlockPos> positions,
       List<BlockState> states,
-      Map<Long, NbtCompound> blockEntities
+      Map<Long, CompoundTag> blockEntities
    ) throws IOException {
       int count = Math.min(positions.size(), states.size());
       if (count <= 0) {
@@ -91,10 +91,10 @@ public final class SchematicPasteCodec {
          writeVarInt(raw, paletteIndex[i]);
       }
 
-      Map<Long, NbtCompound> entities = blockEntities == null ? Map.of() : blockEntities;
+      Map<Long, CompoundTag> entities = blockEntities == null ? Map.of() : blockEntities;
       writeVarInt(raw, entities.size());
-      for (Map.Entry<Long, NbtCompound> entry : entities.entrySet()) {
-         BlockPos pos = BlockPos.fromLong(entry.getKey());
+      for (Map.Entry<Long, CompoundTag> entry : entities.entrySet()) {
+         BlockPos pos = BlockPos.of(entry.getKey());
          byte[] snbt = entry.getValue().toString().getBytes(StandardCharsets.UTF_8);
          raw.writeInt(pos.getX());
          raw.writeInt(pos.getY());
@@ -133,8 +133,8 @@ public final class SchematicPasteCodec {
    }
 
    public static String blockStateText(BlockState state) {
-      StringBuilder builder = new StringBuilder(Registries.BLOCK.getId(state.getBlock()).toString());
-      Map<Property<?>, Comparable<?>> entries = state.getEntries();
+      StringBuilder builder = new StringBuilder(BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString());
+      Map<Property<?>, Comparable<?>> entries = state.getValues();
       if (!entries.isEmpty()) {
          builder.append('[');
          boolean first = true;
@@ -152,7 +152,7 @@ public final class SchematicPasteCodec {
 
    @SuppressWarnings({"rawtypes", "unchecked"})
    private static String propertyValueName(Property property, Comparable value) {
-      return property.name(value);
+      return property.getName(value);
    }
 
    public static void writeVarInt(DataOutputStream out, int value) throws IOException {

@@ -6,22 +6,22 @@ import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.platform.DepthTestFunction;
+import com.mojang.blaze3d.shaders.UniformType;
 import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.AddressMode;
 import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.blaze3d.textures.GpuSampler;
 import com.mojang.blaze3d.textures.GpuTextureView;
-import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormat.Mode;
 import java.nio.ByteBuffer;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
-import net.minecraft.client.gl.Framebuffer;
-import net.minecraft.client.gl.GpuSampler;
-import net.minecraft.client.gl.UniformType;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.Identifier;
 import org.joml.Matrix4f;
 import org.lwjgl.system.MemoryUtil;
 
@@ -29,10 +29,10 @@ public final class PanelGuiUtils {
    private static GpuSampler sampler;
    private static boolean shaderCompileFlag;
    public static final RenderPipeline build = RenderPipeline.builder()
-      .withLocation(Identifier.of("matrixclient", "pipeline/gui3d_panel"))
-      .withVertexShader(Identifier.of("matrixclient", "core/gui3d_panel"))
-      .withFragmentShader(Identifier.of("matrixclient", "core/gui3d_panel"))
-      .withVertexFormat(VertexFormats.EMPTY, DrawMode.TRIANGLES)
+      .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/gui3d_panel"))
+      .withVertexShader(Identifier.fromNamespaceAndPath("matrixclient", "core/gui3d_panel"))
+      .withFragmentShader(Identifier.fromNamespaceAndPath("matrixclient", "core/gui3d_panel"))
+      .withVertexFormat(DefaultVertexFormat.EMPTY, Mode.TRIANGLES)
       .withUniform("MatrixGui3dPanel", UniformType.UNIFORM_BUFFER)
       .withSampler("Sampler0")
       .withBlend(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA)
@@ -169,14 +169,14 @@ public final class PanelGuiUtils {
       return buffer;
    }
 
-   public static void handleSamplerPanel(Framebuffer framebuffer) {
+   public static void handleSamplerPanel(RenderTarget framebuffer) {
       if (samplerPanelCount != 0) {
          try {
             GpuBuffer memBuffer = getMemBuffer();
             GpuSampler samplerLinear = getSamplerLinear();
             CommandEncoder commandEncoder = RenderSystem.getDevice().createCommandEncoder();
 
-            try (RenderPass renderPass = commandEncoder.createRenderPass(() -> "matrix_gui3d_panel", framebuffer.getColorAttachmentView(), OptionalInt.empty())) {
+            try (RenderPass renderPass = commandEncoder.createRenderPass(() -> "matrix_gui3d_panel", framebuffer.getColorTextureView(), OptionalInt.empty())) {
                DynMappableUtils.samplerMatrixCount++;
                renderPass.setPipeline(build);
                renderPass.setVertexBuffer(0, memBuffer);

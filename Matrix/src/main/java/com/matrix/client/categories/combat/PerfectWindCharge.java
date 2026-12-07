@@ -4,13 +4,13 @@ import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.BooleanSetting;
 import com.matrix.client.inventory.SelectedInventoryUtils;
 import com.matrix.client.mixins.AccessorKeyBinding;
-import net.minecraft.client.util.InputUtil.Key;
-import net.minecraft.client.util.InputUtil.Type;
-import net.minecraft.item.Items;
-import net.minecraft.util.Hand;
-import net.minecraft.util.math.MathHelper;
 import org.lwjgl.glfw.GLFW;
 import com.matrix.client.utils.WrapDegreesUtils;
+import com.mojang.blaze3d.platform.InputConstants.Key;
+import com.mojang.blaze3d.platform.InputConstants.Type;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.Items;
 import ai.auth.Module;
 import com.matrix.client.utils.DeltaAngle;
 import com.matrix.client.utils.IconsPngType;
@@ -32,12 +32,12 @@ public class PerfectWindCharge extends Module {
 
    private boolean isJumpKeyHeld() {
       if (mc.options != null && mc.getWindow() != null) {
-         long handle = mc.getWindow().getHandle();
-         Key boundKey = ((AccessorKeyBinding)mc.options.jumpKey).getBoundKey();
-         if (boundKey.getCategory() == Type.KEYSYM) {
-            return GLFW.glfwGetKey(handle, boundKey.getCode()) == 1;
+         long handle = mc.getWindow().handle();
+         Key boundKey = ((AccessorKeyBinding)mc.options.keyJump).getBoundKey();
+         if (boundKey.getType() == Type.KEYSYM) {
+            return GLFW.glfwGetKey(handle, boundKey.getValue()) == 1;
          } else {
-            return boundKey.getCategory() == Type.MOUSE ? GLFW.glfwGetMouseButton(handle, boundKey.getCode()) == 1 : false;
+            return boundKey.getType() == Type.MOUSE ? GLFW.glfwGetMouseButton(handle, boundKey.getValue()) == 1 : false;
          }
       } else {
          return false;
@@ -46,8 +46,8 @@ public class PerfectWindCharge extends Module {
 
    @Override
    public void onReset() {
-      if (mc.player != null && mc.interactionManager != null && mc.player.networkHandler != null) {
-         if (mc.currentScreen != null) {
+      if (mc.player != null && mc.gameMode != null && mc.player.connection != null) {
+         if (mc.screen != null) {
             this.pitchOverrideActive = false;
          } else if (this.chargeFired) {
             this.restoreJumpKey();
@@ -74,20 +74,20 @@ public class PerfectWindCharge extends Module {
                   this.slotPrepared = true;
                }
 
-               this.playerPitch = mc.player.getPitch();
+               this.playerPitch = mc.player.getXRot();
                this.pitchOverrideActive = true;
-               float clamp = MathHelper.clamp(WrapDegreesUtils.stepAngleProportional(this.playerPitch, 90.0F, 0.5F, 60.0F, 8.0F), -90.0F, 90.0F);
-               mc.player.setPitch(clamp);
+               float clamp = Mth.clamp(WrapDegreesUtils.stepAngleProportional(this.playerPitch, 90.0F, 0.5F, 60.0F, 8.0F), -90.0F, 90.0F);
+               mc.player.setXRot(clamp);
                this.targetPitch = clamp;
                this.windChargeTickCount++;
-               if (this.windChargeTickCount >= 2 && 90.0F - clamp <= 1.0F && mc.player.isOnGround()) {
+               if (this.windChargeTickCount >= 2 && 90.0F - clamp <= 1.0F && mc.player.onGround()) {
                   if (this.jumpSetting.isEnabled() && mc.options != null) {
-                     mc.options.jumpKey.setPressed(true);
+                     mc.options.keyJump.setDown(true);
                      this.jumpKeyForced = true;
                   }
 
-                  mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
-                  mc.player.swingHand(Hand.MAIN_HAND);
+                  mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
+                  mc.player.swing(InteractionHand.MAIN_HAND);
                   this.chargeFired = true;
                }
             }
@@ -98,7 +98,7 @@ public class PerfectWindCharge extends Module {
    @Override
    protected void onCameraAngle(DeltaAngle deltaAngle) {
       if (this.pitchOverrideActive && mc.player != null) {
-         deltaAngle.setLerp(MathHelper.lerp(deltaAngle.getTickDelta(), this.playerPitch, this.targetPitch));
+         deltaAngle.setLerp(Mth.lerp(deltaAngle.getTickDelta(), this.playerPitch, this.targetPitch));
          deltaAngle.updateFlag();
       }
    }
@@ -135,7 +135,7 @@ public class PerfectWindCharge extends Module {
 
    private void restoreJumpKey() {
       if (this.jumpKeyForced && mc.options != null) {
-         mc.options.jumpKey.setPressed(this.isJumpKeyHeld());
+         mc.options.keyJump.setDown(this.isJumpKeyHeld());
       }
 
       this.jumpKeyForced = false;

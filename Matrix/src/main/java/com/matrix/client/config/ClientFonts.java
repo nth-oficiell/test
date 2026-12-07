@@ -4,12 +4,12 @@ import com.matrix.client.MatrixClient;
 import com.matrix.client.render.MatrixfontAbcdefghijklmnopqrstuvwxyzTexture;
 import com.matrix.client.render.TtfFont;
 import com.matrix.client.render.VertexTextureFont;
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.io.InputStream;
-import net.minecraft.client.util.math.MatrixStack;
 
 public class ClientFonts {
    private final VertexTextureFont largeAltFallbackFont;
-   private MatrixStack matrixStack = new MatrixStack();
+   private PoseStack matrixStack = new PoseStack();
    private VertexTextureFont smallTtfFont;
    private VertexTextureFont largeAltTtfFont;
    private final VertexTextureFont smallFont;
@@ -37,7 +37,7 @@ public class ClientFonts {
       }
    }
 
-   public MatrixStack getMatrixStack() {
+   public PoseStack getMatrixStack() {
       return this.matrixStack;
    }
 
@@ -59,8 +59,8 @@ public class ClientFonts {
       }
    }
 
-   public void setMatrixStack(MatrixStack matrices) {
-      this.matrixStack = matrices != null ? matrices : new MatrixStack();
+   public void setMatrixStack(PoseStack matrices) {
+      this.matrixStack = matrices != null ? matrices : new PoseStack();
    }
 
    public ClientFonts() {

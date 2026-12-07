@@ -5,10 +5,10 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.util.math.Box;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.AABB;
 
 /**
  * Attributes kills to the local player using the damage packets the client already reads
@@ -29,28 +29,28 @@ public final class KillTracker {
    }
 
    public static void update() {
-      MinecraftClient mc = MinecraftClient.getInstance();
-      if (mc.player == null || mc.world == null) {
+      Minecraft mc = Minecraft.getInstance();
+      if (mc.player == null || mc.level == null) {
          MARKS.clear();
          return;
       }
 
-      if (mc.world != lastWorld) {
-         lastWorld = mc.world;
+      if (mc.level != lastWorld) {
+         lastWorld = mc.level;
          MARKS.clear();
          KILLS.clear();
          lastTick = Long.MIN_VALUE;
       }
 
-      long tick = mc.world.getTime();
+      long tick = mc.level.getGameTime();
       if (tick == lastTick) {
          return;
       }
 
       lastTick = tick;
-      Box box = mc.player.getBoundingBox().expand(32.0);
+      AABB box = mc.player.getBoundingBox().inflate(32.0);
 
-      for (LivingEntity living : mc.world.getEntitiesByClass(LivingEntity.class, box, entity -> entity != mc.player)) {
+      for (LivingEntity living : mc.level.getEntitiesOfClass(LivingEntity.class, box, entity -> entity != mc.player)) {
          if (EntityDamageUtils.getMin(living.getId()) <= DAMAGE_WINDOW_TICKS) {
             double[] mark = MARKS.get(living.getId());
             if (mark == null) {
@@ -69,10 +69,10 @@ public final class KillTracker {
 
       while (iterator.hasNext()) {
          Map.Entry<Integer, double[]> entry = iterator.next();
-         Entity entity = mc.world.getEntityById(entry.getKey());
+         Entity entity = mc.level.getEntity(entry.getKey());
          boolean unloaded = entity == null;
          boolean dead = entity != null
-            && (entity.isRemoved() || entity instanceof LivingEntity living && (living.isDead() || living.getHealth() <= 0.0F));
+            && (entity.isRemoved() || entity instanceof LivingEntity living && (living.isDeadOrDying() || living.getHealth() <= 0.0F));
          if (unloaded || dead) {
             iterator.remove();
             double[] mark = entry.getValue();

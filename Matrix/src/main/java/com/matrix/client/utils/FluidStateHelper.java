@@ -1,30 +1,30 @@
 package com.matrix.client.utils;
 
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.VertexFormat;
-import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
+import com.mojang.blaze3d.vertex.VertexFormat.Mode;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
 import java.util.function.Predicate;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.client.color.world.BiomeColors;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.BuiltBuffer;
-import net.minecraft.client.render.LightmapTextureManager;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.util.BufferAllocator;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.fluid.FluidState;
-import net.minecraft.fluid.Fluids;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.BlockPos.Mutable;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.shape.VoxelShape;
-import net.minecraft.util.shape.VoxelShapes;
-import net.minecraft.world.LightType;
-import net.minecraft.world.chunk.ChunkSection;
-import net.minecraft.world.chunk.WorldChunk;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.BiomeColors;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.BlockPos.MutableBlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import com.matrix.client.utils.UnreflectReference;
 import com.matrix.client.utils.FluidStateUtilsRect;
 import com.matrix.client.utils.FluidStateUtilsConst;
@@ -55,7 +55,7 @@ final class FluidStateHelper {
    private int fluidValue;
    private float[] fluidHeights;
    private int bufferStartValue;
-   private final BufferAllocator bufferAllocator;
+   private final ByteBufferBuilder bufferAllocator;
    private final BlockState[] blockStates;
    private byte[] unreflectReferenceTable;
    private int startZ;
@@ -67,16 +67,16 @@ final class FluidStateHelper {
    private final UnreflectReference unreflectReferenceUnreflectR = new UnreflectReference();
    private float maxCornerHeight;
    private final UnreflectReference fluidUnreflectReference;
-   static final VertexFormat lightNormal = VertexFormats.POSITION_COLOR_TEXTURE_LIGHT_NORMAL;
+   static final VertexFormat lightNormal = DefaultVertexFormat.BLOCK;
    private int bufferValue;
-   private final Mutable mutable;
+   private final MutableBlockPos mutable;
    private int waterColorSouthEast;
    private BufferBuilder bufferBuilder;
-   private final Mutable waterColorMutable;
-   private final Mutable fluidMutable;
+   private final MutableBlockPos waterColorMutable;
+   private final MutableBlockPos fluidMutable;
    private static final Predicate<BlockState> PREDICATE = state -> {
       FluidState fluidState = state.getFluidState();
-      return !fluidState.isEmpty() && fluidState.getFluid().matchesType(Fluids.WATER);
+      return !fluidState.isEmpty() && fluidState.getType().isSame(Fluids.WATER);
    };
    private final boolean[] fluidPresentGrid;
    private int waterColorEast;
@@ -86,7 +86,7 @@ final class FluidStateHelper {
    private static final byte FLAG_HAS_FLUID = 1;
    private static final byte FLAG_SOLID = 2;
 
-   private void handleFluidMutable(ClientWorld clientWorld, ChunkSection[] chunkSections, int fluidMutableValue, int k) {
+   private void handleFluidMutable(ClientLevel clientWorld, LevelChunkSection[] chunkSections, int fluidMutableValue, int k) {
       for (int i = 0; i < 18; i++) {
          for (int j = 0; j < 18; j++) {
             int index = i * 18 + j;
@@ -114,30 +114,30 @@ final class FluidStateHelper {
                this.mutable.set(this.startX + fluidMutableLimit, this.waterColorValue, this.startZ + p);
                BlockState blockState = clientWorld.getBlockState(this.mutable);
                FluidState fluidState = blockState.getFluidState();
-               boolean fluidConstFlag = !fluidState.isEmpty() && fluidState.getFluid().matchesType(Fluids.WATER);
+               boolean fluidConstFlag = !fluidState.isEmpty() && fluidState.getType().isSame(Fluids.WATER);
                boolean fluidMutableFlag3 = false;
                if (fluidConstFlag) {
                   this.waterColorMutable.set(this.mutable.getX(), this.waterColorValue + 1, this.mutable.getZ());
                   FluidState fluidState2 = clientWorld.getBlockState(this.waterColorMutable).getFluidState();
-                  fluidMutableFlag3 = !fluidState2.isEmpty() && fluidState2.getFluid().matchesType(Fluids.WATER);
+                  fluidMutableFlag3 = !fluidState2.isEmpty() && fluidState2.getType().isSame(Fluids.WATER);
                }
 
                this.fluidPresentGrid[index] = fluidConstFlag;
                this.fluidMutableFlags[index] = fluidMutableFlag3;
-               this.heightGrid[index] = FluidStateUtilsConst.getAmount(fluidConstFlag, fluidMutableFlag3, fluidConstFlag ? fluidState.getHeight() : 0.0F, blockState.isSolid());
+               this.heightGrid[index] = FluidStateUtilsConst.getAmount(fluidConstFlag, fluidMutableFlag3, fluidConstFlag ? fluidState.getOwnHeight() : 0.0F, blockState.isSolid());
                this.fluidMutableTable[index] = !fluidConstFlag
                   ? -1.0F
                   : (
                      fluidMutableFlag3
                         ? 8.0F
-                        : FluidAmountUtils.getAmount(fluidState.getHeight(), this.getFluidState(clientWorld, this.startX + fluidMutableLimit, this.waterColorValue, this.startZ + p))
+                        : FluidAmountUtils.getAmount(fluidState.getOwnHeight(), this.getFluidState(clientWorld, this.startX + fluidMutableLimit, this.waterColorValue, this.startZ + p))
                   );
             }
          }
       }
    }
 
-   private boolean canUnreflectReference(ChunkSection[] chunkSections, int unreflectReferenceValue, int fluidMutableLimit, int k, int p) {
+   private boolean canUnreflectReference(LevelChunkSection[] chunkSections, int unreflectReferenceValue, int fluidMutableLimit, int k, int p) {
       if (k < 15) {
          return this.canFlag(this.unreflectReferenceUnreflectR.unreflectReferenceTable[UnreflectReference.getValue(fluidMutableLimit, k + 1, p)]);
       } else {
@@ -146,7 +146,7 @@ final class FluidStateHelper {
       }
    }
 
-   private boolean canUnreflectReference(ChunkSection[] chunkSections, int unreflectReferenceValue, int k) {
+   private boolean canUnreflectReference(LevelChunkSection[] chunkSections, int unreflectReferenceValue, int k) {
       for (int i = 0; i < 16; i++) {
          for (int j = 0; j < 16; j++) {
             if (this.canFlag(this.unreflectReferenceUnreflectR.unreflectReferenceTable[UnreflectReference.getValue(j, k, i)])
@@ -160,27 +160,27 @@ final class FluidStateHelper {
    }
 
    private void handleLightNormal(float lightNormalValue, float bufferBound, float lightNormalValue3, int lightNormalValue4, float lightNormalValue5, float lightNormalValue6, int lightMutable, float lightNormalValue8, float lightNormalValue9, int lightNormalValue10) {
-      this.bufferBuilder.vertex(lightNormalValue, bufferBound, lightNormalValue3).color(lightNormalValue4).texture(lightNormalValue5, lightNormalValue6).light(lightMutable).normal(lightNormalValue8, FluidAmountUtils.getAmount(lightNormalValue10), lightNormalValue9);
+      this.bufferBuilder.addVertex(lightNormalValue, bufferBound, lightNormalValue3).setColor(lightNormalValue4).setUv(lightNormalValue5, lightNormalValue6).setLight(lightMutable).setNormal(lightNormalValue8, FluidAmountUtils.getAmount(lightNormalValue10), lightNormalValue9);
    }
 
    private static boolean canCullingCovered(BlockState state, float cullingCoveredValue) {
       if (state == null) {
          return false;
       } else {
-         VoxelShape cullingFace = state.getCullingFace(Direction.DOWN);
-         if (cullingFace == VoxelShapes.empty()) {
+         VoxelShape cullingFace = state.getFaceOcclusionShape(Direction.DOWN);
+         if (cullingFace == Shapes.empty()) {
             return false;
          } else {
-            return cullingFace == VoxelShapes.fullCube()
+            return cullingFace == Shapes.block()
                ? cullingCoveredValue == 1.0F
-               : VoxelShapes.isSideCovered(VoxelShapes.cuboid(0.0, 0.0, 0.0, 1.0, cullingCoveredValue, 1.0), cullingFace, Direction.UP);
+               : Shapes.blockOccludes(Shapes.box(0.0, 0.0, 0.0, 1.0, cullingCoveredValue, 1.0), cullingFace, Direction.UP);
          }
       }
    }
 
    private void handleStartBuffer(int bufferValue, int i, int bufferValue3, int bufferValue4, float bufferValue5, float bufferValue6, float bufferValue7, float intBitsToFloat, int lightMutable, float bufferValue10, float bufferValue11, int[] bufferValues) {
       if (this.bufferBuilder == null) {
-         this.bufferBuilder = new BufferBuilder(this.bufferAllocator, DrawMode.QUADS, lightNormal);
+         this.bufferBuilder = new BufferBuilder(this.bufferAllocator, Mode.QUADS, lightNormal);
       }
 
       float bufferValue12 = this.startX - this.bufferStartValue + bufferValue;
@@ -204,13 +204,13 @@ final class FluidStateHelper {
       this.maxCornerHeight = Math.max(this.maxCornerHeight, Math.max(Math.max(bufferBound, bufferBound2), Math.max(bufferBound3, bufferBound4)));
    }
 
-   FluidStateHelper.Result getBufferStart(ClientWorld clientWorld, WorldChunk worldChunk, int index, int value, int value2) {
-      ChunkSection[] sectionArray = worldChunk.getSectionArray();
+   FluidStateHelper.Result getBufferStart(ClientLevel clientWorld, LevelChunk worldChunk, int index, int value, int value2) {
+      LevelChunkSection[] sectionArray = worldChunk.getSections();
       if (index >= 0 && index < sectionArray.length) {
-         ChunkSection chunkSection = sectionArray[index];
-         if (chunkSection == null || chunkSection.isEmpty()) {
+         LevelChunkSection chunkSection = sectionArray[index];
+         if (chunkSection == null || chunkSection.hasOnlyAir()) {
             return null;
-         } else if (!chunkSection.hasAny(PREDICATE)) {
+         } else if (!chunkSection.maybeHas(PREDICATE)) {
             return null;
          } else {
             this.unreflectReferenceUnreflectR.handleFlag(chunkSection);
@@ -221,18 +221,18 @@ final class FluidStateHelper {
                this.unreflectCacheLoaded = false;
                if (this.bufferBuilder != null) {
                   this.bufferBuilder = null;
-                  this.bufferAllocator.reset();
+                  this.bufferAllocator.discard();
                }
 
                this.minCornerHeight = Float.MAX_VALUE;
                this.maxCornerHeight = -Float.MAX_VALUE;
-               this.startX = worldChunk.getPos().getStartX();
-               this.startZ = worldChunk.getPos().getStartZ();
+               this.startX = worldChunk.getPos().getMinBlockX();
+               this.startZ = worldChunk.getPos().getMinBlockZ();
                this.bufferStartValue = value;
                this.bufferValue = value2;
                this.startXMod = AmountsWaterUtils.getFloorMod(this.startX);
                this.floorMod = AmountsWaterUtils.getFloorMod(this.startZ);
-               int bufferStartValue = worldChunk.getBottomSectionCoord() + index << 4;
+               int bufferStartValue = worldChunk.getMinSectionY() + index << 4;
 
                for (int i = 0; i < 16; i++) {
                   if (this.canUnreflectReference(sectionArray, index, i)) {
@@ -246,20 +246,20 @@ final class FluidStateHelper {
                if (this.bufferBuilder == null) {
                   return null;
                } else {
-                  BuiltBuffer endNullable = this.bufferBuilder.endNullable();
+                  MeshData endNullable = this.bufferBuilder.build();
                   this.bufferBuilder = null;
                   if (endNullable == null) {
                      return null;
                   } else {
                      Object obj;
                      try {
-                        ByteBuffer buffer = endNullable.getBuffer();
+                        ByteBuffer buffer = endNullable.vertexBuffer();
                         int remaining = buffer.remaining();
                         if (remaining > 0) {
                            FluidStateHelper.Result bufferStart = new FluidStateHelper.Result();
                            bufferStart.bufferStartTable = new byte[remaining];
                            buffer.get(buffer.position(), bufferStart.bufferStartTable, 0, remaining);
-                           bufferStart.vertexCount = endNullable.getDrawParameters().vertexCount();
+                           bufferStart.vertexCount = endNullable.drawState().vertexCount();
                            bufferStart.bufferStartAmount = this.minCornerHeight;
                            bufferStart.maxHeight = this.maxCornerHeight;
                            return bufferStart;
@@ -301,13 +301,13 @@ final class FluidStateHelper {
       for (int i = 0; i < fluidLimit; i++) {
          BlockState blockState = unreflectReference.copyOf[i];
          FluidState fluidState = blockState.getFluidState();
-         boolean fluidFlag2 = !fluidState.isEmpty() && fluidState.getFluid().matchesType(Fluids.WATER);
+         boolean fluidFlag2 = !fluidState.isEmpty() && fluidState.getType().isSame(Fluids.WATER);
          byte fluidValue = (byte)((fluidFlag2 ? 1 : 0) | (blockState.isSolid() ? 2 : 0));
          if (fluidFlag) {
             this.unreflectReferenceTable[i] = fluidValue;
          } else {
             this.cellFlags[i] = fluidValue;
-            this.fluidHeights[i] = fluidFlag2 ? fluidState.getHeight() : 0.0F;
+            this.fluidHeights[i] = fluidFlag2 ? fluidState.getOwnHeight() : 0.0F;
          }
 
          amountsFluid |= fluidFlag2;
@@ -316,13 +316,13 @@ final class FluidStateHelper {
       return amountsFluid;
    }
 
-   private int getFluidState(ClientWorld clientWorld, int fluidValue, int fluidValue2, int fluidValue3) {
+   private int getFluidState(ClientLevel clientWorld, int fluidValue, int fluidValue2, int fluidValue3) {
       int fluidState = 0;
       byte fluidLimit = 8;
 
       for (int i = 1; i <= fluidLimit; i++) {
          FluidState fluidState2 = clientWorld.getBlockState(this.fluidMutable.set(fluidValue, fluidValue2 - i, fluidValue3)).getFluidState();
-         if (fluidState2.isEmpty() || !fluidState2.getFluid().matchesType(Fluids.WATER)) {
+         if (fluidState2.isEmpty() || !fluidState2.getType().isSame(Fluids.WATER)) {
             break;
          }
 
@@ -332,7 +332,7 @@ final class FluidStateHelper {
       return fluidState;
    }
 
-   private void handleAmountsFlags(ClientWorld clientWorld) {
+   private void handleAmountsFlags(ClientLevel clientWorld) {
       boolean fluidFlag = false;
 
       for (int i = 0; i < 16; i++) {
@@ -363,7 +363,7 @@ final class FluidStateHelper {
                      );
                   } else {
                      FluidState fluidState = this.fluidStates[index];
-                     Vec3d vec3d = fluidState == null ? Vec3d.ZERO : fluidState.getVelocity(clientWorld, this.mutable);
+                     Vec3 vec3d = fluidState == null ? Vec3.ZERO : fluidState.getFlow(clientWorld, this.mutable);
                      this.handleStartBuffer(
                         j,
                         i,
@@ -389,12 +389,12 @@ final class FluidStateHelper {
       }
    }
 
-   private void handleUnreflectReference(ChunkSection[] chunkSections, int unreflectReferenceValue) {
+   private void handleUnreflectReference(LevelChunkSection[] chunkSections, int unreflectReferenceValue) {
       if (!this.unreflectCacheLoaded) {
          this.unreflectCacheLoaded = true;
          int index = unreflectReferenceValue - 1;
-         ChunkSection chunkSection = index >= 0 ? chunkSections[index] : null;
-         if (chunkSection != null && !chunkSection.isEmpty()) {
+         LevelChunkSection chunkSection = index >= 0 ? chunkSections[index] : null;
+         if (chunkSection != null && !chunkSection.hasOnlyAir()) {
             this.fluidUnreflectReference.handleFlag(chunkSection);
             int unreflectReferenceLimit = this.fluidUnreflectReference.paletteSize;
             if (this.waterMask.length < unreflectReferenceLimit) {
@@ -403,7 +403,7 @@ final class FluidStateHelper {
 
             for (int i = 0; i < unreflectReferenceLimit; i++) {
                FluidState fluidState = this.fluidUnreflectReference.copyOf[i].getFluidState();
-               this.waterMask[i] = (byte)(!fluidState.isEmpty() && fluidState.getFluid().matchesType(Fluids.WATER) ? 1 : 0);
+               this.waterMask[i] = (byte)(!fluidState.isEmpty() && fluidState.getType().isSame(Fluids.WATER) ? 1 : 0);
             }
 
             this.fluidActive = false;
@@ -422,28 +422,28 @@ final class FluidStateHelper {
       return FluidStateUtils2.getValue(this.waterColor, this.waterColorEast, this.fluidValue, this.waterColorSouthEast, waterColorValue / 16.0F, i / 16.0F);
    }
 
-   private BlockState getUnreflectReference(ChunkSection[] chunkSections, int unreflectReferenceValue, int fluidMutableLimit, int k, int p) {
+   private BlockState getUnreflectReference(LevelChunkSection[] chunkSections, int unreflectReferenceValue, int fluidMutableLimit, int k, int p) {
       if (k < 15) {
          return this.unreflectReferenceUnreflectR.copyOf[this.unreflectReferenceUnreflectR.unreflectReferenceTable[UnreflectReference.getValue(fluidMutableLimit, k + 1, p)]];
       } else {
          this.handleUnreflectReferenceForChunkSectionArrayInt(chunkSections, unreflectReferenceValue);
          return this.unreflectReferenceActive
-            ? Blocks.AIR.getDefaultState()
+            ? Blocks.AIR.defaultBlockState()
             : this.unreflectReference.copyOf[this.unreflectReference.unreflectReferenceTable[UnreflectReference.getValue(fluidMutableLimit, 0, p)]];
       }
    }
 
-   private int getLightMutable(ClientWorld clientWorld, BlockPos pos) {
+   private int getLightMutable(ClientLevel clientWorld, BlockPos pos) {
       this.waterColorMutable.set(pos.getX(), pos.getY() + 1, pos.getZ());
-      return LightmapTextureManager.pack(clientWorld.getLightLevel(LightType.BLOCK, this.waterColorMutable), clientWorld.getLightLevel(LightType.SKY, this.waterColorMutable));
+      return LightTexture.pack(clientWorld.getBrightness(LightLayer.BLOCK, this.waterColorMutable), clientWorld.getBrightness(LightLayer.SKY, this.waterColorMutable));
    }
 
-   private void handleUnreflectReferenceForChunkSectionArrayInt(ChunkSection[] chunkSections, int unreflectReferenceValue) {
+   private void handleUnreflectReferenceForChunkSectionArrayInt(LevelChunkSection[] chunkSections, int unreflectReferenceValue) {
       if (!this.bufferStartActive) {
          this.bufferStartActive = true;
          int sectionsOffset = unreflectReferenceValue + 1;
-         ChunkSection chunkSection = sectionsOffset < chunkSections.length ? chunkSections[sectionsOffset] : null;
-         if (chunkSection != null && !chunkSection.isEmpty()) {
+         LevelChunkSection chunkSection = sectionsOffset < chunkSections.length ? chunkSections[sectionsOffset] : null;
+         if (chunkSection != null && !chunkSection.hasOnlyAir()) {
             this.unreflectReference.handleFlag(chunkSection);
             this.canAmountsFluid(this.unreflectReference, true);
             this.unreflectReferenceActive = false;
@@ -453,7 +453,7 @@ final class FluidStateHelper {
       }
    }
 
-   private int getUnreflectReferenceForChunkSectionArrayInt(ChunkSection[] chunkSections, int unreflectReferenceValue, int fluidMutableLimit, int k, int p) {
+   private int getUnreflectReferenceForChunkSectionArrayInt(LevelChunkSection[] chunkSections, int unreflectReferenceValue, int fluidMutableLimit, int k, int p) {
       int unreflectReference = 0;
       byte unreflectReferenceLimit = 8;
 
@@ -477,12 +477,12 @@ final class FluidStateHelper {
       return unreflectReference;
    }
 
-   private void handleWaterColor(ClientWorld clientWorld) {
+   private void handleWaterColor(ClientLevel clientWorld) {
       this.waterColorActive = true;
-      this.waterColor = BiomeColors.getWaterColor(clientWorld, this.waterColorMutable.set(this.startX, this.waterColorValue, this.startZ));
-      this.waterColorEast = BiomeColors.getWaterColor(clientWorld, this.waterColorMutable.set(this.startX + 16, this.waterColorValue, this.startZ));
-      this.fluidValue = BiomeColors.getWaterColor(clientWorld, this.waterColorMutable.set(this.startX, this.waterColorValue, this.startZ + 16));
-      this.waterColorSouthEast = BiomeColors.getWaterColor(clientWorld, this.waterColorMutable.set(this.startX + 16, this.waterColorValue, this.startZ + 16));
+      this.waterColor = BiomeColors.getAverageWaterColor(clientWorld, this.waterColorMutable.set(this.startX, this.waterColorValue, this.startZ));
+      this.waterColorEast = BiomeColors.getAverageWaterColor(clientWorld, this.waterColorMutable.set(this.startX + 16, this.waterColorValue, this.startZ));
+      this.fluidValue = BiomeColors.getAverageWaterColor(clientWorld, this.waterColorMutable.set(this.startX, this.waterColorValue, this.startZ + 16));
+      this.waterColorSouthEast = BiomeColors.getAverageWaterColor(clientWorld, this.waterColorMutable.set(this.startX + 16, this.waterColorValue, this.startZ + 16));
    }
 
    private boolean canFlag(int index) {
@@ -492,10 +492,10 @@ final class FluidStateHelper {
    FluidStateHelper() {
       this.unreflectReference = new UnreflectReference();
       this.fluidUnreflectReference = new UnreflectReference();
-      this.mutable = new Mutable();
-      this.waterColorMutable = new Mutable();
-      this.fluidMutable = new Mutable();
-      this.bufferAllocator = new BufferAllocator(65536);
+      this.mutable = new MutableBlockPos();
+      this.waterColorMutable = new MutableBlockPos();
+      this.fluidMutable = new MutableBlockPos();
+      this.bufferAllocator = new ByteBufferBuilder(65536);
       this.cellFlags = new byte[64];
       this.fluidHeights = new float[64];
       this.unreflectReferenceTable = new byte[64];

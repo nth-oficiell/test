@@ -5,12 +5,12 @@ import com.matrix.client.config.BooleanSetting;
 import com.matrix.client.config.DoubleSetting;
 import com.matrix.client.config.EnumSetting;
 import com.matrix.client.gui.ScreenSoundsUtils;
-import net.minecraft.client.sound.PositionedSoundInstance;
-import net.minecraft.sound.SoundEvent;
-import net.minecraft.util.Identifier;
 import ai.auth.Module;
 import ai.auth.ModuleRegistry;
 import com.matrix.client.utils.IconsPngType;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvent;
 
 public class ClientSounds extends Module {
    private final DoubleSetting doubleHelper;
@@ -47,7 +47,7 @@ public class ClientSounds extends Module {
    }
 
    private static SoundEvent getSoundEvent(String soundEventText) {
-      return SoundEvent.of(Identifier.of("matrixclient", soundEventText));
+      return SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("matrixclient", soundEventText));
    }
 
    public static void updateScrollHover() {
@@ -63,7 +63,7 @@ public class ClientSounds extends Module {
                scrollHoverValue = 1.25F;
             }
 
-            mc.getSoundManager().play(PositionedSoundInstance.ui(soundEvent, scrollHoverValue, (float)clientSounds.doubleHelper.getValue()));
+            mc.getSoundManager().play(SimpleSoundInstance.forUI(soundEvent, scrollHoverValue, (float)clientSounds.doubleHelper.getValue()));
          }
       }
    }
@@ -100,7 +100,7 @@ public class ClientSounds extends Module {
 
    private static void handleSoundPlay(String soundPlayText, float soundPlayValue) {
       if (mc.getSoundManager() != null) {
-         mc.getSoundManager().play(PositionedSoundInstance.ui(getSoundEvent(soundPlayText), 1.0F, soundPlayValue));
+         mc.getSoundManager().play(SimpleSoundInstance.forUI(getSoundEvent(soundPlayText), 1.0F, soundPlayValue));
       }
    }
 }

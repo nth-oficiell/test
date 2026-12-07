@@ -4,11 +4,11 @@ import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderPipeline.Builder;
 import com.mojang.blaze3d.platform.DepthTestFunction;
-import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.gl.UniformType;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.util.Identifier;
+import com.mojang.blaze3d.shaders.UniformType;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormat.Mode;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 
 public final class BuilderSchemUtils {
    public static final RenderPipeline registerSamplerTransforms = RenderPipelines.register(getVertexFormat("solid").build());
@@ -17,12 +17,12 @@ public final class BuilderSchemUtils {
       getVertexFormat("translucent").withBlend(BlendFunction.TRANSLUCENT).withShaderDefine("ALPHA_CUTOUT", 0.01F).withDepthWrite(false).build()
    );
    public static final RenderPipeline register = RenderPipelines.register(
-      RenderPipeline.builder(RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET)
+      RenderPipeline.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
          .withLocation(getIdentifier("overlay_quads_through"))
          .withVertexShader(getIdentifierForString("matrix_schem_overlay"))
          .withFragmentShader(getIdentifierForString("matrix_schem_overlay"))
          .withUniform("MatrixGhostData", UniformType.UNIFORM_BUFFER)
-         .withVertexFormat(VertexFormats.POSITION_COLOR, DrawMode.QUADS)
+         .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, Mode.QUADS)
          .withBlend(BlendFunction.TRANSLUCENT)
          .withCull(false)
          .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
@@ -30,7 +30,7 @@ public final class BuilderSchemUtils {
          .build()
    );
    public static final RenderPipeline renderPipeline = RenderPipelines.register(
-      RenderPipeline.builder(RenderPipelines.RENDERTYPE_LINES_SNIPPET)
+      RenderPipeline.builder(RenderPipelines.LINES_SNIPPET)
          .withLocation(getIdentifier("outline_through"))
          .withBlend(BlendFunction.TRANSLUCENT)
          .withCull(false)
@@ -43,24 +43,24 @@ public final class BuilderSchemUtils {
    }
 
    private static Identifier getIdentifier(String identifierText) {
-      return Identifier.of("matrixclient", "pipeline/schem_lit_" + identifierText);
+      return Identifier.fromNamespaceAndPath("matrixclient", "pipeline/schem_lit_" + identifierText);
    }
 
    private BuilderSchemUtils() {
    }
 
    private static Identifier getIdentifierForString(String identifierText) {
-      return Identifier.of("matrixclient", "core/" + identifierText);
+      return Identifier.fromNamespaceAndPath("matrixclient", "core/" + identifierText);
    }
 
    private static Builder getVertexFormat(String vertexFormatText) {
-      return RenderPipeline.builder(RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET)
+      return RenderPipeline.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
          .withLocation(getIdentifier(vertexFormatText))
          .withVertexShader(getIdentifierForString("matrix_schem_lit"))
          .withFragmentShader(getIdentifierForString("matrix_schem_lit"))
          .withUniform("Fog", UniformType.UNIFORM_BUFFER)
          .withSampler("Sampler0")
          .withSampler("Sampler2")
-         .withVertexFormat(VertexFormats.POSITION_COLOR_TEXTURE_LIGHT_NORMAL, DrawMode.QUADS);
+         .withVertexFormat(DefaultVertexFormat.BLOCK, Mode.QUADS);
    }
 }

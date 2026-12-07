@@ -14,15 +14,15 @@ import com.matrix.client.inventory.ItemList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.client.gui.screen.ingame.InventoryScreen;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.network.packet.c2s.play.PlayerInteractEntityC2SPacket;
-import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import com.matrix.client.utils.HotbarLayoutPlanner;
 import com.matrix.client.categories.misc.InventoryCleaner;
 import com.matrix.client.utils.InventoryPlayer;
@@ -60,10 +60,10 @@ public class AutoHotbar extends Module {
 
    @Override
    protected void onReset() {
-      if (mc.player != null && mc.world != null && mc.interactionManager != null) {
-         ClientPlayerEntity player = mc.player;
-         if (mc.world != this.lastWorld) {
-            this.lastWorld = mc.world;
+      if (mc.player != null && mc.level != null && mc.gameMode != null) {
+         LocalPlayer player = mc.player;
+         if (mc.level != this.lastWorld) {
+            this.lastWorld = mc.level;
             Arrays.fill(this.rememberedHotbarStacks, null);
          }
 
@@ -91,25 +91,25 @@ public class AutoHotbar extends Module {
                   } else {
                      this.screenCursor.update();
                      Verdict stopTime = this.screenCursor
-                        .getStopTime(HotbarLayoutPlanner.getMoveKey(move.source(), move.target()), player.getInventory().getStack(move.source()));
+                        .getStopTime(HotbarLayoutPlanner.getMoveKey(move.source(), move.target()), player.getInventory().getItem(move.source()));
                      if (stopTime == Verdict.STOP) {
                         this.screenCursor.handleScreenCursor(mc);
                         if (equals) {
                            this.setEnabled(false);
                         }
                      } else if (stopTime != Verdict.SKIP) {
-                        boolean isInventoryScreen = mc.currentScreen instanceof InventoryScreen;
+                        boolean isInventoryScreen = mc.screen instanceof InventoryScreen;
                         if (this.openInventory.isEnabled() && !isInventoryScreen && !move.urgent()) {
                            if (equals || this.refillCooldownTicks == 0 && !this.screenCursor.isTime() && StackEmptyUtilsAbilities.canSprinting(player)) {
                               this.screenCursor.handleScreenPlayer(mc);
                            }
                         } else if (!isInventoryScreen || this.screenCursor.isInventoryScreenTicks()) {
-                           boolean windCharge = isPearlOrWindCharge(player.getInventory().getStack(move.source()));
+                           boolean windCharge = isPearlOrWindCharge(player.getInventory().getItem(move.source()));
                            boolean iIiFlag3 = move.urgent() && (!this.screenCursor.isTime() || windCharge);
                            boolean inventoryStackFlag = !isInventoryScreen
                               && this.moveBypass.isEnabled()
                               && (iIiFlag3 || equals)
-                              && !player.isSneaking()
+                              && !player.isShiftKeyDown()
                               && StackEmptyUtilsAbilities.isFlag();
                            if (isInventoryScreen || inventoryStackFlag || StackEmptyUtilsAbilities.canSprinting(player)) {
                               this.scheduleSlotSwap(player, move, inventoryStackFlag);
@@ -137,12 +137,12 @@ public class AutoHotbar extends Module {
    }
 
    static boolean isPearlOrWindCharge(ItemStack stack) {
-      return stack.isOf(Items.ENDER_PEARL) || stack.isOf(Items.WIND_CHARGE);
+      return stack.is(Items.ENDER_PEARL) || stack.is(Items.WIND_CHARGE);
    }
 
    @Override
    protected void onPacketSend(InventoryPlayer inventoryPlayer) {
-      if (inventoryPlayer.packet instanceof PlayerInteractEntityC2SPacket playerInteractEntityC2SPacke && mc.isOnThread() && PlayerCrystalUtils.canHandleFlag(playerInteractEntityC2SPacke)) {
+      if (inventoryPlayer.packet instanceof ServerboundInteractPacket playerInteractEntityC2SPacke && mc.isSameThread() && PlayerCrystalUtils.canHandleFlag(playerInteractEntityC2SPacke)) {
          this.screenCursor.updateTime();
       }
    }
@@ -156,27 +156,27 @@ public class AutoHotbar extends Module {
       this.resetState();
    }
 
-   private void scheduleSlotSwap(ClientPlayerEntity player, Move move, boolean inventoryStackFlag) {
+   private void scheduleSlotSwap(LocalPlayer player, Move move, boolean inventoryStackFlag) {
       int source = move.source();
       int target = move.target();
-      ItemStack copy = player.getInventory().getStack(source).copy();
-      ItemStack itemStack = player.getInventory().getStack(target).copy();
+      ItemStack copy = player.getInventory().getItem(source).copy();
+      ItemStack itemStack = player.getInventory().getItem(target).copy();
       this.screenCursor.handleFlag(() -> {
          if (this.isEnabled() && StackEmptyUtilsAbilities.canAbilitiesInteraction(mc, this)) {
-            ClientPlayerEntity var5x = mc.player;
+            LocalPlayer var5x = mc.player;
             if (!InventoryStackUtilsConst.canFlagForInt(source) && !InventoryStackUtilsConst.canFlagForInt(target) && !InventoryStackUtilsConst.canFlag(target)) {
-               PlayerInventory var6x = var5x.getInventory();
+               Inventory var6x = var5x.getInventory();
                int var7x = var6x.getSelectedSlot();
                if (source >= 9 || source != var7x && !this.screenCursor.canTimeSelected(source)) {
-                  ItemStack stack = var6x.getStack(source);
-                  ItemStack stack2 = var6x.getStack(target);
+                  ItemStack stack = var6x.getItem(source);
+                  ItemStack stack2 = var6x.getItem(target);
                   if (StackEmptyUtilsAbilities.canEmptyEqual(stack, copy) && StackEmptyUtilsAbilities.canEmptyEqual(stack2, itemStack)) {
-                     if (!stack.isOf(Items.TOTEM_OF_UNDYING) && !stack2.isOf(Items.TOTEM_OF_UNDYING)) {
+                     if (!stack.is(Items.TOTEM_OF_UNDYING) && !stack2.is(Items.TOTEM_OF_UNDYING)) {
                         if (target != var7x || stack2.isEmpty() || this.getSlotBucketType(target).matchesStack(stack2)) {
                            if (InventoryStackUtilsHandle.canFlagForObject(this)) {
                               try {
-                                 int syncId = var5x.playerScreenHandler.syncId;
-                                 mc.interactionManager.clickSlot(syncId, StackEmptyUtilsAbilities.getValue(source), target, SlotActionType.SWAP, var5x);
+                                 int syncId = var5x.inventoryMenu.containerId;
+                                 mc.gameMode.handleInventoryMouseClick(syncId, StackEmptyUtilsAbilities.getValue(source), target, ClickType.SWAP, var5x);
                                  this.screenCursor.updateFlag();
                                  this.screenCursor.handleTime(HotbarLayoutPlanner.getMoveKey(source, target), copy);
                                  StackEmptyUtilsAbilities.handleNetworkHandler(mc, syncId);
@@ -184,7 +184,7 @@ public class AutoHotbar extends Module {
                                  InventoryStackUtilsHandle.handle(this);
                               }
 
-                              if (source < 9 && var6x.getStack(source).isEmpty()) {
+                              if (source < 9 && var6x.getItem(source).isEmpty()) {
                                  this.rememberedHotbarStacks[source] = null;
                               }
                            }
@@ -198,8 +198,8 @@ public class AutoHotbar extends Module {
    }
 
    static boolean hasSameItemAndPotion(ItemStack stack, ItemStack itemStack) {
-      return !stack.isEmpty() && !itemStack.isEmpty() && itemStack.isOf(stack.getItem())
-         ? Objects.equals(stack.get(DataComponentTypes.POTION_CONTENTS), itemStack.get(DataComponentTypes.POTION_CONTENTS))
+      return !stack.isEmpty() && !itemStack.isEmpty() && itemStack.is(stack.getItem())
+         ? Objects.equals(stack.get(DataComponents.POTION_CONTENTS), itemStack.get(DataComponents.POTION_CONTENTS))
          : false;
    }
 
@@ -234,12 +234,12 @@ public class AutoHotbar extends Module {
       this.addSettings(this.slotLayoutSettings);
    }
 
-   private void rememberHotbarStacks(ClientPlayerEntity player) {
-      boolean comeStacksFlag = mc.currentScreen instanceof HandledScreen && !this.screenCursor.isScreen();
-      PlayerInventory inventory = player.getInventory();
+   private void rememberHotbarStacks(LocalPlayer player) {
+      boolean comeStacksFlag = mc.screen instanceof AbstractContainerScreen && !this.screenCursor.isScreen();
+      Inventory inventory = player.getInventory();
 
       for (int i = 0; i < 9; i++) {
-         ItemStack stack = inventory.getStack(i);
+         ItemStack stack = inventory.getItem(i);
          if (!stack.isEmpty()) {
             if (this.rememberedHotbarStacks[i] == null || !hasSameItemAndPotion(this.rememberedHotbarStacks[i], stack)) {
                this.rememberedHotbarStacks[i] = stack.copyWithCount(1);
@@ -331,7 +331,7 @@ public class AutoHotbar extends Module {
 
       @Override
       public int getMaxCount(int index) {
-         return this.itemStacks[index].getMaxCount();
+         return this.itemStacks[index].getMaxStackSize();
       }
 
       @Override
@@ -361,15 +361,15 @@ public class AutoHotbar extends Module {
          return itemStack != null && AutoHotbar.hasSameItemAndPotion(itemStack, this.itemStacks[index2]);
       }
 
-      void refreshSnapshot(ClientPlayerEntity player) {
-         PlayerInventory inventory = player.getInventory();
+      void refreshSnapshot(LocalPlayer player) {
+         Inventory inventory = player.getInventory();
          InventoryCleaner inventoryCleaner = ModuleRegistry.getModule(InventoryCleaner.class) instanceof InventoryCleaner inventoryCleaner2 && inventoryCleaner2.isEnabled() ? inventoryCleaner2 : null;
          this.selectedSlot = inventory.getSelectedSlot();
 
          for (int i = 0; i < 36; i++) {
-            ItemStack stack = inventory.getStack(i);
+            ItemStack stack = inventory.getItem(i);
             this.itemStacks[i] = stack;
-            boolean of = stack.isOf(Items.TOTEM_OF_UNDYING);
+            boolean of = stack.is(Items.TOTEM_OF_UNDYING);
             this.slotLockedFlags[i] = stack.isEmpty() || !of && !InventoryStackUtilsConst.canFlagForInt(i);
             this.movableFlags[i] = !stack.isEmpty() && !of && (inventoryCleaner == null || !inventoryCleaner.canBaseEmpty(stack));
          }

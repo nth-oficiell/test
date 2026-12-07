@@ -14,11 +14,11 @@ import com.matrix.client.render.IcoGenUtils;
 import com.matrix.client.render.VertexTextureFont;
 import com.matrix.client.utils.ScissorTgtHandler.Snapshot;
 import com.matrix.client.utils.ScissorTgtHandler.Tone;
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.awt.Color;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.resources.Identifier;
 import com.matrix.client.categories.bots.AutoTpaHere;
 import com.matrix.client.categories.bots.AutoElytraFinder;
 import com.matrix.client.categories.visuals.ShowHUD;
@@ -49,7 +49,7 @@ public final class HunterStatusCard {
    private static final String PER_HOUR_LABEL = "Per hour";
    private final Field nextRtpField;
    private VertexTextureFont cachedFont;
-   private final MatrixStack matrixStack = new MatrixStack();
+   private final PoseStack matrixStack = new PoseStack();
    private static final Color RED = new Color(-1750963, true);
    private boolean warningActive;
    private final Pop fadePop = new Pop();
@@ -154,19 +154,19 @@ public final class HunterStatusCard {
       }
    }
 
-   public void renderCard(DrawContext context, Snapshot snapshot, int scaledWidthValue, int rocketsBuyBound, String scaledWidthText, String scaledWidthText2) {
-      MinecraftClient instance = MinecraftClient.getInstance();
+   public void renderCard(GuiGraphics context, Snapshot snapshot, int scaledWidthValue, int rocketsBuyBound, String scaledWidthText, String scaledWidthText2) {
+      Minecraft instance = Minecraft.getInstance();
       if (context != null && instance.player != null && snapshot != null) {
          MatrixClient.fontManager.setMatrixStack(this.matrixStack);
          MatrixPeekUtilsRender.handleMatrixStack(this.matrixStack);
-         double scaleFactor = instance.getWindow().getScaleFactor();
-         int calculateScaleFactor = instance.getWindow().calculateScaleFactor(ShowHUD.getMax(instance), instance.forcesUnicodeFont());
+         double scaleFactor = instance.getWindow().getGuiScale();
+         int calculateScaleFactor = instance.getWindow().calculateScale(ShowHUD.getMax(instance), instance.isEnforceUnicode());
          float scaledWidthDivisor = (float)(calculateScaleFactor / scaleFactor);
          boolean scaledWidthFlag = Math.abs(scaledWidthDivisor - 1.0F) > 1.0E-4F;
-         int scaledWidth = scaledWidthFlag ? Math.round(instance.getWindow().getScaledWidth() / scaledWidthDivisor) : instance.getWindow().getScaledWidth();
+         int scaledWidth = scaledWidthFlag ? Math.round(instance.getWindow().getGuiScaledWidth() / scaledWidthDivisor) : instance.getWindow().getGuiScaledWidth();
          if (scaledWidthFlag) {
             MatrixRoundedUtils.scaledWidth = scaledWidth;
-            MatrixRoundedUtils.scaledHeight = Math.round(instance.getWindow().getScaledHeight() / scaledWidthDivisor);
+            MatrixRoundedUtils.scaledHeight = Math.round(instance.getWindow().getGuiScaledHeight() / scaledWidthDivisor);
          }
 
          try {
@@ -243,7 +243,7 @@ public final class HunterStatusCard {
       NativeHud.handlePeekPosition(peekPositionValue, matrixStackValue, 4.0F, 4.0F, 2.0F, 0.0F, hunterStatusValue3);
    }
 
-   private void renderCardContent(DrawContext context, int hourRtpValue, float smoothValue, long dangerPausedValue) {
+   private void renderCardContent(GuiGraphics context, int hourRtpValue, float smoothValue, long dangerPausedValue) {
       VertexTextureFont vertexTexture = NativeHud.getFontRenderer();
       if (vertexTexture != this.cachedFont) {
          this.cachedFont = vertexTexture;
@@ -311,7 +311,7 @@ public final class HunterStatusCard {
          NativeHud.renderPopMatrices(context, translateMatrices);
          MatrixRoundedUtils.handlePanelOverlay(panelOverlay);
          if (hudHotbar != null) {
-            this.matrixStack.pop();
+            this.matrixStack.popPose();
          }
       }
    }

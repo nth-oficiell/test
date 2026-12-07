@@ -13,18 +13,18 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import net.minecraft.block.Block;
-import net.minecraft.block.Blocks;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.item.Item;
-import net.minecraft.item.Items;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.chunk.ChunkSection;
-import net.minecraft.world.chunk.WorldChunk;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.phys.Vec3;
 import ai.auth.Module;
 import com.matrix.client.utils.IconsPngType;
+import com.mojang.blaze3d.vertex.PoseStack;
 
 public class BlockESP extends Module {
    private int scanChunkZ;
@@ -54,7 +54,7 @@ public class BlockESP extends Module {
 
    @Override
    protected void onReset() {
-      if (mc.player != null && mc.world != null) {
+      if (mc.player != null && mc.level != null) {
          if (this.iIiCount > 0) {
             this.iIiCount--;
          }
@@ -75,10 +75,10 @@ public class BlockESP extends Module {
 
    @Override
    protected void onRender3D(QueueCommand queueCommand) {
-      if (mc.world != null && !this.blueChannelItems.isEmpty()) {
-         Vec3d cameraPos = VertexConsumerUtilsVector.getCameraPos();
-         MatrixStack matrices = queueCommand.matrices;
-         matrices.push();
+      if (mc.level != null && !this.blueChannelItems.isEmpty()) {
+         Vec3 cameraPos = VertexConsumerUtilsVector.getCameraPos();
+         PoseStack matrices = queueCommand.matrices;
+         matrices.pushPose();
          matrices.translate(-cameraPos.x, -cameraPos.y, -cameraPos.z);
          Color color = new Color(
             getMax(this.blockEspIntegerHelper.getValue()),
@@ -99,7 +99,7 @@ public class BlockESP extends Module {
             }
          }
 
-         matrices.pop();
+         matrices.popPose();
          VertexBuilderUtils.updateDrawImmediate();
       }
    }
@@ -110,7 +110,7 @@ public class BlockESP extends Module {
          this.blueChannelItems.clear();
       } else {
          int blueTracersValue = this.integerHelper.getValue();
-         BlockPos blockPos = mc.player.getBlockPos();
+         BlockPos blockPos = mc.player.blockPosition();
          this.blueTracersSet = blueTracersSet;
          this.tracersBlueValue = blockPos.getX() - blueTracersValue;
          this.scanMaxX = blockPos.getX() + blueTracersValue;
@@ -136,22 +136,22 @@ public class BlockESP extends Module {
       this.blueTracersItems.clear();
    }
 
-   private int getTracersBlue(WorldChunk worldChunk) {
+   private int getTracersBlue(LevelChunk worldChunk) {
       int tracersBlue = 0;
-      int startX = worldChunk.getPos().getStartX();
-      int startZ = worldChunk.getPos().getStartZ();
+      int startX = worldChunk.getPos().getMinBlockX();
+      int startZ = worldChunk.getPos().getMinBlockZ();
       int tracersBlueValue = Math.max(this.tracersBlueValue, startX) & 15;
       int tracersBlueLimit = Math.min(this.scanMaxX, startX + 15) & 15;
       int tracersBlueValue2 = Math.max(this.scanMinZ, startZ) & 15;
       int tracersBlueLimit2 = Math.min(this.blueTracersValue, startZ + 15) & 15;
-      ChunkSection[] sectionArray = worldChunk.getSectionArray();
-      int bottomY = worldChunk.getBottomY();
+      LevelChunkSection[] sectionArray = worldChunk.getSections();
+      int bottomY = worldChunk.getMinY();
 
       for (int i = 0; i < sectionArray.length; i++) {
          int tracersBlueBound = bottomY + (i << 4);
          if (tracersBlueBound <= this.scanMaxY && tracersBlueBound + 15 >= this.blockEspValue) {
-            ChunkSection chunkSection = sectionArray[i];
-            if (chunkSection != null && !chunkSection.isEmpty() && chunkSection.hasAny(state -> this.blueTracersSet.contains(state.getBlock()))) {
+            LevelChunkSection chunkSection = sectionArray[i];
+            if (chunkSection != null && !chunkSection.hasOnlyAir() && chunkSection.maybeHas(state -> this.blueTracersSet.contains(state.getBlock()))) {
                tracersBlue++;
                int tracersBlueValue3 = Math.max(this.blockEspValue, tracersBlueBound) & 15;
                int tracersBlueLimit3 = Math.min(this.scanMaxY, tracersBlueBound + 15) & 15;
@@ -206,12 +206,12 @@ public class BlockESP extends Module {
    }
 
    private void updateChunkLoaded() {
-      ClientWorld world = mc.world;
+      ClientLevel world = mc.level;
       int chunkLoadedTotal = 12;
 
       while (this.chunkLoadedCount <= this.chunkLoadedValue) {
-         if (world.isChunkLoaded(this.chunkLoadedCount, this.scanChunkZ)) {
-            WorldChunk chunk = world.getChunk(this.chunkLoadedCount, this.scanChunkZ);
+         if (world.hasChunk(this.chunkLoadedCount, this.scanChunkZ)) {
+            LevelChunk chunk = world.getChunk(this.chunkLoadedCount, this.scanChunkZ);
             if (chunk != null) {
                chunkLoadedTotal -= this.getTracersBlue(chunk);
                if (this.blueTracersItems.size() >= 6000) {
@@ -238,7 +238,7 @@ public class BlockESP extends Module {
       var hashSet = new HashSet();
 
       for (Item item : this.itemList.getContainsItemList()) {
-         Block blockFromItem = Block.getBlockFromItem(item);
+         Block blockFromItem = Block.byItem(item);
          if (blockFromItem != Blocks.AIR) {
             hashSet.add(blockFromItem);
          }

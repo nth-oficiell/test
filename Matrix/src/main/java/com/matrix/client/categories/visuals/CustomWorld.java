@@ -6,10 +6,10 @@ import com.matrix.client.config.ColorSetting;
 import com.matrix.client.config.DoubleSetting;
 import com.matrix.client.config.EnumSetting;
 import com.matrix.client.render.QueueCommand;
-import net.minecraft.util.math.MathHelper;
 import ai.auth.Module;
 import ai.auth.ModuleRegistry;
 import com.matrix.client.utils.IconsPngType;
+import net.minecraft.util.Mth;
 
 public class CustomWorld extends Module {
    private final EnumSetting enumHelper;
@@ -122,7 +122,7 @@ public class CustomWorld extends Module {
    }
 
    private boolean isWorldPlayer() {
-      return this.isEnabled() && mc.world != null && mc.player != null;
+      return this.isEnabled() && mc.level != null && mc.player != null;
    }
 
    private long getMidnightNight() {
@@ -152,8 +152,8 @@ public class CustomWorld extends Module {
    public void onRender3D(QueueCommand queueCommand) {
       long midnightNight = this.getMidnightNight();
       if (midnightNight >= 0L) {
-         float tickProgress = mc.getRenderTickCounter().getTickProgress(true);
-         this.customWorldAmount = MathHelper.lerp(tickProgress, this.customWorldAmount, this.customWorldAmount + ((float)midnightNight - this.customWorldAmount) * 0.01F);
+         float tickProgress = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
+         this.customWorldAmount = Mth.lerp(tickProgress, this.customWorldAmount, this.customWorldAmount + ((float)midnightNight - this.customWorldAmount) * 0.01F);
       }
    }
 }

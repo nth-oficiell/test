@@ -4,11 +4,11 @@ import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.BooleanSetting;
 import com.matrix.client.config.DoubleSetting;
 import com.matrix.client.config.EnumSetting;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.util.PlayerInput;
 import ai.auth.Module;
 import com.matrix.client.utils.HackBoatUtils;
 import com.matrix.client.utils.IconsPngType;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.player.Input;
 
 public class SpeedHack extends Module {
    private final BooleanSetting booleanBase;
@@ -27,22 +27,22 @@ public class SpeedHack extends Module {
       this.addSettings(new ConfigSetting[]{this.enumHelper, this.doubleHelper, this.sprintOnly, this.booleanBase});
    }
 
-   public void handleVelocityInput(ClientPlayerEntity player) {
-      if (!player.getAbilities().flying && !player.isGliding() && !player.hasVehicle()) {
-         if (!player.isTouchingWater() && !player.isInLava() && !player.isClimbing()) {
+   public void handleVelocityInput(LocalPlayer player) {
+      if (!player.getAbilities().flying && !player.isFallFlying() && !player.isPassenger()) {
+         if (!player.isInWater() && !player.isInLava() && !player.onClimbable()) {
             if (!this.sprintOnly.isEnabled() || player.isSprinting()) {
-               PlayerInput playerInput = player.input.playerInput;
+               Input playerInput = player.input.keyPresses;
                double velocityInputValue = (playerInput.forward() ? 1.0 : 0.0) - (playerInput.backward() ? 1.0 : 0.0);
                double hackBoatFactor = (playerInput.left() ? 1.0 : 0.0) - (playerInput.right() ? 1.0 : 0.0);
                if (velocityInputValue != 0.0 || hackBoatFactor != 0.0) {
                   double hackBoatValue = 0.2873 * this.doubleHelper.getValue();
-                  double[] velocityInputValues = HackBoatUtils.getAmounts(hackBoatFactor, velocityInputValue, hackBoatValue, player.getYaw());
-                  double y = player.getVelocity().y;
-                  if (this.isEquals() && this.booleanBase.isEnabled() && player.isOnGround()) {
+                  double[] velocityInputValues = HackBoatUtils.getAmounts(hackBoatFactor, velocityInputValue, hackBoatValue, player.getYRot());
+                  double y = player.getDeltaMovement().y;
+                  if (this.isEquals() && this.booleanBase.isEnabled() && player.onGround()) {
                      y = 0.42;
                   }
 
-                  player.setVelocity(velocityInputValues[0], y, velocityInputValues[1]);
+                  player.setDeltaMovement(velocityInputValues[0], y, velocityInputValues[1]);
                }
             }
          }

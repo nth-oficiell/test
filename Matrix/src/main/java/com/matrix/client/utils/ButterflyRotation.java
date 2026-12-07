@@ -1,22 +1,22 @@
 package com.matrix.client.utils;
 
 import com.matrix.client.render.StageKnife;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.command.OrderedRenderCommandQueue;
-import net.minecraft.client.render.item.ItemRenderState;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.item.ItemDisplayContext;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.tag.ItemTags;
-import net.minecraft.util.math.RotationAxis;
 import org.joml.Matrix4f;
 import com.matrix.client.categories.visuals.SwordInspect;
 import com.matrix.client.utils.KnifeFinish;
 import com.matrix.client.utils.KnifeInspectClip;
 import com.matrix.client.utils.KnifeFinishTextures;
 import com.matrix.client.utils.KnifeRig;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import com.matrix.client.utils.C2Preview;
 import com.matrix.client.utils.KnifePreviewRig;
 import com.matrix.client.utils.C2Knife;
@@ -26,7 +26,7 @@ public final class ButterflyRotation {
    private String stilettoText;
    static final Matrix4f MATRIX4F = new Matrix4f(0.0F, 0.0F, 1.0F, 0.0F, -1.0F, 0.0F, 0.0F, 0.0F, 0.0F, -1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F);
    private float rotationXDegrees;
-   private final ItemRenderState itemRenderState = new ItemRenderState();
+   private final ItemStackRenderState itemRenderState = new ItemStackRenderState();
    private final Matrix4f stilettoMatrix4f = new Matrix4f();
    private final StageKnife.Scene stilettoScene = this::handleAmountMultiply;
    private static final String[] butterflyBayonetTexts = new String[]{"Stiletto", "M9 Bayonet", "Butterfly"};
@@ -42,43 +42,43 @@ public final class ButterflyRotation {
    private KnifeInspectClip knifeInspectClip;
    private float randomStilettoAmount;
 
-   private void handleMultiplyDegrees(MatrixStack matrices, OrderedRenderCommandQueue orderedRenderCommandQueue) {
+   private void handleMultiplyDegrees(PoseStack matrices, SubmitNodeCollector orderedRenderCommandQueue) {
       String randomStilettoText = this.randomStilettoText;
       matrices.translate(0.0F, 0.0F, -this.randomStilettoAmount);
       if (!"Random".equals(randomStilettoText)) {
-         matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(10.0F));
+         matrices.mulPose(Axis.XP.rotationDegrees(10.0F));
          switch (randomStilettoText) {
             case "Spin":
-               matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(58.0F));
+               matrices.mulPose(Axis.YP.rotationDegrees(58.0F));
                break;
             case "Flip":
-               matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-52.0F));
+               matrices.mulPose(Axis.XP.rotationDegrees(-52.0F));
                break;
             case "Barrel Roll":
-               matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(-45.0F));
+               matrices.mulPose(Axis.ZP.rotationDegrees(-45.0F));
                break;
             case "Twirl":
-               matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(28.0F));
-               matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(30.0F));
+               matrices.mulPose(Axis.ZP.rotationDegrees(28.0F));
+               matrices.mulPose(Axis.YP.rotationDegrees(30.0F));
                break;
             case "Toss":
                matrices.translate(0.0F, 0.12F, 0.0F);
-               matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(30.0F));
+               matrices.mulPose(Axis.XP.rotationDegrees(30.0F));
                break;
             default:
-               matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(26.0F));
+               matrices.mulPose(Axis.YP.rotationDegrees(26.0F));
          }
 
          this.handleMultiplyPush(matrices, orderedRenderCommandQueue, randomStilettoText, null, null, 0.0F, 0.0F, false);
       } else {
          for (int i = 0; i < butterflyBayonetTexts.length; i++) {
-            matrices.push();
+            matrices.pushPose();
             matrices.translate(randomAmounts[i], 0.0F, -0.1F * Math.abs(randomAmounts[i]));
-            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(butterflyBayonetAmounts[i] - -38.0F));
-            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(18.0F));
+            matrices.mulPose(Axis.ZP.rotationDegrees(butterflyBayonetAmounts[i] - -38.0F));
+            matrices.mulPose(Axis.YP.rotationDegrees(18.0F));
             matrices.scale(0.62F, 0.62F, 0.62F);
             this.handleMultiplyPush(matrices, orderedRenderCommandQueue, butterflyBayonetTexts[i], null, null, 0.0F, 0.0F, false);
-            matrices.pop();
+            matrices.popPose();
          }
       }
    }
@@ -116,10 +116,10 @@ public final class ButterflyRotation {
       }
    }
 
-   private void handleAmountMultiply(MatrixStack matrices, OrderedRenderCommandQueue orderedRenderCommandQueue) {
+   private void handleAmountMultiply(PoseStack matrices, SubmitNodeCollector orderedRenderCommandQueue) {
       matrices.translate(0.0F, 0.05F, -this.randomStilettoAmount);
-      matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(this.rotationXDegrees));
-      matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(this.multiplyAmount));
+      matrices.mulPose(Axis.XP.rotationDegrees(this.rotationXDegrees));
+      matrices.mulPose(Axis.YP.rotationDegrees(this.multiplyAmount));
       float multiplyValue = this.stilettoAmount > 0.0F ? Math.max(0.0F, Math.min(1.0F, this.butterflyRotationAmount / this.stilettoAmount)) : 0.0F;
       this.handleMultiplyPush(matrices, orderedRenderCommandQueue, this.multiplyText, this.stilettoText, this.knifeInspectClip, this.butterflyRotationAmount, multiplyValue, true);
    }
@@ -190,34 +190,34 @@ public final class ButterflyRotation {
    }
 
    private void handleMultiplyPush(
-      MatrixStack matrices, OrderedRenderCommandQueue orderedRenderCommandQueue, String multiplyPushText, String multiplyPushText2, KnifeInspectClip knifeInspectClip, float multiplyPushValue, float channelsMultiplyBound, boolean multiplyPushFlag
+      PoseStack matrices, SubmitNodeCollector orderedRenderCommandQueue, String multiplyPushText, String multiplyPushText2, KnifeInspectClip knifeInspectClip, float multiplyPushValue, float channelsMultiplyBound, boolean multiplyPushFlag
    ) {
       C2Knife c2Knife = C2Knife.getC2Knife(multiplyPushText);
       if (c2Knife != null) {
-         matrices.push();
-         matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(-38.0F));
-         matrices.multiplyPositionMatrix(MATRIX4F);
+         matrices.pushPose();
+         matrices.mulPose(Axis.ZP.rotationDegrees(-38.0F));
+         matrices.mulPose(MATRIX4F);
          float x = 1.0F / C2Preview.getMax(c2Knife);
          matrices.scale(x, x, x);
          C2Preview.canMatrixPop(c2Knife, matrices, orderedRenderCommandQueue, this.finish, multiplyPushFlag ? multiplyPushText2 : null, multiplyPushValue, multiplyPushFlag, 15728880);
-         matrices.pop();
+         matrices.popPose();
       } else if ("Butterfly".equals(multiplyPushText)) {
-         matrices.push();
-         matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(-38.0F));
-         matrices.multiplyPositionMatrix(MATRIX4F);
+         matrices.pushPose();
+         matrices.mulPose(Axis.ZP.rotationDegrees(-38.0F));
+         matrices.mulPose(MATRIX4F);
          float x2 = 1.0F / C2Preview.getButterflyFloat();
          matrices.scale(x2, x2, x2);
          C2Preview.canButterfly(matrices, orderedRenderCommandQueue, this.finish, multiplyPushFlag ? multiplyPushText2 : null, multiplyPushValue, multiplyPushFlag, 15728880);
-         matrices.pop();
+         matrices.popPose();
       } else if (KnifeInspectClip.canBayonetStiletto(multiplyPushText)) {
-         matrices.push();
-         matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(-38.0F));
+         matrices.pushPose();
+         matrices.mulPose(Axis.ZP.rotationDegrees(-38.0F));
          float x3 = 1.0F / KnifePreviewRig.getRadius(multiplyPushText);
          matrices.scale(x3, x3, x3);
          KnifePreviewRig.canChannelsMultiply(matrices, orderedRenderCommandQueue, multiplyPushText, this.finish, multiplyPushFlag ? knifeInspectClip : null, channelsMultiplyBound, multiplyPushFlag, 15728880);
-         matrices.pop();
+         matrices.popPose();
       } else {
-         matrices.push();
+         matrices.pushPose();
          boolean multiplyPushFlag2 = multiplyPushFlag && "Toss".equals(multiplyPushText);
          float x4 = 1.0F / (0.74F + (multiplyPushFlag2 ? 0.31F : 0.0F));
          matrices.scale(x4, x4, x4);
@@ -229,15 +229,15 @@ public final class ButterflyRotation {
             SwordInspect.handleSpins(matrices, multiplyPushText, channelsMultiplyBound);
          }
 
-         this.itemRenderState.render(matrices, orderedRenderCommandQueue, 15728880, OverlayTexture.DEFAULT_UV, 0);
-         matrices.pop();
+         this.itemRenderState.submit(matrices, orderedRenderCommandQueue, 15728880, OverlayTexture.NO_OVERLAY, 0);
+         matrices.popPose();
       }
    }
 
    public void handleStackUpdate(SwordInspect swordInspect) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      ItemStack itemStack = instance.player != null ? instance.player.getMainHandStack() : ItemStack.EMPTY;
-      if (itemStack == null || itemStack.isEmpty() || !itemStack.isIn(ItemTags.SWORDS)) {
+      Minecraft instance = Minecraft.getInstance();
+      ItemStack itemStack = instance.player != null ? instance.player.getMainHandItem() : ItemStack.EMPTY;
+      if (itemStack == null || itemStack.isEmpty() || !itemStack.is(ItemTags.SWORDS)) {
          if (this.itemStack == null) {
             this.itemStack = new ItemStack(Items.NETHERITE_SWORD);
          }
@@ -245,7 +245,7 @@ public final class ButterflyRotation {
          itemStack = this.itemStack;
       }
 
-      instance.getItemModelManager().clearAndUpdate(this.itemRenderState, itemStack, ItemDisplayContext.NONE, instance.world, instance.player, 0);
+      instance.getItemModelResolver().updateForTopItem(this.itemRenderState, itemStack, ItemDisplayContext.NONE, instance.level, instance.player, 0);
    }
 
    public boolean canButterflyEmpty(String butterflyEmptyText) {

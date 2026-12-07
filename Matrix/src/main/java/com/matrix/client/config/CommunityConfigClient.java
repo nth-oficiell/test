@@ -23,7 +23,7 @@ import java.util.Map;
 import java.util.Map.Entry;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 import ai.auth.LicenseRuntime;
 
 public final class CommunityConfigClient {
@@ -521,7 +521,7 @@ public final class CommunityConfigClient {
 
    private static String getUsername() {
       try {
-         String username = MinecraftClient.getInstance().getSession().getUsername();
+         String username = Minecraft.getInstance().getUser().getName();
          return username != null && !username.isBlank() ? username : "Anonymous";
       } catch (Throwable e) {
          return "Anonymous";

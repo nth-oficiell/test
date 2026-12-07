@@ -2,17 +2,17 @@ package com.matrix.client.categories.combat;
 
 import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.EnumSetting;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.network.packet.c2s.play.HandSwingC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerInteractEntityC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket.PositionAndOnGround;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.hit.HitResult.Type;
-import net.minecraft.util.math.Vec3d;
 import com.matrix.client.utils.InventoryPlayer;
 import com.matrix.client.utils.PlayerCrystalUtils;
+import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket.Pos;
+import net.minecraft.network.protocol.game.ServerboundSwingPacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.HitResult.Type;
+import net.minecraft.world.phys.Vec3;
 import ai.auth.Module;
 import com.matrix.client.utils.IconsPngType;
 
@@ -20,7 +20,7 @@ public class Criticals extends Module {
    private boolean resendingAttack;
    private int resendDelayTicks;
    public final EnumSetting modeSetting = new EnumSetting("Mode", "Legit = jump, Minimal = tiny hop, Silent = no jump", "Legit", "Legit", "Minimal", "Silent");
-   private PlayerInteractEntityC2SPacket pendingAttackPacket;
+   private ServerboundInteractPacket pendingAttackPacket;
 
    @Override
    protected void onDisable() {
@@ -37,9 +37,9 @@ public class Criticals extends Module {
    @Override
    protected void onPacketSend(InventoryPlayer inventoryPlayer) {
       if (this.isEligibleForCrit() && !this.resendingAttack) {
-         if (inventoryPlayer.packet instanceof PlayerInteractEntityC2SPacket playerInteractEntityC2SP && PlayerCrystalUtils.canHandleFlag(playerInteractEntityC2SP)) {
-            Entity entityById = mc.world.getEntityById(PlayerCrystalUtils.getEntityId(playerInteractEntityC2SP));
-            if (!(entityById instanceof PlayerEntity)) {
+         if (inventoryPlayer.packet instanceof ServerboundInteractPacket playerInteractEntityC2SP && PlayerCrystalUtils.canHandleFlag(playerInteractEntityC2SP)) {
+            Entity entityById = mc.level.getEntity(PlayerCrystalUtils.getEntityId(playerInteractEntityC2SP));
+            if (!(entityById instanceof Player)) {
                return;
             }
 
@@ -49,10 +49,10 @@ public class Criticals extends Module {
             } else {
                this.pendingAttackPacket = playerInteractEntityC2SP;
                if (this.modeSetting.getCurrentOption().equals("Legit")) {
-                  mc.player.jump();
+                  mc.player.jumpFromGround();
                } else {
-                  Vec3d velocity = mc.player.getVelocity();
-                  mc.player.setVelocity(new Vec3d(velocity.x, velocity.y + 0.15, velocity.z));
+                  Vec3 velocity = mc.player.getDeltaMovement();
+                  mc.player.setDeltaMovement(new Vec3(velocity.x, velocity.y + 0.15, velocity.z));
                }
 
                this.resendDelayTicks = this.modeSetting.getCurrentOption().equals("Legit") ? 6 : 1;
@@ -60,7 +60,7 @@ public class Criticals extends Module {
             }
          }
 
-         if (inventoryPlayer.packet instanceof HandSwingC2SPacket && !this.modeSetting.getCurrentOption().equals("Silent") && this.pendingAttackPacket != null) {
+         if (inventoryPlayer.packet instanceof ServerboundSwingPacket && !this.modeSetting.getCurrentOption().equals("Silent") && this.pendingAttackPacket != null) {
             inventoryPlayer.updateFlag();
          }
       }
@@ -68,9 +68,9 @@ public class Criticals extends Module {
 
    private void sendPositionOffsetPacket(float playerPacketValue) {
       mc.player
-         .networkHandler
-         .sendPacket(
-            new PositionAndOnGround(
+         .connection
+         .send(
+            new Pos(
                mc.player.getX(), mc.player.getY() + playerPacketValue, mc.player.getZ(), false, mc.player.horizontalCollision
             )
          );
@@ -83,10 +83,10 @@ public class Criticals extends Module {
             this.resendDelayTicks--;
          } else {
             this.resendingAttack = true;
-            HitResult crosshairTarget = mc.crosshairTarget;
+            HitResult crosshairTarget = mc.hitResult;
             if (crosshairTarget != null && crosshairTarget.getType() == Type.ENTITY && mc.player != null) {
-               mc.player.networkHandler.sendPacket(this.pendingAttackPacket);
-               mc.player.swingHand(Hand.MAIN_HAND);
+               mc.player.connection.send(this.pendingAttackPacket);
+               mc.player.swing(InteractionHand.MAIN_HAND);
             }
 
             this.resendingAttack = false;
@@ -97,10 +97,10 @@ public class Criticals extends Module {
 
    private boolean isEligibleForCrit() {
       return mc.player != null
-         && mc.world != null
-         && mc.player.isOnGround()
-         && !mc.player.isSubmergedInWater()
+         && mc.level != null
+         && mc.player.onGround()
+         && !mc.player.isUnderWater()
          && !mc.player.isInLava()
-         && !mc.player.isClimbing();
+         && !mc.player.onClimbable();
    }
 }

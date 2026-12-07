@@ -11,15 +11,15 @@ import com.matrix.client.entity.ThreadClientHandlerConst.Result;
 import com.matrix.client.inventory.EntityPlayerUtilsGliding;
 import com.matrix.client.inventory.InventoryStackUtilsEmpty;
 import com.matrix.client.inventory.PlayerInventoryApi;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.util.hit.EntityHitResult;
 import com.matrix.client.utils.InventoryPlayer;
 import com.matrix.client.utils.InventoryPlayerUtils;
 import ai.auth.Module;
 import com.matrix.client.utils.DensityBreachType;
 import com.matrix.client.utils.IconsPngType;
 import com.matrix.client.utils.SwapPreferenceData;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.EntityHitResult;
 
 public class MaceBomber extends Module implements PlayerInventoryApi, ThreadClientHandlerConst {
    private final DoubleSetting minFallHeightSetting = new DoubleSetting("Height", "Minimum fall distance before it smashes", 2.0, 2.0, 30.0, 1.0);
@@ -49,7 +49,7 @@ public class MaceBomber extends Module implements PlayerInventoryApi, ThreadClie
    }
 
    private LivingEntity getTargetedLivingEntity() {
-      if (mc.crosshairTarget instanceof EntityHitResult entityHitResult) {
+      if (mc.hitResult instanceof EntityHitResult entityHitResult) {
          Entity entity = entityHitResult.getEntity();
          return entity instanceof LivingEntity livingEntity && EntityPlayerUtilsLiving.canSpectatorDead(entity, INVISIBLES_TEAMMATES) ? livingEntity : null;
       } else {
@@ -87,7 +87,7 @@ public class MaceBomber extends Module implements PlayerInventoryApi, ThreadClie
    @Override
    protected void onReset() {
       InventoryPlayerUtils.updateApiDead();
-      if (mc.player != null && mc.world != null && mc.interactionManager != null && mc.currentScreen == null) {
+      if (mc.player != null && mc.level != null && mc.gameMode != null && mc.screen == null) {
          double iIiValue = this.minFallHeightSetting.getValue();
          if (EntityPlayerUtilsGliding.canGlidingGround(iIiValue)) {
             LivingEntity entity = this.getTargetedLivingEntity();

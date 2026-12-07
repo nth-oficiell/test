@@ -5,11 +5,6 @@ import com.matrix.client.render.FramebufferSimpleUtils;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.Framebuffer;
-import net.minecraft.client.render.GameRenderer;
-import net.minecraft.client.render.RenderTickCounter;
-import net.minecraft.client.world.ClientWorld;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -27,16 +22,21 @@ import com.matrix.client.categories.bots.SpawnerProtect;
 import com.matrix.client.utils.Cooldown;
 import ai.auth.ModuleRegistry;
 import com.matrix.client.utils.ScaffoldTrade;
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.GameRenderer;
 
-@Mixin({MinecraftClient.class})
+@Mixin({Minecraft.class})
 public class MixinMinecraftClient {
    @Shadow
    @Nullable
-   public ClientWorld world;
+   public ClientLevel level;
    @Shadow
-   private int itemUseCooldown;
+   private int rightClickDelay;
    @Shadow
-   protected int attackCooldown;
+   protected int missTime;
 
    @Inject(
       method = {"method_1583()V"},
@@ -62,9 +62,9 @@ public class MixinMinecraftClient {
       at = {@At("RETURN")}
    )
    private void onItemUseReturn(CallbackInfo callbackInfo) {
-      Cooldown event = new Cooldown(this.itemUseCooldown);
+      Cooldown event = new Cooldown(this.rightClickDelay);
       ModuleRegistry.dispatchPostItemUse(event);
-      this.itemUseCooldown = event.useCooldown;
+      this.rightClickDelay = event.useCooldown;
       ClientThreadUtils.update();
    }
 
@@ -82,7 +82,7 @@ public class MixinMinecraftClient {
    )
    private void onTick(CallbackInfo callbackInfo) {
       LightPacketCache.INSTANCE.processPendingLight();
-      if (this.world != null) {
+      if (this.level != null) {
          ModuleRegistry.onGameTick();
       }
    }
@@ -138,7 +138,7 @@ public class MixinMinecraftClient {
             }
          }
 
-         this.attackCooldown = 0;
+         this.missTime = 0;
          return true;
       }
    }
@@ -167,8 +167,8 @@ public class MixinMinecraftClient {
       method = {"method_1522()Lnet/minecraft/class_276;"},
       at = {@At("RETURN")}
    )
-   private Framebuffer matrix$gui3dFramebuffer(Framebuffer framebuffer) {
-      Framebuffer override = FramebufferSimpleUtils.getFramebuffer();
+   private RenderTarget matrix$gui3dFramebuffer(RenderTarget framebuffer) {
+      RenderTarget override = FramebufferSimpleUtils.getFramebuffer();
       return override != null ? override : framebuffer;
    }
 
@@ -179,7 +179,7 @@ public class MixinMinecraftClient {
          target = "Lnet/minecraft/class_757;method_3192(Lnet/minecraft/class_9779;Z)V"
       )}
    )
-   private void matrix$gui3dGuard(GameRenderer gameRenderer, RenderTickCounter renderTickCounter, boolean matrixgui3dGuardFlag, Operation<Void> operation) {
+   private void matrix$gui3dGuard(GameRenderer gameRenderer, DeltaTracker renderTickCounter, boolean matrixgui3dGuardFlag, Operation<Void> operation) {
       try {
          operation.call(new Object[]{gameRenderer, renderTickCounter, matrixgui3dGuardFlag});
       } finally {

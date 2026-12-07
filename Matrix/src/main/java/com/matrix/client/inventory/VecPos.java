@@ -15,18 +15,18 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.function.Predicate;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.enchantment.Enchantments;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.tag.ItemTags;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.RayBudget;
 import com.matrix.client.utils.PendingEntityHitTracker;
 import com.matrix.client.utils.EntityHeightSamples;
@@ -55,17 +55,17 @@ public final class VecPos {
       PosVecUtils.Path path,
       int intersectsExistingLimit,
       PosVecUtils.Kick kick,
-      Vec3d vec,
-      Vec3d vec2,
+      Vec3 vec,
+      Vec3 vec2,
       float degrees,
-      Vec3d vec3,
-      Vec3d vec4,
-      Vec3d vec5,
-      Vec3d vec6,
-      Box box,
-      Box box2,
-      Vec3d vec7,
-      ClientPlayerEntity clientPlayerEntity,
+      Vec3 vec3,
+      Vec3 vec4,
+      Vec3 vec5,
+      Vec3 vec6,
+      AABB box,
+      AABB box2,
+      Vec3 vec7,
+      LocalPlayer clientPlayerEntity,
       VecPos.Loadout loadout,
       int intersectsExistingValue3,
       boolean intersectsExistingFlag,
@@ -83,19 +83,19 @@ public final class VecPos {
       LivingEntityHelperVisible.Seed seed
    ) {
       BlockPos pos = base.pos();
-      Box box3 = BlockEntityUtils.getBox3(pos);
+      AABB box3 = BlockEntityUtils.getBox3(pos);
       if (!base.armed()) {
          if (box.intersects(box3) || box2 != null && box2.intersects(box3)) {
             return null;
          }
 
          if (!base.existing()) {
-            Box boxForBlockPos = BlockEntityUtils.getBoxForBlockPos(pos);
+            AABB boxForBlockPos = BlockEntityUtils.getBoxForBlockPos(pos);
             if (box.intersects(boxForBlockPos) || box2 != null && box2.intersects(boxForBlockPos)) {
                return null;
             }
 
-            if (vec3.distanceTo(new Vec3d(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5)) > 4.25) {
+            if (vec3.distanceTo(new Vec3(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5)) > 4.25) {
                return null;
             }
          }
@@ -105,8 +105,8 @@ public final class VecPos {
          }
       }
 
-      Vec3d vec3d = BlockEntityUtils.getVec3d(pos);
-      Box box5 = BlockEntityUtils.getBox(pos);
+      Vec3 vec3d = BlockEntityUtils.getVec3d(pos);
+      AABB box5 = BlockEntityUtils.getBox(pos);
       VecPos.Eval intersectsExisting = null;
 
       for (int i = 2; i <= 9 && i < intersectsExistingLimit; i++) {
@@ -117,14 +117,14 @@ public final class VecPos {
             int intersectsExistingValue15 = -1;
             if (!base.armed()) {
                ArrayList arrayList = new ArrayList(2);
-               Vec3d eyePos = clientPlayerEntity.getEyePos();
+               Vec3 eyePos = clientPlayerEntity.getEyePosition();
                if (!base.existing()) {
                   arrayList.add(
                      new VecPosUtilsBreak.Step(
                         VecPosUtilsBreak.Op.PLACE_OBSIDIAN,
                         2,
                         WorldCollisionHelper.computeAngleFromRotation(
-                           clientPlayerEntity.getYaw(), clientPlayerEntity.getPitch(), eyePos, new Vec3d(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5)
+                           clientPlayerEntity.getYRot(), clientPlayerEntity.getXRot(), eyePos, new Vec3(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5)
                         ),
                         false
                      )
@@ -136,7 +136,7 @@ public final class VecPos {
                      VecPosUtilsBreak.Op.PLACE_CRYSTAL,
                      1,
                      base.existing()
-                        ? WorldCollisionHelper.computeAngleFromRotation(clientPlayerEntity.getYaw(), clientPlayerEntity.getPitch(), eyePos, WorldCollisionHelper.getTopCenter(pos))
+                        ? WorldCollisionHelper.computeAngleFromRotation(clientPlayerEntity.getYRot(), clientPlayerEntity.getXRot(), eyePos, WorldCollisionHelper.getTopCenter(pos))
                         : 10.0,
                      false
                   )
@@ -191,8 +191,8 @@ public final class VecPos {
       return intersectsExisting;
    }
 
-   static ItemStack getInventoryStack(ClientPlayerEntity clientPlayerEntity, int inventoryStackLimit) {
-      return clientPlayerEntity != null && inventoryStackLimit >= 0 && inventoryStackLimit <= 8 ? clientPlayerEntity.getInventory().getStack(inventoryStackLimit) : ItemStack.EMPTY;
+   static ItemStack getInventoryStack(LocalPlayer clientPlayerEntity, int inventoryStackLimit) {
+      return clientPlayerEntity != null && inventoryStackLimit >= 0 && inventoryStackLimit <= 8 ? clientPlayerEntity.getInventory().getItem(inventoryStackLimit) : ItemStack.EMPTY;
    }
 
    static double getAmount(double vecPosLimit, double goalBound) {
@@ -214,13 +214,13 @@ public final class VecPos {
       PosVecUtils.Path path,
       int punchStrikeValue,
       PosVecUtils.Kick kick,
-      Vec3d vec,
-      Vec3d vec2,
+      Vec3 vec,
+      Vec3 vec2,
       float degrees,
-      Vec3d vec3,
-      Vec3d vec4,
-      Vec3d vec5,
-      Vec3d vec6,
+      Vec3 vec3,
+      Vec3 vec4,
+      Vec3 vec5,
+      Vec3 vec6,
       VecPos.Loadout loadout,
       int punchStrikeValue3,
       int punchStrikeValue4,
@@ -237,8 +237,8 @@ public final class VecPos {
       LivingEntityHelperVisible.Seed seed
    ) {
       BlockPos pos = base.pos();
-      Vec3d vec3d = WorldCollisionHelper.getTopCenter(pos);
-      Vec3d vec3d2 = BlockEntityUtils.getVec3d(pos);
+      Vec3 vec3d = WorldCollisionHelper.getTopCenter(pos);
+      Vec3 vec3d2 = BlockEntityUtils.getVec3d(pos);
       ArrayList arrayList = new ArrayList(3);
       arrayList.add(new VecPosUtilsBreak.Step(VecPosUtilsBreak.Op.STRIKE, 1, 0.0, false));
       arrayList.add(new VecPosUtilsBreak.Step(VecPosUtilsBreak.Op.PLACE_CRYSTAL, 1, WorldCollisionHelper.computeAngleDifference(vec3, vec6, vec3d), false));
@@ -323,8 +323,8 @@ public final class VecPos {
          : PosBlockUtilsBonus.getToughnessEpf(Math.max(0.0F, readyValue - parts.meleeRaw()), vecBlockingData.armor());
       boolean kickIdxFlag = PosBlockUtilsBonus.canFlag(posBlockLimit, vecBlockingData.getHealthTrusted());
       boolean kickIdxFlag2 = kickIdxFlag && (vecBlockingData.awaitingTotem() || !vecBlockingData.totemInHand());
-      Vec3d vec3d = LivingEntityHelperVisible.getVec3d(parts.ourFeet().subtract(parts.feet()));
-      Vec3d vec3d2 = LivingEntityHelperVisible.getVec3d(new Vec3d(x, 0.0, z));
+      Vec3 vec3d = LivingEntityHelperVisible.getVec3d(parts.ourFeet().subtract(parts.feet()));
+      Vec3 vec3d2 = LivingEntityHelperVisible.getVec3d(new Vec3(x, 0.0, z));
       double kickIdxValue10 = Math.hypot(x, z) > 0.1 ? vec3d2.x * vec3d.x + vec3d2.z * vec3d.z : 0.0;
       return VecPosUtilsDamage.getSelfDamage(
          new VecPosUtilsDamage.Input(posBlockLimit, kickIdxFlag, kickIdxFlag2, kickIdxValue6, adjustedValue, kickIdxValue10, kickIdxValue, offerExpoLimit, parts.prep(), parts.obsidianPlaces(), parts.failRisk(), parts.reusable()),
@@ -332,12 +332,12 @@ public final class VecPos {
       );
    }
 
-   private static boolean canFlooredDown(WorldCollisionHelper blockPosHelperSolid, Vec3d vec) {
-      BlockPos floored = BlockPos.ofFloored(vec.x, vec.y + 0.01, vec.z);
-      return !blockPosHelperSolid.isSolidAt(floored) && !blockPosHelperSolid.isSolidAt(floored.up()) && blockPosHelperSolid.isSolidAt(floored.down());
+   private static boolean canFlooredDown(WorldCollisionHelper blockPosHelperSolid, Vec3 vec) {
+      BlockPos floored = BlockPos.containing(vec.x, vec.y + 0.01, vec.z);
+      return !blockPosHelperSolid.isSolidAt(floored) && !blockPosHelperSolid.isSolidAt(floored.above()) && blockPosHelperSolid.isSolidAt(floored.below());
    }
 
-   private static boolean canFlag(Vec3d vec, Box box) {
+   private static boolean canFlag(Vec3 vec, AABB box) {
       return BlockEntityUtils.getMinMax(vec, box) < 2.9;
    }
 
@@ -346,10 +346,10 @@ public final class VecPos {
          return 3;
       } else if (InventoryStackUtilsEmpty.canSwordsEmpty(stack)) {
          return 0;
-      } else if (stack.isOf(Items.END_CRYSTAL)) {
+      } else if (stack.is(Items.END_CRYSTAL)) {
          return 1;
       } else {
-         return stack.isOf(Items.OBSIDIAN) ? 2 : 3;
+         return stack.is(Items.OBSIDIAN) ? 2 : 3;
       }
    }
 
@@ -359,11 +359,11 @@ public final class VecPos {
       AmountAmounts amountAmounts,
       AbsorptionPosData absorptionPosData,
       VecBlockingData vecBlockingData,
-      ClientPlayerEntity clientPlayerEntity,
+      LocalPlayer clientPlayerEntity,
       VecPos.Loadout loadout,
-      Vec3d vec,
+      Vec3 vec,
       int crystalPitchLimit,
-      Vec3d vec2,
+      Vec3 vec2,
       int crystalPitchValue,
       int ping,
       int crystalPitchValue3,
@@ -374,16 +374,16 @@ public final class VecPos {
       PosBlockUtilsBonus.Window window2,
       float offerExpoLimit,
       LivingEntityHelperVisible.Seed seed,
-      Predicate<Vec3d> predicate,
-      Box box
+      Predicate<Vec3> predicate,
+      AABB box
    ) {
       ArrayList arrayList = new ArrayList();
       PosVecUtils.Path sampleTick = livingEntityHelperVisible.getSampleTick(30, blockPosHelperSolid, amountAmounts, vec2, null);
       if (sampleTick == null) {
          return arrayList;
       } else {
-         Vec3d vec3d = absorptionPosData.eye() != null ? absorptionPosData.eye() : clientPlayerEntity.getEyePos();
-         Vec3d pos = absorptionPosData.pos();
+         Vec3 vec3d = absorptionPosData.eye() != null ? absorptionPosData.eye() : clientPlayerEntity.getEyePosition();
+         Vec3 pos = absorptionPosData.pos();
          int ceil7 = (int)Math.ceil(1.5);
          int floor8 = (int)Math.floor(vec.x);
          int floor9 = (int)Math.floor(vec.z);
@@ -398,10 +398,10 @@ public final class VecPos {
                      && !(WorldCollisionHelper.getAmount(blockPos.getX() + 0.5, blockPos.getZ() + 0.5, vec.x, vec.z) > 1.5)
                      && blockPosHelperSolid.canPlaceOnBedrockObsidian(blockPos)) {
                      boolean hasWorld = blockPosHelperSolid.findCrystalAt(blockPos) != null;
-                     if ((hasWorld || blockPosHelperSolid.isAirAt(blockPos.up())) && (hasWorld || !blockPosHelperSolid.hasBlockingEntities(blockPos, vecBlockingData.entity(), clientPlayerEntity))) {
-                        Vec3d vec3d2 = BlockEntityUtils.getVec3d(blockPos);
+                     if ((hasWorld || blockPosHelperSolid.isAirAt(blockPos.above())) && (hasWorld || !blockPosHelperSolid.hasBlockingEntities(blockPos, vecBlockingData.entity(), clientPlayerEntity))) {
+                        Vec3 vec3d2 = BlockEntityUtils.getVec3d(blockPos);
                         if (!predicate.test(vec3d2)) {
-                           Box box3 = BlockEntityUtils.getBox3(blockPos);
+                           AABB box3 = BlockEntityUtils.getBox3(blockPos);
                            if ((hasWorld || box == null || !box.intersects(box3))
                               && (hasWorld || !(vec3d.distanceTo(WorldCollisionHelper.getTopCenter(blockPos)) > 4.25))
                               && BlockEntityUtils.getMinMax(vec3d, BlockEntityUtils.getBox(blockPos)) < 3.0) {
@@ -411,7 +411,7 @@ public final class VecPos {
                                     new VecPosUtilsBreak.Step(
                                        VecPosUtilsBreak.Op.PLACE_CRYSTAL,
                                        1,
-                                       WorldCollisionHelper.computeAngleFromRotation(clientPlayerEntity.getYaw(), clientPlayerEntity.getPitch(), vec3d, WorldCollisionHelper.getTopCenter(blockPos)),
+                                       WorldCollisionHelper.computeAngleFromRotation(clientPlayerEntity.getYRot(), clientPlayerEntity.getXRot(), vec3d, WorldCollisionHelper.getTopCenter(blockPos)),
                                        false
                                     )
                                  );
@@ -421,7 +421,7 @@ public final class VecPos {
                                  new VecPosUtilsBreak.Step(
                                     VecPosUtilsBreak.Op.BREAK,
                                     3,
-                                    hasWorld ? WorldCollisionHelper.computeAngleFromRotation(clientPlayerEntity.getYaw(), clientPlayerEntity.getPitch(), vec3d, vec3d2.add(0.0, 1.0, 0.0)) : 4.0,
+                                    hasWorld ? WorldCollisionHelper.computeAngleFromRotation(clientPlayerEntity.getYRot(), clientPlayerEntity.getXRot(), vec3d, vec3d2.add(0.0, 1.0, 0.0)) : 4.0,
                                     false
                                  )
                               );
@@ -498,8 +498,8 @@ public final class VecPos {
       }
    }
 
-   private static Vec3d getMultiply(Vec3d vec, Vec3d vec2, int multiplyValue) {
-      return vec.add(vec2.multiply(getAmount(multiplyValue)));
+   private static Vec3 getMultiply(Vec3 vec, Vec3 vec2, int multiplyValue) {
+      return vec.add(vec2.scale(getAmount(multiplyValue)));
    }
 
    private VecPos.Eval getRaisedDistance(
@@ -513,13 +513,13 @@ public final class VecPos {
       PosVecUtils.Path path,
       int raisedDistanceValue,
       PosVecUtils.Kick kick,
-      Vec3d vec,
-      Vec3d vec2,
+      Vec3 vec,
+      Vec3 vec2,
       float degrees,
-      Vec3d vec3,
-      Vec3d vec4,
-      Vec3d vec5,
-      Vec3d vec6,
+      Vec3 vec3,
+      Vec3 vec4,
+      Vec3 vec5,
+      Vec3 vec6,
       VecPos.Loadout loadout,
       int raisedDistanceValue3,
       boolean raisedDistanceFlag,
@@ -541,9 +541,9 @@ public final class VecPos {
       if (existing2 && loadout.obsidianSlot() < 0) {
          return null;
       } else {
-         Vec3d vec3d = new Vec3d(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
-         Vec3d vec3d2 = WorldCollisionHelper.getTopCenter(pos);
-         Vec3d vec3d3 = BlockEntityUtils.getVec3d(pos);
+         Vec3 vec3d = new Vec3(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+         Vec3 vec3d2 = WorldCollisionHelper.getTopCenter(pos);
+         Vec3 vec3d3 = BlockEntityUtils.getVec3d(pos);
          ArrayList arrayList = new ArrayList(4);
          arrayList.add(new VecPosUtilsBreak.Step(VecPosUtilsBreak.Op.STRIKE, 0, 0.0, false));
          if (existing2) {
@@ -574,8 +574,8 @@ public final class VecPos {
                if (existing2) {
                   int raisedDistanceValue14 = raisedDistanceValues[index++];
                   PosVecUtils.Sample dataForInt = path.getDataForInt(raisedDistanceValue14);
-                  Box sigma = WorldCollisionHelper.getBoxFromSample(dataForInt, 0.0);
-                  Box box = BlockEntityUtils.getBoxForBlockPos(pos);
+                  AABB sigma = WorldCollisionHelper.getBoxFromSample(dataForInt, 0.0);
+                  AABB box = BlockEntityUtils.getBoxForBlockPos(pos);
                   double minMax = WorldCollisionHelper.computeBoxGap(sigma, box);
                   if (minMax <= 0.0) {
                      return null;
@@ -662,10 +662,10 @@ public final class VecPos {
       double slotSwordFactor,
       int slotSwordBound,
       float offerExpoLimit,
-      Predicate<Vec3d> predicate
+      Predicate<Vec3> predicate
    ) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      ClientPlayerEntity player = instance.player;
+      Minecraft instance = Minecraft.getInstance();
+      LocalPlayer player = instance.player;
       if (player != null && blockPosHelperSolid != null && blockPosHelperSolid.getWorld() != null && livingEntityHelperVisible != null && absorptionPosData != null && vecBlockingData != null && pearlsPlaystyleData != null) {
          LivingEntityHelperVisible.Seed seed = livingEntityHelperVisible.getDataGroundMax();
          if (seed == null) {
@@ -684,12 +684,12 @@ public final class VecPos {
                   AmountAmounts amountAmounts = minVec != null ? minVec.getArmsAmountAmounts() : EMPTY_AMOUNTS;
                   Predicate predicate2 = predicate == null ? obj -> false : predicate;
                   PosVecUtils.Sample sample = seed.sample();
-                  Vec3d vec3d = new Vec3d(sample.x(), sample.y(), sample.z());
-                  Vec3d vec3d2 = LivingEntityHelperVisible.getVec3d(vec3d.subtract(absorptionPosData.pos()));
-                  if (vec3d2.lengthSquared() < 0.5) {
+                  Vec3 vec3d = new Vec3(sample.x(), sample.y(), sample.z());
+                  Vec3 vec3d2 = LivingEntityHelperVisible.getVec3d(vec3d.subtract(absorptionPosData.pos()));
+                  if (vec3d2.lengthSqr() < 0.5) {
                      return List.of();
                   } else {
-                     Vec3d vec3d3 = new Vec3d(-vec3d2.x, 0.0, -vec3d2.z);
+                     Vec3 vec3d3 = new Vec3(-vec3d2.x, 0.0, -vec3d2.z);
                      float degrees = VecShieldUtilsAmounts.getAmount(vec3d2.x, vec3d2.z);
                      int crystalPitchValue = seed.time().getMax();
                      int ping = seed.time().getPing();
@@ -704,17 +704,17 @@ public final class VecPos {
                         PendingEntityHitTracker.getRemainingTicksFloor(absorptionPosData.ticksSinceFresh(), absorptionPosData.loopMs()), absorptionPosData.lastScaledTaken()
                      );
                      PosBlockUtilsBonus.Window window2 = new PosBlockUtilsBonus.Window(Math.max(0, slotSwordBound), vecBlockingData.lastScaledTaken());
-                     Vec3d vec3d4 = new Vec3d(vec3d.x - vec3d2.x * slotSwordFactor, vec3d.y, vec3d.z - vec3d2.z * slotSwordFactor);
+                     Vec3 vec3d4 = new Vec3(vec3d.x - vec3d2.x * slotSwordFactor, vec3d.y, vec3d.z - vec3d2.z * slotSwordFactor);
                      double[] slotSwordValues = VecShieldUtilsAmounts.getAmounts(vec3d.x, vec3d.z, vec3d2.x, vec3d2.z, slotSwordFactor + 0.6);
-                     Vec3d vec3d5 = new Vec3d(slotSwordValues[0], vec3d.y, slotSwordValues[1]);
-                     Vec3d add = vec3d5.add(0.0, 1.62, 0.0);
+                     Vec3 vec3d5 = new Vec3(slotSwordValues[0], vec3d.y, slotSwordValues[1]);
+                     Vec3 add = vec3d5.add(0.0, 1.62, 0.0);
                      boolean slotSwordFlag = blockPosHelperSolid.getWorld() != null
                         && canFlooredDown(blockPosHelperSolid, vec3d4)
                         && canFlooredDown(blockPosHelperSolid, vec3d5)
                         && blockPosHelperSolid.canWalkBetween(absorptionPosData.pos(), vec3d5, 1);
-                     Box sigma = WorldCollisionHelper.getBoxFromSample(sample, 0.1);
-                     Box box = absorptionPosData.box();
-                     Vec3d vec7 = vec3d.add(0.0, 1.2, 0.0);
+                     AABB sigma = WorldCollisionHelper.getBoxFromSample(sample, 0.1);
+                     AABB box = absorptionPosData.box();
+                     Vec3 vec7 = vec3d.add(0.0, 1.2, 0.0);
                      ArrayList arrayList = new ArrayList();
                      boolean slotSwordFlag2 = seed.grounded() && seed.groundedUpdates() >= 1;
                      List list = slotSwordFlag && slotSwordFlag2 ? getAmounts(blockPosHelperSolid, vec3d, vec3d2, vecPosLimit, stackKnockback.obsidianSlot() >= 0, predicate2, vecBlockingData.entity(), player) : List.of();
@@ -734,8 +734,8 @@ public final class VecPos {
                         boolean slotSwordFlag3 = hit == VecPos.Hit.PUNCH_SPRINT;
                         boolean vecPosFlag = hit != VecPos.Hit.KB_WALK;
                         double slotSwordFactor2 = getAmount(slotSwordFactor, vecPosFlag);
-                        Vec3d vec3d6 = new Vec3d(vec3d.x - vec3d2.x * slotSwordFactor2, vec3d.y, vec3d.z - vec3d2.z * slotSwordFactor2);
-                        Vec3d vec3 = vec3d6.add(0.0, 1.62, 0.0);
+                        Vec3 vec3d6 = new Vec3(vec3d.x - vec3d2.x * slotSwordFactor2, vec3d.y, vec3d.z - vec3d2.z * slotSwordFactor2);
+                        Vec3 vec3 = vec3d6.add(0.0, 1.62, 0.0);
                         double freshBlockedLimit = slotSwordFlag3 ? 0.5 : VecPosUtilsAmount.getAmount(0.0, stackKnockback.knockback(), vecPosFlag);
                         double[] freshBlocked = VecPosUtilsAmount.getFreshBlocked(
                            new double[]{0.0, -0.0784, 0.0}, true, seed.rMelee(), -vec3d2.x, -vec3d2.z, degrees, freshBlockedLimit, VecPosUtilsAmount.HitKind.FRESH
@@ -919,8 +919,8 @@ public final class VecPos {
       AmountAmounts amountAmounts,
       AbsorptionPosData absorptionPosData,
       VecBlockingData vecBlockingData,
-      ClientPlayerEntity entity,
-      Vec3d vec,
+      LocalPlayer entity,
+      Vec3 vec,
       int offerExpoValue,
       double y,
       VecPosUtilsDamage.Weights weights,
@@ -953,7 +953,7 @@ public final class VecPos {
                }
 
                offerExpoCounter++;
-               Box box = WorldCollisionHelper.getPlayerBoxAt(parts.feet().x, parts.feet().y, parts.feet().z, 0.0);
+               AABB box = WorldCollisionHelper.getPlayerBoxAt(parts.feet().x, parts.feet().y, parts.feet().z, 0.0);
                vecPosLimit = BlockEntityUtils.getAmount(parts.centre(), box, vecBlockingData.entity(), blockPos);
                if (!(vecPosLimit > 0.0F)) {
                   hashSet.add(probe);
@@ -961,8 +961,8 @@ public final class VecPos {
                }
 
                hashMap.put(probe, getAmountDouble(vecPosLimit, eval.expo()));
-               Vec3d ourFeet = parts.ourFeet();
-               Box playerBoxAt = WorldCollisionHelper.getPlayerBoxAt(ourFeet.x, ourFeet.y, ourFeet.z, 0.0);
+               Vec3 ourFeet = parts.ourFeet();
+               AABB playerBoxAt = WorldCollisionHelper.getPlayerBoxAt(ourFeet.x, ourFeet.y, ourFeet.z, 0.0);
                hashMap2.put(selfKey, BlockEntityUtils.getCreativeSpectator(entity, parts.centre(), ourFeet, playerBoxAt, blockPos, null, 6.0F));
             } else {
                vecPosLimit = (float)getAmount(eval.expo(), double2);
@@ -1018,7 +1018,7 @@ public final class VecPos {
       return vecPosValue + (vecPosFlag ? 0.3 : 0.35);
    }
 
-   private static double getSigma(Box box, Box box2, PosVecUtils.Sample sample, int sigmaBound) {
+   private static double getSigma(AABB box, AABB box2, PosVecUtils.Sample sample, int sigmaBound) {
       double minMax = WorldCollisionHelper.computeBoxGap(box, box2);
       double sigmaDivisor = Math.min(1.2, Math.max(0.05, sample.sigma() + 0.05 * Math.min(sigmaBound, 20)));
       return WorldCollisionHelper.normalCdf(-Math.max(0.0, minMax) / sigmaDivisor);
@@ -1028,14 +1028,14 @@ public final class VecPos {
       return Double.isFinite(vecPosLimit) && !(vecPosValue < vecPosLimit) ? vecPosLimit - 0.001 : vecPosValue;
    }
 
-   public static VecPos.Loadout getStackKnockback(ClientPlayerEntity clientPlayerEntity, boolean stackKnockbackFlag) {
-      PlayerInventory inventory = clientPlayerEntity.getInventory();
+   public static VecPos.Loadout getStackKnockback(LocalPlayer clientPlayerEntity, boolean stackKnockbackFlag) {
+      Inventory inventory = clientPlayerEntity.getInventory();
       int stackKnockbackValue = -1;
       int stackKnockbackBound = -1;
       ItemStack itemStack = ItemStack.EMPTY;
 
       for (int i = 0; i < 9; i++) {
-         ItemStack stack = inventory.getStack(i);
+         ItemStack stack = inventory.getItem(i);
          if (InventoryStackUtilsEmpty.canSwordsEmpty(stack)) {
             int enchantmentsDefault = InventoryStackUtilsEmpty.getEnchantmentsDefault(stack, Enchantments.KNOCKBACK);
             if (enchantmentsDefault > stackKnockbackBound || enchantmentsDefault == stackKnockbackBound && getAxeSword(stack) > getAxeSword(itemStack)) {
@@ -1048,7 +1048,7 @@ public final class VecPos {
 
       int stackKnockbackValue2 = SelectedInventoryUtils.getValue(Items.END_CRYSTAL);
       int stackKnockbackValue3 = stackKnockbackFlag ? SelectedInventoryUtils.getValue(Items.OBSIDIAN) : -1;
-      return new VecPos.Loadout(stackKnockbackValue, Math.max(0, stackKnockbackBound), itemStack, stackKnockbackValue2, stackKnockbackValue3, getEmptyEnd(inventory.getStack(inventory.getSelectedSlot())));
+      return new VecPos.Loadout(stackKnockbackValue, Math.max(0, stackKnockbackBound), itemStack, stackKnockbackValue2, stackKnockbackValue3, getEmptyEnd(inventory.getItem(inventory.getSelectedSlot())));
    }
 
    public List<VecPos.Offer> getOffer(
@@ -1063,7 +1063,7 @@ public final class VecPos {
       double slotSwordFactor,
       int slotSwordBound,
       float offerExpoLimit,
-      Predicate<Vec3d> predicate
+      Predicate<Vec3> predicate
    ) {
       List slotSword = this.getSlotSword(offerValue, blockPosHelperSolid, livingEntityHelperVisible, absorptionPosData, vecBlockingData, minVec, pearlsPlaystyleData, selfHazData, slotSwordFactor, slotSwordBound, offerExpoLimit, predicate);
       ArrayList arrayList = new ArrayList(slotSword.size());
@@ -1080,7 +1080,7 @@ public final class VecPos {
       VecPos.Hit hit,
       VecPos.Base base,
       PosVecUtils.Sample sample,
-      Vec3d vec,
+      Vec3 vec,
       double existingArmorFactor,
       int existingArmorValue,
       int crystalPitchValue,
@@ -1092,8 +1092,8 @@ public final class VecPos {
       AmountAmounts amountAmounts,
       AbsorptionPosData absorptionPosData,
       VecBlockingData vecBlockingData,
-      Vec3d vec2,
-      Vec3d vec3,
+      Vec3 vec2,
+      Vec3 vec3,
       float existingArmorValue4,
       double pilotRenderLimit,
       VecPosUtilsDamage.Weights weights,
@@ -1105,19 +1105,19 @@ public final class VecPos {
       int existingArmorValue9,
       double normalCdf,
       float degrees,
-      Vec3d vec4,
+      Vec3 vec4,
       double slotSwordFactor,
       int existingArmorValue13,
       boolean existingArmorFlag,
       PosBlockUtilsBonus.Window window3
    ) {
-      Vec3d vec3d = new Vec3d(sample.x(), sample.y(), sample.z());
+      Vec3 vec3d = new Vec3(sample.x(), sample.y(), sample.z());
       double[] existingArmorValues = VecPosUtilsAmount.getAmounts(sample.x(), sample.y(), sample.z(), 1.62, vec.x, vec.y, vec.z, 6.0, 1.0, seed.rExpl());
       int pathBound = existingArmorValue + crystalPitchValue;
       PosVecUtils.Sample dataForInt = path.getDataForInt(pathBound);
       int existingArmorValue15 = intersectsExistingLimit < path.getValue() ? intersectsExistingLimit : pathBound;
       double distanceTo = vec3.distanceTo(vec);
-      float scaledValue = BlockEntityUtils.getAmount(MinecraftClient.getInstance().player, distanceTo, 6.0F)
+      float scaledValue = BlockEntityUtils.getAmount(Minecraft.getInstance().player, distanceTo, 6.0F)
          * (float)EntityHeightSamples.getReachingFraction(vec3.y, base.top());
       float scaledInstance = PosBlockUtilsBonus.getScaledInstance(scaledValue, absorptionPosData.armor(), window, existingArmorValue);
       float toughnessEpf = PosBlockUtilsBonus.getToughnessEpf(scaledValue, absorptionPosData.armor());
@@ -1190,7 +1190,7 @@ public final class VecPos {
             axeSwordValue = 7.0F;
          } else if (InventoryStackUtilsEmpty.canEmpty(stack)) {
             axeSwordValue = 6.0F;
-         } else if (stack.isIn(ItemTags.SWORDS)) {
+         } else if (stack.is(ItemTags.SWORDS)) {
             axeSwordValue = 6.0F;
          } else {
             axeSwordValue = 1.0F;
@@ -1212,7 +1212,7 @@ public final class VecPos {
    }
 
    private static List<VecPos.Base> getAmounts(
-      WorldCollisionHelper blockPosHelperSolid, Vec3d vec, Vec3d vec2, int vecPosLimit, boolean vecPosFlag, Predicate<Vec3d> predicate, Entity entity, Entity player
+      WorldCollisionHelper blockPosHelperSolid, Vec3 vec, Vec3 vec2, int vecPosLimit, boolean vecPosFlag, Predicate<Vec3> predicate, Entity entity, Entity player
    ) {
       ArrayList arrayList = new ArrayList();
       ArrayList arrayList2 = new ArrayList();
@@ -1229,7 +1229,7 @@ public final class VecPos {
                boolean vecPosFlag2 = i == vecPosLimit;
                boolean world = blockPosHelperSolid.canPlaceOnBedrockObsidian(blockPos);
                boolean vecPosFlag3 = world && blockPosHelperSolid.findCrystalAt(blockPos) != null;
-               boolean vecPosFlag4 = world && (vecPosFlag3 || blockPosHelperSolid.isAirAt(blockPos.up()));
+               boolean vecPosFlag4 = world && (vecPosFlag3 || blockPosHelperSolid.isAirAt(blockPos.above()));
                boolean vecPosFlag5 = !world && vecPosFlag && blockPosHelperSolid.isReplaceableWithSupportBelow(blockPos);
                if ((vecPosFlag4 || vecPosFlag5) && (!vecPosFlag4 || vecPosFlag3 || !blockPosHelperSolid.hasBlockingEntities(blockPos, entity, player)) && !predicate.test(BlockEntityUtils.getVec3d(blockPos))) {
                   arrayList.add(new VecPos.Base(blockPos, blockPos.getY() + 1, vecPosFlag4, vecPosFlag2, vecPosFlag3));
@@ -1273,7 +1273,7 @@ public final class VecPos {
       BlockPos obsidianCell,
       int breakDelta,
       float launchYaw,
-      Vec3d lineUpFeet,
+      Vec3 lineUpFeet,
       double spacing,
       int weaponSlot,
       boolean sprintHit,
@@ -1282,8 +1282,8 @@ public final class VecPos {
    }
 
    private record Parts(
-      Vec3d feet,
-      Vec3d centre,
+      Vec3 feet,
+      Vec3 centre,
       double[] unitKb,
       double kickY,
       double kickVy,
@@ -1296,13 +1296,13 @@ public final class VecPos {
       int obsidianPlaces,
       int prep,
       int blastIdx,
-      Vec3d ourFeet
+      Vec3 ourFeet
    ) {
    }
 
    private record Probe(BlockPos base, boolean launch) {
    }
 
-   private record SelfKey(BlockPos base, Vec3d ourFeet) {
+   private record SelfKey(BlockPos base, Vec3 ourFeet) {
    }
 }

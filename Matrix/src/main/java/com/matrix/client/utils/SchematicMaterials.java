@@ -21,13 +21,13 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.IntConsumer;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.Registries;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import org.joml.Matrix3x2fStack;
 import com.matrix.client.utils.MaxRamp;
 import com.matrix.client.utils.HashPopUtils;
@@ -131,7 +131,7 @@ public class SchematicMaterials extends GuiClickScreen {
    }
 
    @Override
-   public void renderCubeSchematic(DrawContext context, ButtonMin buttonMin) {
+   public void renderCubeSchematic(GuiGraphics context, ButtonMin buttonMin) {
       long nanoTime = System.nanoTime();
       boolean cubeSchematicFlag = this.lastThumbsCount != this.thumbsCount;
       this.lastThumbsCount = this.thumbsCount;
@@ -491,7 +491,7 @@ public class SchematicMaterials extends GuiClickScreen {
       }
    }
 
-   private void renderAmountMaterial(DrawContext context, long materialValue) {
+   private void renderAmountMaterial(GuiGraphics context, long materialValue) {
       MatrixStackUtilsAmount.handlePushScale(this.placedEstimatedText, this.materialAmount + 1.0F, this.firstColumnX - 9.2F, 0.8F, -11117467);
       long time = this.cheapestLiveBounds.getMaxTime(materialValue);
       if (time != this.lastRenderNanos) {
@@ -611,7 +611,7 @@ public class SchematicMaterials extends GuiClickScreen {
       }
    }
 
-   private void renderCubeAmount(DrawContext context, ButtonMin buttonMin, long cubeValue, boolean cubeFlag) {
+   private void renderCubeAmount(GuiGraphics context, ButtonMin buttonMin, long cubeValue, boolean cubeFlag) {
       float cubeLimit = Math.max(0.0F, this.substringAmount - this.listTopY);
       this.scrollAnimator.handleMaxAmount(this.materialsCostItems.size() * 20.0F, cubeLimit);
       float cubeValue2 = MatrixStackUtilsAmount.getAmount(this.scrollAnimator.getDisplayedScroll());
@@ -890,7 +890,7 @@ public class SchematicMaterials extends GuiClickScreen {
       return MaxMaterialsUtils.getClassForMap(linkedHashMap, linkedHashMap2, linkedHashMap3, hashMap);
    }
 
-   private void renderPriceAmounts(DrawContext context, SchematicMaterials.Line line, float priceValue, float rootDivisor, long priceValue3) {
+   private void renderPriceAmounts(GuiGraphics context, SchematicMaterials.Line line, float priceValue, float rootDivisor, long priceValue3) {
       HashPopUtils.drawTextRightAligned(this.formatTextsTimes(line, 0, priceValue3), this.priceAmounts[0], priceValue, 0.9F, -7630437);
       float highlightProgress = line.highlightProgress;
       float priceLimit = getAmount((highlightProgress - 0.45F) / 0.55F);
@@ -1042,7 +1042,7 @@ public class SchematicMaterials extends GuiClickScreen {
       }
    }
 
-   private void renderMaterialAmount(DrawContext context, ButtonMin buttonMin, boolean materialFlag) {
+   private void renderMaterialAmount(GuiGraphics context, ButtonMin buttonMin, boolean materialFlag) {
       float materialValue = MatrixStackUtilsAmount.getAmount(this.searchBarY, 14.0F, 0.72F);
       float materialValue2 = materialValue + 5.9616F;
       boolean materialFlag2 = buttonMin.thumbsActive && buttonMin.cursorY >= this.searchBarY && buttonMin.cursorY <= this.searchBarY + 14.0F + 2.0F;
@@ -1116,13 +1116,13 @@ public class SchematicMaterials extends GuiClickScreen {
       }
    }
 
-   private static void renderMatrixPop(DrawContext context, ItemStack itemStack, float matrixPopValue, float hashRegistryValue) {
+   private static void renderMatrixPop(GuiGraphics context, ItemStack itemStack, float matrixPopValue, float hashRegistryValue) {
       int matricesMatrixValue = (int)Math.floor(matrixPopValue);
       int floorCtx = (int)Math.floor(hashRegistryValue);
       float matrixPopLimit = matrixPopValue - matricesMatrixValue;
       float matrixPopLimit2 = hashRegistryValue - floorCtx;
       boolean matrixPopFlag = matrixPopLimit > 0.001F || matrixPopLimit2 > 0.001F;
-      Matrix3x2fStack matrices = context.getMatrices();
+      Matrix3x2fStack matrices = context.pose();
       if (matrixPopFlag) {
          matrices.pushMatrix();
          matrices.translate(matrixPopLimit, matrixPopLimit2);
@@ -1191,7 +1191,7 @@ public class SchematicMaterials extends GuiClickScreen {
       return BuyerAppendUtils.getClassForMap(linkedHashMap, linkedHashMap2);
    }
 
-   private void renderAmountCube(DrawContext context, SchematicMaterials.Line line, float cubeValue, float panelOverlayLimit, boolean cubeFlag, float rootDivisor, long cubeValue4) {
+   private void renderAmountCube(GuiGraphics context, SchematicMaterials.Line line, float cubeValue, float panelOverlayLimit, boolean cubeFlag, float rootDivisor, long cubeValue4) {
       float panelOverlay = MatrixRoundedUtils.getPanelOverlay(panelOverlayLimit);
 
       try {
@@ -1260,10 +1260,10 @@ public class SchematicMaterials extends GuiClickScreen {
    }
 
    public static void handleHarbourLighthouse(String harbourLighthouseText) {
-      MinecraftClient instance = MinecraftClient.getInstance();
+      Minecraft instance = Minecraft.getInstance();
       String harbourLighthouseText2 = harbourLighthouseText == null ? "" : harbourLighthouseText.trim();
       String lowerCase = harbourLighthouseText2.toLowerCase(Locale.ROOT);
-      SchematicMaterials schematicMaterials = instance.currentScreen instanceof SchematicMaterials schematicMaterials2 ? schematicMaterials2 : null;
+      SchematicMaterials schematicMaterials = instance.screen instanceof SchematicMaterials schematicMaterials2 ? schematicMaterials2 : null;
       if (lowerCase.equals("change")) {
          if (schematicMaterials == null) {
             return;
@@ -1277,7 +1277,7 @@ public class SchematicMaterials extends GuiClickScreen {
          }
       } else if (lowerCase.equals("materials")) {
          harbourLighthouseFlag = false;
-         instance.setScreen(new SchematicMaterials(instance.currentScreen, getLanternCyan(false), "Harbour Lighthouse"));
+         instance.setScreen(new SchematicMaterials(instance.screen, getLanternCyan(false), "Harbour Lighthouse"));
       } else if (lowerCase.startsWith("sort ")) {
          if (schematicMaterials != null) {
             schematicMaterials.handleMaterialsMissing(schematicMaterials.getMaterialEstimated(harbourLighthouseText2.substring(5).trim()));
@@ -1292,13 +1292,13 @@ public class SchematicMaterials extends GuiClickScreen {
          }
       } else if (!lowerCase.equals("big") && !lowerCase.equals("tiny")) {
          harbourLighthouseFlag = false;
-         instance.setScreen(new SchematicMaterials(instance.currentScreen, getLanternCyan(false), "Harbour Lighthouse", getLanternSpruce(false)));
+         instance.setScreen(new SchematicMaterials(instance.screen, getLanternCyan(false), "Harbour Lighthouse", getLanternSpruce(false)));
       } else {
          harbourLighthouseFlag = false;
          boolean equals = lowerCase.equals("big");
          instance.setScreen(
             new SchematicMaterials(
-               instance.currentScreen, getLanternCyan(false), equals ? "Netherite Citadel" : "Starter Hut", equals ? getObsidianBlock() : getGlassObsidian()
+               instance.screen, getLanternCyan(false), equals ? "Netherite Citadel" : "Starter Hut", equals ? getObsidianBlock() : getGlassObsidian()
             )
          );
       }
@@ -1358,9 +1358,9 @@ public class SchematicMaterials extends GuiClickScreen {
          this.lineText = "";
          this.materialItem = item2;
          this.itemStack = new ItemStack(item2);
-         this.cheapestLiveText = this.itemStack.getName().getString();
+         this.cheapestLiveText = this.itemStack.getHoverName().getString();
          this.lowerCase = this.cheapestLiveText.toLowerCase(Locale.ROOT);
-         this.path = Registries.ITEM.getId(item2).getPath();
+         this.path = BuiltInRegistries.ITEM.getKey(item2).getPath();
 
          for (int i = 0; i < 6; i++) {
             this.lineMax16s[i] = new MaxRamp(0L);

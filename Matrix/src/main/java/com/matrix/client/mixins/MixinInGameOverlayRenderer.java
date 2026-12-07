@@ -2,11 +2,6 @@ package com.matrix.client.mixins;
 
 import com.matrix.client.render.ClampMatrixUtils;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.hud.InGameOverlayRenderer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.texture.Sprite;
-import net.minecraft.client.util.math.MatrixStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -15,21 +10,26 @@ import com.matrix.client.categories.visuals.CustomFlame;
 import com.matrix.client.categories.visuals.NoFlame;
 import ai.auth.ModuleRegistry;
 import com.matrix.client.utils.MinimalSharpUtils;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.ScreenEffectRenderer;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 
-@Mixin({InGameOverlayRenderer.class})
+@Mixin({ScreenEffectRenderer.class})
 public class MixinInGameOverlayRenderer {
    @Inject(
       method = {"method_23070(Lnet/minecraft/class_4587;Lnet/minecraft/class_4597;Lnet/minecraft/class_1058;)V"},
       at = {@At("HEAD")},
       cancellable = true
    )
-   private static void onRenderFireOverlay(MatrixStack matrixStack, VertexConsumerProvider vertexConsumerProvider, Sprite sprite, CallbackInfo callbackInfo) {
+   private static void onRenderFireOverlay(PoseStack matrixStack, MultiBufferSource vertexConsumerProvider, TextureAtlasSprite sprite, CallbackInfo callbackInfo) {
       NoFlame noFlame = (NoFlame)ModuleRegistry.getModule(NoFlame.class);
       CustomFlame customFlame = (CustomFlame)ModuleRegistry.getModule(CustomFlame.class);
       boolean firstPerson = true;
-      MinecraftClient client = MinecraftClient.getInstance();
-      if (client != null && client.options != null && client.options.getPerspective() != null) {
-         firstPerson = client.options.getPerspective().isFirstPerson();
+      Minecraft client = Minecraft.getInstance();
+      if (client != null && client.options != null && client.options.getCameraType() != null) {
+         firstPerson = client.options.getCameraType().isFirstPerson();
       }
 
       boolean cancel = MinimalSharpUtils.canFlag(

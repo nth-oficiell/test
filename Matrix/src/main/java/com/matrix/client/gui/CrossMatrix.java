@@ -8,9 +8,9 @@ import com.matrix.client.render.MatrixEspUtils;
 import com.matrix.client.render.MatrixPeekUtilsIdentifier;
 import com.matrix.client.render.MatrixStackUtilsAmount;
 import com.matrix.client.render.VertexTextureFont;
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.awt.Color;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.client.gui.GuiGraphics;
 
 public class CrossMatrix {
    private long lastNanoTime;
@@ -40,14 +40,14 @@ public class CrossMatrix {
    }
 
    private static void handlePopPush(VertexTextureFont vertexTextureFont, String crossMatrixText, float crossMatrixValue, float crossMatrixValue2, float x2, Color color) {
-      MatrixStack matrixStack = MatrixClient.fontManager.getMatrixStack();
-      matrixStack.push();
+      PoseStack matrixStack = MatrixClient.fontManager.getMatrixStack();
+      matrixStack.pushPose();
 
       try {
          matrixStack.scale(x2, x2, 1.0F);
          vertexTextureFont.handleForStringFloat(crossMatrixText, crossMatrixValue / x2, crossMatrixValue2 / x2, color);
       } finally {
-         matrixStack.pop();
+         matrixStack.popPose();
       }
    }
 
@@ -64,7 +64,7 @@ public class CrossMatrix {
       this.crossActive = false;
    }
 
-   private static boolean canFlag(MatrixStack matrices, MatrixStack matrices2, float crossMatrixValue, float y, float x2) {
+   private static boolean canFlag(PoseStack matrices, PoseStack matrices2, float crossMatrixValue, float y, float x2) {
       if (Math.abs(x2 - 1.0F) <= 5.0E-4F) {
          return false;
       } else {
@@ -81,8 +81,8 @@ public class CrossMatrix {
       return crossMatrixLimit < 0.0F ? 0.0F : (crossMatrixLimit > 1.0F ? 1.0F : crossMatrixLimit);
    }
 
-   private static void handleTranslatePush(MatrixStack matrices, float x, float y, float x2) {
-      matrices.push();
+   private static void handleTranslatePush(PoseStack matrices, float x, float y, float x2) {
+      matrices.pushPose();
       matrices.translate(x, y, 0.0F);
       matrices.scale(x2, x2, 1.0F);
       matrices.translate(-x, -y, 0.0F);
@@ -130,7 +130,7 @@ public class CrossMatrix {
       return crossMatrixValue + crossMatrixValue2 / 2.0F - 8.28F * crossMatrixValue3;
    }
 
-   public void renderCrossAmount(DrawContext context, int crossValue, float amount) {
+   public void renderCrossAmount(GuiGraphics context, int crossValue, float amount) {
       long nanoTime = System.nanoTime();
       float millis = (float)(nanoTime - this.crossMatrixValue) / 1000000.0F;
       if (!this.crossActive && millis > 2000.0F) {
@@ -173,8 +173,8 @@ public class CrossMatrix {
       float crossValue4 = crossValue - this.boxWidthPx;
       float crossValue5 = crossFlag ? NativeHud.getAmount4(this.smoothedCrossAmount) : this.smoothedCrossAmount;
       float crossValue6 = MatrixPeekUtilsRender.getAmount();
-      MatrixStack matrixStack = MatrixPeekUtilsRender.getMatrixStack();
-      MatrixStack matrices = MatrixClient.fontManager.getMatrixStack();
+      PoseStack matrixStack = MatrixPeekUtilsRender.getMatrixStack();
+      PoseStack matrices = MatrixClient.fontManager.getMatrixStack();
       float panelOverlay = MatrixRoundedUtils.getPanelOverlay(panelOverlayLimit);
       boolean crossMatrixFlag = canFlag(matrixStack, matrices, crossValue4 + this.boxWidthPx / 2.0F, crossValue5 + 17.0F, x2);
 
@@ -240,13 +240,13 @@ public class CrossMatrix {
       this.crossMatrixValue = this.lastNanoTimeCross;
    }
 
-   private static void handlePop(MatrixStack matrices, MatrixStack matrixStack, boolean crossMatrixFlag) {
+   private static void handlePop(PoseStack matrices, PoseStack matrixStack, boolean crossMatrixFlag) {
       if (crossMatrixFlag) {
          if (matrixStack != matrices) {
-            matrixStack.pop();
+            matrixStack.popPose();
          }
 
-         matrices.pop();
+         matrices.popPose();
       }
    }
 

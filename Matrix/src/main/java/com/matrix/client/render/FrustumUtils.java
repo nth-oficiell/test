@@ -1,6 +1,6 @@
 package com.matrix.client.render;
 
-import net.minecraft.client.render.Frustum;
+import net.minecraft.client.renderer.culling.Frustum;
 
 public final class FrustumUtils {
    private static Frustum frustum;

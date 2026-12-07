@@ -1,10 +1,10 @@
 package com.matrix.client.utils;
 
 import java.util.List;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.Entity;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.world.entity.Entity;
 
 /**
  * One world and player snapshot per client tick and per render frame.
@@ -21,10 +21,10 @@ import net.minecraft.entity.Entity;
  */
 public final class FrameSnapshot {
    private static long generation;
-   private static ClientWorld world;
+   private static ClientLevel world;
    private static Iterable<Entity> entities;
    private static long entitiesGeneration = -1L;
-   private static List<AbstractClientPlayerEntity> players;
+   private static List<AbstractClientPlayer> players;
    private static long playersGeneration = -1L;
 
    private FrameSnapshot() {
@@ -42,7 +42,7 @@ public final class FrameSnapshot {
 
    /** The world's entities for this tick/frame, or an empty list outside a world. */
    public static Iterable<Entity> entities() {
-      ClientWorld current = MinecraftClient.getInstance().world;
+      ClientLevel current = Minecraft.getInstance().level;
       if (current == null) {
          entities = null;
          entitiesGeneration = -1L;
@@ -51,7 +51,7 @@ public final class FrameSnapshot {
 
       resetIfWorldChanged(current);
       if (entities == null || entitiesGeneration != generation) {
-         entities = current.getEntities();
+         entities = current.entitiesForRendering();
          entitiesGeneration = generation;
       }
 
@@ -59,8 +59,8 @@ public final class FrameSnapshot {
    }
 
    /** The world's players for this tick/frame, or an empty list outside a world. */
-   public static List<AbstractClientPlayerEntity> players() {
-      ClientWorld current = MinecraftClient.getInstance().world;
+   public static List<AbstractClientPlayer> players() {
+      ClientLevel current = Minecraft.getInstance().level;
       if (current == null) {
          players = null;
          playersGeneration = -1L;
@@ -69,14 +69,14 @@ public final class FrameSnapshot {
 
       resetIfWorldChanged(current);
       if (players == null || playersGeneration != generation) {
-         players = current.getPlayers();
+         players = current.players();
          playersGeneration = generation;
       }
 
       return players;
    }
 
-   private static void resetIfWorldChanged(ClientWorld current) {
+   private static void resetIfWorldChanged(ClientLevel current) {
       if (current != world) {
          world = current;
          entities = null;

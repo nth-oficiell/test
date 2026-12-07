@@ -15,8 +15,8 @@ import com.matrix.client.render.RenderMatrixUtilsRelease;
 import com.matrix.client.utils.ConstAmountUtils.RailGeom;
 import com.matrix.client.utils.ScissorTgtHandler.Tone;
 import java.util.List;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.item.ItemStack;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.world.item.ItemStack;
 import org.joml.Matrix3x2fStack;
 import com.matrix.client.categories.settings.ClientSounds;
 import ai.auth.Module;
@@ -53,7 +53,7 @@ public final class MatrixScissor {
    private static final String SOON_SUFFIX = " \u00b7 Soon";
    private double animatedScroll;
 
-   public void renderAmountScissor(DrawContext context, float amount, float hashRegistryValue, float betaListeningValue, int scissorValue, int matrixScissorValue, int value, Entrance entrance, int scissorValue3, boolean scissorFlag) {
+   public void renderAmountScissor(GuiGraphics context, float amount, float hashRegistryValue, float betaListeningValue, int scissorValue, int matrixScissorValue, int value, Entrance entrance, int scissorValue3, boolean scissorFlag) {
       this.matrixScissorAmount = amount;
       this.scissorAmount = hashRegistryValue;
       this.viewportHeight = betaListeningValue;
@@ -136,7 +136,7 @@ public final class MatrixScissor {
       this.animatedScroll = this.targetScroll;
    }
 
-   public void renderTextsLook(DrawContext context, float lookValue, boolean lookFlag) {
+   public void renderTextsLook(GuiGraphics context, float lookValue, boolean lookFlag) {
       int matrixScissorLimit = this.lookValue;
       if (lookFlag && this.canFlag(matrixScissorLimit)) {
          float lookValue2 = (float)(System.nanoTime() - this.lastNanoTime) / 1000000.0F - 150.0F;
@@ -219,10 +219,10 @@ public final class MatrixScissor {
       return matrixScissorLimit >= 0 && matrixScissorLimit < this.scissorRail.getSlots() && matrixScissorLimit != this.scissorValue;
    }
 
-   private void renderMatrixTranslate(DrawContext context, int index, float matrixTranslateValue, float matrixTranslateValue2, boolean matrixTranslateFlag) {
+   private void renderMatrixTranslate(GuiGraphics context, int index, float matrixTranslateValue, float matrixTranslateValue2, boolean matrixTranslateFlag) {
       ItemStack itemStack = this.itemStacks[index];
       if (itemStack != null && !itemStack.isEmpty()) {
-         Matrix3x2fStack matrices = context.getMatrices();
+         Matrix3x2fStack matrices = context.pose();
          matrices.pushMatrix();
 
          try {
@@ -259,7 +259,7 @@ public final class MatrixScissor {
       this.lastLookIndex = -1;
    }
 
-   private void renderAmountsAmount(DrawContext context, int index, Entrance entrance, double matrixScissorValue) {
+   private void renderAmountsAmount(GuiGraphics context, int index, Entrance entrance, double matrixScissorValue) {
       MinecraftBotUtils.Slot slots = this.scissorRail.getSlots(index);
       Module module = slots.module();
       boolean matrixTranslateFlag = slots.isModule();
@@ -313,7 +313,7 @@ public final class MatrixScissor {
       return !this.isTime() ? 0.0F : MatrixStackUtilsAmount.getAmountForFloat(((float)(System.nanoTime() - this.lastNanoTime) / 1000000.0F - 150.0F) / 120.0F);
    }
 
-   private void renderAmountMax(DrawContext context, int index, Entrance entrance, int matrixScissorValue, double matrixIdentifierFactor) {
+   private void renderAmountMax(GuiGraphics context, int index, Entrance entrance, int matrixScissorValue, double matrixIdentifierFactor) {
       if (index >= 0 && index < this.scissorRailGeom.getValue()) {
          double springValue = this.scissorRailGeom.getValue(index);
          if (!this.matrixScissorActive) {
@@ -373,7 +373,7 @@ public final class MatrixScissor {
       }
    }
 
-   private void renderAmountsDanger(DrawContext context, int index, Module Module, float dangerValue, float matrixScissorLimit, float cardMatrixFactor) {
+   private void renderAmountsDanger(GuiGraphics context, int index, Module Module, float dangerValue, float matrixScissorLimit, float cardMatrixFactor) {
       int dangerValue4 = -10761846;
       if (Module instanceof ScissorTgtHandler scissorTgtHandler && ScissorTgtUtils.getInstance(scissorTgtHandler).tone() == Tone.DANGER) {
          dangerValue4 = -1750963;
@@ -417,7 +417,7 @@ public final class MatrixScissor {
       return this.scissorRailGeom.getRailGeomValue() > this.viewportHeight;
    }
 
-   private void renderAmountMax(DrawContext context, Entrance entrance, int matrixScissorValue) {
+   private void renderAmountMax(GuiGraphics context, Entrance entrance, int matrixScissorValue) {
       int matrixScissorLimit = this.scissorRailGeom.getStartIndex();
       if (matrixScissorLimit >= 0) {
          Entrance amountFlag = entrance.getAmountFlag(matrixScissorValue + this.scissorRailGeom.getMaxRailGeomBound());

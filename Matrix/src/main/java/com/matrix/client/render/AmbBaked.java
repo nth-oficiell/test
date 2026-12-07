@@ -1,26 +1,26 @@
 package com.matrix.client.render;
 
 import com.matrix.client.world.StateDefault;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map.Entry;
-import net.minecraft.block.BlockRenderType;
-import net.minecraft.block.BlockState;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.color.block.BlockColors;
-import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.block.BlockModels;
-import net.minecraft.client.render.model.BakedQuad;
-import net.minecraft.client.render.model.BlockModelPart;
-import net.minecraft.client.render.model.BlockStateModel;
-import net.minecraft.client.texture.Sprite;
-import net.minecraft.client.util.math.Vector2f;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Direction.Axis;
-import net.minecraft.util.math.random.Random;
+import net.minecraft.client.model.geom.builders.UVPair;
+import net.minecraft.client.renderer.block.BlockModelShaper;
+import net.minecraft.client.renderer.block.model.BakedQuad;
+import net.minecraft.client.renderer.block.model.BlockModelPart;
+import net.minecraft.client.renderer.block.model.BlockStateModel;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Direction.Axis;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.state.BlockState;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
@@ -43,11 +43,11 @@ final class AmbBaked {
    private final float[] vectorPositionTable = new float[16];
    private final Vector3f vectorPositionVector3f = new Vector3f();
 
-   private static boolean canFlameLit(Sprite sprite) {
+   private static boolean canFlameLit(TextureAtlasSprite sprite) {
       if (sprite == null) {
          return true;
       } else {
-         String path = sprite.getContents().getId().getPath();
+         String path = sprite.contents().name().getPath();
          return path.contains("fire") || path.contains("lantern") || path.contains("_lit") || path.contains("flame");
       }
    }
@@ -135,16 +135,16 @@ final class AmbBaked {
       float tintTotal3 = 0.0F;
 
       for (int i = 0; i < 4; i++) {
-         Vector3fc position = bakedQuad.getPosition(i);
+         Vector3fc position = bakedQuad.position(i);
          this.offsetFloats[i][0] = tintValue + position.x();
          this.offsetFloats[i][1] = valueInt + position.y();
          this.offsetFloats[i][2] = valueForLong + position.z();
          tintTotal += this.offsetFloats[i][0];
          tintTotal2 += this.offsetFloats[i][1];
          tintTotal3 += this.offsetFloats[i][2];
-         long texcoords = bakedQuad.getTexcoords(i);
-         this.tintFloats[i][0] = Vector2f.getX(texcoords);
-         this.tintFloats[i][1] = Vector2f.getY(texcoords);
+         long texcoords = bakedQuad.packedUV(i);
+         this.tintFloats[i][0] = UVPair.unpackU(texcoords);
+         this.tintFloats[i][1] = UVPair.unpackV(texcoords);
       }
 
       float tintValue7 = tintTotal * 0.25F;
@@ -171,13 +171,13 @@ final class AmbBaked {
          }
 
          if (!(tintBound < -0.35F)) {
-            Direction face = bakedQuad.face();
+            Direction face = bakedQuad.direction();
             int index = face == null ? 1 : face.ordinal();
-            int tintValue10 = bakedQuad.hasTint() ? blockColors.getColor(blockState, null, null, bakedQuad.tintIndex()) : -1;
+            int tintValue10 = bakedQuad.isTinted() ? blockColors.getColor(blockState, null, null, bakedQuad.tintIndex()) : -1;
             float tintFactor13 = 1.0F;
             float tintFactor14 = 1.0F;
             float tintFactor15 = 1.0F;
-            if (bakedQuad.hasTint() && tintValue10 != -1) {
+            if (bakedQuad.isTinted() && tintValue10 != -1) {
                tintFactor13 = (tintValue10 >> 16 & 0xFF) / 255.0F;
                tintFactor14 = (tintValue10 >> 8 & 0xFF) / 255.0F;
                tintFactor15 = (tintValue10 & 0xFF) / 255.0F;
@@ -233,17 +233,17 @@ final class AmbBaked {
    }
 
    private void handleOffsetQuads(
-      BlockModels blockModels, BlockColors blockColors, List<BlockModelPart> list, BlockState blockState, float offsetQuadsValue, float valueInt, float valueForLong, int x, int y, int z, boolean offsetQuadsFlag
+      BlockModelShaper blockModels, BlockColors blockColors, List<BlockModelPart> list, BlockState blockState, float offsetQuadsValue, float valueInt, float valueForLong, int x, int y, int z, boolean offsetQuadsFlag
    ) {
-      if (blockState.getRenderType() == BlockRenderType.MODEL) {
-         BlockStateModel model = blockModels.getModel(blockState);
+      if (blockState.getRenderShape() == RenderShape.MODEL) {
+         BlockStateModel model = blockModels.getBlockModel(blockState);
          list.clear();
-         model.addParts(Random.create(blockState.getRenderingSeed(new BlockPos(x, y, z))), list);
-         boolean tintFlag = blockState.getLuminance() > 0;
+         model.collectParts(RandomSource.create(blockState.getSeed(new BlockPos(x, y, z))), list);
+         boolean tintFlag = blockState.getLightEmission() > 0;
 
          for (BlockModelPart blockModelPart : list) {
             for (Direction direction : Direction.values()) {
-               if (!offsetQuadsFlag || !this.stateDefault.canOpaqueCube(x + direction.getOffsetX(), y + direction.getOffsetY(), z + direction.getOffsetZ())) {
+               if (!offsetQuadsFlag || !this.stateDefault.canOpaqueCube(x + direction.getStepX(), y + direction.getStepY(), z + direction.getStepZ())) {
                   for (BakedQuad bakedQuad : blockModelPart.getQuads(direction)) {
                      this.handleAmountsTint(bakedQuad, blockState, blockColors, offsetQuadsValue, valueInt, valueForLong, x, y, z, tintFlag, offsetQuadsFlag);
                   }
@@ -258,9 +258,9 @@ final class AmbBaked {
    }
 
    private void handleAmountsOffset(Direction direction, int offsetValue, int y, int z) {
-      int offsetValue4 = offsetValue + direction.getOffsetX();
-      int offsetValue5 = y + direction.getOffsetY();
-      int offsetValue6 = z + direction.getOffsetZ();
+      int offsetValue4 = offsetValue + direction.getStepX();
+      int offsetValue5 = y + direction.getStepY();
+      int offsetValue6 = z + direction.getStepZ();
       Axis axis = direction.getAxis();
 
       for (int i = 0; i < 4; i++) {
@@ -317,8 +317,8 @@ final class AmbBaked {
       this.stateDefault = stateDefault;
       this.clone = (float[])colorsModelsValues.clone();
       this.quadCount = 0;
-      MinecraftClient instance = MinecraftClient.getInstance();
-      BlockModels models = instance.getBlockRenderManager().getModels();
+      Minecraft instance = Minecraft.getInstance();
+      BlockModelShaper models = instance.getBlockRenderer().getBlockModelShaper();
       BlockColors blockColors = instance.getBlockColors();
       ArrayList arrayList = new ArrayList();
 
@@ -375,8 +375,8 @@ final class AmbBaked {
       return this.vectorPositionTable[(int)getAmount(ambBakedValue, defaultValue)];
    }
 
-   void handleVectorPosition(net.minecraft.client.util.math.MatrixStack.Entry entry, VertexConsumer vertices) {
-      Matrix4f positionMatrix = entry.getPositionMatrix();
+   void handleVectorPosition(com.mojang.blaze3d.vertex.PoseStack.Pose entry, VertexConsumer vertices) {
+      Matrix4f positionMatrix = entry.pose();
       float[] copyOf = this.copyOf;
       int vectorPositionCounter = 0;
 
@@ -386,14 +386,14 @@ final class AmbBaked {
          int vectorPositionValue = getValue(copyOf[i + 5] + copyOf[i + 8] * vectorPositionFactor);
          int vectorPositionValue2 = getValue(copyOf[i + 6] + copyOf[i + 9] * vectorPositionFactor);
          int vectorPositionValue3 = getValue(copyOf[i + 7] + copyOf[i + 10] * vectorPositionFactor);
-         vertices.vertex(
+         vertices.addVertex(
             this.vectorPositionVector3f.x,
             this.vectorPositionVector3f.y,
             this.vectorPositionVector3f.z,
             0xFF000000 | vectorPositionValue << 16 | vectorPositionValue2 << 8 | vectorPositionValue3,
             copyOf[i + 3],
             copyOf[i + 4],
-            OverlayTexture.DEFAULT_UV,
+            OverlayTexture.NO_OVERLAY,
             15728880,
             this.ambBakedAmount,
             this.vectorPositionAmount,

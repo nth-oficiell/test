@@ -3,17 +3,17 @@ package com.matrix.client.inventory;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Map.Entry;
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.enchantment.Enchantments;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.util.Identifier;
+import net.minecraft.core.Holder;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.Enchantments;
 
 public final class ProtectionCurseUtils {
-   private static final Map<String, RegistryKey<Enchantment>> PROTECTION_FIRE_MAP = new LinkedHashMap<>();
+   private static final Map<String, ResourceKey<Enchantment>> PROTECTION_FIRE_MAP = new LinkedHashMap<>();
    public static final String ANY_LABEL = "Any";
 
-   public static RegistryKey<Enchantment> getProtectionFire(String protectionFireText) {
+   public static ResourceKey<Enchantment> getProtectionFire(String protectionFireText) {
       return protectionFireText == null ? null : PROTECTION_FIRE_MAP.get(protectionFireText);
    }
 
@@ -53,32 +53,32 @@ public final class ProtectionCurseUtils {
       }
    }
 
-   public static boolean canMatchesProtection(RegistryEntry<Enchantment> registryEntry, String matchesProtectionText) {
+   public static boolean canMatchesProtection(Holder<Enchantment> registryEntry, String matchesProtectionText) {
       if (matchesProtectionText == null || matchesProtectionText.equals("Any")) {
          return true;
       } else if (registryEntry == null) {
          return false;
       } else {
-         RegistryKey protection_fire_map = PROTECTION_FIRE_MAP.get(matchesProtectionText);
+         ResourceKey protection_fire_map = PROTECTION_FIRE_MAP.get(matchesProtectionText);
          if (protection_fire_map == null) {
             return false;
-         } else if (registryEntry.matchesKey(protection_fire_map)) {
+         } else if (registryEntry.is(protection_fire_map)) {
             return true;
          } else {
-            Identifier orElse = registryEntry.getKey().map(RegistryKey::getValue).orElse(null);
-            return orElse != null && orElse.equals(protection_fire_map.getValue());
+            Identifier orElse = registryEntry.unwrapKey().map(ResourceKey::identifier).orElse(null);
+            return orElse != null && orElse.equals(protection_fire_map.identifier());
          }
       }
    }
 
-   public static String getKey(RegistryEntry<Enchantment> registryEntry) {
+   public static String getKey(Holder<Enchantment> registryEntry) {
       if (registryEntry == null) {
          return "";
       } else {
          String orElse = getOrElse(registryEntry);
 
          for (Entry entryItem : PROTECTION_FIRE_MAP.entrySet()) {
-            if (((RegistryKey)entryItem.getValue()).getValue().getPath().equals(orElse)) {
+            if (((ResourceKey)entryItem.getValue()).identifier().getPath().equals(orElse)) {
                return (String)entryItem.getKey();
             }
          }
@@ -103,8 +103,8 @@ public final class ProtectionCurseUtils {
       };
    }
 
-   public static String getOrElse(RegistryEntry<Enchantment> registryEntry) {
-      return registryEntry == null ? "" : registryEntry.getKey().map(registryKey -> registryKey.getValue().getPath()).orElse("");
+   public static String getOrElse(Holder<Enchantment> registryEntry) {
+      return registryEntry == null ? "" : registryEntry.unwrapKey().map(registryKey -> registryKey.identifier().getPath()).orElse("");
    }
 
    static {

@@ -2,19 +2,19 @@ package com.matrix.client.utils;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayNetworkHandler;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.network.PlayerListEntry;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.network.packet.BundlePacket;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.s2c.play.EntityDamageS2CPacket;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.protocol.BundlePacket;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundDamageEventPacket;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import com.matrix.client.utils.ConnectionTimeUtils;
 
 public final class EntityDamageUtils {
-   private static final MinecraftClient entityDamageMinecraftClient = MinecraftClient.getInstance();
+   private static final Minecraft entityDamageMinecraftClient = Minecraft.getInstance();
    private static final EntityDamageUtils.Ring HURT_TIME_RING = new EntityDamageUtils.Ring(20);
    private static final Map<Integer, EntityDamageUtils.Hurt> HURT_BY_ENTITY_ID = new ConcurrentHashMap<>();
    private static final Object HURT_LOCK = new Object();
@@ -34,7 +34,7 @@ public final class EntityDamageUtils {
    }
 
    public static void handleTimeHurt(Entity entity) {
-      ClientPlayerEntity player = entityDamageMinecraftClient.player;
+      LocalPlayer player = entityDamageMinecraftClient.player;
       if (player != null) {
          localPlayerId = player.getId();
       }
@@ -70,10 +70,10 @@ public final class EntityDamageUtils {
 
    public static void handleSourceEntity(Packet<?> packet, long sourceEntityValue) {
       if (packet instanceof BundlePacket bundlePacket) {
-         for (Packet packet3 : (Iterable<net.minecraft.network.packet.Packet>) (bundlePacket.getPackets())) {
+         for (Packet packet3 : (Iterable<net.minecraft.network.protocol.Packet>) (bundlePacket.subPackets())) {
             handleSourceEntity(packet3, sourceEntityValue);
          }
-      } else if (packet instanceof EntityDamageS2CPacket entityDamageS2CPacket) {
+      } else if (packet instanceof ClientboundDamageEventPacket entityDamageS2CPacket) {
          HURT_BY_ENTITY_ID.put(entityDamageS2CPacket.entityId(), new EntityDamageUtils.Hurt(sourceEntityValue, sourceEntityCount));
          int localPlayerId3 = localPlayerId;
          if (localPlayerId3 != -1 && (entityDamageS2CPacket.sourceCauseId() == localPlayerId3 || entityDamageS2CPacket.sourceDirectId() == localPlayerId3)) {
@@ -92,7 +92,7 @@ public final class EntityDamageUtils {
 
    public static void updateTimeInstance() {
       sourceEntityCount++;
-      ClientPlayerEntity player = entityDamageMinecraftClient.player;
+      LocalPlayer player = entityDamageMinecraftClient.player;
       localPlayerId = player != null ? player.getId() : -1;
       cachedHurtTimeLimit = getMax(player);
       long entityDamageValue = ConnectionTimeUtils.getTimeTimeMillis();
@@ -120,10 +120,10 @@ public final class EntityDamageUtils {
       return HURT_TIME_RING.getValue() > 0;
    }
 
-   private static int getMax(ClientPlayerEntity player) {
-      ClientPlayNetworkHandler networkHandler = entityDamageMinecraftClient.getNetworkHandler();
+   private static int getMax(LocalPlayer player) {
+      ClientPacketListener networkHandler = entityDamageMinecraftClient.getConnection();
       if (networkHandler != null && player != null) {
-         PlayerListEntry playerListEntry = networkHandler.getPlayerListEntry(player.getUuid());
+         PlayerInfo playerListEntry = networkHandler.getPlayerInfo(player.getUUID());
          return playerListEntry == null ? 0 : Math.max(0, playerListEntry.getLatency());
       } else {
          return 0;
@@ -135,7 +135,7 @@ public final class EntityDamageUtils {
    }
 
    public static int getMax(LivingEntity livingEntity) {
-      return livingEntity == null ? 0 : Math.max(0, livingEntity.timeUntilRegen - 10);
+      return livingEntity == null ? 0 : Math.max(0, livingEntity.invulnerableTime - 10);
    }
 
    public static int getCachedHurtTimeLimit() {

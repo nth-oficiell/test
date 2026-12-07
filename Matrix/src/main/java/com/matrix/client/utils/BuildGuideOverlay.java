@@ -6,16 +6,16 @@ import com.matrix.client.render.MatrixEspUtils;
 import com.matrix.client.render.VectorPlaneUtils;
 import com.matrix.client.render.VertexBuilderUtils;
 import java.util.List;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import com.matrix.client.utils.PolylinePathMath;
 import com.matrix.client.utils.VoxelSurfaceMesher;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 
 public final class BuildGuideOverlay {
    private final BuildGuideOverlay.TrailSlot[] trailSlots;
@@ -159,9 +159,9 @@ public final class BuildGuideOverlay {
    }
 
    private void renderGuides(boolean cameraLerpFlag, float cameraLerpValue) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      ClientPlayerEntity player = instance.player;
-      if (player != null && instance.world != null && instance.gameRenderer != null) {
+      Minecraft instance = Minecraft.getInstance();
+      LocalPlayer player = instance.player;
+      if (player != null && instance.level != null && instance.gameRenderer != null) {
          long nanoTime = System.nanoTime();
          float cameraLerpValue2 = this.lastRenderNanos == 0L ? 0.0F : Math.min(100.0F, (float)(nanoTime - this.lastRenderNanos) / 1000000.0F);
          this.lastRenderNanos = nanoTime;
@@ -172,21 +172,21 @@ public final class BuildGuideOverlay {
             }
          } else {
             float cameraLerpFactor = MatrixAmountUtils.getAmountForFloat(this.fadeProgress);
-            this.camera = instance.gameRenderer.getCamera();
+            this.camera = instance.gameRenderer.getMainCamera();
             if (this.camera != null) {
-               Vec3d cameraPos = this.camera.getCameraPos();
+               Vec3 cameraPos = this.camera.position();
                this.cameraX = cameraPos.x;
                this.cameraY = cameraPos.y;
                this.cameraZ = cameraPos.z;
                this.positionMatrix = VertexBuilderUtils.getMatrix();
                this.framebufferHeightPx = VectorPlaneUtils.getFramebufferHeight();
                if (this.framebufferHeightPx > 0.001F) {
-                  this.resolutionScale = Math.max(1.0F, instance.getWindow().getFramebufferHeight() / 1080.0F);
+                  this.resolutionScale = Math.max(1.0F, instance.getWindow().getHeight() / 1080.0F);
                   this.accentColor = 0xFF000000 | MatrixEspUtils.releaseRightValue;
                   this.lightAccentColor = CardMatrixUtils.getValue(this.accentColor, -1, 0.55);
-                  double lerp = MathHelper.lerp((double)cameraLerpValue, player.lastX, player.getX());
-                  double lerp2 = MathHelper.lerp((double)cameraLerpValue, player.lastY, player.getY());
-                  double lerp3 = MathHelper.lerp((double)cameraLerpValue, player.lastZ, player.getZ());
+                  double lerp = Mth.lerp((double)cameraLerpValue, player.xo, player.getX());
+                  double lerp2 = Mth.lerp((double)cameraLerpValue, player.yo, player.getY());
+                  double lerp3 = Mth.lerp((double)cameraLerpValue, player.zo, player.getZ());
                   if (cameraLerpFlag) {
                      this.updateSlots(nanoTime, lerp, lerp2, lerp3);
                   }

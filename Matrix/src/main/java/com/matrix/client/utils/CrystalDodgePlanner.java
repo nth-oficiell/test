@@ -1,23 +1,23 @@
 package com.matrix.client.utils;
 
 import java.util.function.Predicate;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.phys.Vec3;
 
 public final class CrystalDodgePlanner {
    private static final double[][] DODGE_DIRECTIONS = buildDirectionTable();
    public static final int ONE = 1;
 
-   private static float getSafeDamage(CrystalDodgePlanner.ExposureFn exposureFn, Vec3d vec, boolean damageFlag) {
+   private static float getSafeDamage(CrystalDodgePlanner.ExposureFn exposureFn, Vec3 vec, boolean damageFlag) {
       float damageAt = exposureFn.damageAt(vec, damageFlag);
       return Float.isNaN(damageAt) ? Float.POSITIVE_INFINITY : Math.max(0.0F, damageAt);
    }
 
-   public CrystalDodgePlanner.Dodge findBestDodge(Vec3d vec, Vec3d vec2, int constBound, Vec3d vec3, CrystalDodgePlanner.ExposureFn exposureFn, Predicate<Vec3d> predicate) {
+   public CrystalDodgePlanner.Dodge findBestDodge(Vec3 vec, Vec3 vec2, int constBound, Vec3 vec3, CrystalDodgePlanner.ExposureFn exposureFn, Predicate<Vec3> predicate) {
       if (vec != null && exposureFn != null && isFiniteVec(vec)) {
          int constFactor = Math.max(1, Math.min(3, constBound));
          double constFactor2 = vec2 != null && Double.isFinite(vec2.x) ? vec2.x : 0.0;
          double constFactor3 = vec2 != null && Double.isFinite(vec2.z) ? vec2.z : 0.0;
-         Vec3d vec3d = new Vec3d(vec.x + constFactor2 * constFactor * 0.546, vec.y, vec.z + constFactor3 * constFactor * 0.546);
+         Vec3 vec3d = new Vec3(vec.x + constFactor2 * constFactor * 0.546, vec.y, vec.z + constFactor3 * constFactor * 0.546);
          float damage = getSafeDamage(exposureFn, vec3d, false);
          double constLimit = damage + 0.5 * getHorizontalDistance(vec3d, vec3);
          float constValue = damage;
@@ -27,7 +27,7 @@ public final class CrystalDodgePlanner {
          boolean constFlag2 = false;
 
          for (double[] constValues : DODGE_DIRECTIONS) {
-            Vec3d vec3d2 = new Vec3d(vec3d.x + constValues[0] * 0.22 * constFactor, vec.y, vec3d.z + constValues[1] * 0.22 * constFactor);
+            Vec3 vec3d2 = new Vec3(vec3d.x + constValues[0] * 0.22 * constFactor, vec.y, vec3d.z + constValues[1] * 0.22 * constFactor);
             if (predicate == null || predicate.test(vec3d2)) {
                float safeDamage = getSafeDamage(exposureFn, vec3d2, false);
                double constValue4 = safeDamage + 0.5 * getHorizontalDistance(vec3d2, vec3);
@@ -64,7 +64,7 @@ public final class CrystalDodgePlanner {
       return !(constValue < Float.POSITIVE_INFINITY) ? 1.5F : Math.min(1.5F, Math.max(0.75F, 0.15F * constValue));
    }
 
-   private static double getHorizontalDistance(Vec3d vec, Vec3d vec2) {
+   private static double getHorizontalDistance(Vec3 vec, Vec3 vec2) {
       return vec2 != null && isFiniteVec(vec2) ? Math.hypot(vec.x - vec2.x, vec.z - vec2.z) : 0.0;
    }
 
@@ -79,7 +79,7 @@ public final class CrystalDodgePlanner {
       return doubles;
    }
 
-   private static boolean isFiniteVec(Vec3d vec) {
+   private static boolean isFiniteVec(Vec3 vec) {
       return Double.isFinite(vec.x) && Double.isFinite(vec.y) && Double.isFinite(vec.z);
    }
 
@@ -87,6 +87,6 @@ public final class CrystalDodgePlanner {
    }
 
    public interface ExposureFn {
-      float damageAt(Vec3d vec, boolean damageAtFlag);
+      float damageAt(Vec3 vec, boolean damageAtFlag);
    }
 }

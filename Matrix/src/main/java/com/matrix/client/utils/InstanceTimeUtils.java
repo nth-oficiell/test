@@ -2,17 +2,17 @@ package com.matrix.client.utils;
 
 import com.matrix.client.inventory.InventoryStackUtilsHandle;
 import java.util.ArrayDeque;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 import com.matrix.client.utils.ExtUtils;
 
 public final class InstanceTimeUtils {
    private static long timeMillis;
-   private static final MinecraftClient minecraftClient = MinecraftClient.getInstance();
+   private static final Minecraft minecraftClient = Minecraft.getInstance();
    private static final ArrayDeque<Runnable> ARRAY_DEQUE = new ArrayDeque<>();
    private static long minIntervalMs = 50L;
 
    public static void updateDequeArray() {
-      if (minecraftClient.player == null || minecraftClient.interactionManager == null) {
+      if (minecraftClient.player == null || minecraftClient.gameMode == null) {
          ARRAY_DEQUE.clear();
          InventoryStackUtilsHandle.update();
          ExtUtils.updateFlagText();

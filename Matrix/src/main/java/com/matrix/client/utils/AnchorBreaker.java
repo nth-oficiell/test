@@ -2,23 +2,23 @@ package com.matrix.client.utils;
 
 import com.matrix.client.inventory.InventoryStackUtilsHandle;
 import java.util.function.Predicate;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.ItemEnchantmentsComponent;
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.enchantment.Enchantments;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.registry.tag.ItemTags;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.HotbarSlotUtils;
 import com.matrix.client.utils.ToolBreakerUtils;
 import com.matrix.client.utils.HunterBody;
@@ -28,7 +28,7 @@ public final class AnchorBreaker {
    private final Object inventoryAccess;
    private final HunterBody hunterBody;
    private BlockPos targetBlock;
-   private final MinecraftClient client = MinecraftClient.getInstance();
+   private final Minecraft client = Minecraft.getInstance();
    private boolean targetedThisTick;
    private int toolSlotIndex = -1;
    private boolean swapInProgress;
@@ -36,15 +36,15 @@ public final class AnchorBreaker {
    public boolean isSilkTouchPickaxeUsable(ItemStack stack) {
       return stack != null
          && !stack.isEmpty()
-         && stack.isIn(ItemTags.PICKAXES)
+         && stack.is(ItemTags.PICKAXES)
          && hasEnchantment(stack, Enchantments.SILK_TOUCH)
-         && (!stack.isDamageable() || stack.getMaxDamage() - stack.getDamage() >= 25);
+         && (!stack.isDamageableItem() || stack.getMaxDamage() - stack.getDamageValue() >= 25);
    }
 
    public boolean isReadyToBreak() {
       if (this.targetedThisTick && this.breakRequested && this.targetBlock != null) {
-         ClientPlayerEntity player = this.client.player;
-         if (player == null || this.client.world == null || this.client.currentScreen != null || !player.isOnGround() || player.isUsingItem()) {
+         LocalPlayer player = this.client.player;
+         if (player == null || this.client.level == null || this.client.screen != null || !player.onGround() || player.isUsingItem()) {
             return false;
          } else {
             return this.toolSlotIndex >= 0 && this.hunterBody.isSlotSelectedAndSettled(this.toolSlotIndex) ? HunterBody.isCrosshairOnBlock(this.client, this.targetBlock) : false;
@@ -55,8 +55,8 @@ public final class AnchorBreaker {
    }
 
    public void cancelBreaking() {
-      if (this.targetBlock != null && this.client.interactionManager != null) {
-         this.client.interactionManager.cancelBlockBreaking();
+      if (this.targetBlock != null && this.client.gameMode != null) {
+         this.client.gameMode.stopDestroyBlock();
       }
 
       this.targetBlock = null;
@@ -68,11 +68,11 @@ public final class AnchorBreaker {
       return HunterBody.isCrosshairOnBlock(this.client, this.targetBlock);
    }
 
-   public static int countUsablePickaxes(PlayerInventory playerInventory) {
+   public static int countUsablePickaxes(Inventory playerInventory) {
       int stack = 0;
 
       for (int i = 0; i <= 35; i++) {
-         if (isUsableMiningPickaxe(playerInventory.getStack(i))) {
+         if (isUsableMiningPickaxe(playerInventory.getItem(i))) {
             stack++;
          }
       }
@@ -80,16 +80,16 @@ public final class AnchorBreaker {
       return stack;
    }
 
-   static int findFreeHotbarSlot(PlayerInventory playerInventory) {
+   static int findFreeHotbarSlot(Inventory playerInventory) {
       for (int i = 0; i <= 8; i++) {
-         if (playerInventory.getStack(i).isEmpty()) {
+         if (playerInventory.getItem(i).isEmpty()) {
             return i;
          }
       }
 
       for (int j = 0; j <= 8; j++) {
-         ItemStack stack = playerInventory.getStack(j);
-         if (!stack.isIn(ItemTags.PICKAXES) && stack.get(DataComponentTypes.FOOD) == null && !stack.isOf(Items.ENDER_CHEST) && !stack.isOf(Items.TOTEM_OF_UNDYING)) {
+         ItemStack stack = playerInventory.getItem(j);
+         if (!stack.is(ItemTags.PICKAXES) && stack.get(DataComponents.FOOD) == null && !stack.is(Items.ENDER_CHEST) && !stack.is(Items.TOTEM_OF_UNDYING)) {
             return j;
          }
       }
@@ -101,7 +101,7 @@ public final class AnchorBreaker {
       if (stack == null || stack.isEmpty()) {
          return false;
       } else {
-         return !stack.isOf(Items.DIAMOND_PICKAXE) && !stack.isOf(Items.NETHERITE_PICKAXE) ? false : stack.getMaxDamage() - stack.getDamage() >= 25;
+         return !stack.is(Items.DIAMOND_PICKAXE) && !stack.is(Items.NETHERITE_PICKAXE) ? false : stack.getMaxDamage() - stack.getDamageValue() >= 25;
       }
    }
 
@@ -124,9 +124,9 @@ public final class AnchorBreaker {
       this.breakRequested = flag;
    }
 
-   private static int findHotbarSlot(PlayerInventory playerInventory, Predicate<ItemStack> predicate) {
+   private static int findHotbarSlot(Inventory playerInventory, Predicate<ItemStack> predicate) {
       for (int i = 0; i < 9; i++) {
-         if (predicate.test(playerInventory.getStack(i))) {
+         if (predicate.test(playerInventory.getItem(i))) {
             return i;
          }
       }
@@ -134,14 +134,14 @@ public final class AnchorBreaker {
       return -1;
    }
 
-   private boolean trySwapFromInventory(PlayerInventory playerInventory, Predicate<ItemStack> predicate) {
+   private boolean trySwapFromInventory(Inventory playerInventory, Predicate<ItemStack> predicate) {
       if (!this.swapInProgress && !ExtUtils.isAction()) {
-         ClientPlayerEntity player = this.client.player;
-         if (player.currentScreenHandler != player.playerScreenHandler) {
+         LocalPlayer player = this.client.player;
+         if (player.containerMenu != player.inventoryMenu) {
             return false;
          } else {
             for (int i = 9; i <= 35; i++) {
-               if (predicate.test(playerInventory.getStack(i))) {
+               if (predicate.test(playerInventory.getItem(i))) {
                   if (!InventoryStackUtilsHandle.canFlagForObject(this.inventoryAccess)) {
                      return true;
                   }
@@ -150,16 +150,16 @@ public final class AnchorBreaker {
                   int stackPickaxes = findFreeHotbarSlot(playerInventory);
                   ExtUtils.handleExt(
                      () -> {
-                        ClientPlayerEntity var4x = this.client.player;
-                        if (var4x != null && this.client.interactionManager != null && var4x.currentScreenHandler == var4x.playerScreenHandler) {
-                           if (predicate.test(var4x.getInventory().getStack(screenValue))) {
+                        LocalPlayer var4x = this.client.player;
+                        if (var4x != null && this.client.gameMode != null && var4x.containerMenu == var4x.inventoryMenu) {
+                           if (predicate.test(var4x.getInventory().getItem(screenValue))) {
                               this.client
-                                 .interactionManager
-                                 .clickSlot(
-                                    var4x.playerScreenHandler.syncId,
+                                 .gameMode
+                                 .handleInventoryMouseClick(
+                                    var4x.inventoryMenu.containerId,
                                     HotbarSlotUtils.toScreenSlot(screenValue),
                                     HotbarSlotUtils.requireHotbarSlot(stackPickaxes),
-                                    SlotActionType.SWAP,
+                                    ClickType.SWAP,
                                     var4x
                                  );
                            }
@@ -179,12 +179,12 @@ public final class AnchorBreaker {
       }
    }
 
-   public static boolean hasEnchantment(ItemStack itemStack, RegistryKey<Enchantment> registryKey) {
+   public static boolean hasEnchantment(ItemStack itemStack, ResourceKey<Enchantment> registryKey) {
       if (itemStack != null && !itemStack.isEmpty()) {
-         ItemEnchantmentsComponent orDefault = itemStack.getOrDefault(DataComponentTypes.ENCHANTMENTS, ItemEnchantmentsComponent.DEFAULT);
+         ItemEnchantments orDefault = itemStack.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
 
-         for (RegistryEntry registryEntry : orDefault.getEnchantments()) {
-            if (registryEntry.matchesKey(registryKey)) {
+         for (Holder registryEntry : orDefault.keySet()) {
+            if (registryEntry.is(registryKey)) {
                return true;
             }
          }
@@ -196,10 +196,10 @@ public final class AnchorBreaker {
    }
 
    public AnchorBreaker.BreakStatus tickBreakTarget(BlockPos next, boolean hunterBodyFlag) {
-      ClientPlayerEntity player = this.client.player;
-      if (player != null && this.client.world != null && next != null) {
-         BlockState blockState = this.client.world.getBlockState(next);
-         if (blockState.isAir() || !blockState.getFluidState().isEmpty() && blockState.getCollisionShape(this.client.world, next).isEmpty()) {
+      LocalPlayer player = this.client.player;
+      if (player != null && this.client.level != null && next != null) {
+         BlockState blockState = this.client.level.getBlockState(next);
+         if (blockState.isAir() || !blockState.getFluidState().isEmpty() && blockState.getCollisionShape(this.client.level, next).isEmpty()) {
             if (next.equals(this.targetBlock)) {
                this.targetBlock = null;
             }
@@ -207,15 +207,15 @@ public final class AnchorBreaker {
             return AnchorBreaker.BreakStatus.GONE;
          } else {
             if (!next.equals(this.targetBlock)) {
-               if (this.targetBlock != null && this.client.interactionManager != null) {
-                  this.client.interactionManager.cancelBlockBreaking();
+               if (this.targetBlock != null && this.client.gameMode != null) {
+                  this.client.gameMode.stopDestroyBlock();
                }
 
                this.targetBlock = next;
             }
 
             this.targetedThisTick = true;
-            Vec3d eyePos = this.hunterBody.getVisibleAimPoint(next, 4.5);
+            Vec3 eyePos = this.hunterBody.getVisibleAimPoint(next, 4.5);
             if (eyePos == null) {
                return AnchorBreaker.BreakStatus.NO_SIGHT;
             } else {
@@ -250,10 +250,10 @@ public final class AnchorBreaker {
    }
 
    int selectToolSlot(BlockState state, boolean damageableDamageFlag) {
-      ClientPlayerEntity player = this.client.player;
-      PlayerInventory inventory = player.getInventory();
-      boolean of = state.isOf(Blocks.RESPAWN_ANCHOR);
-      boolean of2 = state.isOf(Blocks.ENDER_CHEST);
+      LocalPlayer player = this.client.player;
+      Inventory inventory = player.getInventory();
+      boolean of = state.is(Blocks.RESPAWN_ANCHOR);
+      boolean of2 = state.is(Blocks.ENDER_CHEST);
       if (damageableDamageFlag) {
          int stack = findHotbarSlot(inventory, this::isSilkTouchPickaxeUsable);
          if (stack >= 0) {
@@ -266,10 +266,10 @@ public final class AnchorBreaker {
          boolean[] booleans = new boolean[9];
 
          for (int i = 0; i < 9; i++) {
-            ItemStack stack2 = inventory.getStack(i);
-            boolean damageableDamageFlag2 = stack2.isDamageable() && stack2.getMaxDamage() - stack2.getDamage() < 25;
-            floats[i] = damageableDamageFlag2 ? 1.0F : stack2.getMiningSpeedMultiplier(state);
-            booleans[i] = !damageableDamageFlag2 && stack2.isSuitableFor(state);
+            ItemStack stack2 = inventory.getItem(i);
+            boolean damageableDamageFlag2 = stack2.isDamageableItem() && stack2.getMaxDamage() - stack2.getDamageValue() < 25;
+            floats[i] = damageableDamageFlag2 ? 1.0F : stack2.getDestroySpeed(state);
+            booleans[i] = !damageableDamageFlag2 && stack2.isCorrectToolForDrops(state);
          }
 
          int damageableDamage = ToolBreakerUtils.selectBestToolIndex(floats, booleans, inventory.getSelectedSlot());
@@ -277,10 +277,10 @@ public final class AnchorBreaker {
             damageableDamage = inventory.getSelectedSlot();
          }
 
-         ItemStack stack3 = inventory.getStack(damageableDamage);
-         if (stack3.isDamageable() && stack3.getMaxDamage() - stack3.getDamage() < 25) {
+         ItemStack stack3 = inventory.getItem(damageableDamage);
+         if (stack3.isDamageableItem() && stack3.getMaxDamage() - stack3.getDamageValue() < 25) {
             for (int j = 0; j < 9; j++) {
-               if (!inventory.getStack(j).isDamageable()) {
+               if (!inventory.getItem(j).isDamageableItem()) {
                   return j;
                }
             }
@@ -292,9 +292,9 @@ public final class AnchorBreaker {
          float damageableDamageValue = 0.0F;
 
          for (int k = 0; k < 9; k++) {
-            ItemStack stack4 = inventory.getStack(k);
-            if (isUsableMiningPickaxe(stack4) && stack4.isSuitableFor(state)) {
-               float damageableDamageLimit = stack4.getMiningSpeedMultiplier(state) - (hasEnchantment(stack4, Enchantments.SILK_TOUCH) ? 0.01F : 0.0F);
+            ItemStack stack4 = inventory.getItem(k);
+            if (isUsableMiningPickaxe(stack4) && stack4.isCorrectToolForDrops(state)) {
+               float damageableDamageLimit = stack4.getDestroySpeed(state) - (hasEnchantment(stack4, Enchantments.SILK_TOUCH) ? 0.01F : 0.0F);
                if (damageableDamageLimit > damageableDamageValue) {
                   damageableDamageValue = damageableDamageLimit;
                   damageableDamage2 = k;
@@ -305,7 +305,7 @@ public final class AnchorBreaker {
          if (damageableDamage2 >= 0) {
             return damageableDamage2;
          } else {
-            return this.trySwapFromInventory(inventory, stx -> isUsableMiningPickaxe(stx) && stx.isSuitableFor(state)) ? -2 : -1;
+            return this.trySwapFromInventory(inventory, stx -> isUsableMiningPickaxe(stx) && stx.isCorrectToolForDrops(state)) ? -2 : -1;
          }
       }
    }

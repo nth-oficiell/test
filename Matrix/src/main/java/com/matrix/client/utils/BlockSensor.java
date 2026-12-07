@@ -13,21 +13,21 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.ChestBlock;
-import net.minecraft.block.FluidBlock;
-import net.minecraft.block.enums.ChestType;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.passive.AnimalEntity;
-import net.minecraft.entity.passive.IronGolemEntity;
-import net.minecraft.entity.passive.VillagerEntity;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.BlockPos.Mutable;
-import net.minecraft.util.math.Box;
-import net.minecraft.world.Heightmap.Type;
-import net.minecraft.world.chunk.WorldChunk;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.BlockPos.MutableBlockPos;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.entity.animal.golem.IronGolem;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.ChestType;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.levelgen.Heightmap.Types;
+import net.minecraft.world.phys.AABB;
 import com.matrix.client.utils.BlockStateUtilsWorld;
 import com.matrix.client.utils.BrickStoneUtils;
 import com.matrix.client.utils.CityMonument;
@@ -46,7 +46,7 @@ import com.matrix.client.utils.BaseCore;
 import com.matrix.client.utils.Clue;
 
 public final class BlockSensor {
-   private ClientWorld world;
+   private ClientLevel world;
    private final StateBlockFlag excavationHashStateBlockFlag;
    private int scanTickCounter;
    private final Map<Long, Boolean> blockBubbleBooleanMap;
@@ -80,17 +80,17 @@ public final class BlockSensor {
    private void scanEntities(ExcavationCluster maxCrafted, ExcavationTypeStats flagsHandle) {
       if (this.world != null) {
          try {
-            Box box = new Box(maxCrafted.getMinX() - 16, maxCrafted.getMinY() - 8, maxCrafted.getMinZ() - 16, maxCrafted.getMaxX() + 17, maxCrafted.getMaxY() + 9, maxCrafted.getMaxZ() + 17);
+            AABB box = new AABB(maxCrafted.getMinX() - 16, maxCrafted.getMinY() - 8, maxCrafted.getMinZ() - 16, maxCrafted.getMaxX() + 17, maxCrafted.getMaxY() + 9, maxCrafted.getMaxZ() + 17);
             int value = 0;
             int value2 = 0;
             HashMap hashMap = new HashMap();
 
-            for (Entity entity : this.world.getOtherEntities(null, box)) {
-               if (entity instanceof VillagerEntity) {
+            for (Entity entity : this.world.getEntities(null, box)) {
+               if (entity instanceof Villager) {
                   value++;
-               } else if (entity instanceof IronGolemEntity) {
+               } else if (entity instanceof IronGolem) {
                   value2++;
-               } else if (entity instanceof AnimalEntity) {
+               } else if (entity instanceof Animal) {
                   hashMap.merge(entity.getType(), 1, (obj, obj2) -> Integer.sum((Integer) obj, (Integer) obj2));
                }
             }
@@ -164,7 +164,7 @@ public final class BlockSensor {
       for (int i = -1; i <= 1; i++) {
          for (int j = -1; j <= 1; j++) {
             if (!this.hashChunk.isChunkScanned(SiteBook.getTime(chunkWorldValue + i, chunkWorldValue2 + j))
-               || this.world.getChunkManager().getWorldChunk(chunkWorldValue + i, chunkWorldValue2 + j) == null) {
+               || this.world.getChunkSource().getChunkNow(chunkWorldValue + i, chunkWorldValue2 + j) == null) {
                return false;
             }
          }
@@ -236,8 +236,8 @@ public final class BlockSensor {
       } else {
          try {
             BlockState blockState = this.world.getBlockState(new BlockPos(craftedExcavation.posX, craftedExcavation.posY, craftedExcavation.posZ));
-            if (blockState.getBlock() instanceof ChestBlock && blockState.contains(ChestBlock.CHEST_TYPE)) {
-               ChestType chestType = blockState.get(ChestBlock.CHEST_TYPE);
+            if (blockState.getBlock() instanceof ChestBlock && blockState.hasProperty(ChestBlock.TYPE)) {
+               ChestType chestType = blockState.getValue(ChestBlock.TYPE);
                return chestType == ChestType.LEFT ? 1 : (chestType == ChestType.RIGHT ? 2 : 0);
             } else {
                return 0;
@@ -292,14 +292,14 @@ public final class BlockSensor {
             int blockBubbleLimit2 = maxCrafted.getMaxZ() + 3;
             int blockBubbleCounter = 0;
             int blockBubbleCounter2 = 0;
-            Mutable mutable = new Mutable();
+            MutableBlockPos mutable = new MutableBlockPos();
 
             for (int i = blockBubbleValue; i <= blockBubbleLimit && blockBubbleCounter2 < 30000; i++) {
                for (int j = maxBottomY; j <= minTopYinclusive && blockBubbleCounter2 < 30000; j++) {
                   for (int k = blockBubbleValue2; k <= blockBubbleLimit2 && blockBubbleCounter2 < 30000; k++) {
                      blockBubbleCounter2++;
                      BlockState blockState = this.world.getBlockState(mutable.set(i, j, k));
-                     if (blockState.isAir() || blockState.getBlock() instanceof FluidBlock || blockState.isOf(Blocks.BUBBLE_COLUMN)) {
+                     if (blockState.isAir() || blockState.getBlock() instanceof LiquidBlock || blockState.is(Blocks.BUBBLE_COLUMN)) {
                         blockBubbleCounter++;
                      }
                   }
@@ -399,18 +399,18 @@ public final class BlockSensor {
             this.excavationHashStateBlockFlag.onBlockTransition(pos2.getX(), pos2.getY(), pos2.getZ(), liquidAir, classifyBlockState, state, blockState, System.currentTimeMillis());
          }
 
-         if (luminanceChunkFlag || state.getLuminance() != blockState.getLuminance()) {
+         if (luminanceChunkFlag || state.getLightEmission() != blockState.getLightEmission()) {
             this.hashChunk.shortenRescanDelay(pos2.getX() >> 4, pos2.getZ() >> 4, 2000L);
          }
       }
    }
 
-   public void configureScan(ClientWorld world, int value, int value2, int chunkLimit, SiteBook siteBook, int scoreFortressValue, boolean flag, long timeMillis) {
+   public void configureScan(ClientLevel world, int value, int value2, int chunkLimit, SiteBook siteBook, int scoreFortressValue, boolean flag, long timeMillis) {
       this.world = world;
       this.siteBook = siteBook;
       this.timeMillisYinclusive = timeMillis;
-      this.bottomY = world.getBottomY();
-      this.topYinclusive = world.getTopYInclusive();
+      this.bottomY = world.getMinY();
+      this.topYinclusive = world.getMaxY();
       this.netherEnd = BlockStateUtilsWorld.getDimensionIndex(world);
       this.scanRadiusBlocks = chunkLimit;
       this.blockSensorValue = value;
@@ -475,9 +475,9 @@ public final class BlockSensor {
             if (craftedExcavation.excavationCraftedType == ExcavationCraftedType.STORAGE
                || craftedExcavation.excavationCraftedType == ExcavationCraftedType.UTILITY
                || craftedExcavation.excavationCraftedType == ExcavationCraftedType.SPAWNER) {
-               int topY = this.world.getTopY(Type.MOTION_BLOCKING_NO_LEAVES, craftedExcavation.posX, craftedExcavation.posZ);
+               int topY = this.world.getHeight(Types.MOTION_BLOCKING_NO_LEAVES, craftedExcavation.posX, craftedExcavation.posZ);
                if (topY <= this.bottomY) {
-                  topY = this.world.getTopY(Type.MOTION_BLOCKING, craftedExcavation.posX, craftedExcavation.posZ);
+                  topY = this.world.getHeight(Types.MOTION_BLOCKING, craftedExcavation.posX, craftedExcavation.posZ);
                }
 
                arrayList.add(craftedExcavation.posY);
@@ -552,7 +552,7 @@ public final class BlockSensor {
       return blockSensorLimit2 > 0 && blockSensorLimit > 0.6 * blockSensorLimit2;
    }
 
-   private void hashExcavationChunk(WorldChunk worldChunk, long excavationHashValue) {
+   private void hashExcavationChunk(LevelChunk worldChunk, long excavationHashValue) {
       try {
          BlockStateUtilsWorld.ChunkScan biomeCrafted = BlockStateUtilsWorld.getBiomeCrafted(
             worldChunk, this.world, this.forestDark, this.bottomY, this.topYinclusive, this.excavationHashStateBlockFlag.getChunkEntries(excavationHashValue), false, 0L, 0L

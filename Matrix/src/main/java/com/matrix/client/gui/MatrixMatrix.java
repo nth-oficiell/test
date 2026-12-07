@@ -8,18 +8,18 @@ import com.matrix.client.render.MatrixStackUtilsAmount;
 import com.matrix.client.render.VertexConsumerUtilsAmount;
 import com.matrix.client.render.VertexTexturePeek;
 import java.awt.Color;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.sound.SoundEvent;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvent;
 import org.joml.Matrix4f;
 import com.matrix.client.utils.QuintBounceType;
+import com.mojang.blaze3d.vertex.PoseStack;
 
 public class MatrixMatrix {
    private float matrixMatrixWidth;
    private boolean introsoundActive;
-   private final MatrixStack matrixStack;
+   private final PoseStack matrixStack;
    private boolean matrixVertexActive;
    private float paletteWeightE;
    private final float[] introsoundTable;
@@ -53,10 +53,10 @@ public class MatrixMatrix {
    private boolean matrixMatrixActive;
    private boolean paletteInitialized;
    private static final Color OFF_WHITE = new Color(-920587, true);
-   private static final SoundEvent soundEvent = SoundEvent.of(Identifier.of("matrixclient", "introsound"));
+   private static final SoundEvent soundEvent = SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("matrixclient", "introsound"));
    private boolean introsoundInitialized;
 
-   public void renderScissorMatrix(DrawContext context, int scissorMatrixValue, int randomValue, int introsoundFactor, int hashHuntBound, int wrapDegreesBound) {
+   public void renderScissorMatrix(GuiGraphics context, int scissorMatrixValue, int randomValue, int introsoundFactor, int hashHuntBound, int wrapDegreesBound) {
       if (this.matrixActive) {
          MatrixClient.fontManager.setMatrixStack(this.matrixStack);
          MatrixPeekUtilsRender.handleMatrixStack(this.matrixStack);
@@ -68,7 +68,7 @@ public class MatrixMatrix {
             this.handleMatrixPeek(scissorMatrixValue, randomValue, introsoundFactor, hashHuntBound, wrapDegreesBound, -16448249);
          } else {
             if (!this.matrixMatrixTransient) {
-               MinecraftClient instance = MinecraftClient.getInstance();
+               Minecraft instance = Minecraft.getInstance();
                if (instance.player != null) {
                   instance.player.playSound(soundEvent, 1.0F, 1.0F);
                }
@@ -98,7 +98,7 @@ public class MatrixMatrix {
 
             float vertexConsumerFactor = getAmount(millis / 2300.0F);
             VertexConsumerUtilsAmount.handle(
-               this.matrixStack.peek().getPositionMatrix(), scissorMatrixValue, randomValue, introsoundFactor, hashHuntBound, wrapDegreesBound, vertexConsumerFactor, scissorMatrixValue7 * 0.95F, MatrixEspUtils.releaseRightValue
+               this.matrixStack.last().pose(), scissorMatrixValue, randomValue, introsoundFactor, hashHuntBound, wrapDegreesBound, vertexConsumerFactor, scissorMatrixValue7 * 0.95F, MatrixEspUtils.releaseRightValue
             );
          }
       }
@@ -114,7 +114,7 @@ public class MatrixMatrix {
          float matrixDivisor = MatrixPeekUtilsRender.getAmount();
          float matrixValue5 = 9.0F;
          float matrixValue6 = min2 * MatrixRoundedUtils.panelOverlayAmount;
-         Matrix4f positionMatrix = this.matrixStack.peek().getPositionMatrix();
+         Matrix4f positionMatrix = this.matrixStack.last().pose();
          MatrixRoundedUtils.handle(
             positionMatrix,
             matrixValue - matrixValue5,
@@ -226,13 +226,13 @@ public class MatrixMatrix {
             this.matrixMatrixActive = false;
          }
       } else {
-         this.matrixStack.push();
+         this.matrixStack.pushPose();
 
          try {
             this.matrixStack.scale(2.4F, 2.4F, 1.0F);
             MatrixClient.fontRenderer().handleForStringFloat("MTRX", matrixMatrixValue / 2.4F, matrixMatrixValue2 / 2.4F, OFF_WHITE);
          } finally {
-            this.matrixStack.pop();
+            this.matrixStack.popPose();
          }
       }
    }
@@ -266,7 +266,7 @@ public class MatrixMatrix {
          boolean matrixStackFlag = Math.abs(x - 1.0F) > 5.0E-4F;
          if (matrixStackFlag) {
             float y = matrixStackValue7 + matrixStackValue6 / 2.0F;
-            this.matrixStack.push();
+            this.matrixStack.pushPose();
             this.matrixStack.translate(x2, y, 0.0F);
             this.matrixStack.scale(x, x, 1.0F);
             this.matrixStack.translate(-x2, -y, 0.0F);
@@ -280,7 +280,7 @@ public class MatrixMatrix {
          } finally {
             MatrixRoundedUtils.handlePanelOverlay(panelOverlay);
             if (matrixStackFlag) {
-               this.matrixStack.pop();
+               this.matrixStack.popPose();
             }
          }
       }
@@ -312,7 +312,7 @@ public class MatrixMatrix {
 
    public MatrixMatrix() {
       this.matrixMatrixTransient = false;
-      this.matrixStack = new MatrixStack();
+      this.matrixStack = new PoseStack();
       this.matrixMatrixTable = new float[matrixMatrixTexts.length];
       this.introsoundTable = new float[24];
       this.blobColorRgb = new float[18];
@@ -323,7 +323,7 @@ public class MatrixMatrix {
       if (!(introsoundFactor <= 0.0F) && !(hashHuntBound <= 0.0F)) {
          float matrixPeekDivisor = MatrixPeekUtilsRender.getAmount();
          MatrixRoundedUtils.handleRectRounded(
-            this.matrixStack.peek().getPositionMatrix(),
+            this.matrixStack.last().pose(),
             matrixPeekValue - 1.0F,
             randomValue - 1.0F,
             matrixPeekValue + introsoundFactor + 1.0F,
@@ -375,7 +375,7 @@ public class MatrixMatrix {
                }
 
                MatrixRoundedUtils.handleAmbientFramebuffer(
-                  this.matrixStack.peek().getPositionMatrix(), introsoundValue, matrixStackValue, introsoundFactor, hashHuntBound, wrapDegreesBound, 1.0F, ambientFramebufferLimit, this.introsoundTable, this.blobColorRgb, 4
+                  this.matrixStack.last().pose(), introsoundValue, matrixStackValue, introsoundFactor, hashHuntBound, wrapDegreesBound, 1.0F, ambientFramebufferLimit, this.introsoundTable, this.blobColorRgb, 4
                );
             } catch (Throwable e) {
                this.introsoundActive = true;

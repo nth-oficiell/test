@@ -3,17 +3,17 @@ package com.matrix.client.utils;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
-import net.minecraft.block.BlockState;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 
 public final class RegistryMin {
    private final Map<Long, Integer> numberIntegerMap;
    private final AtomicInteger atomicInteger;
    private final List<BlockPos> copyOf;
    private int minRegistryBound;
-   private final RegistryKey<World> registryKey;
+   private final ResourceKey<Level> registryKey;
    private final AtomicInteger atomicIntegerAtomicInteger;
    private final AtomicInteger registryAtomicInteger;
    private final long timeMillis = System.currentTimeMillis();
@@ -28,7 +28,7 @@ public final class RegistryMin {
       return this.copyOf2Block.get(index);
    }
 
-   public RegistryMin(List<BlockPos> copyOf, List<BlockState> copyOf2, Map<Long, Integer> map, RegistryKey<World> registryKey) {
+   public RegistryMin(List<BlockPos> copyOf, List<BlockState> copyOf2, Map<Long, Integer> map, ResourceKey<Level> registryKey) {
       this.registryAtomicInteger = new AtomicInteger();
       this.atomicInteger = new AtomicInteger();
       this.atomicIntegerAtomicInteger = new AtomicInteger();
@@ -113,7 +113,7 @@ public final class RegistryMin {
       return this.minRegistryBound;
    }
 
-   public RegistryKey<World> getRegistryKey() {
+   public ResourceKey<Level> getRegistryKey() {
       return this.registryKey;
    }
 }

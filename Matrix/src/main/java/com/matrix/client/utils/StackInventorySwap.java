@@ -3,19 +3,19 @@ package com.matrix.client.utils;
 import com.matrix.client.inventory.InventoryStackUtilsHandle;
 import java.util.ArrayList;
 import java.util.Set;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.ingame.InventoryScreen;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import com.matrix.client.utils.HotbarSlotUtils;
 import com.matrix.client.utils.WaitInventoryUtils;
 import com.matrix.client.utils.InventoryStack;
 import com.matrix.client.utils.InventorySlotSelector;
 
 public final class StackInventorySwap {
-   private final MinecraftClient instanceStack;
+   private final Minecraft instanceStack;
    public int stackUpdateCount;
    private boolean absentActive;
    private int swapWaitCount;
@@ -37,16 +37,16 @@ public final class StackInventorySwap {
    private int inventoryStackStack = -1;
 
    private int getDamageableSelected(Set<Integer> set, boolean damageableSelectedFlag, Item item, Item item2) {
-      PlayerInventory inventory = this.instanceStack.player.getInventory();
+      Inventory inventory = this.instanceStack.player.getInventory();
       int selectedSlot = inventory.getSelectedSlot();
       ArrayList arrayList = new ArrayList(9);
 
       for (int i = 0; i <= 8; i++) {
-         ItemStack stack = inventory.getStack(i);
+         ItemStack stack = inventory.getItem(i);
          boolean varEmpty = stack.isEmpty();
-         boolean damageableSelectedFlag2 = !varEmpty && (stack.isDamageable() || stack.getMaxCount() == 1);
-         boolean damageableSelectedFlag3 = !varEmpty && item != null && stack.isOf(item);
-         boolean damageableSelectedFlag4 = !varEmpty && item2 != null && stack.isOf(item2);
+         boolean damageableSelectedFlag2 = !varEmpty && (stack.isDamageableItem() || stack.getMaxStackSize() == 1);
+         boolean damageableSelectedFlag3 = !varEmpty && item != null && stack.is(item);
+         boolean damageableSelectedFlag4 = !varEmpty && item2 != null && stack.is(item2);
          boolean damageableSelectedFlag5 = damageableSelectedFlag && i == selectedSlot;
          boolean damageableSelectedFlag6 = set != null && set.contains(i);
          arrayList.add(new InventorySlotSelector.Slot(i, varEmpty, damageableSelectedFlag6, damageableSelectedFlag5, damageableSelectedFlag2, damageableSelectedFlag4, damageableSelectedFlag3, varEmpty ? 0 : stack.getCount(), 0, 0));
@@ -60,8 +60,8 @@ public final class StackInventorySwap {
    }
 
    private void updateScreenInstance() {
-      if (this.swapWaitActive && this.instanceStack.currentScreen instanceof InventoryScreen && this.instanceStack.player != null) {
-         this.instanceStack.player.closeHandledScreen();
+      if (this.swapWaitActive && this.instanceStack.screen instanceof InventoryScreen && this.instanceStack.player != null) {
+         this.instanceStack.player.closeContainer();
       }
    }
 
@@ -91,7 +91,7 @@ public final class StackInventorySwap {
             } else {
                this.swapWaitActive = flag;
                this.swapWaitCount = 4;
-               if (flag && this.instanceStack.currentScreen == null) {
+               if (flag && this.instanceStack.screen == null) {
                   this.instanceStack.setScreen(new InventoryScreen(this.instanceStack.player));
                }
 
@@ -115,8 +115,8 @@ public final class StackInventorySwap {
          int inventoryStack = 0;
 
          for (int i = 0; i < 36; i++) {
-            if (this.instanceStack.player.getInventory().getStack(i).isOf(this.targetItem)) {
-               inventoryStack += this.instanceStack.player.getInventory().getStack(i).getCount();
+            if (this.instanceStack.player.getInventory().getItem(i).is(this.targetItem)) {
+               inventoryStack += this.instanceStack.player.getInventory().getItem(i).getCount();
             }
          }
 
@@ -137,8 +137,8 @@ public final class StackInventorySwap {
          long codeInstance = 1L;
 
          for (int i = 0; i < 36; i++) {
-            ItemStack stack = this.instanceStack.player.getInventory().getStack(i);
-            long codeValue = 31L * codeInstance + ItemStack.hashCode(stack);
+            ItemStack stack = this.instanceStack.player.getInventory().getItem(i);
+            long codeValue = 31L * codeInstance + ItemStack.hashItemAndComponents(stack);
             codeInstance = 31L * codeValue + stack.getCount();
          }
 
@@ -158,7 +158,7 @@ public final class StackInventorySwap {
    }
 
    private void updateStackInstance() {
-      if (!this.instanceStack.player.getInventory().getStack(this.inventoryStackStack).isOf(this.targetItem)) {
+      if (!this.instanceStack.player.getInventory().getItem(this.inventoryStackStack).is(this.targetItem)) {
          int value = this.getInventoryStack(this.targetItem);
          if (value < 0) {
             this.waitSwapType = WaitInventoryUtils.Phase.FAILED;
@@ -174,8 +174,8 @@ public final class StackInventorySwap {
          this.waitSwapType = WaitInventoryUtils.Phase.FAILED;
          this.timeoutUnsafeType = WaitInventoryUtils.Fail.SYNC_TIMEOUT;
       } else {
-         this.copy = this.instanceStack.player.getInventory().getStack(this.inventoryStackStack).copy();
-         this.copyStack = this.instanceStack.player.getInventory().getStack(this.damageableSelected).copy();
+         this.copy = this.instanceStack.player.getInventory().getItem(this.inventoryStackStack).copy();
+         this.copyStack = this.instanceStack.player.getInventory().getItem(this.damageableSelected).copy();
          this.inventoryStack = this.getInventoryStack();
          if (this.stackItem == this.targetItem) {
             this.stackUpdateCount++;
@@ -184,20 +184,20 @@ public final class StackInventorySwap {
          this.stackItem = null;
          this.stackInventoryCount++;
          this.absentActive = true;
-         if (this.instanceStack.player.getAbilities().creativeMode) {
-            PlayerInventory inventory = this.instanceStack.player.getInventory();
-            inventory.setStack(this.inventoryStackStack, this.copyStack.copy());
-            inventory.setStack(this.damageableSelected, this.copy.copy());
-            this.instanceStack.interactionManager.clickCreativeStack(this.copyStack.copy(), HotbarSlotUtils.toScreenSlot(this.inventoryStackStack));
-            this.instanceStack.interactionManager.clickCreativeStack(this.copy.copy(), HotbarSlotUtils.toScreenSlot(this.damageableSelected));
+         if (this.instanceStack.player.getAbilities().instabuild) {
+            Inventory inventory = this.instanceStack.player.getInventory();
+            inventory.setItem(this.inventoryStackStack, this.copyStack.copy());
+            inventory.setItem(this.damageableSelected, this.copy.copy());
+            this.instanceStack.gameMode.handleCreativeModeItemAdd(this.copyStack.copy(), HotbarSlotUtils.toScreenSlot(this.inventoryStackStack));
+            this.instanceStack.gameMode.handleCreativeModeItemAdd(this.copy.copy(), HotbarSlotUtils.toScreenSlot(this.damageableSelected));
          } else {
             this.instanceStack
-               .interactionManager
-               .clickSlot(
-                  this.instanceStack.player.playerScreenHandler.syncId,
+               .gameMode
+               .handleInventoryMouseClick(
+                  this.instanceStack.player.inventoryMenu.containerId,
                   HotbarSlotUtils.toScreenSlot(this.inventoryStackStack),
                   HotbarSlotUtils.requireHotbarSlot(this.damageableSelected),
-                  SlotActionType.SWAP,
+                  ClickType.SWAP,
                   this.instanceStack.player
                );
          }
@@ -218,16 +218,16 @@ public final class StackInventorySwap {
          }
       } else if (!this.isWaitSwapType()) {
          return StackInventorySwap.Status.FAILED;
-      } else if (this.instanceStack.player != null && this.instanceStack.interactionManager != null) {
-         boolean swapWaitFlag7 = this.instanceStack.currentScreen != null && !this.isScreenInstance()
-            || this.instanceStack.player.currentScreenHandler != this.instanceStack.player.playerScreenHandler;
+      } else if (this.instanceStack.player != null && this.instanceStack.gameMode != null) {
+         boolean swapWaitFlag7 = this.instanceStack.screen != null && !this.isScreenInstance()
+            || this.instanceStack.player.containerMenu != this.instanceStack.player.inventoryMenu;
          boolean canFlag8 = WaitInventoryUtils.canFlag(swapWaitFlag, falling, swapWaitFlag3, swapWaitFlag4, swapWaitFlag5, swapWaitFlag6, swapWaitFlag7);
          boolean swapWaitFlag9 = this.absentActive
             && this.damageableSelected >= 0
             && this.absentInventoryStack
                .updateStableStreak(
-                  ItemStack.areEqual(this.instanceStack.player.getInventory().getStack(this.damageableSelected), this.copy),
-                  ItemStack.areEqual(this.instanceStack.player.getInventory().getStack(this.inventoryStackStack), this.copyStack),
+                  ItemStack.matches(this.instanceStack.player.getInventory().getItem(this.damageableSelected), this.copy),
+                  ItemStack.matches(this.instanceStack.player.getInventory().getItem(this.inventoryStackStack), this.copyStack),
                   this.isFlag()
                );
          boolean swapWait = this.isSwapWait();
@@ -287,14 +287,14 @@ public final class StackInventorySwap {
    }
 
    public boolean isScreenInstance() {
-      return this.swapWaitActive && this.instanceStack.currentScreen instanceof InventoryScreen;
+      return this.swapWaitActive && this.instanceStack.screen instanceof InventoryScreen;
    }
 
    private int getInventoryStack(Item item2) {
-      PlayerInventory inventory = this.instanceStack.player.getInventory();
+      Inventory inventory = this.instanceStack.player.getInventory();
 
       for (int i = 9; i <= 35; i++) {
-         if (inventory.getStack(i).isOf(item2)) {
+         if (inventory.getItem(i).is(item2)) {
             return i;
          }
       }
@@ -323,7 +323,7 @@ public final class StackInventorySwap {
       return StackInventorySwap.Status.FAILED;
    }
 
-   public StackInventorySwap(MinecraftClient instance) {
+   public StackInventorySwap(Minecraft instance) {
       this.damageableSelected = -1;
       this.absentInventoryStack = new InventoryStack();
       this.copy = ItemStack.EMPTY;

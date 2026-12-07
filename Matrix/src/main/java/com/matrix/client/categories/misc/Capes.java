@@ -7,11 +7,11 @@ import com.matrix.client.gui.RotateQuaternionfApi;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.util.AssetInfo.TextureAsset;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.core.ClientAsset.Texture;
+import net.minecraft.resources.Identifier;
 import com.matrix.client.utils.QuaternionfRotateIdentifier;
 import ai.auth.Module;
 import ai.auth.ModuleRegistry;
@@ -37,7 +37,7 @@ public class Capes extends Module implements RotateQuaternionfApi {
       singleton = this;
    }
 
-   public static TextureAsset getIfAbsent(Identifier id) {
+   public static Texture getIfAbsent(Identifier id) {
       return CAKE_MOJANG_MAP.computeIfAbsent(id, Capes.CapeAsset::new);
    }
 
@@ -61,8 +61,8 @@ public class Capes extends Module implements RotateQuaternionfApi {
       this.quaternionfRotate.updateFlagMin();
    }
 
-   public static Identifier getIdentifierInstance(AbstractClientPlayerEntity abstractClientPlayerEntity) {
-      if (MinecraftClient.getInstance().player != abstractClientPlayerEntity) {
+   public static Identifier getIdentifierInstance(AbstractClientPlayer abstractClientPlayerEntity) {
+      if (Minecraft.getInstance().player != abstractClientPlayerEntity) {
          return null;
       } else if (identifier != null) {
          return identifier;
@@ -78,7 +78,7 @@ public class Capes extends Module implements RotateQuaternionfApi {
    }
 
    private static Identifier getIdentifier(String identifierText) {
-      return Identifier.of("matrixclient", "textures/capes/" + identifierText + ".png");
+      return Identifier.fromNamespaceAndPath("matrixclient", "textures/capes/" + identifierText + ".png");
    }
 
    static {
@@ -99,7 +99,7 @@ public class Capes extends Module implements RotateQuaternionfApi {
    }
 
    @Override
-   public void renderQuaternionfRotate(DrawContext context, int quaternionfRotateValue, int matrixStackValue, int quaternionfRotateValue3, int materialFactor) {
+   public void renderQuaternionfRotate(GuiGraphics context, int quaternionfRotateValue, int matrixStackValue, int quaternionfRotateValue3, int materialFactor) {
       this.quaternionfRotate.renderIdentifierScale(context, quaternionfRotateValue, matrixStackValue, quaternionfRotateValue3, materialFactor, this.getIdentifier());
    }
 
@@ -120,7 +120,7 @@ public class Capes extends Module implements RotateQuaternionfApi {
       return strings;
    }
 
-   private record CapeAsset(Identifier tex) implements TextureAsset {
+   private record CapeAsset(Identifier tex) implements Texture {
       @Override
       public Identifier texturePath() {
          return this.tex;

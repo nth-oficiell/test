@@ -10,13 +10,13 @@ import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
-import net.minecraft.block.Block;
-import net.minecraft.block.Blocks;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.registry.Registries;
-import net.minecraft.text.Text;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 
 /**
  * Watches the blocks around you for anything new: obsidian on your head, blocks closing a
@@ -48,14 +48,14 @@ public class TrapRadar extends Module {
 
    @Override
    protected void onReset() {
-      if (mc.player == null || mc.world == null) {
+      if (mc.player == null || mc.level == null) {
          this.snapshot.clear();
          this.placed.clear();
          return;
       }
 
-      if (this.world != mc.world) {
-         this.world = mc.world;
+      if (this.world != mc.level) {
+         this.world = mc.level;
          this.snapshot.clear();
          this.placed.clear();
       }
@@ -71,15 +71,15 @@ public class TrapRadar extends Module {
    }
 
    private void scan(long now) {
-      BlockPos origin = mc.player.getBlockPos();
+      BlockPos origin = mc.player.blockPosition();
       int r = (int)this.radius.getValue();
       Map<BlockPos, Block> current = new HashMap<>();
 
       for (int dx = -r; dx <= r; dx++) {
          for (int dy = -2; dy <= 3; dy++) {
             for (int dz = -r; dz <= r; dz++) {
-               BlockPos pos = origin.add(dx, dy, dz);
-               Block block = mc.world.getBlockState(pos).getBlock();
+               BlockPos pos = origin.offset(dx, dy, dz);
+               Block block = mc.level.getBlockState(pos).getBlock();
                current.put(pos, block);
                if (block == Blocks.AIR) {
                   continue;
@@ -87,7 +87,7 @@ public class TrapRadar extends Module {
 
                Block previous = this.snapshot.get(pos);
                if (previous == Blocks.AIR && !this.isOwnBlock(pos, dy)) {
-                  this.placed.addLast(new Placed(pos.toImmutable(), block, direction(pos, dy), now));
+                  this.placed.addLast(new Placed(pos.immutable(), block, direction(pos, dy), now));
                }
             }
          }
@@ -101,17 +101,17 @@ public class TrapRadar extends Module {
          if (this.chat.isEnabled()) {
             Placed last = this.placed.peekLast();
             String who = this.nearbyPlayer(pos(last));
-            mc.inGameHud
-               .getChatHud()
+            mc.gui
+               .getChat()
                .addMessage(
-                  Text.literal("§8[§cTrap Radar§8] §7" + (this.placed.size() >= 3 ? "§cTRAP §7" : "") + last.direction + " · " + name(last.block) + (who == null ? "" : " · " + who))
+                  Component.literal("§8[§cTrap Radar§8] §7" + (this.placed.size() >= 3 ? "§cTRAP §7" : "") + last.direction + " · " + name(last.block) + (who == null ? "" : " · " + who))
                );
          }
       }
    }
 
    private boolean isOwnBlock(BlockPos pos, int dy) {
-      return mc.player.handSwinging && pos.getSquaredDistance(mc.player.getEntityPos()) < 6.25;
+      return mc.player.swinging && pos.distToCenterSqr(mc.player.position()) < 6.25;
    }
 
    private void prune(long now) {
@@ -126,15 +126,15 @@ public class TrapRadar extends Module {
    }
 
    private String nearbyPlayer(BlockPos pos) {
-      AbstractClientPlayerEntity nearest = null;
+      AbstractClientPlayer nearest = null;
       double best = 64.0;
 
-      for (AbstractClientPlayerEntity player : mc.world.getPlayers()) {
+      for (AbstractClientPlayer player : mc.level.players()) {
          if (player == mc.player) {
             continue;
          }
 
-         double distance = player.squaredDistanceTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+         double distance = player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
          if (distance < best) {
             best = distance;
             nearest = player;
@@ -151,7 +151,7 @@ public class TrapRadar extends Module {
    private static String direction(BlockPos pos, int dy) {
       double dx = pos.getX() + 0.5 - mc.player.getX();
       double dz = pos.getZ() + 0.5 - mc.player.getZ();
-      double yaw = Math.toRadians(mc.player.getYaw());
+      double yaw = Math.toRadians(mc.player.getYRot());
       double forward = dx * -Math.sin(yaw) + dz * Math.cos(yaw);
       double right = dx * Math.cos(yaw) + dz * Math.sin(yaw);
       if (dy >= 2) {
@@ -166,7 +166,7 @@ public class TrapRadar extends Module {
    }
 
    private static String name(Block block) {
-      String path = Registries.BLOCK.getId(block).getPath();
+      String path = BuiltInRegistries.BLOCK.getKey(block).getPath();
       return path.replace('_', ' ');
    }
 
@@ -176,19 +176,19 @@ public class TrapRadar extends Module {
          return;
       }
 
-      DrawContext context = tickProgress.drawContext;
+      GuiGraphics context = tickProgress.drawContext;
       int width = 210;
       int rows = Math.min(3, this.placed.size());
       int height = 16 + rows * 11;
-      int x = mc.getWindow().getScaledWidth() / 2 - width / 2;
+      int x = mc.getWindow().getGuiScaledWidth() / 2 - width / 2;
       int y = 6;
       boolean trap = this.placed.size() >= 3;
       int accent = trap ? 0xFFE0574B : 0xFFE0B13B;
       context.fill(x, y, x + width, y + height, 0xE6160B0B);
       context.fill(x, y, x + width, y + 1, accent);
-      context.drawText(mc.textRenderer, trap ? "TRAP" : "BLOCK PLACED", x + 6, y + 5, accent, false);
+      context.drawString(mc.font, trap ? "TRAP" : "BLOCK PLACED", x + 6, y + 5, accent, false);
       String count = this.placed.size() + "×";
-      context.drawText(mc.textRenderer, count, x + width - 6 - mc.textRenderer.getWidth(count), y + 5, 0xFF9C8F8F, false);
+      context.drawString(mc.font, count, x + width - 6 - mc.font.width(count), y + 5, 0xFF9C8F8F, false);
 
       int i = 0;
 
@@ -199,7 +199,7 @@ public class TrapRadar extends Module {
 
          String who = this.nearbyPlayer(placed.pos);
          String line = placed.direction + " · " + name(placed.block) + (who == null ? "" : " · " + who);
-         context.drawText(mc.textRenderer, line, x + 6, y + 16 + i * 11, 0xFFF2F7FA, false);
+         context.drawString(mc.font, line, x + 6, y + 16 + i * 11, 0xFFF2F7FA, false);
          i++;
       }
    }

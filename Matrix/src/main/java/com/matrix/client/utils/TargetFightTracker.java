@@ -1,8 +1,8 @@
 package com.matrix.client.utils;
 
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.util.math.Vec3d;
 import com.matrix.client.utils.SwordCombatMath;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.SwordAttributeAndHazardUtils;
 
 public final class TargetFightTracker {
@@ -12,13 +12,13 @@ public final class TargetFightTracker {
    private int hitsLandedCount;
    private long lastHitLandedTick;
    private long lastHitTakenTick;
-   private Vec3d lastTargetPos;
+   private Vec3 lastTargetPos;
    private int maxHitsTakenInRow;
    private double mainHandAttackSpeed;
    private double lastTargetHealth;
    private long lastHitVictimTick;
    private int ownSwingCount;
-   private Vec3d targetMotion;
+   private Vec3 targetMotion;
    private long lastTargetSwingTick;
    private double smoothedHealthLoss;
    private int targetSwingCount;
@@ -34,14 +34,14 @@ public final class TargetFightTracker {
 
    public void updateTargetState(LivingEntity entity, double amount) {
       if (entity != null && entity.getId() == this.trackedEntityId) {
-         Vec3d vec3d = new Vec3d(entity.getX(), entity.getY(), entity.getZ());
-         Vec3d vec3d2 = this.lastTargetPos == null ? Vec3d.ZERO : vec3d.subtract(this.lastTargetPos);
-         this.targetMotion = !(vec3d2.lengthSquared() > 4.0) && Double.isFinite(vec3d2.lengthSquared()) ? vec3d2 : Vec3d.ZERO;
+         Vec3 vec3d = new Vec3(entity.getX(), entity.getY(), entity.getZ());
+         Vec3 vec3d2 = this.lastTargetPos == null ? Vec3.ZERO : vec3d.subtract(this.lastTargetPos);
+         this.targetMotion = !(vec3d2.lengthSqr() > 4.0) && Double.isFinite(vec3d2.lengthSqr()) ? vec3d2 : Vec3.ZERO;
          this.lastTargetPos = vec3d;
          double zeroValue = Double.isFinite(this.lastTargetHealth) && Double.isFinite(amount) ? this.lastTargetHealth - amount : 0.0;
          this.smoothedHealthLoss = SwordCombatMath.lerpFinite(this.smoothedHealthLoss, zeroValue, 0.5);
          this.lastTargetHealth = amount;
-         this.mainHandAttackSpeed = SwordAttributeAndHazardUtils.getAttackSpeed(entity.getMainHandStack());
+         this.mainHandAttackSpeed = SwordAttributeAndHazardUtils.getAttackSpeed(entity.getMainHandItem());
       }
    }
 
@@ -72,7 +72,7 @@ public final class TargetFightTracker {
    public boolean detectKill(LivingEntity entity, long deadHealthValue) {
       if (this.killFlagged || entity == null || entity.getId() != this.trackedEntityId) {
          return false;
-      } else if (!entity.isDead() && !(entity.getHealth() <= 0.0F)) {
+      } else if (!entity.isDeadOrDying() && !(entity.getHealth() <= 0.0F)) {
          return false;
       } else if (this.lastHitTakenTick != Long.MIN_VALUE && deadHealthValue - this.lastHitTakenTick <= 80L) {
          this.killFlagged = true;
@@ -112,7 +112,7 @@ public final class TargetFightTracker {
       this.lastTargetAttackEventTick = Long.MIN_VALUE;
       this.lastHitVictimTick = Long.MIN_VALUE;
       this.lastHitVictimId = -1;
-      this.targetMotion = Vec3d.ZERO;
+      this.targetMotion = Vec3.ZERO;
       this.lastTargetHealth = Double.NaN;
       this.mainHandAttackSpeed = 4.0;
    }
@@ -146,7 +146,7 @@ public final class TargetFightTracker {
          this.lastHitTakenTick = Long.MIN_VALUE;
          this.lastTargetAttackEventTick = Long.MIN_VALUE;
          this.lastTargetPos = null;
-         this.targetMotion = Vec3d.ZERO;
+         this.targetMotion = Vec3.ZERO;
          this.lastTargetHealth = Double.NaN;
          this.smoothedHealthLoss = 0.0;
          this.mainHandAttackSpeed = 4.0;
@@ -202,7 +202,7 @@ public final class TargetFightTracker {
       return this.hitsTakenInRow;
    }
 
-   public Vec3d getTargetMotion() {
+   public Vec3 getTargetMotion() {
       return this.targetMotion;
    }
 }

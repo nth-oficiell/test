@@ -20,20 +20,20 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.util.Rarity;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Camera;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.Rarity;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import ai.auth.Module;
 import com.matrix.client.categories.visuals.ShowHUD;
 import com.matrix.client.utils.IconsPngType;
+import com.mojang.blaze3d.vertex.PoseStack;
 
 public class LootESP extends Module {
    private final BooleanSetting booleanBase;
@@ -76,9 +76,9 @@ public class LootESP extends Module {
    @Override
    public void onRender3D(QueueCommand queueCommand) {
       this.labelDropItems.clear();
-      if (mc.world != null && mc.player != null) {
-         Camera camera = mc.gameRenderer.getCamera();
-         Vec3d cameraPos = camera.getCameraPos();
+      if (mc.level != null && mc.player != null) {
+         Camera camera = mc.gameRenderer.getMainCamera();
+         Vec3 cameraPos = camera.position();
          float tickProgress = queueCommand.tickProgress;
          float lootEspValue = this.integerHelper.getValue();
          boolean equals = this.enumHelper.getCurrentOption().equals("Normal ESP");
@@ -87,11 +87,11 @@ public class LootESP extends Module {
 
          for (Entity entity : FrameSnapshot.entities()) {
             if (entity instanceof ItemEntity itemEntity) {
-               ItemStack stack = itemEntity.getStack();
+               ItemStack stack = itemEntity.getItem();
                if (stack != null && !stack.isEmpty() && (!this.onlyValuable.isEnabled() || this.canFlag(stack))) {
-                  double lerp = MathHelper.lerp((double)tickProgress, itemEntity.lastX, itemEntity.getX());
-                  double lerp2 = MathHelper.lerp((double)tickProgress, itemEntity.lastY, itemEntity.getY());
-                  double lerp3 = MathHelper.lerp((double)tickProgress, itemEntity.lastZ, itemEntity.getZ());
+                  double lerp = Mth.lerp((double)tickProgress, itemEntity.xo, itemEntity.getX());
+                  double lerp2 = Mth.lerp((double)tickProgress, itemEntity.yo, itemEntity.getY());
+                  double lerp3 = Mth.lerp((double)tickProgress, itemEntity.zo, itemEntity.getZ());
                   double lootEspFactor = lerp - cameraPos.x;
                   double lootEspFactor2 = lerp2 - cameraPos.y;
                   double lootEspFactor3 = lerp3 - cameraPos.z;
@@ -108,12 +108,12 @@ public class LootESP extends Module {
             boolean booleanValue = this.boxes.isEnabled();
             boolean enabled = this.tracers.isEnabled();
             if (booleanValue || enabled) {
-               Matrix4f positionMatrix = queueCommand.matrices.peek().getPositionMatrix();
+               Matrix4f positionMatrix = queueCommand.matrices.last().pose();
 
                for (LootESP.Mark mark : this.labelDropItems) {
-                  float height = mark.entity.getHeight();
+                  float height = mark.entity.getBbHeight();
                   if (booleanValue) {
-                     float widthScaled = mark.entity.getWidth() / 2.0F;
+                     float widthScaled = mark.entity.getBbWidth() / 2.0F;
                      float vertexBuilderValue = (float)(mark.x - widthScaled - cameraPos.x);
                      float deltaY = (float)(mark.y - cameraPos.y);
                      float lootEspValue5 = (float)(mark.z - widthScaled - cameraPos.z);
@@ -163,19 +163,19 @@ public class LootESP extends Module {
       return round << 24 | lootEspValue & 16777215;
    }
 
-   private void renderMatricesAmount(DrawContext context, VertexTexturePeek vertexTexturePeek, LootESP.Label label, float matricesDivisor, float matricesValue) {
-      Vec3d windowFramebuffer = VertexConsumerUtilsVector.getWindowFramebuffer(new Vec3d(label.labelAmount, label.matricesAmount + 0.34, label.posZ));
+   private void renderMatricesAmount(GuiGraphics context, VertexTexturePeek vertexTexturePeek, LootESP.Label label, float matricesDivisor, float matricesValue) {
+      Vec3 windowFramebuffer = VertexConsumerUtilsVector.getWindowFramebuffer(new Vec3(label.labelAmount, label.matricesAmount + 0.34, label.posZ));
       if (windowFramebuffer != null && !(windowFramebuffer.z <= 0.0) && !(windowFramebuffer.z >= 1.0)) {
          float matricesValue2 = (float)(windowFramebuffer.x / matricesDivisor);
          float matricesValue3 = (float)(windowFramebuffer.y / matricesDivisor);
-         float clamp = MathHelper.clamp(1.12F - (float)label.distance / 56.0F, 0.72F, 1.0F);
+         float clamp = Mth.clamp(1.12F - (float)label.distance / 56.0F, 0.72F, 1.0F);
          float materialFactor = 18.0F * clamp;
          float matricesValue5 = 7.0F * clamp;
          float matricesValue6 = 10.0F * clamp;
          float matricesValue7 = 4.0F * clamp;
          float matrixclientValue = 11.0F * clamp;
          float matrixLicenseLimit = 5.0F * clamp;
-         String matricesText = label.itemStack.getName().getString();
+         String matricesText = label.itemStack.getHoverName().getString();
          String matricesText2 = label.matricesValue > 1 ? " x" + label.matricesValue : "";
          String matrixclientText = this.showDistance.isEnabled() ? "  " + Math.round(label.distance) + "m" : "";
          float matrixclientAmounts = vertexTexturePeek.getMatrixclientAmounts(matricesText, matrixclientValue);
@@ -192,12 +192,12 @@ public class LootESP extends Module {
             try {
                MatrixPeekUtilsRender.renderForDrawContextFloat(context, matrixPeekValue, deltaVar, matricesValue10, materialFactor, matrixLicenseLimit, -233499369, 620756991);
                if (matricesLimit > 0.5F) {
-                  context.getMatrices().pushMatrix();
-                  context.getMatrices().scale(matricesDivisor, matricesDivisor);
-                  context.getMatrices().translate(matrixPeekValue + matricesValue5, deltaVar + (materialFactor - matricesValue6) / 2.0F);
-                  context.getMatrices().scale(matricesValue6 / 16.0F, matricesValue6 / 16.0F);
+                  context.pose().pushMatrix();
+                  context.pose().scale(matricesDivisor, matricesDivisor);
+                  context.pose().translate(matrixPeekValue + matricesValue5, deltaVar + (materialFactor - matricesValue6) / 2.0F);
+                  context.pose().scale(matricesValue6 / 16.0F, matricesValue6 / 16.0F);
                   DrawMatricesUtils.renderMatricesMatrix(context, label.itemStack, 0, 0, 16);
-                  context.getMatrices().popMatrix();
+                  context.pose().popMatrix();
                }
 
                float peekEndValue = matrixPeekValue + matricesValue5 + matricesValue6 + matricesValue7;
@@ -227,9 +227,9 @@ public class LootESP extends Module {
 
    @Override
    public void onRender2D(TickProgress tickProgress) {
-      if (this.booleanBase.isEnabled() && !this.labelDropItems.isEmpty() && mc.world != null && mc.player != null) {
-         if (mc.currentScreen == null) {
-            DrawContext drawContext = tickProgress.drawContext;
+      if (this.booleanBase.isEnabled() && !this.labelDropItems.isEmpty() && mc.level != null && mc.player != null) {
+         if (mc.screen == null) {
+            GuiGraphics drawContext = tickProgress.drawContext;
             long nanoTime = System.nanoTime();
             float lootEspValue = this.lastNanoTime == 0L ? 0.016F : Math.min(0.1F, (float)(nanoTime - this.lastNanoTime) / 1.0E9F);
             this.lastNanoTime = nanoTime;
@@ -293,16 +293,16 @@ public class LootESP extends Module {
 
             this.mergeTracersMap.clear();
             this.mergeTracersMap.putAll(hashMap);
-            MatrixStack matrixStack = new MatrixStack();
+            PoseStack matrixStack = new PoseStack();
             MatrixClient.fontManager.setMatrixStack(matrixStack);
             MatrixPeekUtilsRender.handleMatrixStack(matrixStack);
-            double scaleFactor = mc.getWindow().getScaleFactor();
-            int calculateScaleFactor = mc.getWindow().calculateScaleFactor(ShowHUD.getMax(mc), mc.forcesUnicodeFont());
+            double scaleFactor = mc.getWindow().getGuiScale();
+            int calculateScaleFactor = mc.getWindow().calculateScale(ShowHUD.getMax(mc), mc.isEnforceUnicode());
             float lootEspDivisor = (float)(calculateScaleFactor / scaleFactor);
             boolean lootEspFlag = Math.abs(lootEspDivisor - 1.0F) > 1.0E-4F;
             if (lootEspFlag) {
-               MatrixRoundedUtils.scaledWidth = Math.round(mc.getWindow().getScaledWidth() / lootEspDivisor);
-               MatrixRoundedUtils.scaledHeight = Math.round(mc.getWindow().getScaledHeight() / lootEspDivisor);
+               MatrixRoundedUtils.scaledWidth = Math.round(mc.getWindow().getGuiScaledWidth() / lootEspDivisor);
+               MatrixRoundedUtils.scaledHeight = Math.round(mc.getWindow().getGuiScaledHeight() / lootEspDivisor);
             }
 
             VertexTexturePeek regular = VertexTexturePeek.getRegular();

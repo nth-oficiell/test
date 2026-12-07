@@ -12,15 +12,15 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.client.network.ClientPlayNetworkHandler;
-import net.minecraft.client.network.PlayerListEntry;
-import net.minecraft.text.MutableText;
-import net.minecraft.text.PlainTextContent;
-import net.minecraft.text.Text;
-import net.minecraft.text.TextContent;
-import net.minecraft.text.TranslatableTextContent;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentContents;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.contents.PlainTextContents;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import com.matrix.client.utils.ProtectTexts;
 import ai.auth.Module;
 import ai.auth.ModuleRegistry;
@@ -39,12 +39,12 @@ public class NameProtect extends Module {
    private volatile ProtectTexts profileGame;
    private int hideFriendValueFriend;
 
-   private static TextContent getMatrixFallback(TextContent matrixFallback, String matrixFallbackText, String builderText, ProtectTexts protectTexts) {
-      if (matrixFallback instanceof PlainTextContent plainTextContent) {
-         String nameProtectText = plainTextContent.string();
+   private static ComponentContents getMatrixFallback(ComponentContents matrixFallback, String matrixFallbackText, String builderText, ProtectTexts protectTexts) {
+      if (matrixFallback instanceof PlainTextContents plainTextContent) {
+         String nameProtectText = plainTextContent.text();
          String formatText2 = formatText(nameProtectText, matrixFallbackText, builderText, protectTexts);
-         return (TextContent)(formatText2.equals(nameProtectText) ? matrixFallback : PlainTextContent.of(formatText2));
-      } else if (matrixFallback instanceof TranslatableTextContent translatableTextContent) {
+         return (ComponentContents)(formatText2.equals(nameProtectText) ? matrixFallback : PlainTextContents.create(formatText2));
+      } else if (matrixFallback instanceof TranslatableContents translatableTextContent) {
          Object[] matrixArgs = translatableTextContent.getArgs();
          if (matrixArgs != null && matrixArgs.length != 0) {
             Object[] objs = null;
@@ -52,7 +52,7 @@ public class NameProtect extends Module {
             for (int i = 0; i < matrixArgs.length; i++) {
                Object obj = matrixArgs[i];
                Object obj2 = obj;
-               if (obj instanceof Text text) {
+               if (obj instanceof Component text) {
                   obj2 = getStyleSiblings(text, matrixFallbackText, builderText, protectTexts);
                } else if (obj instanceof String matrixFallbackText4) {
                   obj2 = formatText(matrixFallbackText4, matrixFallbackText, builderText, protectTexts);
@@ -67,7 +67,7 @@ public class NameProtect extends Module {
                }
             }
 
-            return (TextContent)(objs == null ? matrixFallback : new TranslatableTextContent(translatableTextContent.getKey(), translatableTextContent.getFallback(), objs));
+            return (ComponentContents)(objs == null ? matrixFallback : new TranslatableContents(translatableTextContent.getKey(), translatableTextContent.getFallback(), objs));
          } else {
             return matrixFallback;
          }
@@ -116,7 +116,7 @@ public class NameProtect extends Module {
       return youText != null && !youText.isEmpty() ? youText : "You";
    }
 
-   public static Text getDisplayName(Text displayName) {
+   public static Component getDisplayName(Component displayName) {
       if (displayName == null) {
          return displayName;
       } else {
@@ -136,7 +136,7 @@ public class NameProtect extends Module {
       return nameProtect != null && nameProtect.isEnabled();
    }
 
-   private ProtectTexts getProfileGame(MinecraftClient client, int profileGameValue) {
+   private ProtectTexts getProfileGame(Minecraft client, int profileGameValue) {
       String username = getUsername();
       var linkedHash = FriendNameStore.getFriendNames();
       var hashSet = new HashSet();
@@ -156,17 +156,17 @@ public class NameProtect extends Module {
       }
 
       if ((profileGameValue & 1) != 0) {
-         ClientPlayNetworkHandler networkHandler = client.getNetworkHandler();
+         ClientPacketListener networkHandler = client.getConnection();
          if (networkHandler != null) {
-            for (PlayerListEntry playerListEntry : networkHandler.getPlayerList()) {
+            for (PlayerInfo playerListEntry : networkHandler.getOnlinePlayers()) {
                if (playerListEntry != null && playerListEntry.getProfile() != null) {
                   this.handleHideFriend(builder, playerListEntry.getProfile().name(), username, hashSet);
                }
             }
          }
 
-         if (client.world != null) {
-            for (AbstractClientPlayerEntity abstractClientPlayerEntity : FrameSnapshot.players()) {
+         if (client.level != null) {
+            for (AbstractClientPlayer abstractClientPlayerEntity : FrameSnapshot.players()) {
                if (abstractClientPlayerEntity != null && abstractClientPlayerEntity.getGameProfile() != null) {
                   this.handleHideFriend(builder, abstractClientPlayerEntity.getGameProfile().name(), username, hashSet);
                }
@@ -179,9 +179,9 @@ public class NameProtect extends Module {
 
    public static String getUsername() {
       try {
-         MinecraftClient instance = MinecraftClient.getInstance();
-         if (instance != null && instance.getSession() != null) {
-            String username = instance.getSession().getUsername();
+         Minecraft instance = Minecraft.getInstance();
+         if (instance != null && instance.getUser() != null) {
+            String username = instance.getUser().getName();
             return username != null && !username.isEmpty() ? username : null;
          } else {
             return null;
@@ -200,8 +200,8 @@ public class NameProtect extends Module {
       if (hideFriendValue == 0) {
          return ProtectTexts.INSTANCE;
       } else {
-         MinecraftClient instance = MinecraftClient.getInstance();
-         if (instance != null && instance.isOnThread()) {
+         Minecraft instance = Minecraft.getInstance();
+         if (instance != null && instance.isSameThread()) {
             long nanoTime = System.nanoTime();
             int playersNetwork = getPlayersNetwork(instance);
             if (hideFriendValue != this.hideFriendValueFriend || playersNetwork != this.hideFriendValue || nanoTime - this.lastNanoTime >= 500000000L) {
@@ -221,17 +221,17 @@ public class NameProtect extends Module {
       return nameProtect == null ? "You" : nameProtect.formatYouBase();
    }
 
-   static Text getStyleSiblings(Text styleSiblings, String styleSiblingsText, String builderText, ProtectTexts protectTexts) {
-      TextContent content = styleSiblings.getContent();
-      TextContent matrixFallback = getMatrixFallback(content, styleSiblingsText, builderText, protectTexts);
+   static Component getStyleSiblings(Component styleSiblings, String styleSiblingsText, String builderText, ProtectTexts protectTexts) {
+      ComponentContents content = styleSiblings.getContents();
+      ComponentContents matrixFallback = getMatrixFallback(content, styleSiblingsText, builderText, protectTexts);
       var siblings = styleSiblings.getSiblings();
-      Text[] texts = null;
+      Component[] texts = null;
 
       for (int i = 0; i < siblings.size(); i++) {
-         Text text2 = (Text)siblings.get(i);
-         Text styleSiblings2 = getStyleSiblings(text2, styleSiblingsText, builderText, protectTexts);
+         Component text2 = (Component)siblings.get(i);
+         Component styleSiblings2 = getStyleSiblings(text2, styleSiblingsText, builderText, protectTexts);
          if (styleSiblings2 != text2 && texts == null) {
-            texts = siblings.toArray(new Text[0]);
+            texts = siblings.toArray(new Component[0]);
          }
 
          if (texts != null) {
@@ -242,9 +242,9 @@ public class NameProtect extends Module {
       if (matrixFallback == content && texts == null) {
          return styleSiblings;
       } else {
-         MutableText setStyle = MutableText.of(matrixFallback).setStyle(styleSiblings.getStyle());
+         MutableComponent setStyle = MutableComponent.create(matrixFallback).setStyle(styleSiblings.getStyle());
 
-         for (Text text3 : texts != null ? List.of(texts) : siblings) {
+         for (Component text3 : texts != null ? List.of(texts) : siblings) {
             setStyle.append(text3);
          }
 
@@ -260,10 +260,10 @@ public class NameProtect extends Module {
       return (this.booleanBase.isEnabled() ? 1 : 0) | (this.hideFriends.isEnabled() ? 2 : 0);
    }
 
-   private static int getPlayersNetwork(MinecraftClient client) {
-      ClientPlayNetworkHandler networkHandler = client.getNetworkHandler();
-      int playersNetworkValue = networkHandler == null ? 0 : networkHandler.getPlayerList().size();
-      int playersNetworkValue2 = client.world == null ? 0 : FrameSnapshot.players().size();
+   private static int getPlayersNetwork(Minecraft client) {
+      ClientPacketListener networkHandler = client.getConnection();
+      int playersNetworkValue = networkHandler == null ? 0 : networkHandler.getOnlinePlayers().size();
+      int playersNetworkValue2 = client.level == null ? 0 : FrameSnapshot.players().size();
       return playersNetworkValue * 65537 + playersNetworkValue2;
    }
 

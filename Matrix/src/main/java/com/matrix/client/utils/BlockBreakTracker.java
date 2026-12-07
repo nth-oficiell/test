@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Set;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 import com.matrix.client.utils.BlockBreakMath;
 
 public final class BlockBreakTracker {
@@ -66,7 +66,7 @@ public final class BlockBreakTracker {
       if (collection != null) {
          for (BlockPos blockPos : collection) {
             if (blockPos != null) {
-               this.trackedBlocks.add(blockPos.toImmutable());
+               this.trackedBlocks.add(blockPos.immutable());
             }
          }
       }
@@ -100,7 +100,7 @@ public final class BlockBreakTracker {
             }
          }
 
-         this.recentOpened.addLast(new BlockBreakTracker.Opened(pos2.toImmutable(), time));
+         this.recentOpened.addLast(new BlockBreakTracker.Opened(pos2.immutable(), time));
 
          while (this.recentOpened.size() > 8) {
             this.recentOpened.removeFirst();
@@ -126,7 +126,7 @@ public final class BlockBreakTracker {
          if (immutablePosLimit >= 0 && immutablePosLimit <= 9) {
             BlockBreakTracker.Dig dig = this.digsByBreakerId.get(immutablePosValue);
             long immutablePosValue3 = dig != null && dig.pos().equals(pos2) ? dig.startTick() : immutablePosValue2;
-            this.digsByBreakerId.put(immutablePosValue, new BlockBreakTracker.Dig(immutablePosValue, pos2.toImmutable(), immutablePosLimit, immutablePosValue3, immutablePosValue2));
+            this.digsByBreakerId.put(immutablePosValue, new BlockBreakTracker.Dig(immutablePosValue, pos2.immutable(), immutablePosLimit, immutablePosValue3, immutablePosValue2));
          } else {
             BlockBreakTracker.Dig dig2 = this.digsByBreakerId.get(immutablePosValue);
             if (dig2 != null && dig2.pos().equals(pos2)) {

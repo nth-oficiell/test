@@ -9,7 +9,7 @@ import ai.auth.Module;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.GuiGraphics;
 
 /**
  * Keeps the five best moments of the session: every kill is scored (combo, low health),
@@ -89,25 +89,25 @@ public class BestOf extends Module {
          return;
       }
 
-      DrawContext context = tickProgress.drawContext;
+      GuiGraphics context = tickProgress.drawContext;
       int width = 196;
       int height = 14 + this.moments.size() * 11;
-      int x = mc.getWindow().getScaledWidth() - width - 6;
+      int x = mc.getWindow().getGuiScaledWidth() - width - 6;
       int y = 6;
       context.fill(x, y, x + width, y + height, 0xE6160B0B);
       context.fill(x, y, x + width, y + 1, 0xFFF2C14E);
-      context.drawText(mc.textRenderer, "BEST OF", x + 6, y + 5, 0xFFF2C14E, false);
+      context.drawString(mc.font, "BEST OF", x + 6, y + 5, 0xFFF2C14E, false);
 
       for (int i = 0; i < this.moments.size(); i++) {
          Moment moment = this.moments.get(i);
          int rowY = y + 16 + i * 11;
          String rank = Integer.toString(i + 1);
-         context.drawText(mc.textRenderer, rank, x + 6, rowY, 0xFF9C8F8F, false);
-         context.drawText(mc.textRenderer, format(moment.at - this.sessionStart), x + 18, rowY, 0xFFA39A8E, false);
-         context.drawText(mc.textRenderer, moment.label, x + 56, rowY, 0xFFF2F7FA, false);
+         context.drawString(mc.font, rank, x + 6, rowY, 0xFF9C8F8F, false);
+         context.drawString(mc.font, format(moment.at - this.sessionStart), x + 18, rowY, 0xFFA39A8E, false);
+         context.drawString(mc.font, moment.label, x + 56, rowY, 0xFFF2F7FA, false);
          String score = Integer.toString(moment.score);
-         context.drawText(
-            mc.textRenderer, score, x + width - 6 - mc.textRenderer.getWidth(score), rowY, 0xFF7CD992, false
+         context.drawString(
+            mc.font, score, x + width - 6 - mc.font.width(score), rowY, 0xFF7CD992, false
          );
       }
    }

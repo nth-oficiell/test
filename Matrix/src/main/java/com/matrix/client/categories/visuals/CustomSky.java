@@ -6,7 +6,7 @@ import com.matrix.client.config.DoubleSetting;
 import com.matrix.client.config.EnumSetting;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.textures.GpuTextureView;
-import net.minecraft.client.render.Camera;
+import net.minecraft.client.Camera;
 import ai.auth.Module;
 import ai.auth.ModuleRegistry;
 import com.matrix.client.utils.RadiansFramebuffer;
@@ -45,14 +45,14 @@ public class CustomSky extends Module {
 
       long customSkyValue = Math.max(0L, Math.min(nanoTime - this.customSkyValue, 250000000L));
       this.customSkyValue = nanoTime;
-      boolean customSkyFlag = this.isEnabled() && mc.world != null && mc.player != null;
+      boolean customSkyFlag = this.isEnabled() && mc.level != null && mc.player != null;
       float customSkyValue2 = (float)customSkyValue * 1.8181818E-9F;
       this.fadeProgress = customSkyFlag ? Math.min(1.0F, this.fadeProgress + customSkyValue2) : Math.max(0.0F, this.fadeProgress - customSkyValue2);
       return getAmount(this.fadeProgress);
    }
 
    public boolean canWorldPlayer(GpuTextureView gpuTextureView, int worldPlayerLimit) {
-      if (mc.player != null && mc.world != null && gpuTextureView != null && worldPlayerLimit > 0) {
+      if (mc.player != null && mc.level != null && gpuTextureView != null && worldPlayerLimit > 0) {
          long nanoTime = System.nanoTime();
          this.handleRadiansFramebuffer(nanoTime, worldPlayerLimit, worldPlayerLimit, true);
          this.handleText(gpuTextureView, nanoTime, 1.0F);
@@ -93,11 +93,11 @@ public class CustomSky extends Module {
    }
 
    public void handleFramebufferWindow(float framebufferWindowFactor) {
-      if (mc.player != null && mc.world != null && !(framebufferWindowFactor <= 0.0F)) {
-         GpuTextureView colorAttachmentView = mc.getFramebuffer().getColorAttachmentView();
+      if (mc.player != null && mc.level != null && !(framebufferWindowFactor <= 0.0F)) {
+         GpuTextureView colorAttachmentView = mc.getMainRenderTarget().getColorTextureView();
          if (colorAttachmentView != null) {
             long nanoTime = System.nanoTime();
-            this.handleRadiansFramebuffer(nanoTime, mc.getWindow().getFramebufferWidth(), mc.getWindow().getFramebufferHeight(), false);
+            this.handleRadiansFramebuffer(nanoTime, mc.getWindow().getWidth(), mc.getWindow().getHeight(), false);
             this.handleText(colorAttachmentView, nanoTime, (float)this.doubleHelper.getValue() * framebufferWindowFactor);
          }
       }
@@ -151,11 +151,11 @@ public class CustomSky extends Module {
    }
 
    private void handleRadiansFramebuffer(long radiansFramebufferValue, int framebufferWidth, int framebufferHeight, boolean flag) {
-      Camera camera = mc.gameRenderer.getCamera();
+      Camera camera = mc.gameRenderer.getMainCamera();
       this.radiansFramebuffer.framebufferWidth = framebufferWidth;
       this.radiansFramebuffer.framebufferHeight = framebufferHeight;
-      this.radiansFramebuffer.radiansRadiansFramebuffer = (float)Math.toRadians(-camera.getYaw());
-      this.radiansFramebuffer.radians = (float)Math.toRadians(camera.getPitch());
+      this.radiansFramebuffer.radiansRadiansFramebuffer = (float)Math.toRadians(-camera.yRot());
+      this.radiansFramebuffer.radians = (float)Math.toRadians(camera.xRot());
       this.radiansFramebuffer.handleAmount(this.colorBase.getColor() & 16777215);
       this.radiansFramebuffer.timeFactor = this.getTime(radiansFramebufferValue);
       this.radiansFramebuffer.orbitSpeed = (float)this.speedRadiansFramebuffer.getValue();
@@ -166,7 +166,7 @@ public class CustomSky extends Module {
       this.radiansFramebuffer.ringTiltAngle = (float)this.ringTilt.getValue();
       this.radiansFramebuffer.radiansAmount = (float)this.galaxyIntensity.getValue();
       this.radiansFramebuffer.radiansActive = flag;
-      this.radiansFramebuffer.radiansFramebufferActive = !flag && VectorMatrixUtils.canDeterminantTranspose(NameTags.MATRIX4F, camera.getRotation(), this.radiansFramebuffer.radiansFramebufferMatrix4f);
+      this.radiansFramebuffer.radiansFramebufferActive = !flag && VectorMatrixUtils.canDeterminantTranspose(NameTags.MATRIX4F, camera.rotation(), this.radiansFramebuffer.radiansFramebufferMatrix4f);
    }
 
    public float getEasedFade() {

@@ -5,28 +5,28 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import net.minecraft.block.Block;
-import net.minecraft.block.Blocks;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.FoodComponent;
-import net.minecraft.component.type.PotionContentsComponent;
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.enchantment.Enchantments;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.attribute.EntityAttribute;
-import net.minecraft.entity.attribute.EntityAttributeModifier.Operation;
-import net.minecraft.entity.attribute.EntityAttributes;
-import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.registry.tag.EnchantmentTags;
+import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.tags.EnchantmentTags;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.food.FoodProperties;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import com.matrix.client.utils.AmountEnchantmentsUtils;
 
 public final class StackEnchantmentsUtils {
-   private static final List<RegistryKey<Enchantment>> DAMAGE_BONUS_ENCHANTS = List.of(
+   private static final List<ResourceKey<Enchantment>> DAMAGE_BONUS_ENCHANTS = List.of(
       Enchantments.SHARPNESS,
       Enchantments.KNOCKBACK,
       Enchantments.SWEEPING_EDGE,
@@ -39,26 +39,26 @@ public final class StackEnchantmentsUtils {
       Enchantments.IMPALING,
       Enchantments.LUNGE
    );
-   private static final List<RegistryKey<Enchantment>> MINING_TOOL_ENCHANTS = List.of(Enchantments.EFFICIENCY, Enchantments.FORTUNE, Enchantments.SILK_TOUCH);
-   private static final List<RegistryKey<Enchantment>> UNBREAKING_ENCHANTS = List.of(
+   private static final List<ResourceKey<Enchantment>> MINING_TOOL_ENCHANTS = List.of(Enchantments.EFFICIENCY, Enchantments.FORTUNE, Enchantments.SILK_TOUCH);
+   private static final List<ResourceKey<Enchantment>> UNBREAKING_ENCHANTS = List.of(
       Enchantments.POWER, Enchantments.PUNCH, Enchantments.FLAME, Enchantments.INFINITY, Enchantments.MENDING, Enchantments.UNBREAKING
    );
-   private static final List<RegistryKey<Enchantment>> MENDING_ENCHANTS = List.of(
+   private static final List<ResourceKey<Enchantment>> MENDING_ENCHANTS = List.of(
       Enchantments.QUICK_CHARGE, Enchantments.MULTISHOT, Enchantments.PIERCING, Enchantments.MENDING, Enchantments.UNBREAKING
    );
-   private static final List<RegistryKey<Enchantment>> SPECIAL_PROTECTION_ENCHANTS = List.of(
+   private static final List<ResourceKey<Enchantment>> SPECIAL_PROTECTION_ENCHANTS = List.of(
       Enchantments.PROTECTION, Enchantments.FIRE_PROTECTION, Enchantments.BLAST_PROTECTION, Enchantments.PROJECTILE_PROTECTION, Enchantments.FEATHER_FALLING
    );
 
    public static double getPotionEffects(ItemStack stack) {
-      PotionContentsComponent potionContentsComponent = stack.get(DataComponentTypes.POTION_CONTENTS);
+      PotionContents potionContentsComponent = stack.get(DataComponents.POTION_CONTENTS);
       if (potionContentsComponent == null) {
          return 0.0;
       } else {
          int potionEffectsBound = -1;
 
-         for (StatusEffectInstance statusEffectInstance : potionContentsComponent.getEffects()) {
-            if (canMatches(statusEffectInstance.getEffectType(), StatusEffects.INSTANT_HEALTH)) {
+         for (MobEffectInstance statusEffectInstance : potionContentsComponent.getAllEffects()) {
+            if (canMatches(statusEffectInstance.getEffect(), MobEffects.INSTANT_HEALTH)) {
                potionEffectsBound = Math.max(potionEffectsBound, statusEffectInstance.getAmplifier());
             }
          }
@@ -66,7 +66,7 @@ public final class StackEnchantmentsUtils {
          if (potionEffectsBound < 0) {
             return 0.0;
          } else {
-            double potionEffectsValue = stack.isOf(Items.SPLASH_POTION) ? 20.0 : (stack.isOf(Items.LINGERING_POTION) ? 10.0 : 0.0);
+            double potionEffectsValue = stack.is(Items.SPLASH_POTION) ? 20.0 : (stack.is(Items.LINGERING_POTION) ? 10.0 : 0.0);
             return 1.0 + potionEffectsValue + potionEffectsBound;
          }
       }
@@ -136,16 +136,16 @@ public final class StackEnchantmentsUtils {
    public static double getMultiplierDamage(ItemStack stack, StackChestplateType stackChestplateType) {
       if (stack != null && !stack.isEmpty() && stackChestplateType != null) {
          return switch (stackChestplateType) {
-            case SWORD, AXE, SPEAR, MACE, TRIDENT -> getModifiersAttribute(stack, EquipmentSlot.MAINHAND, EntityAttributes.ATTACK_DAMAGE);
+            case SWORD, AXE, SPEAR, MACE, TRIDENT -> getModifiersAttribute(stack, EquipmentSlot.MAINHAND, Attributes.ATTACK_DAMAGE);
             case PICKAXE -> AmountEnchantmentsUtils.getAmount(
-               getSuitableDefault(stack), (double)stack.getMiningSpeedMultiplier(Blocks.STONE.getDefaultState()), stack.getMaxDamage()
+               getSuitableDefault(stack), (double)stack.getDestroySpeed(Blocks.STONE.defaultBlockState()), stack.getMaxDamage()
             );
-            case SHOVEL -> AmountEnchantmentsUtils.getAmount(0, (double)stack.getMiningSpeedMultiplier(Blocks.DIRT.getDefaultState()), stack.getMaxDamage());
+            case SHOVEL -> AmountEnchantmentsUtils.getAmount(0, (double)stack.getDestroySpeed(Blocks.DIRT.defaultBlockState()), stack.getMaxDamage());
             case BOW, CROSSBOW -> 0.0;
             case HELMET, CHESTPLATE, LEGGINGS, BOOTS -> AmountEnchantmentsUtils.getAmount(
-               getModifiersAttribute(stack, stackChestplateType.getChest(), EntityAttributes.ARMOR),
-               getModifiersAttribute(stack, stackChestplateType.getChest(), EntityAttributes.ARMOR_TOUGHNESS),
-               getModifiersAttribute(stack, stackChestplateType.getChest(), EntityAttributes.KNOCKBACK_RESISTANCE)
+               getModifiersAttribute(stack, stackChestplateType.getChest(), Attributes.ARMOR),
+               getModifiersAttribute(stack, stackChestplateType.getChest(), Attributes.ARMOR_TOUGHNESS),
+               getModifiersAttribute(stack, stackChestplateType.getChest(), Attributes.KNOCKBACK_RESISTANCE)
             );
          };
       } else {
@@ -154,58 +154,58 @@ public final class StackEnchantmentsUtils {
    }
 
    static int getSuitableDefault(ItemStack stack) {
-      if (stack.isSuitableFor(Blocks.OBSIDIAN.getDefaultState())) {
+      if (stack.isCorrectToolForDrops(Blocks.OBSIDIAN.defaultBlockState())) {
          return 3;
-      } else if (stack.isSuitableFor(Blocks.DIAMOND_ORE.getDefaultState())) {
+      } else if (stack.isCorrectToolForDrops(Blocks.DIAMOND_ORE.defaultBlockState())) {
          return 2;
       } else {
-         return stack.isSuitableFor(Blocks.IRON_ORE.getDefaultState()) ? 1 : 0;
+         return stack.isCorrectToolForDrops(Blocks.IRON_ORE.defaultBlockState()) ? 1 : 0;
       }
    }
 
    public static double getSaturationNutrition(ItemStack stack) {
-      FoodComponent foodComponent = stack.get(DataComponentTypes.FOOD);
+      FoodProperties foodComponent = stack.get(DataComponents.FOOD);
       return foodComponent == null ? 0.0 : AmountEnchantmentsUtils.getAmount(foodComponent.nutrition(), foodComponent.saturation());
    }
 
    public static Map<String, Integer> getEnchantmentEnchantments(ItemStack stack, boolean enchantmentEnchantmentsFlag) {
       HashMap<String, Integer> hashMap = null;
 
-      for (Entry entry : stack.getEnchantments().getEnchantmentEntries()) {
-         if (((RegistryEntry)entry.getKey()).isIn(EnchantmentTags.CURSE) == enchantmentEnchantmentsFlag && entry.getIntValue() > 0) {
+      for (Entry entry : stack.getEnchantments().entrySet()) {
+         if (((Holder)entry.getKey()).is(EnchantmentTags.CURSE) == enchantmentEnchantmentsFlag && entry.getIntValue() > 0) {
             if (hashMap == null) {
                hashMap = new HashMap<>();
             }
 
-            hashMap.merge(((RegistryEntry)entry.getKey()).getIdAsString(), entry.getIntValue(), Math::max);
+            hashMap.merge(((Holder)entry.getKey()).getRegisteredName(), entry.getIntValue(), Math::max);
          }
       }
 
       return (Map<String, Integer>)(hashMap == null ? Map.of() : hashMap);
    }
 
-   static <T> boolean canMatches(RegistryEntry<T> registryEntry, RegistryEntry<T> registryEntry2) {
+   static <T> boolean canMatches(Holder<T> registryEntry, Holder<T> registryEntry2) {
       if (registryEntry == registryEntry2) {
          return true;
       } else {
-         var optional = registryEntry2.getKey();
-         return optional.isPresent() && registryEntry.matchesKey((RegistryKey<T>)optional.get());
+         var optional = registryEntry2.unwrapKey();
+         return optional.isPresent() && registryEntry.is((ResourceKey<T>)optional.get());
       }
    }
 
-   static double getModifiersAttribute(ItemStack stack, EquipmentSlot equipmentSlot, RegistryEntry<EntityAttribute> registryEntry) {
+   static double getModifiersAttribute(ItemStack stack, EquipmentSlot equipmentSlot, Holder<Attribute> registryEntry) {
       double[] doubles = new double[1];
-      stack.applyAttributeModifiers(equipmentSlot, (attributex, modifier) -> {
+      stack.forEachModifier(equipmentSlot, (attributex, modifier) -> {
          if (canMatches(attributex, registryEntry) && modifier.operation() == Operation.ADD_VALUE) {
-            doubles[0] += modifier.value();
+            doubles[0] += modifier.amount();
          }
       });
       return doubles[0];
    }
 
-   static int getEnchantmentEnchantments(ItemStack stack, RegistryKey<Enchantment> registryKey) {
-      for (Entry entry : stack.getEnchantments().getEnchantmentEntries()) {
-         if (((RegistryEntry)entry.getKey()).matchesKey(registryKey)) {
+   static int getEnchantmentEnchantments(ItemStack stack, ResourceKey<Enchantment> registryKey) {
+      for (Entry entry : stack.getEnchantments().entrySet()) {
+         if (((Holder)entry.getKey()).is(registryKey)) {
             return entry.getIntValue();
          }
       }
@@ -214,11 +214,11 @@ public final class StackEnchantmentsUtils {
    }
 
    public static double getDamageDamageable(ItemStack stack) {
-      return stack != null && !stack.isEmpty() && stack.isDamageable() ? AmountEnchantmentsUtils.getAmount(stack.getDamage(), stack.getMaxDamage()) : 1.0;
+      return stack != null && !stack.isEmpty() && stack.isDamageableItem() ? AmountEnchantmentsUtils.getAmount(stack.getDamageValue(), stack.getMaxDamage()) : 1.0;
    }
 
    static double getMultiplierMining(ItemStack stack, Block block, int multiplierMiningValue, double damageDamageable) {
-      float miningSpeedMultiplier = stack.getMiningSpeedMultiplier(block.getDefaultState());
+      float miningSpeedMultiplier = stack.getDestroySpeed(block.defaultBlockState());
       double multiplierMiningValue3 = 0.3 * getEnchantmentEnchantments(stack, Enchantments.FORTUNE) + 0.6 * getEnchantmentEnchantments(stack, Enchantments.SILK_TOUCH);
       return AmountEnchantmentsUtils.getAmount(
          multiplierMiningValue, miningSpeedMultiplier, getEnchantmentEnchantments(stack, Enchantments.EFFICIENCY), stack.getMaxDamage(), multiplierMiningValue3, getEnchantmentEnchantments(stack, MINING_TOOL_ENCHANTS), damageDamageable
@@ -226,9 +226,9 @@ public final class StackEnchantmentsUtils {
    }
 
    static double getProtectionArmor(ItemStack stack, EquipmentSlot equipmentSlot, double protectionArmorValue) {
-      double modifiersAttribute = getModifiersAttribute(stack, equipmentSlot, EntityAttributes.ARMOR);
-      double modifiersAttribute2 = getModifiersAttribute(stack, equipmentSlot, EntityAttributes.ARMOR_TOUGHNESS);
-      double modifiersAttribute3 = getModifiersAttribute(stack, equipmentSlot, EntityAttributes.KNOCKBACK_RESISTANCE);
+      double modifiersAttribute = getModifiersAttribute(stack, equipmentSlot, Attributes.ARMOR);
+      double modifiersAttribute2 = getModifiersAttribute(stack, equipmentSlot, Attributes.ARMOR_TOUGHNESS);
+      double modifiersAttribute3 = getModifiersAttribute(stack, equipmentSlot, Attributes.KNOCKBACK_RESISTANCE);
       int protectionArmorValue2 = getEnchantmentEnchantments(stack, Enchantments.FIRE_PROTECTION)
          + getEnchantmentEnchantments(stack, Enchantments.BLAST_PROTECTION)
          + getEnchantmentEnchantments(stack, Enchantments.PROJECTILE_PROTECTION)
@@ -238,16 +238,16 @@ public final class StackEnchantmentsUtils {
       );
    }
 
-   static int getEnchantmentEnchantments(ItemStack stack, List<RegistryKey<Enchantment>> list) {
+   static int getEnchantmentEnchantments(ItemStack stack, List<ResourceKey<Enchantment>> list) {
       int enchantmentEnchantments = 0;
 
-      for (Entry entry : stack.getEnchantments().getEnchantmentEntries()) {
-         var registryEntry = (RegistryEntry)entry.getKey();
-         if (!registryEntry.isIn(EnchantmentTags.CURSE)) {
+      for (Entry entry : stack.getEnchantments().entrySet()) {
+         var registryEntry = (Holder)entry.getKey();
+         if (!registryEntry.is(EnchantmentTags.CURSE)) {
             boolean enchantmentEnchantmentsFlag = false;
 
-            for (RegistryKey registryKey : list) {
-               if (registryEntry.matchesKey(registryKey)) {
+            for (ResourceKey registryKey : list) {
+               if (registryEntry.is(registryKey)) {
                   enchantmentEnchantmentsFlag = true;
                   break;
                }
@@ -263,7 +263,7 @@ public final class StackEnchantmentsUtils {
    }
 
    static double getSweepingMainhand(ItemStack stack, double sweepingMainhandValue, double damageDamageable) {
-      double modifiersAttribute = getModifiersAttribute(stack, EquipmentSlot.MAINHAND, EntityAttributes.ATTACK_DAMAGE);
+      double modifiersAttribute = getModifiersAttribute(stack, EquipmentSlot.MAINHAND, Attributes.ATTACK_DAMAGE);
       double sweepingMainhandValue3 = sweepingMainhandValue
          + 0.05 * (getEnchantmentEnchantments(stack, Enchantments.KNOCKBACK) + getEnchantmentEnchantments(stack, Enchantments.SWEEPING_EDGE));
       return AmountEnchantmentsUtils.getAmount(

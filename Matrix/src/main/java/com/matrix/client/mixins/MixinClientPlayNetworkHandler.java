@@ -1,7 +1,5 @@
 package com.matrix.client.mixins;
 
-import net.minecraft.client.network.ClientPlayNetworkHandler;
-import net.minecraft.network.packet.s2c.play.BlockEntityUpdateS2CPacket;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -9,9 +7,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import com.matrix.client.categories.donutsmp.FakePay;
 import com.matrix.client.categories.donutsmp.FakeStats;
 import com.matrix.client.categories.visuals.SpawnerFinder;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import ai.auth.ModuleRegistry;
 
-@Mixin({ClientPlayNetworkHandler.class})
+@Mixin({ClientPacketListener.class})
 public class MixinClientPlayNetworkHandler {
    @Inject(
       method = {"method_45730(Ljava/lang/String;)V"},
@@ -34,7 +34,7 @@ public class MixinClientPlayNetworkHandler {
       method = {"method_11094(Lnet/minecraft/class_2622;)V"},
       at = {@At("TAIL")}
    )
-   private void matrixSpawnerFinderBlockEntity(BlockEntityUpdateS2CPacket blockEntityUpdateS2CPacket, CallbackInfo callbackInfo) {
+   private void matrixSpawnerFinderBlockEntity(ClientboundBlockEntityDataPacket blockEntityUpdateS2CPacket, CallbackInfo callbackInfo) {
       SpawnerFinder.handleInstance(blockEntityUpdateS2CPacket.getPos());
    }
 }

@@ -4,12 +4,12 @@ import ai.auth.ModuleRegistry;
 import com.matrix.client.config.DetectorPayloads;
 import com.matrix.client.config.KeybindSetting;
 import com.matrix.client.utils.FpsHistory;
+import com.mojang.blaze3d.platform.FramerateLimitTracker;
+import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.platform.Window;
 import java.util.Locale;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.option.InactivityFpsLimiter;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.client.util.Window;
-import net.minecraft.text.Text;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 
 /**
  * Client or server? Runs a real A/B test instead of guessing: it skips every module for four
@@ -57,19 +57,19 @@ public final class FpsDiagnosis {
          return;
       }
 
-      MinecraftClient client = MinecraftClient.getInstance();
-      if (client.player == null || client.world == null || client.getNetworkHandler() == null) {
+      Minecraft client = Minecraft.getInstance();
+      if (client.player == null || client.level == null || client.getConnection() == null) {
          say("le diagnostic a besoin d'etre en jeu (solo ou multi)");
          return;
       }
 
-      if (!client.isWindowFocused()) {
+      if (!client.isWindowActive()) {
          say("focalise la fenetre du jeu pour lancer le diagnostic");
          return;
       }
 
-      InactivityFpsLimiter limiter = client.getInactivityFpsLimiter();
-      if (limiter != null && limiter.getLimitReason() != InactivityFpsLimiter.LimitReason.NONE) {
+      FramerateLimitTracker limiter = client.getFramerateLimitTracker();
+      if (limiter != null && limiter.getThrottleReason() != FramerateLimitTracker.FramerateThrottleReason.NONE) {
          say("le jeu bride ses FPS (AFK/menu) : bouge la souris puis relance le diagnostic");
          return;
       }
@@ -95,11 +95,11 @@ public final class FpsDiagnosis {
 
    /** Samples a frame; called once per rendered frame with the last 800 ms average. */
    public static void onFrame(float fps) {
-      MinecraftClient client = MinecraftClient.getInstance();
+      Minecraft client = Minecraft.getInstance();
       KeybindSetting keybind = Optimizer.getDiagnosisKeybind();
       if (keybind != null && keybind.isBound()) {
          Window window = client.getWindow();
-         boolean down = window != null && InputUtil.isKeyPressed(window, keybind.getKeyCode());
+         boolean down = window != null && InputConstants.isKeyDown(window, keybind.getKeyCode());
          if (down && !lastKeyDown) {
             start();
          }
@@ -111,12 +111,12 @@ public final class FpsDiagnosis {
          return;
       }
 
-      InactivityFpsLimiter limiter = client.getInactivityFpsLimiter();
+      FramerateLimitTracker limiter = client.getFramerateLimitTracker();
       if (client.player == null
-         || client.world == null
-         || client.currentScreen != null
-         || !client.isWindowFocused()
-         || limiter != null && limiter.getLimitReason() != InactivityFpsLimiter.LimitReason.NONE) {
+         || client.level == null
+         || client.screen != null
+         || !client.isWindowActive()
+         || limiter != null && limiter.getThrottleReason() != FramerateLimitTracker.FramerateThrottleReason.NONE) {
          finish("mesure interrompue (menu, AFK ou fenetre non focalisee), modules restaures");
          return;
       }
@@ -206,19 +206,19 @@ public final class FpsDiagnosis {
    }
 
    private static int ping() {
-      MinecraftClient client = MinecraftClient.getInstance();
-      if (client.player == null || client.getNetworkHandler() == null) {
+      Minecraft client = Minecraft.getInstance();
+      if (client.player == null || client.getConnection() == null) {
          return -1;
       }
 
-      var entry = client.getNetworkHandler().getPlayerListEntry(client.player.getUuid());
+      var entry = client.getConnection().getPlayerInfo(client.player.getUUID());
       return entry != null ? entry.getLatency() : -1;
    }
 
    private static void say(String line) {
-      MinecraftClient client = MinecraftClient.getInstance();
+      Minecraft client = Minecraft.getInstance();
       if (client.player != null) {
-         client.player.sendMessage(Text.literal("\u00a7b[Matrix]\u00a7r " + line), false);
+         client.player.displayClientMessage(Component.literal("\u00a7b[Matrix]\u00a7r " + line), false);
       }
    }
 }

@@ -2,9 +2,8 @@ package com.matrix.client.mixins;
 
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import net.minecraft.client.sound.SoundLoader;
-import net.minecraft.client.sound.StaticSound;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.sounds.SoundBufferLibrary;
+import net.minecraft.resources.Identifier;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -13,21 +12,22 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import com.matrix.client.utils.C2PackAudio;
+import com.mojang.blaze3d.audio.SoundBuffer;
 
-@Mixin({SoundLoader.class})
+@Mixin({SoundBufferLibrary.class})
 public class MixinSoundLoaderKnifePack {
    @Shadow
    @Final
-   private Map<Identifier, CompletableFuture<StaticSound>> loadedSounds;
+   private Map<Identifier, CompletableFuture<SoundBuffer>> cache;
 
    @Inject(
       method = {"method_19743(Lnet/minecraft/class_2960;)Ljava/util/concurrent/CompletableFuture;"},
       at = {@At("HEAD")},
       cancellable = true
    )
-   private void matrix$knifePackSound(Identifier id2, CallbackInfoReturnable<CompletableFuture<StaticSound>> callbackInfoReturnable) {
+   private void matrix$knifePackSound(Identifier id2, CallbackInfoReturnable<CompletableFuture<SoundBuffer>> callbackInfoReturnable) {
       if (C2PackAudio.canSoundsPack(id2)) {
-         callbackInfoReturnable.setReturnValue(this.loadedSounds.computeIfAbsent(id2, C2PackAudio::getSupplyAsync));
+         callbackInfoReturnable.setReturnValue(this.cache.computeIfAbsent(id2, C2PackAudio::getSupplyAsync));
       }
    }
 

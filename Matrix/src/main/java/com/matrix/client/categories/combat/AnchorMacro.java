@@ -9,22 +9,22 @@ import com.matrix.client.entity.FloorMathUtilsBlock;
 import com.matrix.client.gui.DisabledEnabled;
 import com.matrix.client.inventory.SelectedInventoryUtils;
 import com.matrix.client.world.MathClampUtils;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.RespawnAnchorBlock;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.item.Items;
-import net.minecraft.item.ShieldItem;
-import net.minecraft.network.packet.c2s.play.PlayerInteractBlockC2SPacket;
-import net.minecraft.text.Text;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult.Type;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.RaycastContext;
-import net.minecraft.world.RaycastContext.FluidHandling;
-import net.minecraft.world.RaycastContext.ShapeType;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.ShieldItem;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.ClipContext.Block;
+import net.minecraft.world.level.ClipContext.Fluid;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.RespawnAnchorBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult.Type;
+import net.minecraft.world.phys.Vec3;
 import org.lwjgl.glfw.GLFW;
 import com.matrix.client.utils.AnchorMacroUtils;
 import com.matrix.client.utils.AutoVanish;
@@ -61,8 +61,8 @@ public class AnchorMacro extends Module implements WeaknessGodApi {
 
    @Override
    protected void onPacketSend(InventoryPlayer inventoryPlayer) {
-      if (mc.player != null && mc.isOnThread()) {
-         if (inventoryPlayer.packet instanceof PlayerInteractBlockC2SPacket && !inventoryPlayer.isOpenedByClient()) {
+      if (mc.player != null && mc.isSameThread()) {
+         if (inventoryPlayer.packet instanceof ServerboundUseItemOnPacket && !inventoryPlayer.isOpenedByClient()) {
             AnchorMacroUtils.recordInteractTime(ClientThreadUtils.getTime());
          }
       }
@@ -72,7 +72,7 @@ public class AnchorMacro extends Module implements WeaknessGodApi {
       if (Notifications.isInstanceBase()) {
          DisabledEnabled.getInstance().handleDisabledEnabled("AnchorMacro", macroAnchorText, false);
       } else if (mc.player != null) {
-         mc.player.sendMessage(Text.literal("\u00a77[Anchor Macro]\u00a7r " + macroAnchorText), false);
+         mc.player.displayClientMessage(Component.literal("\u00a77[Anchor Macro]\u00a7r " + macroAnchorText), false);
       }
    }
 
@@ -138,14 +138,14 @@ public class AnchorMacro extends Module implements WeaknessGodApi {
 
    @Override
    public void onReset() {
-      if (mc.player != null && mc.world != null && mc.interactionManager != null) {
+      if (mc.player != null && mc.level != null && mc.gameMode != null) {
          this.tickPearlSequence();
          this.swapBackToAnchorSlot();
          if (!this.isRightMouseHeld()) {
             this.chargeRefusals.reset();
          }
 
-         if (mc.currentScreen == null && !this.isUsingFoodOrShield() && this.isRightMouseHeld()) {
+         if (mc.screen == null && !this.isUsingFoodOrShield() && this.isRightMouseHeld()) {
             this.tickAnchorInteraction();
          } else {
             this.clearTrackedAnchor();
@@ -173,8 +173,8 @@ public class AnchorMacro extends Module implements WeaknessGodApi {
          this.explodeDelayCounter++;
          return false;
       } else {
-         boolean detonateIntegerFlag = mc.player.getMainHandStack().isOf(Items.GLOWSTONE) || mc.player.getOffHandStack().isOf(Items.GLOWSTONE);
-         if (detonateIntegerFlag && mc.world.getBlockState(pos2).get(RespawnAnchorBlock.CHARGES) < 4) {
+         boolean detonateIntegerFlag = mc.player.getMainHandItem().is(Items.GLOWSTONE) || mc.player.getOffhandItem().is(Items.GLOWSTONE);
+         if (detonateIntegerFlag && mc.level.getBlockState(pos2).getValue(RespawnAnchorBlock.CHARGE) < 4) {
             return false;
          } else if (this.canInteractNow(pos2) && this.tryInteractAnchor(pos2, "detonate")) {
             this.explodeDelayCounter = 0;
@@ -197,22 +197,22 @@ public class AnchorMacro extends Module implements WeaknessGodApi {
    }
 
    private boolean isUsingFoodOrShield() {
-      boolean handStackFlag = mc.player.getMainHandStack().getItem().getComponents().contains(DataComponentTypes.FOOD)
-         || mc.player.getOffHandStack().getItem().getComponents().contains(DataComponentTypes.FOOD);
-      boolean handStackFlag2 = mc.player.getMainHandStack().getItem() instanceof ShieldItem
-         || mc.player.getOffHandStack().getItem() instanceof ShieldItem;
+      boolean handStackFlag = mc.player.getMainHandItem().getItem().components().has(DataComponents.FOOD)
+         || mc.player.getOffhandItem().getItem().components().has(DataComponents.FOOD);
+      boolean handStackFlag2 = mc.player.getMainHandItem().getItem() instanceof ShieldItem
+         || mc.player.getOffhandItem().getItem() instanceof ShieldItem;
       return (handStackFlag || handStackFlag2) && this.isRightMouseHeld();
    }
 
    private void tickAnchorInteraction() {
       BlockPos blockPos = this.getLookedAtAnchor();
       if (blockPos != null) {
-         BlockState blockState = mc.world.getBlockState(blockPos);
-         mc.options.useKey.setPressed(false);
+         BlockState blockState = mc.level.getBlockState(blockPos);
+         mc.options.keyUse.setDown(false);
          if (this.isSafeAnchorOwning(blockPos)) {
             this.clearTrackedAnchor();
          } else {
-            int blockValue = blockState.get(RespawnAnchorBlock.CHARGES);
+            int blockValue = blockState.getValue(RespawnAnchorBlock.CHARGE);
             boolean instanceWorld = FloorMathUtilsBlock.canInstanceWorld(blockPos);
             if (this.targetAnchorPos != null) {
                boolean blockFlag = instanceWorld || this.lastChargeLevel > 0 && blockValue == this.lastChargeLevel;
@@ -269,11 +269,11 @@ public class AnchorMacro extends Module implements WeaknessGodApi {
    }
 
    private BlockPos getLookedAtAnchor() {
-      if (!this.isEnabled() || mc.player == null || mc.world == null || mc.currentScreen != null) {
+      if (!this.isEnabled() || mc.player == null || mc.level == null || mc.screen != null) {
          return null;
       } else if (this.isRightMouseHeld() && !this.isUsingFoodOrShield()) {
-         if (mc.crosshairTarget instanceof BlockHitResult blockHitResult && blockHitResult.getType() == Type.BLOCK) {
-            return mc.world.getBlockState(blockHitResult.getBlockPos()).isOf(Blocks.RESPAWN_ANCHOR) ? blockHitResult.getBlockPos() : null;
+         if (mc.hitResult instanceof BlockHitResult blockHitResult && blockHitResult.getType() == Type.BLOCK) {
+            return mc.level.getBlockState(blockHitResult.getBlockPos()).is(Blocks.RESPAWN_ANCHOR) ? blockHitResult.getBlockPos() : null;
          } else {
             return null;
          }
@@ -287,8 +287,8 @@ public class AnchorMacro extends Module implements WeaknessGodApi {
       if (posBlock == null) {
          return false;
       } else {
-         mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, posBlock);
-         this.lastInteractAge = mc.player.age;
+         mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, posBlock);
+         this.lastInteractAge = mc.player.tickCount;
          AnchorMacroUtils.recordInteractTime(ClientThreadUtils.getTime());
          return true;
       }
@@ -306,7 +306,7 @@ public class AnchorMacro extends Module implements WeaknessGodApi {
    }
 
    private boolean isRightMouseHeld() {
-      return GLFW.glfwGetMouseButton(mc.getWindow().getHandle(), 1) == 1;
+      return GLFW.glfwGetMouseButton(mc.getWindow().handle(), 1) == 1;
    }
 
    private boolean isSafeAnchorAutoHandling(BlockPos pos2) {
@@ -315,14 +315,14 @@ public class AnchorMacro extends Module implements WeaknessGodApi {
 
    private void applyPearlAim() {
       if (this.pearlAimDown.isEnabled() && mc.player != null) {
-         MathClampUtils.handle(this, mc.player.getYaw(), this.pearlPitch.getValue(), 90, true);
+         MathClampUtils.handle(this, mc.player.getYRot(), this.pearlPitch.getValue(), 90, true);
       }
    }
 
    private void swapBackToAnchorSlot() {
       if (this.swapBackPending && mc.player != null) {
          if (this.pearlStage == 0) {
-            if (mc.currentScreen == null) {
+            if (mc.screen == null) {
                this.swapBackPending = false;
                if (this.swapBackToAnchor.isEnabled()) {
                   int selectedSlot = SelectedInventoryUtils.getValue(Items.RESPAWN_ANCHOR);
@@ -337,12 +337,12 @@ public class AnchorMacro extends Module implements WeaknessGodApi {
 
    private void tickPearlSequence() {
       if (this.pearlStage != 0) {
-         if (mc.currentScreen == null) {
+         if (mc.screen == null) {
             int selectedSlot = SelectedInventoryUtils.getValue(Items.ENDER_PEARL);
             if (selectedSlot == -1) {
                this.resetPearlStage();
             } else {
-               mc.options.useKey.setPressed(false);
+               mc.options.keyUse.setDown(false);
                switch (this.pearlStage) {
                   case 1:
                      mc.player.getInventory().setSelectedSlot(selectedSlot);
@@ -351,13 +351,13 @@ public class AnchorMacro extends Module implements WeaknessGodApi {
                      break;
                   case 2:
                      this.applyPearlAim();
-                     float pitch = mc.player.getPitch();
+                     float pitch = mc.player.getXRot();
                      if (this.pearlAimDown.isEnabled()) {
-                        mc.player.setPitch(this.pearlPitch.getValue());
+                        mc.player.setXRot(this.pearlPitch.getValue());
                      }
 
-                     mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
-                     mc.player.setPitch(pitch);
+                     mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
+                     mc.player.setXRot(pitch);
                      this.lastPearlThrowMs = System.currentTimeMillis();
                      this.pearlStage = 3;
                      break;
@@ -386,11 +386,11 @@ public class AnchorMacro extends Module implements WeaknessGodApi {
 
    @Override
    public boolean isAgePlayer() {
-      return this.getLookedAtAnchor() != null || mc.player != null && mc.player.age == this.lastInteractAge;
+      return this.getLookedAtAnchor() != null || mc.player != null && mc.player.tickCount == this.lastInteractAge;
    }
 
    private boolean tryChargeAnchor(BlockPos pos2) {
-      if (!mc.player.getMainHandStack().isOf(Items.GLOWSTONE)) {
+      if (!mc.player.getMainHandItem().is(Items.GLOWSTONE)) {
          if (this.switchDelayCounter < this.switchDelay.getValue()) {
             this.switchDelayCounter++;
             return false;
@@ -408,7 +408,7 @@ public class AnchorMacro extends Module implements WeaknessGodApi {
       if (this.glowstoneDelayCounter < this.glowstoneDelay.getValue()) {
          this.glowstoneDelayCounter++;
          return false;
-      } else if (mc.player.getMainHandStack().isOf(Items.GLOWSTONE) && this.canInteractNow(pos2) && this.tryInteractAnchor(pos2, "charge")) {
+      } else if (mc.player.getMainHandItem().is(Items.GLOWSTONE) && this.canInteractNow(pos2) && this.tryInteractAnchor(pos2, "charge")) {
          this.glowstoneDelayCounter = 0;
          return true;
       } else {
@@ -419,8 +419,8 @@ public class AnchorMacro extends Module implements WeaknessGodApi {
    private boolean canInteractNow(BlockPos pos) {
       return !AnchorMacroUtils.canInteractAt(ClientThreadUtils.getTime())
          ? false
-         : !mc.player.shouldCancelInteraction()
-            || mc.player.getMainHandStack().isEmpty() && mc.player.getOffHandStack().isEmpty();
+         : !mc.player.isSecondaryUseActive()
+            || mc.player.getMainHandItem().isEmpty() && mc.player.getOffhandItem().isEmpty();
    }
 
    private boolean isSafeAnchorOwning(BlockPos pos2) {
@@ -428,12 +428,12 @@ public class AnchorMacro extends Module implements WeaknessGodApi {
    }
 
    private BlockHitResult getAnchorHitResult(BlockPos pos) {
-      Vec3d eyePos = mc.player.getEyePos();
-      double minBlockInteractionRange = Math.min(4.5, mc.player.getBlockInteractionRange());
-      Vec3d add = eyePos.add(MathClampUtils.getCosSin(MathClampUtils.getYaw(), MathClampUtils.getClamp()).multiply(minBlockInteractionRange));
-      BlockHitResult raycast = mc.world.raycast(new RaycastContext(eyePos, add, ShapeType.OUTLINE, FluidHandling.NONE, mc.player));
+      Vec3 eyePos = mc.player.getEyePosition();
+      double minBlockInteractionRange = Math.min(4.5, mc.player.blockInteractionRange());
+      Vec3 add = eyePos.add(MathClampUtils.getCosSin(MathClampUtils.getYaw(), MathClampUtils.getClamp()).scale(minBlockInteractionRange));
+      BlockHitResult raycast = mc.level.clip(new ClipContext(eyePos, add, Block.OUTLINE, Fluid.NONE, mc.player));
       if (raycast != null && raycast.getType() == Type.BLOCK && raycast.getBlockPos().equals(pos)) {
-         return eyePos.squaredDistanceTo(raycast.getPos()) <= minBlockInteractionRange * minBlockInteractionRange ? raycast : null;
+         return eyePos.distanceToSqr(raycast.getLocation()) <= minBlockInteractionRange * minBlockInteractionRange ? raycast : null;
       } else {
          return null;
       }

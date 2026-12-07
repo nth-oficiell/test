@@ -18,29 +18,29 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentLinkedQueue;
-import net.minecraft.client.gui.Element;
-import net.minecraft.client.gui.ParentElement;
-import net.minecraft.client.gui.screen.ChatScreen;
-import net.minecraft.client.gui.screen.ConfirmScreen;
-import net.minecraft.client.gui.screen.GameMenuScreen;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.dialog.DialogScreen;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.client.gui.screen.ingame.InventoryScreen;
-import net.minecraft.client.gui.widget.ClickableWidget;
-import net.minecraft.client.input.KeyInput;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.LoreComponent;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.network.packet.s2c.play.GameMessageS2CPacket;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.tag.ItemTags;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.events.ContainerEventHandler;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.ConfirmScreen;
+import net.minecraft.client.gui.screens.PauseScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.dialog.DialogScreen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ItemLore;
 import com.matrix.client.categories.bots.AutoElytraPilot;
 import com.matrix.client.utils.ToolListingParser;
 import com.matrix.client.utils.AutoVanish;
@@ -170,7 +170,7 @@ public class SpecialItemBuyer extends Module {
    }
 
    private static Lines buildLines(ItemStack stack) {
-      return new Lines(stack.getName().getString(), getLoreLines(stack), getToolKind(stack), getRemainingDurabilityFraction(stack));
+      return new Lines(stack.getHoverName().getString(), getLoreLines(stack), getToolKind(stack), getRemainingDurabilityFraction(stack));
    }
 
    private Set<String> getSlotSignatures() {
@@ -178,10 +178,10 @@ public class SpecialItemBuyer extends Module {
       if (!this.isContainerScreenOpen()) {
          return hashSet;
       } else {
-         ScreenHandler currentScreenHandler = mc.player.currentScreenHandler;
+         AbstractContainerMenu currentScreenHandler = mc.player.containerMenu;
 
          for (int i = 0; i < this.getListingSlotCount(); i++) {
-            ItemStack stack = currentScreenHandler.getSlot(i).getStack();
+            ItemStack stack = currentScreenHandler.getSlot(i).getItem();
             if (!stack.isEmpty()) {
                hashSet.add(this.getSlotSignature(stack));
             }
@@ -213,7 +213,7 @@ public class SpecialItemBuyer extends Module {
 
    private boolean nameMatchesAnyWord(ItemStack stack, String rootText) {
       if (rootText != null && !rootText.isBlank()) {
-         String lowerCase = KmbtSellerUtils.formatText(stack.getName().getString()).toLowerCase(Locale.ROOT);
+         String lowerCase = KmbtSellerUtils.formatText(stack.getHoverName().getString()).toLowerCase(Locale.ROOT);
 
          for (String rootText2 : rootText.toLowerCase(Locale.ROOT).split(",")) {
             String trim = rootText2.trim();
@@ -230,8 +230,8 @@ public class SpecialItemBuyer extends Module {
 
    private String getScreenWidgetText() {
       StringBuilder stringBuilder = new StringBuilder();
-      if (mc.currentScreen != null) {
-         appendWidgetMessages(mc.currentScreen, stringBuilder, 0);
+      if (mc.screen != null) {
+         appendWidgetMessages(mc.screen, stringBuilder, 0);
       }
 
       return stringBuilder.toString();
@@ -334,9 +334,9 @@ public class SpecialItemBuyer extends Module {
 
    private static List<String> getLoreLines(ItemStack stack) {
       var arrayList = new ArrayList();
-      LoreComponent loreComponent = stack.get(DataComponentTypes.LORE);
+      ItemLore loreComponent = stack.get(DataComponents.LORE);
       if (loreComponent != null) {
-         for (Text text : loreComponent.lines()) {
+         for (Component text : loreComponent.lines()) {
             arrayList.add(text.getString());
          }
       }
@@ -398,10 +398,10 @@ public class SpecialItemBuyer extends Module {
 
    private boolean isContainerScreenOpen() {
       return mc.player != null
-         && mc.currentScreen instanceof HandledScreen
-         && !(mc.currentScreen instanceof InventoryScreen)
-         && mc.player.currentScreenHandler != null
-         && mc.player.currentScreenHandler != mc.player.playerScreenHandler;
+         && mc.screen instanceof AbstractContainerScreen
+         && !(mc.screen instanceof InventoryScreen)
+         && mc.player.containerMenu != null
+         && mc.player.containerMenu != mc.player.inventoryMenu;
    }
 
    private void updateScanForBoardListing() {
@@ -434,7 +434,7 @@ public class SpecialItemBuyer extends Module {
       if (!this.isContainerScreenOpen()) {
          return false;
       } else {
-         int slotsLimit = mc.player.currentScreenHandler.slots.size() - 36;
+         int slotsLimit = mc.player.containerMenu.slots.size() - 36;
          int slotStack = this.findSlotByName(this.confirmButtonWord.getCurrentText());
          if (slotStack < 0) {
             slotStack = this.findSlotByItems(ACCEPT_BUTTON_ITEMS);
@@ -450,10 +450,10 @@ public class SpecialItemBuyer extends Module {
    }
 
    private boolean hasFreeInventorySlot() {
-      PlayerInventory inventory = mc.player.getInventory();
+      Inventory inventory = mc.player.getInventory();
 
       for (int i = 0; i < 36; i++) {
-         if (inventory.getStack(i).isEmpty()) {
+         if (inventory.getItem(i).isEmpty()) {
             return true;
          }
       }
@@ -463,7 +463,7 @@ public class SpecialItemBuyer extends Module {
 
    @Override
    protected void onPacketReceive(AutoVanish autoVanish) {
-      if (this.buyState != SpecialItemBuyer.State.IDLE && autoVanish.packet instanceof GameMessageS2CPacket gameMessageS2CPacket && !gameMessageS2CPacket.overlay() && gameMessageS2CPacket.content() != null) {
+      if (this.buyState != SpecialItemBuyer.State.IDLE && autoVanish.packet instanceof ClientboundSystemChatPacket gameMessageS2CPacket && !gameMessageS2CPacket.overlay() && gameMessageS2CPacket.content() != null) {
          this.onChatMessage(gameMessageS2CPacket.content().getString());
       }
    }
@@ -475,11 +475,11 @@ public class SpecialItemBuyer extends Module {
    }
 
    private void pressKey(int pressedReleasedValue) {
-      Screen currentScreen = mc.currentScreen;
+      Screen currentScreen = mc.screen;
       this.lastActionTick = this.tickCounter;
       if (currentScreen != null) {
          try {
-            KeyInput keyInput = new KeyInput(pressedReleasedValue, 0, 0);
+            KeyEvent keyInput = new KeyEvent(pressedReleasedValue, 0, 0);
             currentScreen.keyPressed(keyInput);
             currentScreen.keyReleased(keyInput);
          } catch (Throwable e) {
@@ -488,7 +488,7 @@ public class SpecialItemBuyer extends Module {
    }
 
    private static double getRemainingDurabilityFraction(ItemStack stack) {
-      return stack.isDamageable() && stack.getMaxDamage() > 0 ? 1.0 - (double)stack.getDamage() / stack.getMaxDamage() : 1.0;
+      return stack.isDamageableItem() && stack.getMaxDamage() > 0 ? 1.0 - (double)stack.getDamageValue() / stack.getMaxDamage() : 1.0;
    }
 
    private void endRunWithMessages(String dealsBoughtText, String specialBuyerText) {
@@ -524,7 +524,7 @@ public class SpecialItemBuyer extends Module {
             this.onAuctionNotOpened();
          }
       } else {
-         this.syncId = mc.player.currentScreenHandler.syncId;
+         this.syncId = mc.player.containerMenu.containerId;
          if (this.lastPageSignature != null) {
             String text = this.buildPageSignature();
             if (text.equals(this.lastPageSignature) || AuctionChatMatchUtils.hasMajorityOverlap(this.slotSignatureSnapshot, this.getSlotSignatures())) {
@@ -560,8 +560,8 @@ public class SpecialItemBuyer extends Module {
    private void closeOpenScreen() {
       if (mc.player != null) {
          if (this.isContainerScreenOpen()) {
-            mc.player.closeHandledScreen();
-         } else if (mc.currentScreen instanceof DialogScreen || this.isConfirmDialogOpen()) {
+            mc.player.closeContainer();
+         } else if (mc.screen instanceof DialogScreen || this.isConfirmDialogOpen()) {
             this.closeScreen();
          }
       }
@@ -691,7 +691,7 @@ public class SpecialItemBuyer extends Module {
       this.potentialExtraSpend = 0L;
       this.boughtItemCount = 0;
       this.unconfirmedBuyCount = 0;
-      if (mc.player == null || mc.world == null) {
+      if (mc.player == null || mc.level == null) {
          this.showToast(this.getCategory(), "Join a world first", false);
          this.finishRun();
       } else if (this.isOtherAhBotActive()) {
@@ -728,7 +728,7 @@ public class SpecialItemBuyer extends Module {
          } else {
             this.buyBestMode = run == SpecialItemBuyer.Run.BOARD_BUY
                || run == SpecialItemBuyer.Run.TOGGLE && "Buy Best".equals(this.modeSetting.getCurrentOption());
-            this.networkHandler = mc.getNetworkHandler();
+            this.networkHandler = mc.getConnection();
             this.resetChatFlags();
             if (run == SpecialItemBuyer.Run.TOGGLE) {
                this.announceRunStart();
@@ -758,11 +758,11 @@ public class SpecialItemBuyer extends Module {
       if (!this.isContainerScreenOpen()) {
          return "";
       } else {
-         ScreenHandler currentScreenHandler = mc.player.currentScreenHandler;
+         AbstractContainerMenu currentScreenHandler = mc.player.containerMenu;
          StringBuilder stringBuilder = new StringBuilder();
 
          for (int i = 0; i < this.getListingSlotCount(); i++) {
-            ItemStack stack = currentScreenHandler.getSlot(i).getStack();
+            ItemStack stack = currentScreenHandler.getSlot(i).getItem();
             if (!stack.isEmpty()) {
                stringBuilder.append(i).append(':').append(this.getSlotSignature(stack)).append(';');
             }
@@ -779,8 +779,8 @@ public class SpecialItemBuyer extends Module {
    @Override
    protected void onReset() {
       if (this.buyState != SpecialItemBuyer.State.IDLE) {
-         if (mc.player != null && mc.interactionManager != null && mc.player.networkHandler != null) {
-            if (mc.getNetworkHandler() != this.networkHandler) {
+         if (mc.player != null && mc.gameMode != null && mc.player.connection != null) {
+            if (mc.getConnection() != this.networkHandler) {
                this.abortRun("You left the server, so I stopped. Rejoin, then " + this.getRestartHint() + ".");
             } else if (this.isOtherAhBotActive()) {
                this.abortRun("Another /ah bot was turned on, so I stopped.");
@@ -868,14 +868,14 @@ public class SpecialItemBuyer extends Module {
       if (!this.isContainerScreenOpen()) {
          return -1;
       } else {
-         ScreenHandler currentScreenHandler = mc.player.currentScreenHandler;
+         AbstractContainerMenu currentScreenHandler = mc.player.containerMenu;
          int slotStackLimit = currentScreenHandler.slots.size() - 36;
 
          for (int i = 0; i < slotStackLimit; i++) {
-            ItemStack stack = currentScreenHandler.getSlot(i).getStack();
+            ItemStack stack = currentScreenHandler.getSlot(i).getItem();
             if (!stack.isEmpty() && !this.isListingOrToolItem(stack)) {
                for (Item item : items) {
-                  if (stack.isOf(item)) {
+                  if (stack.is(item)) {
                      return i;
                   }
                }
@@ -900,12 +900,12 @@ public class SpecialItemBuyer extends Module {
 
    private boolean containerHasCurrentItemType() {
       if (this.currentItemType != null && this.isContainerScreenOpen()) {
-         ScreenHandler currentScreenHandler = mc.player.currentScreenHandler;
+         AbstractContainerMenu currentScreenHandler = mc.player.containerMenu;
          int shardAxeLimit = currentScreenHandler.slots.size() - 36;
 
          for (int i = 0; i < shardAxeLimit; i++) {
-            ItemStack stack = currentScreenHandler.getSlot(i).getStack();
-            if (!stack.isEmpty() && ShardAxeType.getEmpty(stack.getName().getString()).orElse(null) == this.currentItemType) {
+            ItemStack stack = currentScreenHandler.getSlot(i).getItem();
+            if (!stack.isEmpty() && ShardAxeType.getEmpty(stack.getHoverName().getString()).orElse(null) == this.currentItemType) {
                return true;
             }
          }
@@ -955,12 +955,12 @@ public class SpecialItemBuyer extends Module {
    }
 
    private void clickSlot(int clickPopupValue) {
-      mc.interactionManager.clickSlot(mc.player.currentScreenHandler.syncId, clickPopupValue, 0, SlotActionType.PICKUP, mc.player);
+      mc.gameMode.handleInventoryMouseClick(mc.player.containerMenu.containerId, clickPopupValue, 0, ClickType.PICKUP, mc.player);
       this.lastActionTick = this.tickCounter;
    }
 
    private int getListingSlotCount() {
-      int specialBuyerLimit = mc.player.currentScreenHandler.slots.size() - 36;
+      int specialBuyerLimit = mc.player.containerMenu.slots.size() - 36;
       return specialBuyerLimit >= 18 ? specialBuyerLimit - 9 : Math.max(0, specialBuyerLimit);
    }
 
@@ -991,11 +991,11 @@ public class SpecialItemBuyer extends Module {
       if (!this.isContainerScreenOpen()) {
          return -1;
       } else {
-         ScreenHandler currentScreenHandler = mc.player.currentScreenHandler;
+         AbstractContainerMenu currentScreenHandler = mc.player.containerMenu;
          int slotStackLimit = currentScreenHandler.slots.size() - 36;
 
          for (int i = 0; i < slotStackLimit; i++) {
-            ItemStack stack = currentScreenHandler.getSlot(i).getStack();
+            ItemStack stack = currentScreenHandler.getSlot(i).getItem();
             if (!stack.isEmpty() && !this.isListingOrToolItem(stack) && this.nameMatchesAnyWord(stack, slotStackText)) {
                return i;
             }
@@ -1018,10 +1018,10 @@ public class SpecialItemBuyer extends Module {
    }
 
    private void closeScreen() {
-      Screen currentScreen = mc.currentScreen;
+      Screen currentScreen = mc.screen;
       if (currentScreen != null) {
          try {
-            currentScreen.close();
+            currentScreen.onClose();
          } catch (Throwable e) {
             mc.setScreen(null);
          }
@@ -1030,7 +1030,7 @@ public class SpecialItemBuyer extends Module {
 
    private void sendChatMessage(String messageLiteralText) {
       if (mc.player != null) {
-         mc.player.sendMessage(Text.literal(messageLiteralText), false);
+         mc.player.displayClientMessage(Component.literal(messageLiteralText), false);
       }
    }
 
@@ -1039,7 +1039,7 @@ public class SpecialItemBuyer extends Module {
    }
 
    private boolean isSameAuctionScreen() {
-      return this.isAuctionScreenOpen() && mc.player.currentScreenHandler.syncId == this.syncId;
+      return this.isAuctionScreenOpen() && mc.player.containerMenu.containerId == this.syncId;
    }
 
    private void reportBoardMessage(String boughtMoneyText, String substringText) {
@@ -1099,12 +1099,12 @@ public class SpecialItemBuyer extends Module {
    }
 
    private static Tool getToolKind(ItemStack stack) {
-      if (stack.isIn(ItemTags.PICKAXES)) {
+      if (stack.is(ItemTags.PICKAXES)) {
          return Tool.PICKAXE;
-      } else if (stack.isIn(ItemTags.AXES)) {
+      } else if (stack.is(ItemTags.AXES)) {
          return Tool.AXE;
       } else {
-         return stack.isIn(ItemTags.SHOVELS) ? Tool.SHOVEL : Tool.OTHER;
+         return stack.is(ItemTags.SHOVELS) ? Tool.SHOVEL : Tool.OTHER;
       }
    }
 
@@ -1120,12 +1120,12 @@ public class SpecialItemBuyer extends Module {
       if (!this.isContainerScreenOpen()) {
          return -1;
       } else {
-         ScreenHandler currentScreenHandler = mc.player.currentScreenHandler;
+         AbstractContainerMenu currentScreenHandler = mc.player.containerMenu;
          int slotStackLimit = currentScreenHandler.slots.size() - 36;
          int slotStackValue = slotStackLimit >= 18 ? slotStackLimit - 9 : 0;
 
          for (int i = slotStackLimit - 1; i >= slotStackValue; i--) {
-            ItemStack stack = currentScreenHandler.getSlot(i).getStack();
+            ItemStack stack = currentScreenHandler.getSlot(i).getItem();
             if (!stack.isEmpty() && !this.isListingOrToolItem(stack) && this.nameMatchesAnyWord(stack, this.nextPageWord.getCurrentText())) {
                return i;
             }
@@ -1155,8 +1155,8 @@ public class SpecialItemBuyer extends Module {
    }
 
    private boolean isConfirmDialogOpen() {
-      Screen currentScreen = mc.currentScreen;
-      if (currentScreen != null && !(currentScreen instanceof HandledScreen) && !(currentScreen instanceof ChatScreen) && !(currentScreen instanceof ConfirmScreen)) {
+      Screen currentScreen = mc.screen;
+      if (currentScreen != null && !(currentScreen instanceof AbstractContainerScreen) && !(currentScreen instanceof ChatScreen) && !(currentScreen instanceof ConfirmScreen)) {
          String formatTitleScreen = this.getScreenTitleLower();
          String lowerCase = normalizeWord(this.sure.getCurrentText());
          String normalizeWord2 = normalizeWord(this.confirm.getCurrentText());
@@ -1167,7 +1167,7 @@ public class SpecialItemBuyer extends Module {
    }
 
    private String getScreenTitleLower() {
-      Screen currentScreen = mc.currentScreen;
+      Screen currentScreen = mc.screen;
       return currentScreen == null ? "" : normalizeWord(KmbtSellerUtils.formatText(currentScreen.getTitle().getString()));
    }
 
@@ -1205,7 +1205,7 @@ public class SpecialItemBuyer extends Module {
    }
 
    private boolean isConfirmWindowOpen() {
-      if (this.isContainerScreenOpen() && mc.player.currentScreenHandler.syncId != this.syncId && this.countListingSlots() < 2) {
+      if (this.isContainerScreenOpen() && mc.player.containerMenu.containerId != this.syncId && this.countListingSlots() < 2) {
          String lowerCase = normalizeWord(this.confirm.getCurrentText());
          return !lowerCase.isEmpty() && this.getScreenTitleLower().contains(lowerCase) ? true : this.findSlotByItems(ACCEPT_BUTTON_ITEMS) >= 0 && this.findSlotByItems(CANCEL_BUTTON_ITEMS) >= 0;
       } else {
@@ -1258,7 +1258,7 @@ public class SpecialItemBuyer extends Module {
          this.sendChatMessage("\u00a7c[Deals]\u00a7r I'm busy" + (append.isEmpty() ? "" : " (" + append + ")") + ". Wait for it to finish.");
          this.showToast(this.getCategory(), "Busy, wait a moment", false);
          return true;
-      } else if (mc.player == null || mc.world == null) {
+      } else if (mc.player == null || mc.level == null) {
          this.reportBoardMessage("Join a world first.", "Join a world first");
          return true;
       } else if (this.isOtherAhBotActive()) {
@@ -1278,13 +1278,13 @@ public class SpecialItemBuyer extends Module {
          String differentShowedText = this.priceKeyword.getCurrentText();
          var arrayList = new ArrayList();
          if (this.isContainerScreenOpen()) {
-            ScreenHandler currentScreenHandler = mc.player.currentScreenHandler;
+            AbstractContainerMenu currentScreenHandler = mc.player.containerMenu;
             int differentShowedLimit = currentScreenHandler.slots.size() - 36;
 
             for (int i = 0; i < differentShowedLimit; i++) {
-               ItemStack stack = currentScreenHandler.getSlot(i).getStack();
+               ItemStack stack = currentScreenHandler.getSlot(i).getItem();
                if (!stack.isEmpty()) {
-                  ShardAxeType orElse = ShardAxeType.getEmpty(stack.getName().getString()).orElse(null);
+                  ShardAxeType orElse = ShardAxeType.getEmpty(stack.getHoverName().getString()).orElse(null);
                   if (orElse != null && (orElse != this.currentItemType || getToolKind(stack) != this.currentItemType.getShovelPickaxeType())) {
                      return "the confirm window showed a different item";
                   }
@@ -1309,12 +1309,12 @@ public class SpecialItemBuyer extends Module {
 
    private int countInventoryItems(ShardAxeType shardAxeType) {
       if (mc.player != null && shardAxeType != null) {
-         PlayerInventory inventory = mc.player.getInventory();
+         Inventory inventory = mc.player.getInventory();
          String inventoryPlayerText = this.selfDestructWord.getCurrentText();
          int inventoryPlayer = 0;
 
          for (int i = 0; i < 36; i++) {
-            ItemStack stack = inventory.getStack(i);
+            ItemStack stack = inventory.getItem(i);
             if (!stack.isEmpty() && ToolListingParser.hasMatchingToolLore(buildLines(stack), shardAxeType, inventoryPlayerText)) {
                inventoryPlayer++;
             }
@@ -1333,7 +1333,7 @@ public class SpecialItemBuyer extends Module {
          int windowClosedValue = this.countInventoryItems(this.currentItemType);
          if (this.pendingPurchase == null || windowClosedValue <= this.baselineInventoryCount && this.receivedItemType != this.currentItemType) {
             this.baselineInventoryCount = windowClosedValue;
-            ItemStack stack = mc.player.currentScreenHandler.getSlot(this.clickTargetListing.slot()).getStack();
+            ItemStack stack = mc.player.containerMenu.getSlot(this.clickTargetListing.slot()).getItem();
             ElseMaxData orElse = stack.isEmpty()
                ? null
                : ToolListingParser.parseToolListing(buildLines(stack), this.clickTargetListing.page(), this.clickTargetListing.slot(), this.priceKeyword.getCurrentText(), this.selfDestructWord.getCurrentText())
@@ -1542,7 +1542,7 @@ public class SpecialItemBuyer extends Module {
    }
 
    private boolean isListingOrToolItem(ItemStack stack) {
-      return KmbtSellerUtils.canPriceRoot(getLoreLines(stack), this.priceKeyword.getCurrentText()) || ShardAxeType.getEmpty(stack.getName().getString()).isPresent();
+      return KmbtSellerUtils.canPriceRoot(getLoreLines(stack), this.priceKeyword.getCurrentText()) || ShardAxeType.getEmpty(stack.getHoverName().getString()).isPresent();
    }
 
    private void onNoMorePages() {
@@ -1557,11 +1557,11 @@ public class SpecialItemBuyer extends Module {
       String lowerCase = normalizeWord(this.selfDestructWord.getCurrentText());
       String normalizeWord2 = normalizeWord(this.priceKeyword.getCurrentText());
       StringBuilder append = new StringBuilder()
-         .append(Registries.ITEM.getId(stack.getItem()))
+         .append(BuiltInRegistries.ITEM.getKey(stack.getItem()))
          .append('x')
          .append(stack.getCount())
          .append(':')
-         .append(stack.getName().getString());
+         .append(stack.getHoverName().getString());
 
       for (String appendText : getLoreLines(stack)) {
          String emptyText = normalizeWord(KmbtSellerUtils.formatText(appendText));
@@ -1578,12 +1578,12 @@ public class SpecialItemBuyer extends Module {
    }
 
    private int countListingSlots() {
-      ScreenHandler currentScreenHandler = mc.player.currentScreenHandler;
+      AbstractContainerMenu currentScreenHandler = mc.player.containerMenu;
       int slotStackLimit = currentScreenHandler.slots.size() - 36;
       int slotStack = 0;
 
       for (int i = 0; i < slotStackLimit; i++) {
-         ItemStack stack = currentScreenHandler.getSlot(i).getStack();
+         ItemStack stack = currentScreenHandler.getSlot(i).getItem();
          if (!stack.isEmpty() && KmbtSellerUtils.canPriceRoot(getLoreLines(stack), this.priceKeyword.getCurrentText())) {
             slotStack++;
          }
@@ -1594,10 +1594,10 @@ public class SpecialItemBuyer extends Module {
 
    private void tickSearchState() {
       this.blockedByOpenMenu = false;
-      if (this.boardScreenCloseRequested || this.runKind != SpecialItemBuyer.Run.TOGGLE && mc.currentScreen instanceof DealBoard) {
+      if (this.boardScreenCloseRequested || this.runKind != SpecialItemBuyer.Run.TOGGLE && mc.screen instanceof DealBoard) {
          this.boardScreenCloseRequested = false;
-         Screen currentScreen = mc.currentScreen;
-         if (currentScreen != null && !(currentScreen instanceof HandledScreen) && !(currentScreen instanceof DialogScreen)) {
+         Screen currentScreen = mc.screen;
+         if (currentScreen != null && !(currentScreen instanceof AbstractContainerScreen) && !(currentScreen instanceof DialogScreen)) {
             mc.setScreen(null);
             this.lastActionTick = this.tickCounter;
             return;
@@ -1606,18 +1606,18 @@ public class SpecialItemBuyer extends Module {
 
       if (this.isContainerScreenOpen()) {
          if (this.isClickCooldownOver()) {
-            mc.player.closeHandledScreen();
+            mc.player.closeContainer();
             this.lastActionTick = this.tickCounter;
          }
-      } else if (!(mc.currentScreen instanceof DialogScreen) && !this.isConfirmDialogOpen()) {
-         if (mc.currentScreen != null && !(mc.currentScreen instanceof GameMenuScreen)) {
+      } else if (!(mc.screen instanceof DialogScreen) && !this.isConfirmDialogOpen()) {
+         if (mc.screen != null && !(mc.screen instanceof PauseScreen)) {
             this.blockedByOpenMenu = true;
             if (this.getTicksInState() > 1200) {
                this.abortRun("A menu stayed open, so I couldn't open /ah. Close it, then " + this.getRestartHint() + ".");
             }
          } else if (this.isClickCooldownOver() && System.nanoTime() - this.lastAhCommandNanos >= 1500000000L) {
             this.lastAhCommandNanos = System.nanoTime();
-            mc.player.networkHandler.sendChatCommand(this.getSearchCommand(this.currentItemType));
+            mc.player.connection.sendCommand(this.getSearchCommand(this.currentItemType));
             this.lastActionTick = this.tickCounter;
             this.syncId = -1;
             this.currentPage = 1;
@@ -1683,13 +1683,13 @@ public class SpecialItemBuyer extends Module {
                   "The buy popup closed before I pressed Yes, so I stopped without buying it.", "Didn't buy: the buy popup closed before I pressed Yes."
                );
             }
-         } else if (!this.isContainerScreenOpen() || !this.isConfirmWindowOpen() && (this.isAuctionScreenOpen() || mc.player.currentScreenHandler.syncId == this.syncId)) {
+         } else if (!this.isContainerScreenOpen() || !this.isConfirmWindowOpen() && (this.isAuctionScreenOpen() || mc.player.containerMenu.containerId == this.syncId)) {
             if (this.getTicksInState() > 80) {
                if (this.confirmClickCount > 0) {
                   this.giveUpUnconfirmedBuy();
                } else {
                   this.onListingChanged(
-                     mc.currentScreen instanceof DialogScreen
+                     mc.screen instanceof DialogScreen
                         ? "a popup opened that I didn't recognise, check 'Dialog Title Word'"
                         : "no confirm window showed up"
                   );
@@ -1754,14 +1754,14 @@ public class SpecialItemBuyer extends Module {
       }
    }
 
-   private static void appendWidgetMessages(ParentElement parentElement, StringBuilder stringBuilder, int messageChildrenValue) {
+   private static void appendWidgetMessages(ContainerEventHandler parentElement, StringBuilder stringBuilder, int messageChildrenValue) {
       if (messageChildrenValue <= 8) {
-         for (Element element : parentElement.children()) {
-            if (element instanceof ClickableWidget clickableWidget && clickableWidget.getMessage() != null) {
+         for (GuiEventListener element : parentElement.children()) {
+            if (element instanceof AbstractWidget clickableWidget && clickableWidget.getMessage() != null) {
                stringBuilder.append(clickableWidget.getMessage().getString()).append('\n');
             }
 
-            if (element instanceof ParentElement parentElement2) {
+            if (element instanceof ContainerEventHandler parentElement2) {
                appendWidgetMessages(parentElement2, stringBuilder, messageChildrenValue + 1);
             }
          }
@@ -1872,7 +1872,7 @@ public class SpecialItemBuyer extends Module {
       }
 
       this.resetState();
-      if (runnable != null && mc.player != null && mc.currentScreen == null) {
+      if (runnable != null && mc.player != null && mc.screen == null) {
          runnable.run();
       }
    }
@@ -2033,14 +2033,14 @@ public class SpecialItemBuyer extends Module {
       if (!this.isContainerScreenOpen()) {
          return arrayList;
       } else {
-         ScreenHandler currentScreenHandler = mc.player.currentScreenHandler;
+         AbstractContainerMenu currentScreenHandler = mc.player.containerMenu;
          int shardAxeLimit = currentScreenHandler.slots.size() - 36;
          int listingSlotCount = this.getListingSlotCount();
          String shardAxeText = this.priceKeyword.getCurrentText();
          String currentText = this.selfDestructWord.getCurrentText();
 
          for (int i = 0; i < shardAxeLimit; i++) {
-            ItemStack stack = currentScreenHandler.getSlot(i).getStack();
+            ItemStack stack = currentScreenHandler.getSlot(i).getItem();
             if (!stack.isEmpty()) {
                Lines lines = buildLines(stack);
                ElseMaxData orElse = ToolListingParser.parseToolListing(lines, shardAxeValue, i, shardAxeText, currentText).orElse(null);

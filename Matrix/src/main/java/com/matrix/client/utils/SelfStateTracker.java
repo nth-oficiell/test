@@ -5,17 +5,17 @@ import com.matrix.client.inventory.StackEnchantmentsUtils;
 import com.matrix.client.world.AbsorptionPosData;
 import com.matrix.client.world.BlockStateUtilsDirections;
 import com.matrix.client.world.PosBlockUtilsBonus;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.ServerPacketEventQueue;
 import com.matrix.client.categories.combat.AutoInventoryTotem;
 import com.matrix.client.utils.EntityDamageUtils;
@@ -24,7 +24,7 @@ public final class SelfStateTracker {
    private int recentPopCount;
    private long lastPopTick = Long.MIN_VALUE;
    private float explosionRadius;
-   private Vec3d lastExplosionCenter;
+   private Vec3 lastExplosionCenter;
    private long lastFreshTick = Long.MIN_VALUE;
    public static final int UNIT_COUNT = 1;
    private long lastBoomTick = Long.MIN_VALUE;
@@ -70,22 +70,22 @@ public final class SelfStateTracker {
    }
 
    public AbsorptionPosData buildSnapshot(long absorptionEmptyValue) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      ClientPlayerEntity player = instance.player;
-      ClientWorld world = instance.world;
+      Minecraft instance = Minecraft.getInstance();
+      LocalPlayer player = instance.player;
+      ClientLevel world = instance.level;
       if (player != null && world != null) {
-         Vec3d entityPos = player.getEntityPos();
-         Box boundingBox = player.getBoundingBox();
+         Vec3 entityPos = player.position();
+         AABB boundingBox = player.getBoundingBox();
          this.updateExplosionDamage(absorptionEmptyValue, player, entityPos, boundingBox);
          float absorptionEmptyBound = 1.0F;
 
          for (EquipmentSlot equipmentSlot : ARMOR_SLOTS) {
-            ItemStack equippedStack = player.getEquippedStack(equipmentSlot);
+            ItemStack equippedStack = player.getItemBySlot(equipmentSlot);
             float absorptionEmptyBound2 = equippedStack.isEmpty() ? 0.0F : (float)StackEnchantmentsUtils.getDamageDamageable(equippedStack);
             absorptionEmptyBound = Math.min(absorptionEmptyBound, absorptionEmptyBound2);
          }
 
-         PlayerInventory inventory = player.getInventory();
+         Inventory inventory = player.getInventory();
          int absorptionEmptyTotal = 0;
          int absorptionEmptyTotal2 = 0;
          int absorptionEmptyTotal3 = 0;
@@ -99,47 +99,47 @@ public final class SelfStateTracker {
 
          for (int i = 0; i <= 40; i++) {
             if (i < 36 || i >= 40) {
-               ItemStack stack = inventory.getStack(i);
+               ItemStack stack = inventory.getItem(i);
                if (!stack.isEmpty()) {
                   int absorptionEmptyValue2 = stack.getCount();
-                  if (stack.isOf(Items.TOTEM_OF_UNDYING)) {
+                  if (stack.is(Items.TOTEM_OF_UNDYING)) {
                      absorptionEmptyTotal += absorptionEmptyValue2;
-                  } else if (stack.isOf(Items.END_CRYSTAL)) {
+                  } else if (stack.is(Items.END_CRYSTAL)) {
                      absorptionEmptyTotal2 += absorptionEmptyValue2;
-                  } else if (stack.isOf(Items.OBSIDIAN)) {
+                  } else if (stack.is(Items.OBSIDIAN)) {
                      absorptionEmptyTotal3 += absorptionEmptyValue2;
-                  } else if (stack.isOf(Items.RESPAWN_ANCHOR)) {
+                  } else if (stack.is(Items.RESPAWN_ANCHOR)) {
                      absorptionEmptyTotal4 += absorptionEmptyValue2;
-                  } else if (stack.isOf(Items.GLOWSTONE)) {
+                  } else if (stack.is(Items.GLOWSTONE)) {
                      absorptionEmptyTotal5 += absorptionEmptyValue2;
-                  } else if (stack.isOf(Items.GOLDEN_APPLE) || stack.isOf(Items.ENCHANTED_GOLDEN_APPLE)) {
+                  } else if (stack.is(Items.GOLDEN_APPLE) || stack.is(Items.ENCHANTED_GOLDEN_APPLE)) {
                      absorptionEmptyTotal6 += absorptionEmptyValue2;
-                  } else if (stack.isOf(Items.ENDER_PEARL)) {
+                  } else if (stack.is(Items.ENDER_PEARL)) {
                      absorptionEmptyTotal8 += absorptionEmptyValue2;
                      if (itemStack.isEmpty()) {
                         itemStack = stack;
                      }
-                  } else if (stack.isOf(Items.EXPERIENCE_BOTTLE)) {
+                  } else if (stack.is(Items.EXPERIENCE_BOTTLE)) {
                      absorptionEmptyTotal9 += absorptionEmptyValue2;
-                  } else if (stack.contains(DataComponentTypes.FOOD)) {
+                  } else if (stack.has(DataComponents.FOOD)) {
                      absorptionEmptyTotal7 += absorptionEmptyValue2;
                   }
                }
             }
          }
 
-         ItemStack offHandStack = player.getOffHandStack();
-         boolean of = offHandStack.isOf(Items.TOTEM_OF_UNDYING);
+         ItemStack offHandStack = player.getOffhandItem();
+         boolean of = offHandStack.is(Items.TOTEM_OF_UNDYING);
          boolean absorptionEmptyFlag = of && !AutoInventoryTotem.isSlotInPendingSwap(40);
-         boolean absorptionEmptyFlag2 = !itemStack.isEmpty() && !player.getItemCooldownManager().isCoolingDown(itemStack);
+         boolean absorptionEmptyFlag2 = !itemStack.isEmpty() && !player.getCooldowns().isOnCooldown(itemStack);
          PosBlockUtilsBonus.Armor attributeArmor = BlockEntityUtils.getAttributeArmor(player);
-         BlockStateUtilsDirections.Hole bedrockState = BlockStateUtilsDirections.getBedrockState(world, BlockPos.ofFloored(entityPos));
+         BlockStateUtilsDirections.Hole bedrockState = BlockStateUtilsDirections.getBedrockState(world, BlockPos.containing(entityPos));
          this.lastSnapshot = new AbsorptionPosData(
             entityPos,
-            player.getEyePos(),
+            player.getEyePosition(),
             boundingBox,
-            player.getVelocity(),
-            player.isOnGround(),
+            player.getDeltaMovement(),
+            player.onGround(),
             player.getHealth(),
             player.getAbsorptionAmount(),
             attributeArmor,
@@ -156,8 +156,8 @@ public final class SelfStateTracker {
             absorptionEmptyTotal8,
             absorptionEmptyTotal9,
             absorptionEmptyFlag2,
-            player.getAttackCooldownProgress(0.5F),
-            player.getHungerManager().getFoodLevel(),
+            player.getAttackStrengthScale(0.5F),
+            player.getFoodData().getFoodLevel(),
             EntityDamageUtils.getMin(player.getId()),
             this.lastExplosionDamage,
             this.recentPopCount,
@@ -179,7 +179,7 @@ public final class SelfStateTracker {
       return this.lastSnapshot;
    }
 
-   private void updateExplosionDamage(long vecValue, ClientPlayerEntity player, Vec3d vec, Box box) {
+   private void updateExplosionDamage(long vecValue, LocalPlayer player, Vec3 vec, AABB box) {
       if (this.lastFreshTick != Long.MIN_VALUE) {
          boolean vecFlag = this.lastExplosionCenter != null && this.lastBoomTick != Long.MIN_VALUE && Math.abs(this.lastBoomTick - this.lastFreshTick) <= 1L && this.lastExplosionCenter.distanceTo(vec) <= 12.0;
          if (vecFlag) {

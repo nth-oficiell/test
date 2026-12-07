@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 import com.matrix.client.utils.DimJsonData;
 import com.matrix.client.utils.JsonDoc;
 import com.matrix.client.utils.HostJson;

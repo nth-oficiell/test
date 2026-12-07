@@ -1,14 +1,14 @@
 package com.matrix.client.mixins;
 
-import net.minecraft.world.World;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import com.matrix.client.categories.misc.WeatherChanger;
 import com.matrix.client.categories.visuals.CustomWorld;
+import net.minecraft.world.level.Level;
 
-@Mixin({World.class})
+@Mixin({Level.class})
 public class MixinWorldGradient {
    @Inject(
       method = {"method_8430(F)F"},

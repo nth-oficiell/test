@@ -3,28 +3,28 @@ package com.matrix.client.utils;
 import com.matrix.client.inventory.InventoryStackUtilsHandle;
 import java.util.Set;
 import java.util.function.Predicate;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.client.gui.screen.ingame.InventoryScreen;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult.Type;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult.Type;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.HotbarSlotUtils;
 import com.matrix.client.utils.AnchorBreaker;
 import com.matrix.client.utils.HunterBody;
@@ -59,7 +59,7 @@ public final class EnderStash {
    private int anchorsInInventory;
    private int syncId;
    private long currentTick;
-   private final MinecraftClient client = MinecraftClient.getInstance();
+   private final Minecraft client = Minecraft.getInstance();
    private final Object inventoryAccess;
    private long stepStartTick;
    private BlockPos chestPos;
@@ -77,9 +77,9 @@ public final class EnderStash {
       for (int i = -2; i <= 2; i++) {
          for (int j = -2; j <= 2; j++) {
             for (int k = -1; k <= 1; k++) {
-               BlockPos pos = floored.add(i, k, j);
+               BlockPos pos = floored.offset(i, k, j);
                if (this.isValidChestSpot(pos)) {
-                  double enderStashLimit2 = this.client.player.getEyePos().distanceTo(Vec3d.ofCenter(pos)) + Math.abs(k) * 0.5;
+                  double enderStashLimit2 = this.client.player.getEyePosition().distanceTo(Vec3.atCenterOf(pos)) + Math.abs(k) * 0.5;
                   if (!(enderStashLimit2 < 1.4) && !(enderStashLimit2 > 3.4) && enderStashLimit2 < enderStashLimit) {
                      enderStashLimit = enderStashLimit2;
                      add = pos;
@@ -97,29 +97,29 @@ public final class EnderStash {
    }
 
    private void openChest(BlockPos pos2) {
-      ClientPlayerEntity player = this.client.player;
-      if (player.getEyePos().distanceTo(Vec3d.ofCenter(pos2)) > 4.0) {
+      LocalPlayer player = this.client.player;
+      if (player.getEyePosition().distanceTo(Vec3.atCenterOf(pos2)) > 4.0) {
          this.digMover
             .moveAlongPath(
                this.currentTick,
                "open" + pos2.asLong(),
-               posx -> Vec3d.ofCenter(posx.up()).squaredDistanceTo(Vec3d.ofCenter(pos2)) <= 10.240000000000002 && !posx.equals(pos2),
+               posx -> Vec3.atCenterOf(posx.above()).distanceToSqr(Vec3.atCenterOf(pos2)) <= 10.240000000000002 && !posx.equals(pos2),
                pos2,
                pos2,
                false
             );
       } else {
-         Vec3d eyePos = this.hunterBody.getVisibleAimPoint(pos2, 4.0);
+         Vec3 eyePos = this.hunterBody.getVisibleAimPoint(pos2, 4.0);
          if (eyePos != null) {
             this.hunterBody.aimAt(eyePos, 1);
-            if (!player.isSneaking() && this.hunterBody.isLookingToward(eyePos, 6.0F) && this.currentTick - this.lastInteractTick >= 6L) {
+            if (!player.isShiftKeyDown() && this.hunterBody.isLookingToward(eyePos, 6.0F) && this.currentTick - this.lastInteractTick >= 6L) {
                BlockHitResult missed = this.hunterBody.raycastForward(4.0);
                if (missed.getType() == Type.BLOCK && missed.getBlockPos().equals(pos2)) {
-                  if (this.client.world.getBlockState(pos2).isOf(Blocks.ENDER_CHEST)) {
+                  if (this.client.level.getBlockState(pos2).is(Blocks.ENDER_CHEST)) {
                      this.lastInteractTick = this.currentTick;
                      this.openingChest = true;
-                     this.client.interactionManager.interactBlock(player, Hand.MAIN_HAND, missed);
-                     player.swingHand(Hand.MAIN_HAND);
+                     this.client.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, missed);
+                     player.swing(InteractionHand.MAIN_HAND);
                   }
                }
             }
@@ -127,14 +127,14 @@ public final class EnderStash {
       }
    }
 
-   public static boolean hasChestAndSilkPickaxe(ClientPlayerEntity player, AnchorBreaker anchorBreaker) {
-      PlayerInventory inventory = player.getInventory();
+   public static boolean hasChestAndSilkPickaxe(LocalPlayer player, AnchorBreaker anchorBreaker) {
+      Inventory inventory = player.getInventory();
       boolean inventoryEnderFlag = false;
       boolean inventoryEnderFlag2 = false;
 
       for (int i = 0; i <= 35; i++) {
-         ItemStack stack = inventory.getStack(i);
-         if (stack.isOf(Items.ENDER_CHEST)) {
+         ItemStack stack = inventory.getItem(i);
+         if (stack.is(Items.ENDER_CHEST)) {
             inventoryEnderFlag = true;
          }
 
@@ -147,12 +147,12 @@ public final class EnderStash {
    }
 
    public boolean tryDropFillerBlock() {
-      ClientPlayerEntity player = this.client.player;
-      if (player != null && player.currentScreenHandler == player.playerScreenHandler && !ExtUtils.isAction()) {
-         PlayerInventory inventory = player.getInventory();
+      LocalPlayer player = this.client.player;
+      if (player != null && player.containerMenu == player.inventoryMenu && !ExtUtils.isAction()) {
+         Inventory inventory = player.getInventory();
 
          for (int i = 0; i <= 35; i++) {
-            if (isFillerBlock(inventory.getStack(i))) {
+            if (isFillerBlock(inventory.getItem(i))) {
                if (!InventoryStackUtilsHandle.canFlagForObject(this.inventoryAccess)) {
                   return false;
                }
@@ -160,12 +160,12 @@ public final class EnderStash {
                int screenValue = i;
                ExtUtils.handleExt(
                   () -> {
-                     ClientPlayerEntity var2x = this.client.player;
-                     if (var2x != null && this.client.interactionManager != null && var2x.currentScreenHandler == var2x.playerScreenHandler) {
-                        if (isFillerBlock(var2x.getInventory().getStack(screenValue))) {
+                     LocalPlayer var2x = this.client.player;
+                     if (var2x != null && this.client.gameMode != null && var2x.containerMenu == var2x.inventoryMenu) {
+                        if (isFillerBlock(var2x.getInventory().getItem(screenValue))) {
                            this.client
-                              .interactionManager
-                              .clickSlot(var2x.playerScreenHandler.syncId, HotbarSlotUtils.toScreenSlot(screenValue), 1, SlotActionType.THROW, var2x);
+                              .gameMode
+                              .handleInventoryMouseClick(var2x.inventoryMenu.containerId, HotbarSlotUtils.toScreenSlot(screenValue), 1, ClickType.THROW, var2x);
                         }
                      }
                   },
@@ -182,29 +182,29 @@ public final class EnderStash {
    }
 
    private boolean isValidChestSpot(BlockPos pos) {
-      BlockState blockState = this.client.world.getBlockState(pos);
-      BlockState blockState2 = this.client.world.getBlockState(pos.down());
-      BlockState blockState3 = this.client.world.getBlockState(pos.up());
+      BlockState blockState = this.client.level.getBlockState(pos);
+      BlockState blockState2 = this.client.level.getBlockState(pos.below());
+      BlockState blockState3 = this.client.level.getBlockState(pos.above());
       if (!blockState.isAir()) {
          return false;
-      } else if (blockState2.isOf(Blocks.RESPAWN_ANCHOR) || blockState2.hasBlockEntity() || blockState2.getCollisionShape(this.client.world, pos.down()).isEmpty()) {
+      } else if (blockState2.is(Blocks.RESPAWN_ANCHOR) || blockState2.hasBlockEntity() || blockState2.getCollisionShape(this.client.level, pos.below()).isEmpty()) {
          return false;
-      } else if (!blockState2.isOpaqueFullCube()) {
+      } else if (!blockState2.isSolidRender()) {
          return false;
-      } else if (!blockState3.getCollisionShape(this.client.world, pos.up()).isEmpty()) {
+      } else if (!blockState3.getCollisionShape(this.client.level, pos.above()).isEmpty()) {
          return false;
       } else {
-         Box box = new Box(pos);
-         return !this.client.player.getBoundingBox().intersects(box) && !this.client.player.getBoundingBox().intersects(new Box(pos.up()))
-            ? this.client.world.getOtherEntities(this.client.player, box.expand(0.1)).isEmpty()
+         AABB box = new AABB(pos);
+         return !this.client.player.getBoundingBox().intersects(box) && !this.client.player.getBoundingBox().intersects(new AABB(pos.above()))
+            ? this.client.level.getEntities(this.client.player, box.inflate(0.1)).isEmpty()
             : false;
       }
    }
 
    public EnderStash.StashStatus tick(long enderChestTime) {
       this.currentTick = enderChestTime;
-      ClientPlayerEntity player = this.client.player;
-      if (player != null && this.client.world != null && this.client.interactionManager != null) {
+      LocalPlayer player = this.client.player;
+      if (player != null && this.client.level != null && this.client.gameMode != null) {
          if (this.currentTick - this.stepStartTick > 300L) {
             return this.fail("ender chest step " + this.step + " timed out");
          } else {
@@ -215,12 +215,12 @@ public final class EnderStash {
                }
             }
 
-            if (!player.isOnGround() && this.step != 1) {
+            if (!player.onGround() && this.step != 1) {
                return EnderStash.StashStatus.RUNNING;
             } else {
                switch (this.step) {
                   case 0:
-                     boolean enderChestFlag = this.chestPos != null && this.client.world.getBlockState(this.chestPos).isOf(Blocks.ENDER_CHEST);
+                     boolean enderChestFlag = this.chestPos != null && this.client.level.getBlockState(this.chestPos).is(Blocks.ENDER_CHEST);
                      boolean hasKit = enderChestFlag || hasChestAndSilkPickaxe(player, this.anchorBreaker);
                      if (!enderChestFlag && hasKit && this.chestPos == null) {
                         this.chestPos = this.findChestPlacementSpot();
@@ -248,13 +248,13 @@ public final class EnderStash {
                      }
                   case 1:
                      if (this.isContainerScreenOpen()) {
-                        this.syncId = player.currentScreenHandler.syncId;
+                        this.syncId = player.containerMenu.containerId;
                         this.chestScreenOpen = true;
                         this.setStep(2);
                         return EnderStash.StashStatus.RUNNING;
                      }
 
-                     if (!this.client.world.getBlockState(this.chestPos).isOf(Blocks.ENDER_CHEST)) {
+                     if (!this.client.level.getBlockState(this.chestPos).is(Blocks.ENDER_CHEST)) {
                         if (++this.placeAttempts >= 3) {
                            return this.fail("could not place the ender chest");
                         }
@@ -272,12 +272,12 @@ public final class EnderStash {
                         return EnderStash.StashStatus.RUNNING;
                      }
 
-                     ScreenHandler currentScreenHandler = player.currentScreenHandler;
-                     int slotsSlot = findInventorySlotInContainer(currentScreenHandler, stack -> stack.isOf(Items.RESPAWN_ANCHOR));
+                     AbstractContainerMenu currentScreenHandler = player.containerMenu;
+                     int slotsSlot = findInventorySlotInContainer(currentScreenHandler, stack -> stack.is(Items.RESPAWN_ANCHOR));
                      if (slotsSlot >= 0 && findContainerSlot(currentScreenHandler, ItemStack::isEmpty) >= 0) {
                         if (this.currentTick - this.lastInteractTick >= 4L) {
                            this.lastInteractTick = this.currentTick;
-                           this.client.interactionManager.clickSlot(currentScreenHandler.syncId, slotsSlot, 0, SlotActionType.QUICK_MOVE, player);
+                           this.client.gameMode.handleInventoryMouseClick(currentScreenHandler.containerId, slotsSlot, 0, ClickType.QUICK_MOVE, player);
                         }
                         break;
                      }
@@ -291,7 +291,7 @@ public final class EnderStash {
                      return EnderStash.StashStatus.RUNNING;
                   case 3:
                      if (this.isContainerScreenOpen()) {
-                        player.closeHandledScreen();
+                        player.closeContainer();
                         this.chestScreenOpen = false;
                         return EnderStash.StashStatus.RUNNING;
                      }
@@ -300,7 +300,7 @@ public final class EnderStash {
                      this.setStep(4);
                      break;
                   case 4:
-                     if (!this.client.world.getBlockState(this.chestPos).isOf(Blocks.ENDER_CHEST)) {
+                     if (!this.client.level.getBlockState(this.chestPos).is(Blocks.ENDER_CHEST)) {
                         this.setStep(5);
                         this.pickupStartTick = this.currentTick;
                         return EnderStash.StashStatus.RUNNING;
@@ -310,12 +310,12 @@ public final class EnderStash {
                         return this.fail("no room to pick the ender chest up");
                      }
 
-                     if (player.getEyePos().distanceTo(Vec3d.ofCenter(this.chestPos)) > 4.0) {
+                     if (player.getEyePosition().distanceTo(Vec3.atCenterOf(this.chestPos)) > 4.0) {
                         DigMover.PathMoveResult pathStep = this.digMover
                            .moveAlongPath(
                               this.currentTick,
                               "chest" + this.chestPos.asLong(),
-                              pos -> Vec3d.ofCenter(pos.up()).squaredDistanceTo(Vec3d.ofCenter(this.chestPos)) <= 10.240000000000002 && !pos.equals(this.chestPos),
+                              pos -> Vec3.atCenterOf(pos.above()).distanceToSqr(Vec3.atCenterOf(this.chestPos)) <= 10.240000000000002 && !pos.equals(this.chestPos),
                               this.chestPos,
                               this.chestPos,
                               false
@@ -341,9 +341,9 @@ public final class EnderStash {
                         return this.completionNote != null ? this.fail(this.completionNote) : this.finishSuccess();
                      }
 
-                     ItemEntity entityEntities = findNearestItemEntity(player, 8.0, itemEntity -> itemEntity.getStack().isOf(Items.ENDER_CHEST));
+                     ItemEntity entityEntities = findNearestItemEntity(player, 8.0, itemEntity -> itemEntity.getItem().is(Items.ENDER_CHEST));
                      if (entityEntities != null && this.currentTick - this.pickupStartTick < 200L) {
-                        BlockPos blockPos = entityEntities.getBlockPos();
+                        BlockPos blockPos = entityEntities.blockPosition();
                         DigMover.PathMoveResult moveAlongPath = this.digMover
                            .moveAlongPath(
                               this.currentTick,
@@ -354,7 +354,7 @@ public final class EnderStash {
                               false
                            );
                         if (moveAlongPath == DigMover.PathMoveResult.ARRIVED) {
-                           this.hunterBody.moveTowardPoint(entityEntities.getEntityPos(), false);
+                           this.hunterBody.moveTowardPoint(entityEntities.position(), false);
                         }
 
                         return EnderStash.StashStatus.RUNNING;
@@ -396,7 +396,7 @@ public final class EnderStash {
 
    public void cleanup() {
       if (this.shouldCloseChestScreen() && this.client.player != null) {
-         this.client.player.closeHandledScreen();
+         this.client.player.closeContainer();
       }
 
       this.chestScreenOpen = false;
@@ -405,12 +405,12 @@ public final class EnderStash {
    }
 
    private void swapItemToHotbar(Predicate<ItemStack> predicate) {
-      ClientPlayerEntity player = this.client.player;
-      if (!ExtUtils.isAction() && player.currentScreenHandler == player.playerScreenHandler) {
-         PlayerInventory inventory = player.getInventory();
+      LocalPlayer player = this.client.player;
+      if (!ExtUtils.isAction() && player.containerMenu == player.inventoryMenu) {
+         Inventory inventory = player.getInventory();
 
          for (int i = 9; i <= 35; i++) {
-            if (predicate.test(inventory.getStack(i))) {
+            if (predicate.test(inventory.getItem(i))) {
                if (!InventoryStackUtilsHandle.canFlagForObject(this.inventoryAccess)) {
                   return;
                }
@@ -419,16 +419,16 @@ public final class EnderStash {
                int stackPickaxes = AnchorBreaker.findFreeHotbarSlot(inventory);
                ExtUtils.handleExt(
                   () -> {
-                     ClientPlayerEntity var4x = this.client.player;
-                     if (var4x != null && this.client.interactionManager != null && var4x.currentScreenHandler == var4x.playerScreenHandler) {
-                        if (predicate.test(var4x.getInventory().getStack(screenValue))) {
+                     LocalPlayer var4x = this.client.player;
+                     if (var4x != null && this.client.gameMode != null && var4x.containerMenu == var4x.inventoryMenu) {
+                        if (predicate.test(var4x.getInventory().getItem(screenValue))) {
                            this.client
-                              .interactionManager
-                              .clickSlot(
-                                 var4x.playerScreenHandler.syncId,
+                              .gameMode
+                              .handleInventoryMouseClick(
+                                 var4x.inventoryMenu.containerId,
                                  HotbarSlotUtils.toScreenSlot(screenValue),
                                  HotbarSlotUtils.requireHotbarSlot(stackPickaxes),
-                                 SlotActionType.SWAP,
+                                 ClickType.SWAP,
                                  var4x
                               );
                         }
@@ -448,40 +448,40 @@ public final class EnderStash {
    }
 
    private boolean tryPlaceChest(BlockPos pos2) {
-      ClientPlayerEntity player = this.client.player;
+      LocalPlayer player = this.client.player;
       int blockValue = -1;
 
       for (int i = 0; i < 9; i++) {
-         if (player.getInventory().getStack(i).isOf(Items.ENDER_CHEST)) {
+         if (player.getInventory().getItem(i).is(Items.ENDER_CHEST)) {
             blockValue = i;
          }
       }
 
       if (blockValue < 0) {
-         this.swapItemToHotbar(stack -> stack.isOf(Items.ENDER_CHEST));
+         this.swapItemToHotbar(stack -> stack.is(Items.ENDER_CHEST));
          return false;
       } else {
          this.hunterBody.pressKeys(32);
-         BlockPos down = pos2.down();
-         Vec3d add = Vec3d.ofCenter(down).add(0.0, 0.5, 0.0);
+         BlockPos down = pos2.below();
+         Vec3 add = Vec3.atCenterOf(down).add(0.0, 0.5, 0.0);
          this.hunterBody.aimAt(add, 1);
          if (player.getInventory().getSelectedSlot() != blockValue) {
             this.hunterBody.selectHotbarSlot(blockValue);
             return false;
-         } else if (player.isSneaking()
+         } else if (player.isShiftKeyDown()
             && this.hunterBody.isLookingToward(add, 5.0F)
             && this.hunterBody.isSlotSelectedAndSettled(blockValue)
             && this.currentTick - this.lastInteractTick >= 6L) {
             BlockHitResult missed = this.hunterBody.raycastForward(4.0);
-            if (missed.getType() != Type.BLOCK || !missed.getBlockPos().equals(down) || missed.getSide() != Direction.UP) {
+            if (missed.getType() != Type.BLOCK || !missed.getBlockPos().equals(down) || missed.getDirection() != Direction.UP) {
                return false;
-            } else if (this.client.world.getBlockState(missed.getBlockPos()).isOf(Blocks.RESPAWN_ANCHOR)) {
+            } else if (this.client.level.getBlockState(missed.getBlockPos()).is(Blocks.RESPAWN_ANCHOR)) {
                return false;
             } else {
                this.lastInteractTick = this.currentTick;
-               this.client.interactionManager.interactBlock(player, Hand.MAIN_HAND, missed);
-               player.swingHand(Hand.MAIN_HAND);
-               return this.client.world.getBlockState(pos2).isOf(Blocks.ENDER_CHEST);
+               this.client.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, missed);
+               player.swing(InteractionHand.MAIN_HAND);
+               return this.client.level.getBlockState(pos2).is(Blocks.ENDER_CHEST);
             }
          } else {
             return false;
@@ -499,11 +499,11 @@ public final class EnderStash {
       return StashPlan.isStashAllowed(this.isContainerScreenOpen(), this.chestScreenOpen, this.openingChest, this.step);
    }
 
-   private static int findContainerSlot(ScreenHandler screenHandler, Predicate<ItemStack> predicate) {
+   private static int findContainerSlot(AbstractContainerMenu screenHandler, Predicate<ItemStack> predicate) {
       int slotStackLimit = screenHandler.slots.size() - 36;
 
       for (int i = 0; i < slotStackLimit; i++) {
-         if (predicate.test(screenHandler.getSlot(i).getStack())) {
+         if (predicate.test(screenHandler.getSlot(i).getItem())) {
             return i;
          }
       }
@@ -533,26 +533,26 @@ public final class EnderStash {
    }
 
    public boolean isContainerScreenOpen() {
-      ClientPlayerEntity player = this.client.player;
+      LocalPlayer player = this.client.player;
       return player != null
-         && this.client.currentScreen instanceof HandledScreen
-         && !(this.client.currentScreen instanceof InventoryScreen)
-         && player.currentScreenHandler != null
-         && player.currentScreenHandler != player.playerScreenHandler;
+         && this.client.screen instanceof AbstractContainerScreen
+         && !(this.client.screen instanceof InventoryScreen)
+         && player.containerMenu != null
+         && player.containerMenu != player.inventoryMenu;
    }
 
    public int getAnchorsStoredCount() {
       return this.anchorsStoredCount;
    }
 
-   public static ItemEntity findNearestItemEntity(ClientPlayerEntity player, double entityEntitiesValue, Predicate<ItemEntity> predicate) {
-      Vec3d entityPos = player.getEntityPos();
-      Box box = new Box(entityPos.x - entityEntitiesValue, entityPos.y - entityEntitiesValue, entityPos.z - entityEntitiesValue, entityPos.x + entityEntitiesValue, entityPos.y + entityEntitiesValue, entityPos.z + entityEntitiesValue);
+   public static ItemEntity findNearestItemEntity(LocalPlayer player, double entityEntitiesValue, Predicate<ItemEntity> predicate) {
+      Vec3 entityPos = player.position();
+      AABB box = new AABB(entityPos.x - entityEntitiesValue, entityPos.y - entityEntitiesValue, entityPos.z - entityEntitiesValue, entityPos.x + entityEntitiesValue, entityPos.y + entityEntitiesValue, entityPos.z + entityEntitiesValue);
       ItemEntity entityEntities = null;
       double entityEntitiesLimit = Double.MAX_VALUE;
 
-      for (ItemEntity itemEntity : player.getEntityWorld().getEntitiesByClass(ItemEntity.class, box, predicate)) {
-         double squaredDistanceTo = itemEntity.squaredDistanceTo(player);
+      for (ItemEntity itemEntity : player.level().getEntitiesOfClass(ItemEntity.class, box, predicate)) {
+         double squaredDistanceTo = itemEntity.distanceToSqr(player);
          if (squaredDistanceTo < entityEntitiesLimit) {
             entityEntitiesLimit = squaredDistanceTo;
             entityEntities = itemEntity;
@@ -562,12 +562,12 @@ public final class EnderStash {
       return entityEntities;
    }
 
-   public static int countEmptySlots(ClientPlayerEntity player) {
+   public static int countEmptySlots(LocalPlayer player) {
       int inventoryStack = 0;
-      PlayerInventory inventory = player.getInventory();
+      Inventory inventory = player.getInventory();
 
       for (int i = 0; i <= 35; i++) {
-         if (inventory.getStack(i).isEmpty()) {
+         if (inventory.getItem(i).isEmpty()) {
             inventoryStack++;
          }
       }
@@ -575,13 +575,13 @@ public final class EnderStash {
       return inventoryStack;
    }
 
-   private static int findInventorySlotInContainer(ScreenHandler screenHandler, Predicate<ItemStack> predicate) {
+   private static int findInventorySlotInContainer(AbstractContainerMenu screenHandler, Predicate<ItemStack> predicate) {
       int slotsSlotValue = screenHandler.slots.size() - 36;
       if (slotsSlotValue < 0) {
          return -1;
       } else {
          for (int i = screenHandler.slots.size() - 1; i >= slotsSlotValue; i--) {
-            if (predicate.test(screenHandler.getSlot(i).getStack())) {
+            if (predicate.test(screenHandler.getSlot(i).getItem())) {
                return i;
             }
          }
@@ -590,35 +590,35 @@ public final class EnderStash {
       }
    }
 
-   public static int countItem(ClientPlayerEntity player, Item item2) {
+   public static int countItem(LocalPlayer player, Item item2) {
       int stackHand = 0;
-      PlayerInventory inventory = player.getInventory();
+      Inventory inventory = player.getInventory();
 
       for (int i = 0; i <= 35; i++) {
-         ItemStack stack = inventory.getStack(i);
-         if (stack.isOf(item2)) {
+         ItemStack stack = inventory.getItem(i);
+         if (stack.is(item2)) {
             stackHand += stack.getCount();
          }
       }
 
-      ItemStack offHandStack = player.getOffHandStack();
-      if (offHandStack.isOf(item2)) {
+      ItemStack offHandStack = player.getOffhandItem();
+      if (offHandStack.is(item2)) {
          stackHand += offHandStack.getCount();
       }
 
       return stackHand;
    }
 
-   public static boolean hasRoomForAnchor(ClientPlayerEntity player) {
-      PlayerInventory inventory = player.getInventory();
+   public static boolean hasRoomForAnchor(LocalPlayer player) {
+      Inventory inventory = player.getInventory();
 
       for (int i = 0; i <= 35; i++) {
-         ItemStack stack = inventory.getStack(i);
+         ItemStack stack = inventory.getItem(i);
          if (stack.isEmpty()) {
             return true;
          }
 
-         if (stack.isOf(Items.RESPAWN_ANCHOR) && stack.getCount() < stack.getMaxCount()) {
+         if (stack.is(Items.RESPAWN_ANCHOR) && stack.getCount() < stack.getMaxStackSize()) {
             return true;
          }
       }

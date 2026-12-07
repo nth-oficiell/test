@@ -7,10 +7,10 @@ import com.matrix.client.render.MatrixEspUtils;
 import com.matrix.client.render.MatrixPeekUtilsIdentifier;
 import com.matrix.client.render.VertexTextureFont;
 import java.awt.Color;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.client.gui.GuiGraphics;
 import com.matrix.client.utils.QuintBounceType;
 import com.matrix.client.utils.QuintScissor;
+import com.mojang.blaze3d.vertex.PoseStack;
 
 public class ScissorDisable {
    private final QuintScissor toggleAnimation;
@@ -62,7 +62,7 @@ public class ScissorDisable {
       return this.scissorDisableValue;
    }
 
-   private void renderScissorDisable(DrawContext context, int scissorDisableValue, int brownValue, int materialFactor, int boxHeight, int scissorDisableValue5, double scissorDisableFactor) {
+   private void renderScissorDisable(GuiGraphics context, int scissorDisableValue, int brownValue, int materialFactor, int boxHeight, int scissorDisableValue5, double scissorDisableFactor) {
       int ceil6 = (int)Math.ceil(3.5);
       int scissorDisableLimit = scissorDisableValue + 8 + ceil6 + 3;
       int scissorDisableValue7 = scissorDisableValue + materialFactor - 8 - ceil6 - 3;
@@ -95,7 +95,7 @@ public class ScissorDisable {
       this.scissorDisableValue = betaText;
    }
 
-   private void renderRendererFont(DrawContext context, String rendererFontText, int rendererFontValue, int materialFactor, int abcdefghijklmnopqrstuvwxyzBrown, float rendererFontValue4, int rendererFontValue5, double scissorDisableFactor) {
+   private void renderRendererFont(GuiGraphics context, String rendererFontText, int rendererFontValue, int materialFactor, int abcdefghijklmnopqrstuvwxyzBrown, float rendererFontValue4, int rendererFontValue5, double scissorDisableFactor) {
       VertexTextureFont fontRenderer = MatrixClient.fontRenderer();
       int rendererFontValue7 = (int)fontRenderer.getAbcdefghijklmnopqrstuvwxyzMatrixfont(rendererFontText);
       float vertexTextureValue = rendererFontValue + (materialFactor - rendererFontValue7) / 2.0F + rendererFontValue4;
@@ -147,7 +147,7 @@ public class ScissorDisable {
       return new int[]{rendererFontValue, rendererFontValue2, rendererFontLimit, 18};
    }
 
-   public void renderTextTime(DrawContext context, int scissorDisableLimit, int mouseY) {
+   public void renderTextTime(GuiGraphics context, int scissorDisableLimit, int mouseY) {
       VertexTextureFont fontRenderer = MatrixClient.fontRenderer();
       int scissorDisableValue = (int)fontRenderer.getAbcdefghijklmnopqrstuvwxyzBrown();
       fontRenderer.handleForStringFloat(this.next.getSettingName(), this.leftX + 4, fontRenderer.getAbcdefghijklmnopqrstuvwxyzBrown(this.rendererFontValue, this.scissorDisableValue), new Color(-3947581));
@@ -190,7 +190,7 @@ public class ScissorDisable {
       return scissorDisableLimit >= this.leftX && scissorDisableLimit <= this.leftX + this.panelWidth && scissorDisableLimit2 >= this.rendererFontValue && scissorDisableLimit2 <= this.rendererFontValue + this.scissorDisableValue;
    }
 
-   private void render(DrawContext context, float scissorDisableValue, float scissorDisableValue2, boolean scissorDisableFlag, int scissorDisableValue3) {
+   private void render(GuiGraphics context, float scissorDisableValue, float scissorDisableValue2, boolean scissorDisableFlag, int scissorDisableValue3) {
       if ((scissorDisableValue3 >>> 24 & 0xFF) == 0) {
          scissorDisableValue3 |= -16777216;
       }
@@ -199,7 +199,7 @@ public class ScissorDisable {
       float matrixPeekValue = scissorDisableValue - peekPositionFactor / 2.0F;
       float roundOffset = scissorDisableValue2 - peekPositionFactor / 2.0F;
       Color color = new Color(scissorDisableValue3, true);
-      MatrixStack matrixStack = MatrixPeekUtilsRender.getMatrixStack();
+      PoseStack matrixStack = MatrixPeekUtilsRender.getMatrixStack();
       if (scissorDisableFlag) {
          MatrixPeekUtilsIdentifier.handle(matrixPeekValue, roundOffset, peekPositionFactor, peekPositionFactor, IcoGenUtils.getChevronIco(), color, matrixStack);
       } else {

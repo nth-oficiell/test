@@ -17,24 +17,24 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.atomic.AtomicBoolean;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.texture.NativeImageBackedTexture;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.player.PlayerModelType;
+import net.minecraft.world.entity.player.PlayerSkin;
+import net.minecraft.core.ClientAsset;
 import ai.auth.Module;
 import ai.auth.ModuleRegistry;
 import com.matrix.client.categories.misc.FakeCoordinates;
 import com.matrix.client.utils.IconsPngType;
-import net.minecraft.entity.player.PlayerSkinType;
-import net.minecraft.entity.player.SkinTextures;
-import net.minecraft.text.Text;
-import net.minecraft.util.AssetInfo.TextureAsset;
-import net.minecraft.util.Identifier;
+import com.mojang.blaze3d.platform.NativeImage;
 
 public class SkinChanger extends Module {
    private static final String CONFIG_FOLDER = "matrixclient";
    private static final String SKINS_FOLDER = "skins";
-   private static volatile SkinTextures importedSkin = null;
+   private static volatile PlayerSkin importedSkin = null;
    private static final AtomicBoolean LOADING = new AtomicBoolean(false);
    private final StringBase skinFileSetting = new StringBase("Skin File", "PNG file inside .minecraft/config/matrixclient/skins (set automatically on import)", "skin.png");
    private final EnumSetting modelSetting = new EnumSetting("Model", "Player model used with the imported skin", "Auto", "Auto", "Wide", "Slim");
@@ -48,8 +48,8 @@ public class SkinChanger extends Module {
       this.addSettings(new ConfigSetting[]{this.skinFileSetting, this.modelSetting, this.selfSetting, this.othersSetting, this.importButton, this.reloadButton});
    }
 
-   public static SkinTextures getOverride(AbstractClientPlayerEntity abstractClientPlayerEntity) {
-      MinecraftClient instance = MinecraftClient.getInstance();
+   public static PlayerSkin getOverride(AbstractClientPlayer abstractClientPlayerEntity) {
+      Minecraft instance = Minecraft.getInstance();
       if (instance == null) {
          return null;
       }
@@ -141,20 +141,20 @@ public class SkinChanger extends Module {
    private void loadSkinBytes(byte[] skinBytes, String skinName) {
       try {
          NativeImage skinImage = PlayerSkinResolver.upgradeLegacySkin(NativeImage.read(new ByteArrayInputStream(skinBytes)));
-         PlayerSkinType skinModel = this.detectModel(skinImage);
-         MinecraftClient instance = MinecraftClient.getInstance();
+         PlayerModelType skinModel = this.detectModel(skinImage);
+         Minecraft instance = Minecraft.getInstance();
          if (instance == null) {
             skinImage.close();
             return;
          }
 
          final NativeImage nativeImage = skinImage;
-         final PlayerSkinType nativeModel = skinModel;
+         final PlayerModelType nativeModel = skinModel;
          instance.execute(() -> {
             try {
-               Identifier textureId = Identifier.of("matrixclient", "skins/imported_" + System.currentTimeMillis());
-               instance.getTextureManager().registerTexture(textureId, new NativeImageBackedTexture(() -> "matrix_imported_skin", nativeImage));
-               importedSkin = SkinTextures.create(new SkinChanger.ImportedAsset(textureId), null, null, nativeModel);
+               Identifier textureId = Identifier.fromNamespaceAndPath("matrixclient", "skins/imported_" + System.currentTimeMillis());
+               instance.getTextureManager().register(textureId, new DynamicTexture(() -> "matrix_imported_skin", nativeImage));
+               importedSkin = PlayerSkin.insecure(new SkinChanger.ImportedAsset(textureId), null, null, nativeModel);
                announce("Skin Applied", skinName, true);
             } catch (Throwable error) {
                nativeImage.close();
@@ -166,30 +166,30 @@ public class SkinChanger extends Module {
       }
    }
 
-   private PlayerSkinType detectModel(NativeImage skinImage) {
+   private PlayerModelType detectModel(NativeImage skinImage) {
       String modelText = this.modelSetting.getCurrentOption();
       if ("Slim".equalsIgnoreCase(modelText)) {
-         return PlayerSkinType.SLIM;
+         return PlayerModelType.SLIM;
       }
 
       if ("Wide".equalsIgnoreCase(modelText)) {
-         return PlayerSkinType.WIDE;
+         return PlayerModelType.WIDE;
       }
 
       for (int y = 16; y <= 20; y++) {
          for (int x = 50; x <= 53; x++) {
-            if (x < skinImage.getWidth() && y < skinImage.getHeight() && skinImage.getColorArgb(x, y) >>> 24 >= 128) {
-               return PlayerSkinType.WIDE;
+            if (x < skinImage.getWidth() && y < skinImage.getHeight() && skinImage.getPixel(x, y) >>> 24 >= 128) {
+               return PlayerModelType.WIDE;
             }
          }
       }
 
-      return PlayerSkinType.SLIM;
+      return PlayerModelType.SLIM;
    }
 
    private static Path getSkinFolder() {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      Path runDirectory = instance.runDirectory.toPath();
+      Minecraft instance = Minecraft.getInstance();
+      Path runDirectory = instance.gameDirectory.toPath();
       return runDirectory.resolve("config").resolve(CONFIG_FOLDER).resolve(SKINS_FOLDER);
    }
 
@@ -205,15 +205,15 @@ public class SkinChanger extends Module {
    private static void announce(String titleText, String subtitleText, boolean goodFlag) {
       try {
          DisabledEnabled.getInstance().handleDisabledEnabled(titleText, subtitleText, goodFlag);
-         MinecraftClient instance = MinecraftClient.getInstance();
+         Minecraft instance = Minecraft.getInstance();
          if (instance != null && instance.player != null) {
-            instance.inGameHud.getChatHud().addMessage(FakeCoordinates.getLiteral(Text.literal("\u00a78[\u00a7dSkin Changer\u00a78] \u00a77" + subtitleText)));
+            instance.gui.getChat().addMessage(FakeCoordinates.getLiteral(Component.literal("\u00a78[\u00a7dSkin Changer\u00a78] \u00a77" + subtitleText)));
          }
       } catch (Throwable ignored) {
       }
    }
 
-   private record ImportedAsset(Identifier textureId) implements TextureAsset {
+   private record ImportedAsset(Identifier textureId) implements ClientAsset.Texture {
       @Override
       public Identifier texturePath() {
          return this.textureId;

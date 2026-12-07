@@ -2,12 +2,12 @@ package com.matrix.client.render;
 
 import com.matrix.client.gui.MatrixPeekUtilsRender;
 import com.matrix.client.gui.VertexGuiUtils;
-import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
 import java.util.Random;
-import net.minecraft.client.render.VertexConsumer;
 import org.joml.Matrix4f;
 import com.matrix.client.categories.theme.ThemeCustomizer;
 import com.matrix.client.utils.HalloweenChristmasType;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat.Mode;
 
 public final class HalloweenMatrixUtils {
    private static double animationTime;
@@ -78,9 +78,9 @@ public final class HalloweenMatrixUtils {
          float halloweenMatrixFactor = (float)Math.min(0.05, MatrixClearUtils.getAmount());
          animationTime += halloweenMatrixFactor;
          MatrixRoundedUtils.updateSamplerView();
-         positionMatrix = MatrixPeekUtilsRender.getMatrixStack().peek().getPositionMatrix();
+         positionMatrix = MatrixPeekUtilsRender.getMatrixStack().last().pose();
          batScaleLimit = Math.max(0.35F, MatrixRoundedUtils.getFramebufferHeight() * 1.2F);
-         VertexConsumer beginBuffer = VertexGuiUtils.getBeginBuffer(DrawMode.TRIANGLES);
+         VertexConsumer beginBuffer = VertexGuiUtils.getBeginBuffer(Mode.TRIANGLES);
          float trianglesValue10 = trianglesValue5 * 0.29F;
          float animationTime11 = (float)animationTime;
          handleHalloweenAmounts(beginBuffer, trianglesValue + trianglesValue3 - trianglesValue10, randomValue + trianglesValue10, -1.0F, 1.0F, 50.0F, 7, 4, 11, animationTime11);
@@ -88,7 +88,7 @@ public final class HalloweenMatrixUtils {
          handleHalloweenAmounts(beginBuffer, trianglesValue + trianglesValue3 - trianglesValue10, randomValue + randomFactor - trianglesValue10, -1.0F, -1.0F, 24.0F, 5, 3, 37, animationTime11 + 3.1F);
          handleAmount(beginBuffer, trianglesValue + trianglesValue3 - 31.0F, randomValue + trianglesValue10 + 2.0F, halloweenMatrixValue, halloweenMatrixLimit, halloweenMatrixFactor, animationTime11);
          VertexGuiUtils.updateBufferClose();
-         VertexConsumer vertices = VertexGuiUtils.getBeginBuffer(DrawMode.TRIANGLES);
+         VertexConsumer vertices = VertexGuiUtils.getBeginBuffer(Mode.TRIANGLES);
          int releaseRight = MatrixAmountUtils.getValue(-8620404, 0xFF000000 | MatrixEspUtils.releaseRightValue & 16777215, 0.16F);
 
          for (int i = 0; i < 5; i++) {
@@ -259,7 +259,7 @@ public final class HalloweenMatrixUtils {
    }
 
    private static void handleVertexColor(VertexConsumer vertices, float vertexColorValue, float vertexColorValue2, int panelOverlay) {
-      vertices.vertex(positionMatrix, vertexColorValue, vertexColorValue2, 0.0F).color(panelOverlay);
+      vertices.addVertex(positionMatrix, vertexColorValue, vertexColorValue2, 0.0F).setColor(panelOverlay);
    }
 
    private static void handleMax(VertexConsumer vertices, float halloweenMatrixValue, float halloweenMatrixValue2, float halloweenMatrixValue3, float halloweenMatrixValue4, float halloweenMatrixValue5, int panelOverlay) {

@@ -1,10 +1,12 @@
 package com.matrix.client.utils;
 
+import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.GpuDevice;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.AddressMode;
 import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.blaze3d.textures.GpuSampler;
 import com.mojang.blaze3d.textures.TextureFormat;
 import java.util.Arrays;
 import java.util.Locale;
@@ -13,13 +15,11 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.LinkedBlockingDeque;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.GpuSampler;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.texture.AbstractTexture;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.texture.TextureManager;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.TextureManager;
+import net.minecraft.resources.Identifier;
 import com.matrix.client.utils.KnifeRig;
 import com.matrix.client.utils.KnifeFinish;
 import com.matrix.client.utils.KnifeMesh;
@@ -105,9 +105,9 @@ public final class KnifeFinishTextures {
          entry2.skin = null;
          entry2.flag = false;
          entry2.matrixclientValue = 0;
-         textureManager.destroyTexture(entry2.matrixclient);
+         textureManager.release(entry2.matrixclient);
          if (entry2.finish.isCompact()) {
-            textureManager.destroyTexture(entry2.matrixclient2);
+            textureManager.release(entry2.matrixclient2);
          }
       }
    }
@@ -125,7 +125,7 @@ public final class KnifeFinishTextures {
 
             for (int j = 0; j < argbColorLimit2; j++) {
                for (int k = 0; k < argbColorLimit; k++) {
-                  nativeImage.setColorArgb(k, j, argbColorValues[j * argbColorLimit + k]);
+                  nativeImage.setPixel(k, j, argbColorValues[j * argbColorLimit + k]);
                }
             }
          }
@@ -205,7 +205,7 @@ public final class KnifeFinishTextures {
                samplerLinearFlag ? OptionalDouble.empty() : OptionalDouble.of(0.0)
             );
          } catch (RuntimeException e) {
-            return RenderSystem.getSamplerCache().get(AddressMode.CLAMP_TO_EDGE, AddressMode.CLAMP_TO_EDGE, FilterMode.LINEAR, FilterMode.LINEAR, samplerLinearFlag);
+            return RenderSystem.getSamplerCache().getSampler(AddressMode.CLAMP_TO_EDGE, AddressMode.CLAMP_TO_EDGE, FilterMode.LINEAR, FilterMode.LINEAR, samplerLinearFlag);
          }
 
          if (samplerLinearFlag) {
@@ -267,7 +267,7 @@ public final class KnifeFinishTextures {
                nativeImages = getArgbColor(baked.matrixclientFinishInts, baked.textureWidth, baked.textureHeight);
                nativeImages2 = baked.isFlag() ? getArgbColor(baked.bakedInts, baked.bakedValue, baked.matrixclientFinishValue) : null;
                KnifeFinish.Skin[] skins = baked.skins;
-               MinecraftClient instance = MinecraftClient.getInstance();
+               Minecraft instance = Minecraft.getInstance();
                if (instance == null) {
                   handleClose(nativeImages);
                   handleClose(nativeImages2);
@@ -292,11 +292,11 @@ public final class KnifeFinishTextures {
       TextureManager textureManager = null;
 
       try {
-         textureManager = MinecraftClient.getInstance().getTextureManager();
-         textureManager.registerTexture(entry.matrixclient, new KnifeFinishTextures.FinishTexture(entry.matrixclient.toString(), nativeImages));
-         RenderLayer renderLayer = null;
+         textureManager = Minecraft.getInstance().getTextureManager();
+         textureManager.register(entry.matrixclient, new KnifeFinishTextures.FinishTexture(entry.matrixclient.toString(), nativeImages));
+         RenderType renderLayer = null;
          if (nativeImages2 != null) {
-            textureManager.registerTexture(entry.matrixclient2, new KnifeFinishTextures.FinishTexture(entry.matrixclient2.toString(), nativeImages2));
+            textureManager.register(entry.matrixclient2, new KnifeFinishTextures.FinishTexture(entry.matrixclient2.toString(), nativeImages2));
             renderLayer = KnifeMesh.getEyes(entry.matrixclient2);
          }
 
@@ -308,8 +308,8 @@ public final class KnifeFinishTextures {
          entry.matrixclientValue = 3;
          if (textureManager != null) {
             try {
-               textureManager.destroyTexture(entry.matrixclient);
-               textureManager.destroyTexture(entry.matrixclient2);
+               textureManager.release(entry.matrixclient);
+               textureManager.release(entry.matrixclient2);
             } catch (Throwable e3) {
             }
          }
@@ -349,8 +349,8 @@ public final class KnifeFinishTextures {
             + KnifeFinishTextures.formatRoot(knifeRig.getParentParts(0).model())
             + "/"
             + KnifeFinishTextures.formatRoot(finish2.matrixclientLoadingText);
-         this.matrixclient = Identifier.of("matrixclient", entryText);
-         this.matrixclient2 = Identifier.of("matrixclient", entryText + "_glow");
+         this.matrixclient = Identifier.fromNamespaceAndPath("matrixclient", entryText);
+         this.matrixclient2 = Identifier.fromNamespaceAndPath("matrixclient", entryText + "_glow");
       }
    }
 
@@ -359,15 +359,15 @@ public final class KnifeFinishTextures {
          GpuDevice device = RenderSystem.getDevice();
          int width = nativeImages[0].getWidth();
          int height = nativeImages[0].getHeight();
-         this.glTexture = device.createTexture(textureText, 5, TextureFormat.RGBA8, width, height, 1, nativeImages.length);
+         this.texture = device.createTexture(textureText, 5, TextureFormat.RGBA8, width, height, 1, nativeImages.length);
 
          try {
-            this.glTextureView = device.createTextureView(this.glTexture);
+            this.textureView = device.createTextureView(this.texture);
             this.sampler = KnifeFinishTextures.getSamplerLinear(device, nativeImages.length > 1);
             CommandEncoder commandEncoder = device.createCommandEncoder();
 
             for (int i = 0; i < nativeImages.length; i++) {
-               commandEncoder.writeToTexture(this.glTexture, nativeImages[i], i, 0, 0, 0, width >> i, height >> i, 0, 0);
+               commandEncoder.writeToTexture(this.texture, nativeImages[i], i, 0, 0, 0, width >> i, height >> i, 0, 0);
             }
          } catch (RuntimeException e) {
             this.close();
@@ -383,11 +383,11 @@ public final class KnifeFinishTextures {
    }
 
    public static final class Skin {
-      public final RenderLayer renderLayer;
-      public final RenderLayer renderLayerMatrixrenderKnife;
+      public final RenderType renderLayer;
+      public final RenderType renderLayerMatrixrenderKnife;
       private final KnifeFinish.Skin[] skins;
 
-      Skin(RenderLayer renderLayer, RenderLayer renderLayer2, KnifeFinish.Skin[] skins) {
+      Skin(RenderType renderLayer, RenderType renderLayer2, KnifeFinish.Skin[] skins) {
          this.renderLayerMatrixrenderKnife = renderLayer;
          this.renderLayer = renderLayer2;
          this.skins = skins;

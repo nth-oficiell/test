@@ -1,12 +1,12 @@
 package com.matrix.client.render;
 
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.command.OrderedRenderCommandQueue.Custom;
-import net.minecraft.client.util.math.MatrixStack.Entry;
+import com.mojang.blaze3d.vertex.PoseStack.Pose;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.renderer.SubmitNodeCollector.CustomGeometryRenderer;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
-final class PositionMatrixCustom implements Custom {
+final class PositionMatrixCustom implements CustomGeometryRenderer {
    private VertexConsumer vertexConsumer;
    private static final float[] positionMatrixTable = new float[97];
    private float renderAlpha = 1.0F;
@@ -115,8 +115,8 @@ final class PositionMatrixCustom implements Custom {
    }
 
    @Override
-   public void render(Entry entry, VertexConsumer vertexConsumer) {
-      this.positionMatrix = entry.getPositionMatrix();
+   public void render(Pose entry, VertexConsumer vertexConsumer) {
+      this.positionMatrix = entry.pose();
       this.vertexConsumer = vertexConsumer;
 
       try {
@@ -149,7 +149,7 @@ final class PositionMatrixCustom implements Custom {
 
    private void handleVectorVertex(float vectorVertexValue, float vectorVertexValue2, float vectorVertexValue3, int vectorVertexValue4) {
       this.positionMatrix.transformPosition(vectorVertexValue, vectorVertexValue2, vectorVertexValue3, this.vectorVertexVector3f);
-      this.vertexConsumer.vertex(this.vectorVertexVector3f.x, this.vectorVertexVector3f.y, this.vectorVertexVector3f.z).color(vectorVertexValue4);
+      this.vertexConsumer.addVertex(this.vectorVertexVector3f.x, this.vectorVertexVector3f.y, this.vectorVertexVector3f.z).setColor(vectorVertexValue4);
    }
 
    interface Sink {

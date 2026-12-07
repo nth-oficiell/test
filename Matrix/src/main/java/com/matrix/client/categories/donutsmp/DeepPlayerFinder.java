@@ -11,7 +11,7 @@ import com.matrix.client.render.VertexBuilderUtils;
 import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.Arrays;
-import net.minecraft.util.math.ChunkPos;
+import net.minecraft.world.level.ChunkPos;
 import org.joml.Matrix4f;
 import ai.auth.Module;
 import com.matrix.client.utils.ChunkLightSnapshot;
@@ -52,8 +52,8 @@ public class DeepPlayerFinder extends Module {
 
    @Override
    protected void onReset() {
-      if (mc.world != null && mc.player != null) {
-         int hashCode = System.identityHashCode(mc.world);
+      if (mc.level != null && mc.player != null) {
+         int hashCode = System.identityHashCode(mc.level);
          if (hashCode != this.worldIdentityHash) {
             this.worldIdentityHash = hashCode;
             this.resetState();
@@ -66,7 +66,7 @@ public class DeepPlayerFinder extends Module {
 
             for (ChunkLightSnapshot chunkLightSnapshot : LightPacketCache.INSTANCE.sectionsCoordChunkLightSnaps.values()) {
                if (Math.abs(chunkLightSnapshot.chunkX - iIiValue) <= iIiLimit && Math.abs(chunkLightSnapshot.chunkZ - iIiValue2) <= iIiLimit) {
-                  long long2 = ChunkPos.toLong(chunkLightSnapshot.chunkX, chunkLightSnapshot.chunkZ);
+                  long long2 = ChunkPos.asLong(chunkLightSnapshot.chunkX, chunkLightSnapshot.chunkZ);
                   if (!this.flaggedChunkKeys.contains(long2) && this.hasZeroedLightBelowSurface(chunkLightSnapshot)) {
                      this.flaggedChunkKeys.add(long2);
                      this.needsRebuild = true;
@@ -105,7 +105,7 @@ public class DeepPlayerFinder extends Module {
 
       while (iterator.hasNext()) {
          long randomLong = iterator.nextLong();
-         if (Math.abs(ChunkPos.getPackedX(randomLong) - packedIteratorValue) > 64 || Math.abs(ChunkPos.getPackedZ(randomLong) - packedIteratorValue2) > 64) {
+         if (Math.abs(ChunkPos.getX(randomLong) - packedIteratorValue) > 64 || Math.abs(ChunkPos.getZ(randomLong) - packedIteratorValue2) > 64) {
             iterator.remove();
          }
       }
@@ -134,8 +134,8 @@ public class DeepPlayerFinder extends Module {
 
       while (iterator.hasNext()) {
          long randomLong = iterator.nextLong();
-         int lineGuideFactor = ChunkPos.getPackedX(randomLong) - lineValue;
-         int j = ChunkPos.getPackedZ(randomLong) - value;
+         int lineGuideFactor = ChunkPos.getX(randomLong) - lineValue;
+         int j = ChunkPos.getZ(randomLong) - value;
          if (Math.abs(lineGuideFactor) <= value2 && Math.abs(j) <= value2) {
             long lineGuideValue = (long)lineGuideFactor * lineGuideFactor + (long)j * j;
             this.sortedChunkOffsets[lineGuideCounter++] = lineGuideValue << 16 | (long)(lineGuideFactor + value2) << 8 | j + value2;
@@ -159,7 +159,7 @@ public class DeepPlayerFinder extends Module {
 
    @Override
    protected void onRender3D(QueueCommand queueCommand) {
-      if (this.visibleChunkCount != 0 && mc.world != null && mc.player != null) {
+      if (this.visibleChunkCount != 0 && mc.level != null && mc.player != null) {
          int deepPlayerValue = Math.max(20, Math.min(255, this.opacitySetting.getValue()));
          int max2 = Math.max(5, deepPlayerValue / 6);
          int intValue = this.colorSetting.getColor();

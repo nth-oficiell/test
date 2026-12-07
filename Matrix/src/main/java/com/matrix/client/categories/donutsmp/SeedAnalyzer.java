@@ -4,9 +4,9 @@ import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.BooleanSetting;
 import com.matrix.client.gui.DisabledEnabled;
 import com.matrix.client.mixins.AccessorBiomeAccess;
-import net.minecraft.text.Text;
 import ai.auth.Module;
 import com.matrix.client.utils.IconsPngType;
+import net.minecraft.network.chat.Component;
 
 public class SeedAnalyzer extends Module {
    private final BooleanSetting showHex;
@@ -16,7 +16,7 @@ public class SeedAnalyzer extends Module {
 
    private void sendChatMessage(String messageLiteralText) {
       if (mc.player != null) {
-         mc.player.sendMessage(Text.literal(messageLiteralText), false);
+         mc.player.displayClientMessage(Component.literal(messageLiteralText), false);
       }
    }
 
@@ -28,9 +28,9 @@ public class SeedAnalyzer extends Module {
 
    @Override
    protected void onEnable() {
-      if (mc.player != null && mc.world != null) {
-         long seed = ((AccessorBiomeAccess)mc.world.getBiomeAccess()).getSeed();
-         boolean inSingleplayer = mc.isInSingleplayer();
+      if (mc.player != null && mc.level != null) {
+         long seed = ((AccessorBiomeAccess)mc.level.getBiomeManager()).getSeed();
+         boolean inSingleplayer = mc.isLocalServer();
          String seedAnalyzerText = inSingleplayer ? "world seed" : "server biome seed (hashed \u2014 not the true world seed)";
          this.sendChatMessage("\u00a7b[SeedAnalyzer]\u00a7r " + seedAnalyzerText);
          this.sendChatMessage("  \u00a77decimal \u00a7f" + seed);
@@ -39,7 +39,7 @@ public class SeedAnalyzer extends Module {
          }
 
          if (this.copyToClipboard.isEnabled()) {
-            mc.keyboard.setClipboard(Long.toString(seed));
+            mc.keyboardHandler.setClipboard(Long.toString(seed));
             this.sendChatMessage("  \u00a77copied to clipboard \u2014 paste it into a seed map");
             DisabledEnabled.getInstance().handleDisabledEnabled("SeedAnalyzer", "Seed copied \u00b7 " + seed, true);
          } else {

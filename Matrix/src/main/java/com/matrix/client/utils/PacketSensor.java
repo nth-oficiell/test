@@ -13,31 +13,31 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiPredicate;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.PlantBlock;
-import net.minecraft.block.ShulkerBoxBlock;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.passive.VillagerEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.s2c.play.BlockEventS2CPacket;
-import net.minecraft.network.packet.s2c.play.EntitiesDestroyS2CPacket;
-import net.minecraft.network.packet.s2c.play.GameMessageS2CPacket;
-import net.minecraft.network.packet.s2c.play.PlaySoundS2CPacket;
-import net.minecraft.network.packet.s2c.play.PlayerListS2CPacket;
-import net.minecraft.network.packet.s2c.play.PlayerListS2CPacket.Action;
-import net.minecraft.network.packet.s2c.play.PlayerListS2CPacket.Entry;
-import net.minecraft.network.packet.s2c.play.PlayerRemoveS2CPacket;
-import net.minecraft.network.packet.s2c.play.WorldEventS2CPacket;
-import net.minecraft.registry.tag.BlockTags;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.text.Text;
-import net.minecraft.text.TranslatableTextContent;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundBlockEventPacket;
+import net.minecraft.network.protocol.game.ClientboundLevelEventPacket;
+import net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket;
+import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
+import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket.Action;
+import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket.Entry;
+import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ShulkerBoxBlock;
+import net.minecraft.world.level.block.VegetationBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import com.matrix.client.utils.ChunkLightSnapshot;
 import com.matrix.client.utils.LightPacketCache;
 import com.matrix.client.utils.SectionStatus;
@@ -51,7 +51,7 @@ public final class PacketSensor {
    private final Map<UUID, Long> predicatePositionMap;
    private final Set<UUID> predicateUuidSet;
    private final Map<UUID, Long> idsBlockedPositionMap;
-   private ClientWorld world;
+   private ClientLevel world;
    static final BiPredicate<UUID, String> BI_PREDICATE = PacketSensor::canDaveCrypto;
    private final Map<UUID, PacketSensor.Seen> idsBlockedSeenMap;
    private int profileCheckTicks;
@@ -65,12 +65,12 @@ public final class PacketSensor {
       this.concurrentLinkedQueue.offer(event);
    }
 
-   static String formatMultiplayerLeft(Text text2) {
-      if (!(text2 != null && text2.getContent() instanceof TranslatableTextContent translatableTextContent)) {
+   static String formatMultiplayerLeft(Component text2) {
+      if (!(text2 != null && text2.getContents() instanceof TranslatableContents translatableTextContent)) {
          return null;
       } else if ("multiplayer.player.left".equals(translatableTextContent.getKey()) && translatableTextContent.getArgs().length != 0) {
          Object obj = translatableTextContent.getArgs()[0];
-         return obj instanceof Text text3 ? text3.getString() : String.valueOf(obj);
+         return obj instanceof Component text3 ? text3.getString() : String.valueOf(obj);
       } else {
          return null;
       }
@@ -79,15 +79,15 @@ public final class PacketSensor {
    public void handleEventIds(Packet<?> packet) {
       if (this.atomicInteger.get() < 4096) {
          long currentMillis = System.currentTimeMillis();
-         if (packet instanceof PlaySoundS2CPacket playSoundS2CPacket) {
+         if (packet instanceof ClientboundSoundPacket playSoundS2CPacket) {
             String eventIdsText;
             try {
-               eventIdsText = playSoundS2CPacket.getSound().value().id().getPath();
+               eventIdsText = playSoundS2CPacket.getSound().value().location().getPath();
             } catch (Throwable e) {
                return;
             }
 
-            boolean eventIdsFlag = playSoundS2CPacket.getCategory() == SoundCategory.BLOCKS;
+            boolean eventIdsFlag = playSoundS2CPacket.getSource() == SoundSource.BLOCKS;
             if (Sounds.getFenceTrapdoor(eventIdsText, eventIdsFlag) == null) {
                return;
             }
@@ -95,12 +95,12 @@ public final class PacketSensor {
             this.handleAtomicConcurrent(
                new PacketSensor.Event(PacketSensor.Kind.SOUND, eventIdsText, eventIdsFlag ? 1 : 0, 0, playSoundS2CPacket.getX(), playSoundS2CPacket.getY(), playSoundS2CPacket.getZ(), null, null, currentMillis)
             );
-         } else if (packet instanceof WorldEventS2CPacket worldEventS2CPacket) {
-            if (Sounds.getWorkstationMining(worldEventS2CPacket.getEventId()) == null) {
+         } else if (packet instanceof ClientboundLevelEventPacket worldEventS2CPacket) {
+            if (Sounds.getWorkstationMining(worldEventS2CPacket.getType()) == null) {
                return;
             }
 
-            if (worldEventS2CPacket.getEventId() == 2001 && canGrassRaw(worldEventS2CPacket.getData())) {
+            if (worldEventS2CPacket.getType() == 2001 && canGrassRaw(worldEventS2CPacket.getData())) {
                return;
             }
 
@@ -109,7 +109,7 @@ public final class PacketSensor {
                new PacketSensor.Event(
                   PacketSensor.Kind.WORLD_EVENT,
                   null,
-                  worldEventS2CPacket.getEventId(),
+                  worldEventS2CPacket.getType(),
                   worldEventS2CPacket.getData(),
                   pos.getX() + 0.5,
                   pos.getY() + 0.5,
@@ -119,8 +119,8 @@ public final class PacketSensor {
                   currentMillis
                )
             );
-         } else if (packet instanceof BlockEventS2CPacket blockEventS2CPacket) {
-            Clue chestPiston = getChestPiston(blockEventS2CPacket.getBlock(), blockEventS2CPacket.getType(), blockEventS2CPacket.getData());
+         } else if (packet instanceof ClientboundBlockEventPacket blockEventS2CPacket) {
+            Clue chestPiston = getChestPiston(blockEventS2CPacket.getBlock(), blockEventS2CPacket.getB0(), blockEventS2CPacket.getB1());
             if (chestPiston == null) {
                return;
             }
@@ -131,19 +131,19 @@ public final class PacketSensor {
                   PacketSensor.Kind.BLOCK_EVENT, chestPiston.name(), 0, 0, pos2.getX() + 0.5, pos2.getY() + 0.5, pos2.getZ() + 0.5, null, null, currentMillis
                )
             );
-         } else if (packet instanceof EntitiesDestroyS2CPacket entitiesDestroyS2CPacket) {
+         } else if (packet instanceof ClientboundRemoveEntitiesPacket entitiesDestroyS2CPacket) {
             this.handleAtomicConcurrent(
                new PacketSensor.Event(PacketSensor.Kind.DESTROY, null, 0, 0, 0.0, 0.0, 0.0, null, entitiesDestroyS2CPacket.getEntityIds().toIntArray(), currentMillis)
             );
-         } else if (packet instanceof PlayerRemoveS2CPacket playerRemoveS2CPacket) {
+         } else if (packet instanceof ClientboundPlayerInfoRemovePacket playerRemoveS2CPacket) {
             for (UUID uuid : playerRemoveS2CPacket.profileIds()) {
                this.handleAtomicConcurrent(new PacketSensor.Event(PacketSensor.Kind.REMOVE, null, 0, 0, 0.0, 0.0, 0.0, uuid, null, currentMillis));
             }
-         } else if (packet instanceof PlayerListS2CPacket playerListS2CPacket && playerListS2CPacket.getActions().contains(Action.ADD_PLAYER)) {
-            for (Entry entry : playerListS2CPacket.getEntries()) {
+         } else if (packet instanceof ClientboundPlayerInfoUpdatePacket playerListS2CPacket && playerListS2CPacket.actions().contains(Action.ADD_PLAYER)) {
+            for (Entry entry : playerListS2CPacket.entries()) {
                this.handleAtomicConcurrent(new PacketSensor.Event(PacketSensor.Kind.JOIN, null, 0, 0, 0.0, 0.0, 0.0, entry.profileId(), null, currentMillis));
             }
-         } else if (packet instanceof GameMessageS2CPacket gameMessageS2CPacket && !gameMessageS2CPacket.overlay()) {
+         } else if (packet instanceof ClientboundSystemChatPacket gameMessageS2CPacket && !gameMessageS2CPacket.overlay()) {
             String formatMultiplayerLeft2 = formatMultiplayerLeft(gameMessageS2CPacket.content());
             if (formatMultiplayerLeft2 != null) {
                this.handleAtomicConcurrent(new PacketSensor.Event(PacketSensor.Kind.LEFT, formatMultiplayerLeft2, 0, 0, 0.0, 0.0, 0.0, null, null, currentMillis));
@@ -174,18 +174,18 @@ public final class PacketSensor {
 
    static boolean canGrassRaw(int grassRawValue) {
       try {
-         BlockState stateFromRawId = Block.getStateFromRawId(grassRawValue);
-         return stateFromRawId.getBlock() instanceof PlantBlock
-            || stateFromRawId.isIn(BlockTags.LEAVES)
-            || stateFromRawId.isIn(BlockTags.FLOWERS)
-            || stateFromRawId.isIn(BlockTags.CROPS)
-            || stateFromRawId.isOf(Blocks.SHORT_GRASS)
-            || stateFromRawId.isOf(Blocks.TALL_GRASS)
-            || stateFromRawId.isOf(Blocks.GRASS_BLOCK)
-            || stateFromRawId.isOf(Blocks.SNOW)
-            || stateFromRawId.isOf(Blocks.TURTLE_EGG)
-            || stateFromRawId.isOf(Blocks.SUGAR_CANE)
-            || stateFromRawId.isOf(Blocks.FARMLAND);
+         BlockState stateFromRawId = Block.stateById(grassRawValue);
+         return stateFromRawId.getBlock() instanceof VegetationBlock
+            || stateFromRawId.is(BlockTags.LEAVES)
+            || stateFromRawId.is(BlockTags.FLOWERS)
+            || stateFromRawId.is(BlockTags.CROPS)
+            || stateFromRawId.is(Blocks.SHORT_GRASS)
+            || stateFromRawId.is(Blocks.TALL_GRASS)
+            || stateFromRawId.is(Blocks.GRASS_BLOCK)
+            || stateFromRawId.is(Blocks.SNOW)
+            || stateFromRawId.is(Blocks.TURTLE_EGG)
+            || stateFromRawId.is(Blocks.SUGAR_CANE)
+            || stateFromRawId.is(Blocks.FARMLAND);
       } catch (Throwable e) {
          return false;
       }
@@ -197,7 +197,7 @@ public final class PacketSensor {
       } else {
          try {
             return !this.world
-               .getEntitiesByClass(VillagerEntity.class, new Box(event.x - 4.0, event.y - 3.0, event.z - 4.0, event.x + 4.0, event.y + 3.0, event.z + 4.0), villagerEntity -> true)
+               .getEntitiesOfClass(Villager.class, new AABB(event.x - 4.0, event.y - 3.0, event.z - 4.0, event.x + 4.0, event.y + 3.0, event.z + 4.0), villagerEntity -> true)
                .isEmpty();
          } catch (Throwable e2) {
             return false;
@@ -292,17 +292,17 @@ public final class PacketSensor {
       }
    }
 
-   public void handleProfilePlayers(ClientWorld world, ClientPlayerEntity player, SiteBook siteBook, long profilePlayersValue) {
+   public void handleProfilePlayers(ClientLevel world, LocalPlayer player, SiteBook siteBook, long profilePlayersValue) {
       this.world = world;
       double x = player.getX();
       double z = player.getZ();
 
-      for (PlayerEntity playerEntity : world.getPlayers()) {
+      for (Player playerEntity : world.players()) {
          if (playerEntity != player) {
             double profilePlayersFactor = playerEntity.getX() - x;
             double profilePlayersFactor2 = playerEntity.getZ() - z;
             if (!(profilePlayersFactor * profilePlayersFactor + profilePlayersFactor2 * profilePlayersFactor2 > 25600.0)) {
-               this.handlePredicate(playerEntity.getId(), playerEntity.getUuid(), playerEntity.getGameProfile().name(), playerEntity.getX(), playerEntity.getY(), playerEntity.getZ(), profilePlayersValue);
+               this.handlePredicate(playerEntity.getId(), playerEntity.getUUID(), playerEntity.getGameProfile().name(), playerEntity.getX(), playerEntity.getY(), playerEntity.getZ(), profilePlayersValue);
             }
          }
       }
@@ -370,7 +370,7 @@ public final class PacketSensor {
       }
    }
 
-   private void handleEspSection(ClientPlayerEntity player, SiteBook siteBook, long espSectionValue) {
+   private void handleEspSection(LocalPlayer player, SiteBook siteBook, long espSectionValue) {
       int espSectionValue2 = player.getBlockX() >> 4;
       int espSectionValue3 = player.getBlockZ() >> 4;
 

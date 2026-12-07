@@ -1,10 +1,10 @@
 package com.matrix.client.mixins;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
-import net.minecraft.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import com.matrix.client.categories.visuals.MobESP;
+import net.minecraft.world.entity.Entity;
 
 @Mixin({Entity.class})
 public abstract class MixinEntityMobEsp {
@@ -13,7 +13,7 @@ public abstract class MixinEntityMobEsp {
       at = {@At("RETURN")}
    )
    private boolean matrix$mobEspGlow(boolean originalGlowing) {
-      return originalGlowing || MobESP.getCornersOutline((Entity)((net.minecraft.entity.Entity) (Object) (this))) != 0;
+      return originalGlowing || MobESP.getCornersOutline((Entity)((net.minecraft.world.entity.Entity) (Object) (this))) != 0;
    }
 
    @ModifyReturnValue(
@@ -21,7 +21,7 @@ public abstract class MixinEntityMobEsp {
       at = {@At("RETURN")}
    )
    private int matrix$mobEspColor(int originalColor) {
-      int color = MobESP.getCornersOutline((Entity)((net.minecraft.entity.Entity) (Object) (this)));
+      int color = MobESP.getCornersOutline((Entity)((net.minecraft.world.entity.Entity) (Object) (this)));
       return color != 0 ? color : originalColor;
    }
 }

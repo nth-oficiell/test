@@ -1,13 +1,13 @@
 package com.matrix.client.utils;
 
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
-import net.minecraft.block.BlockState;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.BlockPos.Mutable;
-import net.minecraft.world.World;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.BlockPos.MutableBlockPos;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import com.matrix.client.utils.HunterPather;
 import com.matrix.client.utils.McCells;
 import com.matrix.client.utils.Cells;
@@ -15,7 +15,7 @@ import com.matrix.client.utils.Cells;
 public final class HunterGrid implements HunterPather.Grid {
    private final McCells mcCells;
    private final LongOpenHashSet forbiddenCells = new LongOpenHashSet();
-   private final Mutable mutable = new Mutable();
+   private final MutableBlockPos mutable = new MutableBlockPos();
    private long noDigBlockKey = Long.MIN_VALUE;
 
    public void setNoDigBlock(BlockPos pos2) {
@@ -24,17 +24,17 @@ public final class HunterGrid implements HunterPather.Grid {
 
    @Override
    public float getDigCost(int mutableHardnessValue, int mutableHardnessValue2, int mutableHardnessValue3) {
-      World world = this.mcCells.getWorld();
-      ClientPlayerEntity player = MinecraftClient.getInstance().player;
+      Level world = this.mcCells.getWorld();
+      LocalPlayer player = Minecraft.getInstance().player;
       if (world != null && player != null) {
          this.mutable.set(mutableHardnessValue, mutableHardnessValue2, mutableHardnessValue3);
          BlockState blockState = world.getBlockState(this.mutable);
-         float maxHardness = Math.max(0.0F, blockState.getHardness(world, this.mutable));
+         float maxHardness = Math.max(0.0F, blockState.getDestroySpeed(world, this.mutable));
          float mutableHardnessBound = 1.0F;
-         PlayerInventory inventory = player.getInventory();
+         Inventory inventory = player.getInventory();
 
          for (int i = 0; i < 9; i++) {
-            mutableHardnessBound = Math.max(mutableHardnessBound, inventory.getStack(i).getMiningSpeedMultiplier(blockState));
+            mutableHardnessBound = Math.max(mutableHardnessBound, inventory.getItem(i).getDestroySpeed(blockState));
          }
 
          return 1.0F + maxHardness * 30.0F / mutableHardnessBound / 5.0F;

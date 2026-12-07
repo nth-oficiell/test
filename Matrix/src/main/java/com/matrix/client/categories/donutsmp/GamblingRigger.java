@@ -5,13 +5,13 @@ import com.matrix.client.config.BooleanSetting;
 import com.matrix.client.config.IntegerSetting;
 import java.util.ArrayDeque;
 import java.util.Deque;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.screen.Generic3x3ContainerScreenHandler;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.text.Text;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.DispenserMenu;
+import net.minecraft.world.item.ItemStack;
 import ai.auth.Module;
 import com.matrix.client.utils.IconsPngType;
 
@@ -32,8 +32,8 @@ public class GamblingRigger extends Module {
 
    public void startRestore() {
       if (this.isExtractedPhase()) {
-         ClientPlayerEntity player = mc.player;
-         if (player != null && player.currentScreenHandler instanceof Generic3x3ContainerScreenHandler generic3x3ContainerScreenHan && generic3x3ContainerScreenHan.syncId == this.syncId) {
+         LocalPlayer player = mc.player;
+         if (player != null && player.containerMenu instanceof DispenserMenu generic3x3ContainerScreenHan && generic3x3ContainerScreenHan.containerId == this.syncId) {
             this.pendingMoves.clear();
             this.delayTicks = 0;
             boolean[] booleans = new boolean[45];
@@ -79,15 +79,15 @@ public class GamblingRigger extends Module {
       }
    }
 
-   private void clickSlot(PlayerEntity player, int clickSlotValue, int clickSlotValue2, SlotActionType slotActionType) {
-      mc.interactionManager.clickSlot(this.syncId, clickSlotValue, clickSlotValue2, slotActionType, player);
+   private void clickSlot(Player player, int clickSlotValue, int clickSlotValue2, ClickType slotActionType) {
+      mc.gameMode.handleInventoryMouseClick(this.syncId, clickSlotValue, clickSlotValue2, slotActionType, player);
    }
 
    public void startExtraction(int riggerChatValue) {
       if (this.isPhaseIdle() && riggerChatValue >= 0 && riggerChatValue < 9) {
-         ClientPlayerEntity player = mc.player;
-         if (player != null && player.currentScreenHandler instanceof Generic3x3ContainerScreenHandler generic3x3ContainerScreenHan) {
-            this.syncId = generic3x3ContainerScreenHan.syncId;
+         LocalPlayer player = mc.player;
+         if (player != null && player.containerMenu instanceof DispenserMenu generic3x3ContainerScreenHan) {
+            this.syncId = generic3x3ContainerScreenHan.containerId;
             this.keptSlotIndex = riggerChatValue;
             this.pendingMoves.clear();
             this.delayTicks = 0;
@@ -95,7 +95,7 @@ public class GamblingRigger extends Module {
             int riggerChatCounter = 0;
 
             for (int i = 0; i < 9; i++) {
-               this.savedGridStacks[i] = generic3x3ContainerScreenHan.getSlot(i).getStack().copy();
+               this.savedGridStacks[i] = generic3x3ContainerScreenHan.getSlot(i).getItem().copy();
                this.destinationSlots[i] = -1;
             }
 
@@ -144,11 +144,11 @@ public class GamblingRigger extends Module {
       if (this.pendingMoves.isEmpty()) {
          this.finishPhaseIfDone();
       } else {
-         ClientPlayerEntity player = mc.player;
+         LocalPlayer player = mc.player;
          if (player != null
-            && mc.interactionManager != null
-            && player.currentScreenHandler instanceof Generic3x3ContainerScreenHandler
-            && player.currentScreenHandler.syncId == this.syncId) {
+            && mc.gameMode != null
+            && player.containerMenu instanceof DispenserMenu
+            && player.containerMenu.containerId == this.syncId) {
             boolean iIiFlag = this.clickDelay.getValue() <= 0;
 
             while (!this.pendingMoves.isEmpty()) {
@@ -183,20 +183,20 @@ public class GamblingRigger extends Module {
       }
    }
 
-   private int findRestoreSlot(ScreenHandler screenHandler, ItemStack stack, int index, boolean[] equalSlotFlags) {
+   private int findRestoreSlot(AbstractContainerMenu screenHandler, ItemStack stack, int index, boolean[] equalSlotFlags) {
       int index2 = this.destinationSlots[index];
-      if (index2 >= 9 && index2 < 45 && !equalSlotFlags[index2] && ItemStack.areEqual(screenHandler.getSlot(index2).getStack(), stack)) {
+      if (index2 >= 9 && index2 < 45 && !equalSlotFlags[index2] && ItemStack.matches(screenHandler.getSlot(index2).getItem(), stack)) {
          return index2;
       } else {
          for (int i = 9; i < 45; i++) {
-            if (!equalSlotFlags[i] && ItemStack.areEqual(screenHandler.getSlot(i).getStack(), stack)) {
+            if (!equalSlotFlags[i] && ItemStack.matches(screenHandler.getSlot(i).getItem(), stack)) {
                return i;
             }
          }
 
          for (int k = 9; k < 45; k++) {
-            ItemStack stack2 = screenHandler.getSlot(k).getStack();
-            if (!equalSlotFlags[k] && !stack2.isEmpty() && ItemStack.areItemsAndComponentsEqual(stack2, stack)) {
+            ItemStack stack2 = screenHandler.getSlot(k).getItem();
+            if (!equalSlotFlags[k] && !stack2.isEmpty() && ItemStack.isSameItemSameComponents(stack2, stack)) {
                return k;
             }
          }
@@ -206,27 +206,27 @@ public class GamblingRigger extends Module {
    }
 
    private boolean isDispenserScreenOpen() {
-      return mc.player != null && mc.player.currentScreenHandler instanceof Generic3x3ContainerScreenHandler;
+      return mc.player != null && mc.player.containerMenu instanceof DispenserMenu;
    }
 
    private void sendChatFeedback(String messageLiteralText) {
       if (this.chatFeedback.isEnabled() && mc.player != null) {
-         mc.player.sendMessage(Text.literal(messageLiteralText), false);
+         mc.player.displayClientMessage(Component.literal(messageLiteralText), false);
       }
    }
 
-   private void performMove(PlayerEntity player, int[] pickupCursorValues) {
-      ScreenHandler currentScreenHandler = player.currentScreenHandler;
+   private void performMove(Player player, int[] pickupCursorValues) {
+      AbstractContainerMenu currentScreenHandler = player.containerMenu;
       if (pickupCursorValues[0] == 1) {
-         this.clickSlot(player, pickupCursorValues[1], 0, SlotActionType.QUICK_MOVE);
+         this.clickSlot(player, pickupCursorValues[1], 0, ClickType.QUICK_MOVE);
       } else {
-         this.clickSlot(player, pickupCursorValues[1], 0, SlotActionType.PICKUP);
-         if (!currentScreenHandler.getCursorStack().isEmpty()) {
-            this.clickSlot(player, pickupCursorValues[2], 0, SlotActionType.PICKUP);
+         this.clickSlot(player, pickupCursorValues[1], 0, ClickType.PICKUP);
+         if (!currentScreenHandler.getCarried().isEmpty()) {
+            this.clickSlot(player, pickupCursorValues[2], 0, ClickType.PICKUP);
          }
 
-         if (!currentScreenHandler.getCursorStack().isEmpty()) {
-            this.clickSlot(player, pickupCursorValues[1], 0, SlotActionType.PICKUP);
+         if (!currentScreenHandler.getCarried().isEmpty()) {
+            this.clickSlot(player, pickupCursorValues[1], 0, ClickType.PICKUP);
          }
       }
    }
@@ -247,9 +247,9 @@ public class GamblingRigger extends Module {
       }
    }
 
-   private int findFreeInventorySlot(ScreenHandler screenHandler, boolean[] slotStackFlags) {
+   private int findFreeInventorySlot(AbstractContainerMenu screenHandler, boolean[] slotStackFlags) {
       for (int i = 9; i < 45; i++) {
-         if (!slotStackFlags[i] && screenHandler.getSlot(i).getStack().isEmpty()) {
+         if (!slotStackFlags[i] && screenHandler.getSlot(i).getItem().isEmpty()) {
             return i;
          }
       }

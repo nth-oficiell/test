@@ -6,10 +6,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.BlockPosApi;
 import com.matrix.client.utils.PocketAnalyzer;
 import com.matrix.client.utils.PickaxeToolbox;
@@ -20,24 +20,24 @@ public final class CrystalTargetPlanner {
    private static final Direction[] ALL_DIRECTIONS = Direction.values();
    public static final int BLOCK_UNIT = 1;
 
-   static boolean canReachFollowTarget(BlockPosApi blockPosApi, Vec3d vec, CrystalTargetPlanner.FollowUpKind followUpKind, BlockPos pos, BlockPos pos2) {
+   static boolean canReachFollowTarget(BlockPosApi blockPosApi, Vec3 vec, CrystalTargetPlanner.FollowUpKind followUpKind, BlockPos pos, BlockPos pos2) {
       if (followUpKind == CrystalTargetPlanner.FollowUpKind.NONE || pos == null) {
          return true;
       } else if (followUpKind == CrystalTargetPlanner.FollowUpKind.CRYSTAL) {
-         Vec3d vec3d = new Vec3d(pos.getX() + 0.5, pos.getY() + 1.0 - 0.02, pos.getZ() + 0.5);
+         Vec3 vec3d = new Vec3(pos.getX() + 0.5, pos.getY() + 1.0 - 0.02, pos.getZ() + 0.5);
          if (vec.distanceTo(vec3d) > 4.4) {
             return false;
          } else {
             return !PocketAnalyzer.isRayClearTo(blockPosApi, vec, vec3d, pos, pos2) ? false : distanceToBox(vec, getCrystalHitbox(pos)) <= 3.0;
          }
       } else {
-         Vec3d center = Vec3d.ofCenter(pos);
+         Vec3 center = Vec3.atCenterOf(pos);
          return vec.distanceTo(center) > 4.4 ? false : PocketAnalyzer.isRayClearTo(blockPosApi, vec, center, pos, pos2);
       }
    }
 
-   public static Box getCrystalHitbox(BlockPos pos) {
-      return new Box(pos.getX() - 0.5, pos.getY() + 1.0, pos.getZ() - 0.5, pos.getX() + 1.5, pos.getY() + 3.0, pos.getZ() + 1.5);
+   public static AABB getCrystalHitbox(BlockPos pos) {
+      return new AABB(pos.getX() - 0.5, pos.getY() + 1.0, pos.getZ() - 0.5, pos.getX() + 1.5, pos.getY() + 3.0, pos.getZ() + 1.5);
    }
 
    private static void addPlanIfPresent(List<CrystalTargetPlanner.Plan> list, CrystalTargetPlanner.Plan plan) {
@@ -86,11 +86,11 @@ public final class CrystalTargetPlanner {
       if (in2.path() != null) {
          return in2.path().getPathTicks(pos);
       } else {
-         Vec3d selfFeet = in2.selfFeet();
+         Vec3 selfFeet = in2.selfFeet();
          if (selfFeet == null) {
             return 0;
          } else {
-            double sqrt = Math.sqrt(selfFeet.squaredDistanceTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5));
+            double sqrt = Math.sqrt(selfFeet.distanceToSqr(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5));
             return (int)Math.ceil(sqrt / 0.25);
          }
       }
@@ -98,7 +98,7 @@ public final class CrystalTargetPlanner {
 
    static boolean hasSolidNeighbor(BlockPosApi blockPosApi, BlockPos pos, BlockPos pos2) {
       for (Direction direction : ALL_DIRECTIONS) {
-         BlockPos offset = pos.offset(direction);
+         BlockPos offset = pos.relative(direction);
          if (!offset.equals(pos2) && !blockPosApi.isPassable(offset) && blockPosApi.hasSolidTopFace(offset)) {
             return true;
          }
@@ -121,7 +121,7 @@ public final class CrystalTargetPlanner {
             for (PocketAnalyzer.Wall wall : box.getWallsLevel(0)) {
                if (wall.cls() == PocketAnalyzer.WallClass.HARD && wall.canBreakWithinTicks(losClsValue)) {
                   if (in2.crystals() && wall.crystalFloor()) {
-                     addPlanIfPresent(arrayList, planForWall(in2, hashMap, CrystalTargetPlanner.PlanKind.CITY_CRYSTAL, wall, CrystalTargetPlanner.FollowUpKind.CRYSTAL, wall.pos().down()));
+                     addPlanIfPresent(arrayList, planForWall(in2, hashMap, CrystalTargetPlanner.PlanKind.CITY_CRYSTAL, wall, CrystalTargetPlanner.FollowUpKind.CRYSTAL, wall.pos().below()));
                   }
 
                   if (in2.anchors() && wall.solidFloor()) {
@@ -134,13 +134,13 @@ public final class CrystalTargetPlanner {
             boolean losClsFlag = box.isSealedVerdict() || box.verdict() == PocketAnalyzer.Verdict.OPEN_TOP;
             if (in2.anchors() && roof != null && losClsFlag && roof.cls() != PocketAnalyzer.WallClass.NEVER) {
                int maxTicks = roof.cls() == PocketAnalyzer.WallClass.HARD ? losClsValue : 160;
-               BlockPos up = feet.up(2);
+               BlockPos up = feet.above(2);
                if (roof.canBreakWithinTicks(maxTicks) && (roof.pos().equals(up) || in2.view().isPassable(up)) && hasSolidNeighbor(in2.view(), up, roof.pos())) {
                   addPlanIfPresent(arrayList, planForWall(in2, hashMap, CrystalTargetPlanner.PlanKind.ROOF_ANCHOR, roof, CrystalTargetPlanner.FollowUpKind.ANCHOR, up));
                }
             }
 
-            if (in2.anchors() && box.verdict() == PocketAnalyzer.Verdict.OPEN_TOP && in2.view().isFreeToPlaceAt(feet.up(2))) {
+            if (in2.anchors() && box.verdict() == PocketAnalyzer.Verdict.OPEN_TOP && in2.view().isFreeToPlaceAt(feet.above(2))) {
                addPlanIfPresent(arrayList, planOpenTopAnchor(in2, hashMap, feet));
             }
 
@@ -164,7 +164,7 @@ public final class CrystalTargetPlanner {
       }
    }
 
-   static boolean isFirstBlockerBlastProof(BlockPosApi blockPosApi, Vec3d vec, Vec3d vec2, BlockPos pos) {
+   static boolean isFirstBlockerBlastProof(BlockPosApi blockPosApi, Vec3 vec, Vec3 vec2, BlockPos pos) {
       if (vec == null) {
          return false;
       } else {
@@ -187,7 +187,7 @@ public final class CrystalTargetPlanner {
       if (!map.computeIfAbsent(pos.asLong(), long2 -> view.canStandAt(pos))) {
          return false;
       } else {
-         BlockPos up = pos.up();
+         BlockPos up = pos.above();
 
          for (BlockPos blockPos : in2.box().pocket()) {
             if (blockPos.equals(pos) || blockPos.equals(up)) {
@@ -200,7 +200,7 @@ public final class CrystalTargetPlanner {
                return false;
             }
 
-            if (pos.down().equals(pos2)) {
+            if (pos.below().equals(pos2)) {
                return false;
             }
 
@@ -221,7 +221,7 @@ public final class CrystalTargetPlanner {
 
          if (pos4 == null || !pos.equals(pos4) && !up.equals(pos4)) {
             if (planKind == CrystalTargetPlanner.PlanKind.CITY_CRYSTAL && pos2 != null) {
-               Box box = new Box(pos2.getX(), pos2.getY(), pos2.getZ(), pos2.getX() + 1.0, pos2.getY() + 2.0, pos2.getZ() + 1.0);
+               AABB box = new AABB(pos2.getX(), pos2.getY(), pos2.getZ(), pos2.getX() + 1.0, pos2.getY() + 2.0, pos2.getZ() + 1.0);
                if (getPlayerBoxAt(pos).intersects(box)) {
                   return false;
                }
@@ -236,19 +236,19 @@ public final class CrystalTargetPlanner {
       }
    }
 
-   static Vec3d getFacePoint(BlockPos pos2, Direction direction, double vec3dValue, double vec3dValue2) {
+   static Vec3 getFacePoint(BlockPos pos2, Direction direction, double vec3dValue, double vec3dValue2) {
       double x = pos2.getX();
       double y = pos2.getY();
       double z = pos2.getZ();
       double vec3dValue3 = 0.02;
 
       return switch (direction) {
-         case UP -> new Vec3d(x + vec3dValue, y + 1.0 - vec3dValue3, z + vec3dValue2);
-         case DOWN -> new Vec3d(x + vec3dValue, y + vec3dValue3, z + vec3dValue2);
-         case NORTH -> new Vec3d(x + vec3dValue, y + vec3dValue2, z + vec3dValue3);
-         case SOUTH -> new Vec3d(x + vec3dValue, y + vec3dValue2, z + 1.0 - vec3dValue3);
-         case WEST -> new Vec3d(x + vec3dValue3, y + vec3dValue2, z + vec3dValue);
-         case EAST -> new Vec3d(x + 1.0 - vec3dValue3, y + vec3dValue2, z + vec3dValue);
+         case UP -> new Vec3(x + vec3dValue, y + 1.0 - vec3dValue3, z + vec3dValue2);
+         case DOWN -> new Vec3(x + vec3dValue, y + vec3dValue3, z + vec3dValue2);
+         case NORTH -> new Vec3(x + vec3dValue, y + vec3dValue2, z + vec3dValue3);
+         case SOUTH -> new Vec3(x + vec3dValue, y + vec3dValue2, z + 1.0 - vec3dValue3);
+         case WEST -> new Vec3(x + vec3dValue3, y + vec3dValue2, z + vec3dValue);
+         case EAST -> new Vec3(x + 1.0 - vec3dValue3, y + vec3dValue2, z + vec3dValue);
       };
    }
 
@@ -258,7 +258,7 @@ public final class CrystalTargetPlanner {
 
    private static CrystalTargetPlanner.Plan planOpenTopAnchor(CrystalTargetPlanner.PlanInput in2, Map<Long, Boolean> map, BlockPos pos) {
       BlockPosApi view = in2.view();
-      BlockPos up = pos.up(2);
+      BlockPos up = pos.above(2);
       BlockPos blockPos = null;
       if (!hasSolidNeighbor(view, up, null)) {
          if (!in2.obsidian()) {
@@ -266,8 +266,8 @@ public final class CrystalTargetPlanner {
          }
 
          for (Direction direction : PocketAnalyzer.HORIZONTAL_DIRECTIONS) {
-            BlockPos offset = up.offset(direction);
-            if (view.isFreeToPlaceAt(offset) && view.hasSolidTopFace(offset.down())) {
+            BlockPos offset = up.relative(direction);
+            if (view.isFreeToPlaceAt(offset) && view.hasSolidTopFace(offset.below())) {
                blockPos = offset;
                break;
             }
@@ -290,10 +290,10 @@ public final class CrystalTargetPlanner {
             break;
          }
 
-         Vec3d vec3d = getEyePosAt(stand.feet());
+         Vec3 vec3d = getEyePosAt(stand.feet());
          if (blockPos != null) {
-            Vec3d vec3d2 = new Vec3d(blockPos.getX() + 0.5, blockPos.getY() - 0.02, blockPos.getZ() + 0.5);
-            if (vec3d.distanceTo(vec3d2) > 4.4 || !PocketAnalyzer.isRayClearTo(view, vec3d, vec3d2, blockPos.down(), null)) {
+            Vec3 vec3d2 = new Vec3(blockPos.getX() + 0.5, blockPos.getY() - 0.02, blockPos.getZ() + 0.5);
+            if (vec3d.distanceTo(vec3d2) > 4.4 || !PocketAnalyzer.isRayClearTo(view, vec3d, vec3d2, blockPos.below(), null)) {
                continue;
             }
          }
@@ -307,7 +307,7 @@ public final class CrystalTargetPlanner {
                   CrystalTargetPlanner.PlanKind.OPEN_TOP_ANCHOR,
                   null,
                   null,
-                  Vec3d.ofCenter(up),
+                  Vec3.atCenterOf(up),
                   stand.feet(),
                   CrystalTargetPlanner.FollowUpKind.ANCHOR,
                   up,
@@ -326,14 +326,14 @@ public final class CrystalTargetPlanner {
       return anchorTop;
    }
 
-   public static CrystalTargetPlanner.Aim findVisibleFace(BlockPosApi blockPosApi, Vec3d vec, BlockPos pos, double distanceValue) {
+   public static CrystalTargetPlanner.Aim findVisibleFace(BlockPosApi blockPosApi, Vec3 vec, BlockPos pos, double distanceValue) {
       CrystalTargetPlanner.Aim distanceAmounts = null;
       double distanceLimit = Double.MAX_VALUE;
 
       for (Direction direction : ALL_DIRECTIONS) {
          if (isEyeOutsideFace(vec, pos, direction)) {
             for (double[] distanceValues : FACE_AIM_OFFSETS) {
-               Vec3d vec3d = getFacePoint(pos, direction, distanceValues[0], distanceValues[1]);
+               Vec3 vec3d = getFacePoint(pos, direction, distanceValues[0], distanceValues[1]);
                double distanceTo = vec.distanceTo(vec3d);
                if (!(distanceTo > distanceValue) && PocketAnalyzer.isRayClearTo(blockPosApi, vec, vec3d, pos, null)) {
                   if (distanceTo < distanceLimit) {
@@ -362,7 +362,7 @@ public final class CrystalTargetPlanner {
       BlockPos feet = in2.box().feet();
       BlockPos blockPos = null;
       if (wall.side() != null && wall.level() <= 1) {
-         blockPos = pos2.offset(wall.side());
+         blockPos = pos2.relative(wall.side());
       }
 
       List centerImmutable = findStandCandidates(in2, map, entry, pos2, follow, pos, blockPos, feet);
@@ -407,8 +407,8 @@ public final class CrystalTargetPlanner {
       }
    }
 
-   public static Vec3d getEyePosAt(BlockPos pos) {
-      return new Vec3d(pos.getX() + 0.5, pos.getY() + 1.62, pos.getZ() + 0.5);
+   public static Vec3 getEyePosAt(BlockPos pos) {
+      return new Vec3(pos.getX() + 0.5, pos.getY() + 1.62, pos.getZ() + 0.5);
    }
 
    static List<CrystalTargetPlanner.Stand> findStandCandidates(
@@ -428,9 +428,9 @@ public final class CrystalTargetPlanner {
       for (int i = -4; i <= 4; i++) {
          for (int j = -4; j <= 4; j++) {
             for (int k = -4; k <= 2; k++) {
-               BlockPos add = blockPos.add(i, k, j);
-               Vec3d vec3d = getEyePosAt(add);
-               if (!(vec3d.squaredDistanceTo(Vec3d.ofCenter(blockPos)) > 28.090000000000007)
+               BlockPos add = blockPos.offset(i, k, j);
+               Vec3 vec3d = getEyePosAt(add);
+               if (!(vec3d.distanceToSqr(Vec3.atCenterOf(blockPos)) > 28.090000000000007)
                   && isValidStandCell(in2, map, add, pos, pos2, pos3, pos4, planKind)) {
                   arrayList.add(add);
                }
@@ -438,17 +438,17 @@ public final class CrystalTargetPlanner {
          }
       }
 
-      Vec3d selfFeet = in2.selfFeet();
-      arrayList.sort(Comparator.comparingDouble(self -> selfFeet == null ? 0.0 : selfFeet.squaredDistanceTo(((net.minecraft.util.math.BlockPos) self).getX() + 0.5, ((net.minecraft.util.math.BlockPos) self).getY(), ((net.minecraft.util.math.BlockPos) self).getZ() + 0.5)));
+      Vec3 selfFeet = in2.selfFeet();
+      arrayList.sort(Comparator.comparingDouble(self -> selfFeet == null ? 0.0 : selfFeet.distanceToSqr(((net.minecraft.core.BlockPos) self).getX() + 0.5, ((net.minecraft.core.BlockPos) self).getY(), ((net.minecraft.core.BlockPos) self).getZ() + 0.5)));
       ArrayList arrayList2 = new ArrayList();
       int centerImmutableCounter = 0;
 
-      for (BlockPos blockPos2 : (Iterable<net.minecraft.util.math.BlockPos>) (arrayList)) {
+      for (BlockPos blockPos2 : (Iterable<net.minecraft.core.BlockPos>) (arrayList)) {
          if (centerImmutableCounter++ >= 40) {
             break;
          }
 
-         Vec3d vec3d2 = getEyePosAt(blockPos2);
+         Vec3 vec3d2 = getEyePosAt(blockPos2);
          CrystalTargetPlanner.Aim aim = null;
          if (pos != null) {
             aim = findVisibleFace(view, vec3d2, pos, 4.4);
@@ -464,8 +464,8 @@ public final class CrystalTargetPlanner {
                double centerImmutableValue = -0.05 * pathSquared + (centerImmutableFlag ? 2.0 : 0.0);
                arrayList2.add(
                   new CrystalTargetPlanner.Stand(
-                     blockPos2.toImmutable(),
-                     aim == null ? new CrystalTargetPlanner.Aim(null, pos2 == null ? null : Vec3d.ofCenter(pos2)) : aim,
+                     blockPos2.immutable(),
+                     aim == null ? new CrystalTargetPlanner.Aim(null, pos2 == null ? null : Vec3.atCenterOf(pos2)) : aim,
                      pathSquared,
                      centerImmutableFlag,
                      centerImmutableValue
@@ -479,7 +479,7 @@ public final class CrystalTargetPlanner {
       return (List<CrystalTargetPlanner.Stand>)(arrayList2.size() > 6 ? arrayList2.subList(0, 6) : arrayList2);
    }
 
-   public static double distanceToBox(Vec3d vec, Box box) {
+   public static double distanceToBox(Vec3 vec, AABB box) {
       double posBlockFactor = Math.max(0.0, Math.max(box.minX - vec.x, vec.x - box.maxX));
       double max2 = Math.max(0.0, Math.max(box.minY - vec.y, vec.y - box.maxY));
       double max3 = Math.max(0.0, Math.max(box.minZ - vec.z, vec.z - box.maxZ));
@@ -494,23 +494,23 @@ public final class CrystalTargetPlanner {
       };
    }
 
-   static Vec3d getFollowTargetPoint(CrystalTargetPlanner.FollowUpKind followUpKind, BlockPos pos) {
+   static Vec3 getFollowTargetPoint(CrystalTargetPlanner.FollowUpKind followUpKind, BlockPos pos) {
       if (pos == null) {
          return null;
       } else {
-         return followUpKind == CrystalTargetPlanner.FollowUpKind.CRYSTAL ? new Vec3d(pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5) : Vec3d.ofCenter(pos);
+         return followUpKind == CrystalTargetPlanner.FollowUpKind.CRYSTAL ? new Vec3(pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5) : Vec3.atCenterOf(pos);
       }
    }
 
-   static Box getPlayerBoxAt(BlockPos pos) {
-      return new Box(pos.getX() + 0.2, pos.getY(), pos.getZ() + 0.2, pos.getX() + 0.8, pos.getY() + 1.8, pos.getZ() + 0.8);
+   static AABB getPlayerBoxAt(BlockPos pos) {
+      return new AABB(pos.getX() + 0.2, pos.getY(), pos.getZ() + 0.2, pos.getX() + 0.8, pos.getY() + 1.8, pos.getZ() + 0.8);
    }
 
    public static CrystalTargetPlanner.Plan getBestPlanUnfiltered(CrystalTargetPlanner.PlanInput in2) {
       return getBestPlan(in2, null);
    }
 
-   static boolean isEyeOutsideFace(Vec3d vec, BlockPos pos2, Direction direction) {
+   static boolean isEyeOutsideFace(Vec3 vec, BlockPos pos2, Direction direction) {
       return switch (direction) {
          case UP -> vec.y > pos2.getY() + 1.0;
          case DOWN -> vec.y < pos2.getY();
@@ -521,7 +521,7 @@ public final class CrystalTargetPlanner {
       };
    }
 
-   public record Aim(Direction face, Vec3d point) {
+   public record Aim(Direction face, Vec3 point) {
    }
 
    public interface DamageFn {
@@ -550,7 +550,7 @@ public final class CrystalTargetPlanner {
       BlockPosApi view,
       PocketAnalyzer.Result box,
       PickaxeToolbox tools,
-      Vec3d selfFeet,
+      Vec3 selfFeet,
       boolean crystals,
       boolean anchors,
       boolean obsidian,
@@ -568,7 +568,7 @@ public final class CrystalTargetPlanner {
       CrystalTargetPlanner.PlanKind entry,
       BlockPos mined,
       Direction face,
-      Vec3d aim,
+      Vec3 aim,
       BlockPos stand,
       CrystalTargetPlanner.FollowUpKind follow,
       BlockPos followCell,

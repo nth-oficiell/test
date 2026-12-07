@@ -1,19 +1,19 @@
 package com.matrix.client.utils;
 
-import net.minecraft.network.ClientConnection;
-import net.minecraft.network.packet.Packet;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.Packet;
 
 public class InventoryPlayer {
    public final Packet<?> packet;
-   private final ClientConnection clientConnection;
+   private final Connection clientConnection;
    private boolean inventoryPlayerActive;
    private boolean openedByClient;
 
-   public ClientConnection getClientConnection() {
+   public Connection getClientConnection() {
       return this.clientConnection;
    }
 
-   public InventoryPlayer(Packet<?> packet2, ClientConnection clientConnection) {
+   public InventoryPlayer(Packet<?> packet2, Connection clientConnection) {
       this.packet = packet2;
       this.clientConnection = clientConnection;
       this.openedByClient = false;

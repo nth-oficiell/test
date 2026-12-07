@@ -9,20 +9,20 @@ import com.matrix.client.mixins.AccessorGameRenderer;
 import com.matrix.client.render.CardMatrixUtils;
 import com.matrix.client.render.MatrixRoundedUtils;
 import com.matrix.client.render.VertexTextureFont;
+import com.mojang.blaze3d.platform.Window;
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.awt.Color;
 import java.util.Arrays;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.option.AttackIndicator;
-import net.minecraft.client.render.RenderTickCounter;
-import net.minecraft.client.render.fog.FogRenderer.FogType;
-import net.minecraft.client.util.Window;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.Arm;
+import net.minecraft.client.AttackIndicatorStatus;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.fog.FogRenderer.FogMode;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import org.joml.Matrix3x2fStack;
 import com.matrix.client.categories.visuals.ShowHUD;
 
@@ -47,7 +47,7 @@ public final class HotbarHud {
    private static final Color WHITE = new Color(-1, true);
    private static final long[] SLOT_EMPTY_TIMES = new long[10];
    private static final int SELECTED_SLOT_COLOR = TwoDidUtils.getValue(3, 25);
-   private static final MatrixStack MATRIX_STACK = new MatrixStack();
+   private static final PoseStack MATRIX_STACK = new PoseStack();
    private static float hotbarAmount7HotbarMatrix;
    private static int hotbarValue = -1;
    private static final HotbarHud.Spring SPRING = new HotbarHud.Spring();
@@ -86,10 +86,10 @@ public final class HotbarHud {
    }
 
    private static void renderHotbarMatrix(
-      DrawContext context,
-      RenderTickCounter renderTickCounter,
-      MinecraftClient client,
-      ClientPlayerEntity player,
+      GuiGraphics context,
+      DeltaTracker renderTickCounter,
+      Minecraft client,
+      LocalPlayer player,
       long nanoTime,
       int hotbarValue2,
       boolean hotbarMatrixFlag,
@@ -126,11 +126,11 @@ public final class HotbarHud {
 
       float hotbarMatrixValue12 = amount4 + Math.round(configsLikeValue);
       float hotbarMatrixValue13 = hotbarMatrixValue9 + Math.round(glfwLimit);
-      PlayerInventory inventory = player.getInventory();
+      Inventory inventory = player.getInventory();
       int max2 = Math.max(0, Math.min(8, inventory.getSelectedSlot()));
-      ItemStack offHandStack = player.getOffHandStack();
+      ItemStack offHandStack = player.getOffhandItem();
       boolean empty3 = !offHandStack.isEmpty();
-      boolean attackFlag = player.getMainArm().getOpposite() == Arm.LEFT;
+      boolean attackFlag = player.getMainArm().getOpposite() == HumanoidArm.LEFT;
       if (hotbarMatrixFlag) {
          SELECTION_SPRING.handleMaxAmount(max2);
 
@@ -184,7 +184,7 @@ public final class HotbarHud {
          handleTranslatePush(MATRIX_STACK, x, y, x2);
       }
 
-      Matrix3x2fStack matrices = context.getMatrices();
+      Matrix3x2fStack matrices = context.pose();
       matrices.pushMatrix();
 
       try {
@@ -237,7 +237,7 @@ public final class HotbarHud {
                NativeHud.handle(SELECTED_SLOT_COLOR, peekPositionValue, hotbarMatrixValue13, hotbarMatrixValue24, hashHuntBound, 1.0F);
             } finally {
                if (hotbarMatrixFlag7) {
-                  MATRIX_STACK.pop();
+                  MATRIX_STACK.popPose();
                }
 
                MatrixRoundedUtils.handlePanelOverlay(panelOverlay2);
@@ -247,7 +247,7 @@ public final class HotbarHud {
          boolean translateMatrixFlag = fogRendererActive;
 
          for (int k = 0; k < 9; k++) {
-            ItemStack stack = inventory.getStack(k);
+            ItemStack stack = inventory.getItem(k);
             handleEmptyTimes(k, stack, nanoTime, hotbarMatrixFlag);
             float maxAmount3 = springs[k].getMaxAmount(k == max2 ? 1.0F : 0.0F, hotbarMatrixValue, 36.0F, 0.5F);
             if (stack.isEmpty()) {
@@ -291,13 +291,13 @@ public final class HotbarHud {
          float max34 = Math.max(hotbarMatrixBound, NativeHud.getAmount4(0.75F * hotbarMatrixFactor));
          NativeHud.handlePeekPosition(hotbarMatrixValue21 + (crossLimit - hotbarMatrixValue33) / 2.0F, NativeHud.getAmount4(hotbarMatrixValue13 + 18.5F * hotbarMatrixFactor), hotbarMatrixValue33, max34, max34 / 2.0F, 0.0F, releaseRight);
          if (hotbarMatrixFlag8) {
-            float tickProgress = renderTickCounter.getTickProgress(true);
+            float tickProgress = renderTickCounter.getGameTimeDeltaPartialTick(true);
 
             for (int m = 0; m <= 9; m++) {
                if (SLOT_FLASH[m] > 0.0F) {
                   handleBarColor(
                      player,
-                     m < 9 ? inventory.getStack(m) : offHandStack,
+                     m < 9 ? inventory.getItem(m) : offHandStack,
                      m,
                      hotbarHudTable[m],
                      hotbarMatrixTable[m],
@@ -317,11 +317,11 @@ public final class HotbarHud {
       } finally {
          matrices.popMatrix();
          if (hotbarMatrixFlag5) {
-            MATRIX_STACK.pop();
+            MATRIX_STACK.popPose();
          }
 
          if (hudScale != null) {
-            MATRIX_STACK.pop();
+            MATRIX_STACK.popPose();
          }
 
          MatrixRoundedUtils.handlePanelOverlay(panelOverlay);
@@ -332,7 +332,7 @@ public final class HotbarHud {
       return ShowHUD.getTotemsHotbar() - hotbarHudValue <= 1 ? hotbarAmount7Hotbar : 0.0F;
    }
 
-   private static void renderScaledWidth(DrawContext context, RenderTickCounter renderTickCounter, MinecraftClient client, ClientPlayerEntity player) {
+   private static void renderScaledWidth(GuiGraphics context, DeltaTracker renderTickCounter, Minecraft client, LocalPlayer player) {
       long nanoTime = System.nanoTime();
       int value = ShowHUD.getTotemsHotbar();
       boolean scaledWidthFlag = lastNanoTime == 0L || value != hotbarHudValue && value != hotbarHudValue + 1;
@@ -340,12 +340,12 @@ public final class HotbarHud {
       hotbarHudValue = value;
       lastNanoTime = nanoTime;
       Window window = client.getWindow();
-      float scaledWidthDivisor = (float)((double)getFactorForces(client, window, nanoTime) / window.getScaleFactor());
+      float scaledWidthDivisor = (float)((double)getFactorForces(client, window, nanoTime) / window.getGuiScale());
       boolean scaledWidthFlag2 = Math.abs(scaledWidthDivisor - 1.0F) > 1.0E-4F;
-      int scaledWidth = window.getScaledWidth();
-      int scaledHeight = window.getScaledHeight();
-      MatrixStack matrixStack = MatrixClient.fontManager.getMatrixStack();
-      MatrixStack matrixStack2 = MatrixPeekUtilsRender.getMatrixStack();
+      int scaledWidth = window.getGuiScaledWidth();
+      int scaledHeight = window.getGuiScaledHeight();
+      PoseStack matrixStack = MatrixClient.fontManager.getMatrixStack();
+      PoseStack matrixStack2 = MatrixPeekUtilsRender.getMatrixStack();
       MatrixClient.fontManager.setMatrixStack(MATRIX_STACK);
       MatrixPeekUtilsRender.handleMatrixStack(MATRIX_STACK);
       if (scaledWidthFlag2) {
@@ -379,10 +379,10 @@ public final class HotbarHud {
       }
    }
 
-   public static boolean canInstanceFlag(DrawContext context, RenderTickCounter renderTickCounter) {
+   public static boolean canInstanceFlag(GuiGraphics context, DeltaTracker renderTickCounter) {
       if (!hotbarHudActive && context != null && renderTickCounter != null) {
-         MinecraftClient instance = MinecraftClient.getInstance();
-         ClientPlayerEntity player = instance.player;
+         Minecraft instance = Minecraft.getInstance();
+         LocalPlayer player = instance.player;
          if (player == null) {
             return false;
          } else {
@@ -399,12 +399,12 @@ public final class HotbarHud {
       }
    }
 
-   private static int getFactorForces(MinecraftClient client, Window window, long nanoTime) {
-      int value2 = (window.getWidth() * 31 + window.getHeight()) * 31 + window.getFramebufferHeight() + (client.forcesUnicodeFont() ? 1 : 0);
+   private static int getFactorForces(Minecraft client, Window window, long nanoTime) {
+      int value2 = (window.getScreenWidth() * 31 + window.getScreenHeight()) * 31 + window.getHeight() + (client.isEnforceUnicode() ? 1 : 0);
       if (value2 != lastForcesKey || nanoTime - lastNanoTimeFactorForces > 1000000000L) {
          lastForcesKey = value2;
          lastNanoTimeFactorForces = nanoTime;
-         scaleFactor = window.calculateScaleFactor(ShowHUD.getMax(client), client.forcesUnicodeFont());
+         scaleFactor = window.calculateScale(ShowHUD.getMax(client), client.isEnforceUnicode());
       }
 
       return scaleFactor;
@@ -426,8 +426,8 @@ public final class HotbarHud {
       LAST_STACK_COUNTS[index] = emptyLimit;
    }
 
-   private static void handleTranslatePush(MatrixStack matrices, float x, float y, float x2) {
-      matrices.push();
+   private static void handleTranslatePush(PoseStack matrices, float x, float y, float x2) {
+      matrices.pushPose();
       matrices.translate(x, y, 0.0F);
       matrices.scale(x2, x2, 1.0F);
       matrices.translate(-x, -y, 0.0F);
@@ -450,10 +450,10 @@ public final class HotbarHud {
       }
    }
 
-   private static boolean canFogRenderer(MinecraftClient client) {
+   private static boolean canFogRenderer(Minecraft client) {
       try {
          AccessorGameRenderer gameRenderer = (AccessorGameRenderer)client.gameRenderer;
-         gameRenderer.matrixGuiRenderer().render(gameRenderer.matrixFogRenderer().getFogBuffer(FogType.NONE));
+         gameRenderer.matrixGuiRenderer().render(gameRenderer.matrixFogRenderer().getBuffer(FogMode.NONE));
          return true;
       } catch (Throwable e) {
          fogRendererActive = true;
@@ -475,10 +475,10 @@ public final class HotbarHud {
    }
 
    private static void handleAmountAttack(
-      MinecraftClient client, ClientPlayerEntity player, boolean attackFlag, float attackValue, float nativeHudValue, float panelOverlayBound, float hashHuntBound, float hotbarMatrixFactor, float attackBound, float hotbarMatrixValue, int releaseRight
+      Minecraft client, LocalPlayer player, boolean attackFlag, float attackValue, float nativeHudValue, float panelOverlayBound, float hashHuntBound, float hotbarMatrixFactor, float attackBound, float hotbarMatrixValue, int releaseRight
    ) {
-      boolean attackFlag2 = client.options.getAttackIndicator().getValue() == AttackIndicator.HOTBAR;
-      float textureVertexLimit = attackFlag2 ? NativeHud.getMax(player.getAttackCooldownProgress(0.0F)) : 1.0F;
+      boolean attackFlag2 = client.options.attackIndicator().get() == AttackIndicatorStatus.HOTBAR;
+      float textureVertexLimit = attackFlag2 ? NativeHud.getMax(player.getAttackStrengthScale(0.0F)) : 1.0F;
       float attackValue9 = textureVertexLimit < 1.0F ? 1.0F : 0.0F;
       attackProgress = hotbarMatrixValue <= 0.0F ? attackValue9 : attackProgress + (attackValue9 - attackProgress) * (1.0F - (float)Math.exp(-hotbarMatrixValue / 0.06F));
       if (attackProgress < 0.01F) {
@@ -503,8 +503,8 @@ public final class HotbarHud {
       }
    }
 
-   private static void renderTranslateMatrix(DrawContext context, MinecraftClient client, ItemStack stack, float translateMatrixValue, float translateMatrixValue2, float barColorFactor, float translateMatrixValue4, boolean translateMatrixFlag) {
-      Matrix3x2fStack matrices = context.getMatrices();
+   private static void renderTranslateMatrix(GuiGraphics context, Minecraft client, ItemStack stack, float translateMatrixValue, float translateMatrixValue2, float barColorFactor, float translateMatrixValue4, boolean translateMatrixFlag) {
+      Matrix3x2fStack matrices = context.pose();
       matrices.pushMatrix();
 
       try {
@@ -524,7 +524,7 @@ public final class HotbarHud {
 
          DrawMatricesUtils.renderMatricesMatrix(context, stack, 0, 0, 16);
          if (translateMatrixFlag) {
-            context.drawStackOverlay(client.textRenderer, stack, 0, 0);
+            context.renderItemDecorations(client.font, stack, 0, 0);
          }
       } finally {
          matrices.popMatrix();
@@ -532,11 +532,11 @@ public final class HotbarHud {
    }
 
    private static void handleBarColor(
-      ClientPlayerEntity player, ItemStack stack, int index, float barColorValue, float barColorValue2, float barColorFactor, float x2, float panelOverlayLimit, float hotbarMatrixFactor, float barColorBound, float tickProgress, float hotbarMatrixValue
+      LocalPlayer player, ItemStack stack, int index, float barColorValue, float barColorValue2, float barColorFactor, float x2, float panelOverlayLimit, float hotbarMatrixFactor, float barColorBound, float tickProgress, float hotbarMatrixValue
    ) {
-      boolean itemBarVisible = stack.isItemBarVisible();
+      boolean itemBarVisible = stack.isBarVisible();
       int barColorValue8 = stack.getCount();
-      float cooldownProgress = player.getItemCooldownManager().getCooldownProgress(stack, tickProgress);
+      float cooldownProgress = player.getCooldowns().getCooldownPercent(stack, tickProgress);
       if (!itemBarVisible) {
          emptyTable[index] = Float.NaN;
       }
@@ -558,10 +558,10 @@ public final class HotbarHud {
             }
 
             if (itemBarVisible) {
-               boolean damageable = stack.isDamageable();
+               boolean damageable = stack.isDamageableItem();
                float barColorValue10 = damageable
-                  ? NativeHud.getMax(1.0F - (float)stack.getDamage() / Math.max(1, stack.getMaxDamage()))
-                  : NativeHud.getMax(stack.getItemBarStep() / 13.0F);
+                  ? NativeHud.getMax(1.0F - (float)stack.getDamageValue() / Math.max(1, stack.getMaxDamage()))
+                  : NativeHud.getMax(stack.getBarWidth() / 13.0F);
                float long2floatopenhashmap = emptyTable[index];
                float hotbarHudLimit;
                if (!Float.isNaN(long2floatopenhashmap) && !(hotbarMatrixValue <= 0.0F)) {
@@ -580,7 +580,7 @@ public final class HotbarHud {
                float matrixStackValue = NativeHud.getAmount4(barColorValue2 + 13.5F * hotbarMatrixFactor);
                NativeHud.handlePeekPosition(peekPositionValue - barColorBound, matrixStackValue - barColorBound, barColorFactor3 + 2.0F * barColorBound, crossLimit + 2.0F * barColorBound, crossLimit / 2.0F + barColorBound, 0.0F, -1291845632);
                NativeHud.handlePeekPosition(
-                  peekPositionValue, matrixStackValue, Math.max(crossLimit, barColorFactor3 * hotbarHudLimit), crossLimit, crossLimit / 2.0F, 0.0F, damageable ? getValue(hotbarHudLimit) : 0xFF000000 | stack.getItemBarColor()
+                  peekPositionValue, matrixStackValue, Math.max(crossLimit, barColorFactor3 * hotbarHudLimit), crossLimit, crossLimit / 2.0F, 0.0F, damageable ? getValue(hotbarHudLimit) : 0xFF000000 | stack.getBarColor()
                );
             }
 
@@ -608,7 +608,7 @@ public final class HotbarHud {
          } finally {
             MatrixRoundedUtils.handlePanelOverlay(panelOverlay);
             if (barColorFlag) {
-               MATRIX_STACK.pop();
+               MATRIX_STACK.popPose();
             }
          }
       }

@@ -16,9 +16,9 @@ import com.matrix.client.utils.KnifeSoundCues.Cue;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.IntConsumer;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
 import org.joml.Matrix4f;
 import com.matrix.client.categories.visuals.SwordInspect;
 import com.matrix.client.utils.KnifeCueClock;
@@ -290,7 +290,7 @@ public class KnifePreview extends GuiClickScreen {
    }
 
    @Override
-   public void renderCubeAmountForDrawContextButtonMin(DrawContext context, ButtonMin buttonMin) {
+   public void renderCubeAmountForDrawContextButtonMin(GuiGraphics context, ButtonMin buttonMin) {
       TextureImageUtils.renderBackdropZoom(
          context, 0, buttonMin.cubeKnifeAmount, buttonMin.cubeSchematicAmount, buttonMin.cubeSchematicAmount2Cube, buttonMin.cubeSchematicAmount3Cube, buttonMin.renderAmount
       );
@@ -427,7 +427,7 @@ public class KnifePreview extends GuiClickScreen {
    }
 
    @Override
-   public void renderCubeAmount(DrawContext context, ButtonMin buttonMin) {
+   public void renderCubeAmount(GuiGraphics context, ButtonMin buttonMin) {
       int index = this.previewRail.getFadeValue();
       if (index >= 0 && index < this.loadingModelRandomButterflys.length) {
          KnifePreview.Track track = this.loadingModelRandomButterflys[index];
@@ -484,7 +484,7 @@ public class KnifePreview extends GuiClickScreen {
       this.updateThumbsStage();
    }
 
-   private void renderAmountCube(DrawContext context, ButtonMin buttonMin, KnifePreview.Track track) {
+   private void renderAmountCube(GuiGraphics context, ButtonMin buttonMin, KnifePreview.Track track) {
       float cubeValue = 14.0F;
       float matrixPeekValue = buttonMin.cubeKnifeAmount + cubeValue;
       float cubeValue3 = buttonMin.cubeKnifeAmount + buttonMin.cubeSchematicAmount2Cube - cubeValue;
@@ -537,7 +537,7 @@ public class KnifePreview extends GuiClickScreen {
    }
 
    @Override
-   public void renderCubeSchematic(DrawContext context, ButtonMin buttonMin) {
+   public void renderCubeSchematic(GuiGraphics context, ButtonMin buttonMin) {
       int index = buttonMin.selectedIndex;
       if (index >= 0 && index < this.loadingModelRandomButterflys.length) {
          KnifePreview.Track track = this.loadingModelRandomButterflys[index];
@@ -556,8 +556,8 @@ public class KnifePreview extends GuiClickScreen {
          } else if (!StageKnife.isValidPrecompile()) {
             throw new IllegalStateException("knife stage shader did not compile");
          } else {
-            MinecraftClient instance = MinecraftClient.getInstance();
-            float scaleFactor = instance.getWindow().getScaleFactor();
+            Minecraft instance = Minecraft.getInstance();
+            float scaleFactor = instance.getWindow().getGuiScale();
             float peekPosition = MatrixStackUtilsRelease.getPeekPositionForFloat(buttonMin.cubeKnifeAmount);
             float peekPosition2 = MatrixStackUtilsRelease.getPeekPosition(buttonMin.cubeSchematicAmount);
             float peekPositionForFloat = MatrixStackUtilsRelease.getPeekPositionForFloat(buttonMin.cubeKnifeAmount + buttonMin.cubeSchematicAmount2Cube);
@@ -582,7 +582,7 @@ public class KnifePreview extends GuiClickScreen {
                   this.thumbsOrbit.getSmoothedDistance(),
                   this.vanillaInspect
                );
-            Matrix4f positionMatrix = MatrixPeekUtilsRender.getMatrixStack().peek().getPositionMatrix();
+            Matrix4f positionMatrix = MatrixPeekUtilsRender.getMatrixStack().last().pose();
             stageKnife.handleBufferSampler(
                positionMatrix,
                buttonMin.cubeKnifeAmount,
@@ -612,8 +612,8 @@ public class KnifePreview extends GuiClickScreen {
    }
 
    private int getMaxInspectsButterflyItems() {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      int maxRound = Math.max(8, Math.round(22.0F * instance.getWindow().getScaleFactor() * 2.0F));
+      Minecraft instance = Minecraft.getInstance();
+      int maxRound = Math.max(8, Math.round(22.0F * instance.getWindow().getGuiScale() * 2.0F));
       return Math.max(1, Math.min(maxRound, StageKnife.getMaxDevice() / Math.max(1, this.inspectsButterflyItems.size())));
    }
 
@@ -631,11 +631,11 @@ public class KnifePreview extends GuiClickScreen {
    }
 
    @Override
-   public void renderThumbsInspects(DrawContext context, int thumbsInspectsFactor, float thumbsInspectsValue, float peekPositionFactor, float bufferSamplerValue) {
+   public void renderThumbsInspects(GuiGraphics context, int thumbsInspectsFactor, float thumbsInspectsValue, float peekPositionFactor, float bufferSamplerValue) {
       if (!thumbsInspectsActive && this.thumbs.getMinMinMaxTextureSize() > 0 && !(this.thumbsFadeAlpha <= 0.002F)) {
          int maxInspectsButterflyItems = this.getMaxInspectsButterflyItems();
          if (this.thumbs.getMinMinMaxTextureSize() >= maxInspectsButterflyItems * this.inspectsButterflyItems.size()) {
-            Matrix4f positionMatrix = MatrixPeekUtilsRender.getMatrixStack().peek().getPositionMatrix();
+            Matrix4f positionMatrix = MatrixPeekUtilsRender.getMatrixStack().last().pose();
             float thumbsInspectsValue4 = MatrixPeekUtilsRender.getAmount();
 
             try {

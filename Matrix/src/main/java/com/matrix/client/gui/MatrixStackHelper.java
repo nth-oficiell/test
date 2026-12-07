@@ -18,14 +18,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.RotationAxis;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.resources.Identifier;
 import com.matrix.client.utils.AmountPreviewUtils;
 import com.matrix.client.utils.GlfwListeningApi;
 import com.matrix.client.utils.QuintBounceType;
 import com.matrix.client.utils.QuintScissor;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 
 public final class MatrixStackHelper implements GlfwListeningApi {
    private float panelY;
@@ -63,7 +63,7 @@ public final class MatrixStackHelper implements GlfwListeningApi {
       }
    }
 
-   private static void render(DrawContext context, MatrixStackHelper.Row row, int matrixStackValue, int mouseY) {
+   private static void render(GuiGraphics context, MatrixStackHelper.Row row, int matrixStackValue, int mouseY) {
       Object obj = row.glfwObject;
       if (obj instanceof RenderBeta renderBeta) {
          renderBeta.renderTimeRenderer(context, matrixStackValue, mouseY);
@@ -83,22 +83,22 @@ public final class MatrixStackHelper implements GlfwListeningApi {
    }
 
    private static void handleTranslatePop(Identifier id, float translatePopValue, float roundOffset, float translatePopValue3, int matrixStackValue) {
-      MatrixStack matrixStack = MatrixPeekUtilsRender.getMatrixStack();
+      PoseStack matrixStack = MatrixPeekUtilsRender.getMatrixStack();
       float degreesOffset = translatePopValue + 4.0F;
       float argbOffset = roundOffset + 4.0F;
-      matrixStack.push();
+      matrixStack.pushPose();
 
       try {
          matrixStack.translate(degreesOffset, argbOffset, 0.0F);
-         matrixStack.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(translatePopValue3));
+         matrixStack.mulPose(Axis.ZP.rotationDegrees(translatePopValue3));
          matrixStack.translate(-degreesOffset, -argbOffset, 0.0F);
          MatrixStackUtilsRelease.handle(id, translatePopValue, roundOffset, 8.0F, matrixStackValue);
       } finally {
-         matrixStack.pop();
+         matrixStack.popPose();
       }
    }
 
-   public void renderAmountCube(DrawContext context, ButtonMin buttonMin) {
+   public void renderAmountCube(GuiGraphics context, ButtonMin buttonMin) {
       this.glfwAmount = buttonMin.cubeKnifeAmount + 10.0F;
       this.cubeSchematicAmount = buttonMin.cubeSchematicAmount2Cube - 20.0F;
       this.panelY = buttonMin.cubeSchematicAmount + 6.0F;
@@ -148,7 +148,7 @@ public final class MatrixStackHelper implements GlfwListeningApi {
       }
    }
 
-   private void renderCubeSchematic(DrawContext context, ButtonMin buttonMin, int cubeSchematicValue, int cubeSchematicLimit, float cubeSchematicBound, int round, float panelOverlayLimit, int cubeSchematicValue2, int mouseY) {
+   private void renderCubeSchematic(GuiGraphics context, ButtonMin buttonMin, int cubeSchematicValue, int cubeSchematicLimit, float cubeSchematicBound, int round, float panelOverlayLimit, int cubeSchematicValue2, int mouseY) {
       boolean flag = panelOverlayLimit >= 1.0F;
       float amount = flag ? cubeSchematicBound : cubeSchematicBound - Math.round(8.0F * (1.0F - panelOverlayLimit));
 
@@ -310,7 +310,7 @@ public final class MatrixStackHelper implements GlfwListeningApi {
       return matrixStackTotal;
    }
 
-   private void renderAmount(DrawContext context, String matrixStackText, float matrixStackValue, float matrixStackBound, boolean matrixStackFlag, float previewFactor) {
+   private void renderAmount(GuiGraphics context, String matrixStackText, float matrixStackValue, float matrixStackBound, boolean matrixStackFlag, float previewFactor) {
       float[] ifAbsent = this.matrixStackFloatArrayMap.computeIfAbsent(matrixStackText, matrixStackText2 -> new float[1]);
       ifAbsent[0] = AmountPreviewUtils.getAmount(ifAbsent[0], matrixStackFlag ? 1.0F : 0.0F, matrixStackFlag ? 16.0F : 11.0F, previewFactor, 0.002F);
       float matrixStackLimit = ifAbsent[0];
@@ -459,7 +459,7 @@ public final class MatrixStackHelper implements GlfwListeningApi {
       }
    }
 
-   private void renderAmount(DrawContext context, MatrixStackHelper.Row row, float matrixStackValue, float matrixStackLimit, int matrixStackValue2, int mouseY) {
+   private void renderAmount(GuiGraphics context, MatrixStackHelper.Row row, float matrixStackValue, float matrixStackLimit, int matrixStackValue2, int mouseY) {
       handle(row, (int)this.glfwAmount, Math.round(row.rowY), (int)this.cubeSchematicAmount);
       if (row.rowY + row.rowHeight >= matrixStackValue && row.rowY <= matrixStackLimit) {
          render(context, row, matrixStackValue2, mouseY);

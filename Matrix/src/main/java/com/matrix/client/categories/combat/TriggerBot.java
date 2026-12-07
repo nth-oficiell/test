@@ -14,28 +14,27 @@ import com.matrix.client.gui.Button;
 import com.matrix.client.inventory.SelectedInventoryUtils;
 import com.matrix.client.render.CodeCategoryUtils;
 import java.util.concurrent.ThreadLocalRandom;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.AttackRangeComponent;
-import net.minecraft.component.type.BlocksAttacksComponent;
-import net.minecraft.component.type.BlocksAttacksComponent.DamageReduction;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.damage.DamageSource;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.MaceItem;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.c2s.play.ClientTickEndC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket.Action;
-import net.minecraft.network.packet.c2s.play.PlayerInteractBlockC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerInteractEntityC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerInteractItemC2SPacket;
-import net.minecraft.util.hit.EntityHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.hit.HitResult.Type;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket;
+import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action;
+import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.MaceItem;
+import net.minecraft.world.item.component.AttackRange;
+import net.minecraft.world.item.component.BlocksAttacks;
+import net.minecraft.world.item.component.BlocksAttacks.DamageReduction;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.HitResult.Type;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.EntityDamageUtils;
 import com.matrix.client.utils.InventoryPlayer;
 import com.matrix.client.utils.InventoryPlayerUtils;
@@ -82,7 +81,7 @@ public class TriggerBot extends Module implements ThreadClientHandlerConst {
    @Override
    protected void onSwordBot(SwordBot swordBot) {
       if (swordBot.getValue() == 1 && mc.options != null) {
-         if (CodeCategoryUtils.canCategoryCode(mc.options.attackKey, swordBot.getKey())) {
+         if (CodeCategoryUtils.canCategoryCode(mc.options.keyAttack, swordBot.getKey())) {
             this.onAttackKeyPressed();
          }
       }
@@ -108,11 +107,11 @@ public class TriggerBot extends Module implements ThreadClientHandlerConst {
       this.resetState();
    }
 
-   private void recordAttackerOnHurt(ClientPlayerEntity clientPlayerEntity, long hurtAttackerValue) {
+   private void recordAttackerOnHurt(LocalPlayer clientPlayerEntity, long hurtAttackerValue) {
       int hurtTime = clientPlayerEntity.hurtTime;
       if (hurtTime > this.hurtTime) {
-         DamageSource recentDamageSource = clientPlayerEntity.getRecentDamageSource();
-         Entity entity = recentDamageSource == null ? null : recentDamageSource.getAttacker();
+         DamageSource recentDamageSource = clientPlayerEntity.getLastDamageSource();
+         Entity entity = recentDamageSource == null ? null : recentDamageSource.getEntity();
          if (entity != null && entity != clientPlayerEntity) {
             this.retaliationFilter.recordAttacker(entity.getId(), hurtAttackerValue);
          }
@@ -122,7 +121,7 @@ public class TriggerBot extends Module implements ThreadClientHandlerConst {
    }
 
    private boolean canBreakShield(LivingEntity entity) {
-      return WeaponStackChecks.canDisableShield(mc.player.getMainHandStack()) || InventoryPlayerUtils.canSlot(entity);
+      return WeaponStackChecks.canDisableShield(mc.player.getMainHandItem()) || InventoryPlayerUtils.canSlot(entity);
    }
 
    private boolean isReadyToAttack(LivingEntity entity) {
@@ -132,14 +131,14 @@ public class TriggerBot extends Module implements ThreadClientHandlerConst {
          boolean additionalDeal = this.canMaceSmash(entity);
          return this.airCritsOnly.isEnabled() && !additionalDeal && !this.isGroundedOrCritReady()
             ? false
-            : additionalDeal || mc.player.getAttackCooldownProgress(0.5F - this.attackCooldownOffset) >= 1.0F;
+            : additionalDeal || mc.player.getAttackStrengthScale(0.5F - this.attackCooldownOffset) >= 1.0F;
       }
    }
 
    @Override
    protected void onButtonClick(Button button) {
       if (button.getValue() == 1 && mc.options != null) {
-         if (CodeCategoryUtils.canCategoryCodeForKeyBindingInt(mc.options.attackKey, button.getButton())) {
+         if (CodeCategoryUtils.canCategoryCodeForKeyBindingInt(mc.options.keyAttack, button.getButton())) {
             this.onAttackKeyPressed();
          }
       }
@@ -156,13 +155,13 @@ public class TriggerBot extends Module implements ThreadClientHandlerConst {
 
    @Override
    protected void onReset() {
-      ClientPlayerEntity player = mc.player;
-      if (player != null && mc.world != null && mc.interactionManager != null && mc.options != null) {
+      LocalPlayer player = mc.player;
+      if (player != null && mc.level != null && mc.gameMode != null && mc.options != null) {
          long nanoTimeScaled = System.nanoTime() / 1000000L;
          long fightsTridentTime = ClientThreadUtils.getTime();
          this.recordAttackerOnHurt(player, nanoTimeScaled);
          this.trackCooldownProgress(player);
-         if (!MaceItem.shouldDealAdditionalDamage(player)) {
+         if (!MaceItem.canSmashAttack(player)) {
             this.maceSmashUsed = false;
          }
 
@@ -170,13 +169,13 @@ public class TriggerBot extends Module implements ThreadClientHandlerConst {
             this.activationClickActive = false;
          }
 
-         boolean keyPressed = CodeCategoryUtils.isKeyPressed(mc.options.attackKey);
+         boolean keyPressed = CodeCategoryUtils.isKeyPressed(mc.options.keyAttack);
          if (this.attackKeyDown && !keyPressed) {
             this.attackKeyDown = false;
             if (this.requireMouseDown.isEnabled()) {
                this.retaliationFilter.resetTarget();
             }
-         } else if (!this.attackKeyDown && keyPressed && mc.currentScreen == null) {
+         } else if (!this.attackKeyDown && keyPressed && mc.screen == null) {
             this.attackKeyDown = true;
          }
 
@@ -211,7 +210,7 @@ public class TriggerBot extends Module implements ThreadClientHandlerConst {
 
    private Result filterActivationClick(Entity entity) {
       if (this.activationClickActive && this.requireMouseDown.isEnabled() && this.ignoreActivationClick.isEnabled() && this.isAttackContextValid(false)) {
-         boolean crosshairPassFlag = entity == null && (mc.crosshairTarget == null || mc.crosshairTarget.getType() == Type.MISS);
+         boolean crosshairPassFlag = entity == null && (mc.hitResult == null || mc.hitResult.getType() == Type.MISS);
          LivingEntity livingEntity = entity instanceof LivingEntity livingEntity2 && this.matchesTargetFilter(livingEntity2) ? livingEntity2 : null;
          boolean suppressed = livingEntity != null && !this.shouldSkipShielded(livingEntity) && this.isReadyToAttack(livingEntity);
          return TriggerBotMath.shouldBlockActivationClick(crosshairPassFlag, livingEntity != null, suppressed) ? Result.BLOCK : Result.PASS;
@@ -295,12 +294,12 @@ public class TriggerBot extends Module implements ThreadClientHandlerConst {
    }
 
    private boolean isAttackContextValid(boolean focusedOverlayFlag) {
-      if (mc.currentScreen != null || mc.getOverlay() != null || !mc.isWindowFocused()) {
+      if (mc.screen != null || mc.getOverlay() != null || !mc.isWindowActive()) {
          return false;
       } else {
          return focusedOverlayFlag && this.requireMouseDown.isEnabled() && !this.attackKeyDown
             ? false
-            : !this.weaponsOnly.isEnabled() || WeaponStackChecks.isMeleeWeapon(mc.player.getMainHandStack());
+            : !this.weaponsOnly.isEnabled() || WeaponStackChecks.isMeleeWeapon(mc.player.getMainHandItem());
       }
    }
 
@@ -325,7 +324,7 @@ public class TriggerBot extends Module implements ThreadClientHandlerConst {
       }
    }
 
-   private boolean isPlayerBusy(ClientPlayerEntity clientPlayerEntity) {
+   private boolean isPlayerBusy(LocalPlayer clientPlayerEntity) {
       return clientPlayerEntity.isUsingItem()
          || this.passBlocked
          || ClientThreadUtils.isEntityActive()
@@ -338,32 +337,32 @@ public class TriggerBot extends Module implements ThreadClientHandlerConst {
    }
 
    private boolean hasMaceForSmash(LivingEntity entity) {
-      return WeaponStackChecks.isMace(mc.player.getMainHandStack()) || InventoryPlayerUtils.canSlotForEntity(entity);
+      return WeaponStackChecks.isMace(mc.player.getMainHandItem()) || InventoryPlayerUtils.canSlotForEntity(entity);
    }
 
    private boolean isGroundedOrCritReady() {
-      ClientPlayerEntity player = mc.player;
-      boolean blindnessGlidingFlag = !player.isOnGround() && !player.isClimbing() && !player.isTouchingWater() && !player.isInLava() && !player.hasVehicle() && !player.isGliding();
-      return !blindnessGlidingFlag ? true : player.fallDistance > 0.0 && !player.isSprinting() && !player.hasBlindnessEffect() && player.getAttackCooldownProgress(0.5F) > 0.9F;
+      LocalPlayer player = mc.player;
+      boolean blindnessGlidingFlag = !player.onGround() && !player.onClimbable() && !player.isInWater() && !player.isInLava() && !player.isPassenger() && !player.isFallFlying();
+      return !blindnessGlidingFlag ? true : player.fallDistance > 0.0 && !player.isSprinting() && !player.isMobilityRestricted() && player.getAttackStrengthScale(0.5F) > 0.9F;
    }
 
    @Override
    protected void onPacketSend(InventoryPlayer inventoryPlayer) {
-      ClientPlayerEntity player = mc.player;
-      if (player != null && mc.isOnThread() && !inventoryPlayer.isOpenedByClient()) {
+      LocalPlayer player = mc.player;
+      if (player != null && mc.isSameThread() && !inventoryPlayer.isOpenedByClient()) {
          var packet = inventoryPlayer.packet;
-         if (packet instanceof ClientTickEndC2SPacket) {
+         if (packet instanceof ServerboundClientTickEndPacket) {
             this.passBlocked = false;
-         } else if (packet instanceof PlayerInteractBlockC2SPacket || packet instanceof PlayerInteractItemC2SPacket) {
+         } else if (packet instanceof ServerboundUseItemOnPacket || packet instanceof ServerboundUseItemPacket) {
             this.passBlocked = true;
-         } else if (packet instanceof PlayerActionC2SPacket playerActionC2SPacket) {
+         } else if (packet instanceof ServerboundPlayerActionPacket playerActionC2SPacket) {
             if (playerActionC2SPacket.getAction() == Action.RELEASE_USE_ITEM) {
                this.passBlocked = true;
             }
-         } else if (packet instanceof PlayerInteractEntityC2SPacket playerInteractEntityC2SPacke) {
+         } else if (packet instanceof ServerboundInteractPacket playerInteractEntityC2SPacke) {
             if (!PlayerCrystalUtils.canHandleFlag(playerInteractEntityC2SPacke)) {
                this.passBlocked = true;
-            } else if (MaceItem.shouldDealAdditionalDamage(player) && WeaponStackChecks.isMace(player.getMainHandStack())) {
+            } else if (MaceItem.canSmashAttack(player) && WeaponStackChecks.isMace(player.getMainHandItem())) {
                this.maceSmashUsed = true;
             }
          }
@@ -371,15 +370,15 @@ public class TriggerBot extends Module implements ThreadClientHandlerConst {
    }
 
    private boolean isTargetInAttackRange() {
-      ClientPlayerEntity player = mc.player;
-      if (mc.attackCooldown <= 0 && !player.isRiding()) {
-         ItemStack mainHandStack = player.getMainHandStack();
-         if (player.isBelowMinimumAttackCharge(mainHandStack, 0)) {
+      LocalPlayer player = mc.player;
+      if (mc.missTime <= 0 && !player.isHandsBusy()) {
+         ItemStack mainHandStack = player.getMainHandItem();
+         if (player.cannotAttackWithItem(mainHandStack, 0)) {
             return false;
          } else {
-            AttackRangeComponent attackRangeComponent = mainHandStack.get(DataComponentTypes.ATTACK_RANGE);
-            HitResult crosshairTarget = mc.crosshairTarget;
-            return attackRangeComponent == null || crosshairTarget == null || attackRangeComponent.isWithinRange(player, crosshairTarget.getPos());
+            AttackRange attackRangeComponent = mainHandStack.get(DataComponents.ATTACK_RANGE);
+            HitResult crosshairTarget = mc.hitResult;
+            return attackRangeComponent == null || crosshairTarget == null || attackRangeComponent.isInRange(player, crosshairTarget.getLocation());
          }
       } else {
          return false;
@@ -387,7 +386,7 @@ public class TriggerBot extends Module implements ThreadClientHandlerConst {
    }
 
    private LivingEntity getCrosshairEntity() {
-      return mc.crosshairTarget instanceof EntityHitResult entityHitResult && entityHitResult.getEntity() instanceof LivingEntity livingEntity ? livingEntity : null;
+      return mc.hitResult instanceof EntityHitResult entityHitResult && entityHitResult.getEntity() instanceof LivingEntity livingEntity ? livingEntity : null;
    }
 
    private boolean isValidTarget(LivingEntity entity) {
@@ -395,11 +394,11 @@ public class TriggerBot extends Module implements ThreadClientHandlerConst {
    }
 
    private boolean canMaceSmash(LivingEntity entity) {
-      return !this.maceSmashUsed && MaceItem.shouldDealAdditionalDamage(mc.player) ? this.hasMaceForSmash(entity) : false;
+      return !this.maceSmashUsed && MaceItem.canSmashAttack(mc.player) ? this.hasMaceForSmash(entity) : false;
    }
 
-   private void trackCooldownProgress(ClientPlayerEntity clientPlayerEntity) {
-      float cooldownProgress = clientPlayerEntity.getAttackCooldownProgress(0.0F);
+   private void trackCooldownProgress(LocalPlayer clientPlayerEntity) {
+      float cooldownProgress = clientPlayerEntity.getAttackStrengthScale(0.0F);
       if (cooldownProgress < this.cooldownProgress) {
          this.attackCooldownOffset = this.rollCooldownOffset();
       }
@@ -412,7 +411,7 @@ public class TriggerBot extends Module implements ThreadClientHandlerConst {
    }
 
    private void onAttackKeyPressed() {
-      if (mc.player != null && mc.currentScreen == null && mc.getOverlay() == null && !this.attackKeyDown) {
+      if (mc.player != null && mc.screen == null && mc.getOverlay() == null && !this.attackKeyDown) {
          this.attackKeyDown = true;
          if (this.requireMouseDown.isEnabled() && this.ignoreActivationClick.isEnabled()) {
             this.activationClickActive = true;
@@ -422,11 +421,11 @@ public class TriggerBot extends Module implements ThreadClientHandlerConst {
    }
 
    private boolean isBlockingTowardPlayer(LivingEntity entity) {
-      if (entity instanceof PlayerEntity && entity.isUsingItem()) {
-         BlocksAttacksComponent activeitem = entity.getActiveItem().get(DataComponentTypes.BLOCKS_ATTACKS);
+      if (entity instanceof Player && entity.isUsingItem()) {
+         BlocksAttacks activeitem = entity.getUseItem().get(DataComponents.BLOCKS_ATTACKS);
          if (activeitem == null) {
             return false;
-         } else if (!TriggerBotMath.hasBlockDelayElapsed(entity.getItemUseTime(), TriggerBotMath.millisToTicks(EntityDamageUtils.getCachedHurtTimeLimit()), activeitem.getBlockDelayTicks())) {
+         } else if (!TriggerBotMath.hasBlockDelayElapsed(entity.getTicksUsingItem(), TriggerBotMath.millisToTicks(EntityDamageUtils.getCachedHurtTimeLimit()), activeitem.blockDelayTicks())) {
             return false;
          } else {
             double reductionsEntityBound = -1.0;
@@ -438,9 +437,9 @@ public class TriggerBot extends Module implements ThreadClientHandlerConst {
             if (reductionsEntityBound < 0.0) {
                return false;
             } else {
-               Vec3d rotationVector = entity.getRotationVector(0.0F, entity.getHeadYaw());
-               Vec3d entityPos = mc.player.getEntityPos();
-               Vec3d entityPos2 = entity.getEntityPos();
+               Vec3 rotationVector = entity.calculateViewVector(0.0F, entity.getYHeadRot());
+               Vec3 entityPos = mc.player.position();
+               Vec3 entityPos2 = entity.position();
                return !TriggerBotMath.isAngleWithin(rotationVector.x, rotationVector.z, entityPos.x - entityPos2.x, entityPos.z - entityPos2.z, reductionsEntityBound + 11.5) ? false : !this.canBreakShield(entity);
             }
          }

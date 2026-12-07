@@ -9,7 +9,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.Identifier;
 import ai.auth.Module;
 import com.matrix.client.utils.CpxVillagerData;
 import com.matrix.client.utils.AutoYourUtils;
@@ -18,7 +18,7 @@ public final class MinecraftBotUtils {
    private static final Map<String, CpxVillagerData> MINECRAFT_RESPAWN_MAP = new HashMap<>();
    private static final Map<String, CpxVillagerData> MINECRAFT_ENDER_MAP = new LinkedHashMap<>();
    private static final List<CpxVillagerData> MINECRAFT_RESPAWN_ITEMS = new ArrayList<>();
-   public static final Identifier identifier = Identifier.of("minecraft", "command_block");
+   public static final Identifier identifier = Identifier.fromNamespaceAndPath("minecraft", "command_block");
    public static final List<CpxVillagerData> MINECRAFT_SENDS_ITEMS = List.of(
       CpxVillagerData.getPvpNone(
          "CrystalPvpBot", "CPX-01", "Fights crystal PvP for you, start to finish.", "cpx01", "minecraft:end_crystal", "minecraft:totem_of_undying"

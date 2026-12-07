@@ -2,12 +2,12 @@ package com.matrix.client.entity;
 
 import java.util.ArrayDeque;
 import java.util.concurrent.ThreadLocalRandom;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.entity.Entity;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.Entity;
 
 public final class TimeInstanceUtils {
    private static int repeatThreshold;
-   private static final MinecraftClient minecraftClient = MinecraftClient.getInstance();
+   private static final Minecraft minecraftClient = Minecraft.getInstance();
    private static final ArrayDeque<Long> ARRAY_DEQUE = new ArrayDeque<>();
    private static long minElapsedMs;
    private static int lastEntityId = -1;
@@ -92,7 +92,7 @@ public final class TimeInstanceUtils {
 
    public static boolean isInteractionBreaking() {
       long timeMillis = System.currentTimeMillis();
-      if (minecraftClient.interactionManager != null && minecraftClient.interactionManager.isBreakingBlock()) {
+      if (minecraftClient.gameMode != null && minecraftClient.gameMode.isDestroying()) {
          timeMillisInteractionBreakin = timeMillis;
          return true;
       } else {

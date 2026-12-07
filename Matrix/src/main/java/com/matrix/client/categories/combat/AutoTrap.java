@@ -13,20 +13,20 @@ import com.matrix.client.render.VertexConsumerUtilsVector;
 import java.awt.Color;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.client.render.Camera;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.ItemStack;
-import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket.LookAndOnGround;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Camera;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket.Rot;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.categories.visuals.BlockOverlay;
 import ai.auth.Module;
 import com.matrix.client.utils.IconsPngType;
@@ -35,7 +35,7 @@ public class AutoTrap extends Module {
    private final BooleanSetting placeTopBlock;
    private final DoubleSetting rangeSetting = new DoubleSetting("Range", "Max distance to target player", 4.0, 1.0, 6.0, 0.1);
    private final BooleanSetting hitMarker;
-   private PlayerEntity targetPlayer;
+   private Player targetPlayer;
    private final BooleanSetting rotateToPlacement;
    private final DoubleSetting hitboxExpand;
    private final IntegerSetting blocksPerTick = new IntegerSetting("Blocks/Tick", "How many blocks to place per tick", 4, 1, 8);
@@ -48,20 +48,20 @@ public class AutoTrap extends Module {
    @Override
    protected void onRender3D(QueueCommand queueCommand) {
       if (this.hitMarker.isEnabled()) {
-         if (mc.player != null && mc.world != null) {
-            if (this.targetPlayer != null && !this.targetPlayer.isDead() && !this.targetPlayer.isRemoved()) {
+         if (mc.player != null && mc.level != null) {
+            if (this.targetPlayer != null && !this.targetPlayer.isDeadOrDying() && !this.targetPlayer.isRemoved()) {
                var lerpBlock = this.getOpenMarkerPositions(this.targetPlayer);
                if (!lerpBlock.isEmpty()) {
                   Camera camera = mc.getEntityRenderDispatcher().camera;
                   if (camera != null) {
-                     Vec3d cameraPos = camera.getCameraPos();
+                     Vec3 cameraPos = camera.position();
                      int releaseRightValue = MatrixEspUtils.releaseRightValue;
                      int red = releaseRightValue >> 16 & 0xFF;
                      int green = releaseRightValue >> 8 & 0xFF;
                      int blue = releaseRightValue & 0xFF;
                      Color color = new Color(red, green, blue, 220);
 
-                     for (Vec3d vec3d : lerpBlock) {
+                     for (Vec3 vec3d : lerpBlock) {
                         float autoTrapValue = 0.12F;
                         VertexConsumerUtilsVector.handlePeekPosition(
                            queueCommand.matrices,
@@ -74,7 +74,7 @@ public class AutoTrap extends Module {
                            color
                         );
                         float autoTrapValue2 = autoTrapValue + 0.01F;
-                        Box box = new Box(vec3d.x - autoTrapValue2, vec3d.y - autoTrapValue2, vec3d.z - autoTrapValue2, vec3d.x + autoTrapValue2, vec3d.y + autoTrapValue2, vec3d.z + autoTrapValue2);
+                        AABB box = new AABB(vec3d.x - autoTrapValue2, vec3d.y - autoTrapValue2, vec3d.z - autoTrapValue2, vec3d.x + autoTrapValue2, vec3d.y + autoTrapValue2, vec3d.z + autoTrapValue2);
                         BlockOverlay.handlePeekPosition(queueCommand.matrices, box, -1, 2.0);
                      }
 
@@ -91,32 +91,32 @@ public class AutoTrap extends Module {
       this.targetPlayer = null;
    }
 
-   private List<Vec3d> getOpenMarkerPositions(PlayerEntity player) {
+   private List<Vec3> getOpenMarkerPositions(Player player) {
       var arrayList = new ArrayList();
-      float tickProgress = mc.getRenderTickCounter().getTickProgress(true);
-      double lerp = MathHelper.lerp((double)tickProgress, player.lastX, player.getX());
-      double lerp2 = MathHelper.lerp((double)tickProgress, player.lastY, player.getY());
-      double lerp3 = MathHelper.lerp((double)tickProgress, player.lastZ, player.getZ());
-      BlockPos blockPos = player.getBlockPos();
-      double widthScaled = player.getWidth() / 2.0;
+      float tickProgress = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
+      double lerp = Mth.lerp((double)tickProgress, player.xo, player.getX());
+      double lerp2 = Mth.lerp((double)tickProgress, player.yo, player.getY());
+      double lerp3 = Mth.lerp((double)tickProgress, player.zo, player.getZ());
+      BlockPos blockPos = player.blockPosition();
+      double widthScaled = player.getBbWidth() / 2.0;
       int[][] ints = new int[][]{{0, -1}, {0, 1}, {1, 0}, {-1, 0}, {1, -1}, {-1, -1}, {1, 1}, {-1, 1}};
 
       for (int i = 0; i <= 1; i++) {
          for (int[] lerpBlockValues : ints) {
-            BlockPos add = blockPos.add(lerpBlockValues[0], i, lerpBlockValues[1]);
-            BlockState blockState = mc.world.getBlockState(add);
-            if (blockState.isReplaceable() || blockState.isAir()) {
+            BlockPos add = blockPos.offset(lerpBlockValues[0], i, lerpBlockValues[1]);
+            BlockState blockState = mc.level.getBlockState(add);
+            if (blockState.canBeReplaced() || blockState.isAir()) {
                double x = lerp + (lerpBlockValues[0] != 0 ? Math.signum((float)lerpBlockValues[0]) * widthScaled : 0.0);
                double y = lerp2 + i + 0.5;
                double z = lerp3 + (lerpBlockValues[1] != 0 ? Math.signum((float)lerpBlockValues[1]) * widthScaled : 0.0);
-               arrayList.add(new Vec3d(x, y, z));
+               arrayList.add(new Vec3(x, y, z));
             }
          }
       }
 
-      BlockPos up = blockPos.up(2);
-      if (mc.world.getBlockState(up).isReplaceable() || mc.world.getBlockState(up).isAir()) {
-         arrayList.add(new Vec3d(lerp, lerp2 + player.getHeight(), lerp3));
+      BlockPos up = blockPos.above(2);
+      if (mc.level.getBlockState(up).canBeReplaced() || mc.level.getBlockState(up).isAir()) {
+         arrayList.add(new Vec3(lerp, lerp2 + player.getBbHeight(), lerp3));
       }
 
       return arrayList;
@@ -137,7 +137,7 @@ public class AutoTrap extends Module {
 
    private int findObsidianSlot() {
       for (int i = 0; i < 9; i++) {
-         ItemStack stack = mc.player.getInventory().getStack(i);
+         ItemStack stack = mc.player.getInventory().getItem(i);
          if (stack.getItem() instanceof BlockItem blockItem && blockItem.getBlock() == Blocks.OBSIDIAN) {
             return i;
          }
@@ -148,19 +148,19 @@ public class AutoTrap extends Module {
 
    private boolean tryPlaceAgainstNeighbor(BlockPos pos2) {
       for (Direction direction : Direction.values()) {
-         BlockPos offset = pos2.offset(direction);
-         if (!mc.world.getBlockState(offset).isAir() && !mc.world.getBlockState(offset).isReplaceable()) {
+         BlockPos offset = pos2.relative(direction);
+         if (!mc.level.getBlockState(offset).isAir() && !mc.level.getBlockState(offset).canBeReplaced()) {
             Direction opposite = direction.getOpposite();
-            Vec3d add = Vec3d.ofCenter(offset).add(opposite.getOffsetX() * 0.5, opposite.getOffsetY() * 0.5, opposite.getOffsetZ() * 0.5);
+            Vec3 add = Vec3.atCenterOf(offset).add(opposite.getStepX() * 0.5, opposite.getStepY() * 0.5, opposite.getStepZ() * 0.5);
             if (this.rotateToPlacement.isEnabled()) {
                float[] eyePos = this.computeRotationToward(add);
                mc.player
-                  .networkHandler
-                  .sendPacket(new LookAndOnGround(eyePos[0], eyePos[1], mc.player.isOnGround(), mc.player.horizontalCollision));
+                  .connection
+                  .send(new Rot(eyePos[0], eyePos[1], mc.player.onGround(), mc.player.horizontalCollision));
             }
 
             BlockHitResult blockHitResult = new BlockHitResult(add, opposite, offset, false);
-            mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, blockHitResult);
+            mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, blockHitResult);
             return true;
          }
       }
@@ -170,13 +170,13 @@ public class AutoTrap extends Module {
 
    @Override
    protected void onReset() {
-      if (mc.player != null && mc.world != null) {
+      if (mc.player != null && mc.level != null) {
          this.targetPlayer = this.getNearestTarget();
          if (this.targetPlayer != null) {
             int inventoryStack = this.findObsidianSlot();
             if (inventoryStack != -1) {
                var northSouth = this.getTrapPositions(this.targetPlayer);
-               northSouth.removeIf(pos -> !mc.world.getBlockState(pos).isReplaceable());
+               northSouth.removeIf(pos -> !mc.level.getBlockState(pos).canBeReplaced());
                int selectedSlot = mc.player.getInventory().getSelectedSlot();
                mc.player.getInventory().setSelectedSlot(inventoryStack);
                int iIiCounter = 0;
@@ -197,8 +197,8 @@ public class AutoTrap extends Module {
       }
    }
 
-   private float[] computeRotationToward(Vec3d vec) {
-      Vec3d eyePos = mc.player.getEyePos();
+   private float[] computeRotationToward(Vec3 vec) {
+      Vec3 eyePos = mc.player.getEyePosition();
       double deltaX = vec.x - eyePos.x;
       double deltaY = vec.y - eyePos.y;
       double deltaZ = vec.z - eyePos.z;
@@ -208,13 +208,13 @@ public class AutoTrap extends Module {
       return new float[]{eyePosValue, degrees};
    }
 
-   private PlayerEntity getNearestTarget() {
+   private Player getNearestTarget() {
       double autoTrapLimit = this.rangeSetting.getValue();
-      PlayerEntity next = null;
+      Player next = null;
       double maxValue = Double.MAX_VALUE;
 
-      for (PlayerEntity playerEntity : FrameSnapshot.players()) {
-         if (playerEntity != mc.player && !playerEntity.isSpectator() && !playerEntity.isDead() && !FriendNameStore.canFlag(playerEntity)) {
+      for (Player playerEntity : FrameSnapshot.players()) {
+         if (playerEntity != mc.player && !playerEntity.isSpectator() && !playerEntity.isDeadOrDying() && !FriendNameStore.canFlag(playerEntity)) {
             double distanceTo = mc.player.distanceTo(playerEntity);
             if (distanceTo <= autoTrapLimit && distanceTo < maxValue) {
                maxValue = distanceTo;
@@ -226,21 +226,21 @@ public class AutoTrap extends Module {
       return next;
    }
 
-   private List<BlockPos> getTrapPositions(PlayerEntity player) {
-      BlockPos blockPos = player.getBlockPos();
+   private List<BlockPos> getTrapPositions(Player player) {
+      BlockPos blockPos = player.blockPosition();
       var arrayList = new ArrayList();
       arrayList.add(blockPos.north());
       arrayList.add(blockPos.south());
       arrayList.add(blockPos.east());
       arrayList.add(blockPos.west());
-      BlockPos up = blockPos.up();
+      BlockPos up = blockPos.above();
       arrayList.add(up.north());
       arrayList.add(up.south());
       arrayList.add(up.east());
       arrayList.add(up.west());
       if (this.placeTopBlock.isEnabled()) {
-         arrayList.add(blockPos.up(2).north());
-         arrayList.add(blockPos.up(2));
+         arrayList.add(blockPos.above(2).north());
+         arrayList.add(blockPos.above(2));
       }
 
       return arrayList;

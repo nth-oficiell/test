@@ -12,8 +12,8 @@ import com.matrix.client.render.MatrixStackUtilsAmount.Anims;
 import com.matrix.client.render.VertexTextureFont;
 import java.awt.Color;
 import java.util.Locale;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.resources.Identifier;
 import com.matrix.client.utils.IconsClearUtilsValue2;
 import com.matrix.client.utils.IconsClearUtilsFormat;
 import com.matrix.client.utils.QuintBounceType;
@@ -27,7 +27,7 @@ public class ClearIcons {
    private long lastNanoTime;
    private String modulesSearchText;
    private float clearAmount;
-   private static final Identifier modulesClearIdentifier = Identifier.of("matrixclient", "textures/gui/icons/search.png");
+   private static final Identifier modulesClearIdentifier = Identifier.fromNamespaceAndPath("matrixclient", "textures/gui/icons/search.png");
    private final ClearEdit substringClearEdit;
    private static final String CLEAR = "clear";
    private boolean substringActive;
@@ -40,7 +40,7 @@ public class ClearIcons {
    private final QuintScissor modulesClearQuintScissor;
    private int modulesClearValue;
    private int modulesSearchValue = 7;
-   private static final Identifier identifier = Identifier.of("matrixclient", "textures/gui/icons/command.png");
+   private static final Identifier identifier = Identifier.fromNamespaceAndPath("matrixclient", "textures/gui/icons/command.png");
    private static final boolean contains = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("mac");
    private final Anims modulesAnims;
    private final QuintScissor iconsQuintScissor;
@@ -54,7 +54,7 @@ public class ClearIcons {
          && MatrixStackUtilsAmount.canFlag(iconsValue, scaledY, this.iconsX, this.iconsY, this.clearAmount, this.iconsAmount);
    }
 
-   private void renderClearAmount(DrawContext context, int iconsValue, int matrixStackLimit, int scaledY, float iconsLimit) {
+   private void renderClearAmount(GuiGraphics context, int iconsValue, int matrixStackLimit, int scaledY, float iconsLimit) {
       float configsLikeValue = this.boxY + (this.modulesClearValue - 12) / 2.0F;
       this.iconsX = iconsValue - 2;
       this.iconsY = this.boxY;
@@ -269,7 +269,7 @@ public class ClearIcons {
       }
    }
 
-   public void renderModulesClear(DrawContext context, int modulesClearLimit, int heightValue, float modulesClearValue) {
+   public void renderModulesClear(GuiGraphics context, int modulesClearLimit, int heightValue, float modulesClearValue) {
       this.lastNanoTime = System.nanoTime();
       this.modulesClearActive = modulesClearLimit >= this.modulesValue && modulesClearLimit <= this.modulesValue + this.boxWidth && heightValue >= this.boxY && heightValue <= this.boxY + this.modulesClearValue;
       handle(this.modulesClearQuintScissor, !this.clearModulesFlag && !this.modulesClearActive ? 0.0 : 1.0);

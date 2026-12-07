@@ -9,7 +9,7 @@ import com.matrix.client.gui.ZoomHud;
 import com.matrix.client.render.QueueCommand;
 import com.matrix.client.utils.ScissorTgtHandler.Snapshot;
 import com.matrix.client.world.ThreadClientHandlerHandle;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.CrystalPvpTickController;
 import com.matrix.client.utils.AutoVanish;
 import com.matrix.client.utils.InventoryPlayer;
@@ -166,7 +166,7 @@ public class CrystalPvpBot extends Module implements WeaknessGodApi, ThreadClien
    }
 
    @Override
-   public void handlePlayerReduction(Vec3d vec, boolean playerReductionFlag) {
+   public void handlePlayerReduction(Vec3 vec, boolean playerReductionFlag) {
       if (this.isEnabled()) {
          this.waitingPlayer.updateMovementTarget(vec, playerReductionFlag);
       }

@@ -8,8 +8,8 @@ import com.matrix.client.config.IntegerSetting;
 import com.matrix.client.gui.ButtonBase;
 import com.matrix.client.gui.TickProgress;
 import java.util.List;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.categories.movement.Freecam;
 import ai.auth.Module;
 import ai.auth.ModuleRegistry;
@@ -37,12 +37,12 @@ public class CustomCrosshair extends Module {
    @Override
    public void onRender2D(TickProgress tickProgress) {
       if (mc.player != null) {
-         if (mc.currentScreen == null) {
-            if (!mc.options.hudHidden) {
-               if (mc.options.getPerspective().isFirstPerson() || Freecam.isBaseInstance()) {
-                  if (!mc.getDebugHud().shouldShowDebugHud()) {
-                     float scaledWidthScaled = mc.getWindow().getScaledWidth() / 2.0F;
-                     float scaledHeightScaled = mc.getWindow().getScaledHeight() / 2.0F;
+         if (mc.screen == null) {
+            if (!mc.options.hideGui) {
+               if (mc.options.getCameraType().isFirstPerson() || Freecam.isBaseInstance()) {
+                  if (!mc.getDebugOverlay().showDebugScreen()) {
+                     float scaledWidthScaled = mc.getWindow().getGuiScaledWidth() / 2.0F;
+                     float scaledHeightScaled = mc.getWindow().getGuiScaledHeight() / 2.0F;
                      this.handleEnum(scaledWidthScaled, scaledHeightScaled, 1.0F, this.getAmountTime());
                   }
                }
@@ -174,10 +174,10 @@ public class CustomCrosshair extends Module {
          this.smoothedOffset = 0.0F;
          return 0.0F;
       } else {
-         Vec3d velocity = mc.player.getVelocity();
+         Vec3 velocity = mc.player.getDeltaMovement();
          double hypot = Math.hypot(velocity.x, velocity.z);
          float customCrosshairBound = hypot > 0.03 ? (float)Math.min(1.0, hypot / 0.26) : 0.0F;
-         if (!mc.player.isOnGround()) {
+         if (!mc.player.onGround()) {
             customCrosshairBound = Math.max(customCrosshairBound, 0.7F);
          }
 
@@ -300,8 +300,8 @@ public class CustomCrosshair extends Module {
    }
 
    private void updateScreenInstance() {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      instance.setScreen(new CrosshairPreview(instance.currentScreen, this));
+      Minecraft instance = Minecraft.getInstance();
+      instance.setScreen(new CrosshairPreview(instance.screen, this));
    }
 
    public int getIntegerBase() {

@@ -1,27 +1,27 @@
 package com.matrix.client.utils;
 
 import com.matrix.client.inventory.InventoryStackUtilsHandle;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.screen.ingame.InventoryScreen;
-import net.minecraft.client.input.CharInput;
-import net.minecraft.client.input.KeyInput;
-import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.world.entity.player.Player;
 
 public final class MouseInventoryScreen extends InventoryScreen {
    private final Object inputLockOwner;
 
    @Override
-   public boolean keyPressed(KeyInput keyInput) {
+   public boolean keyPressed(KeyEvent keyInput) {
       return this.isInputBlocked() || super.keyPressed(keyInput);
    }
 
    @Override
-   public boolean mouseReleased(Click click) {
+   public boolean mouseReleased(MouseButtonEvent click) {
       return this.isInputBlocked() || super.mouseReleased(click);
    }
 
    @Override
-   public boolean mouseClicked(Click click, boolean mouseClickedFlag) {
+   public boolean mouseClicked(MouseButtonEvent click, boolean mouseClickedFlag) {
       return this.isInputBlocked() || super.mouseClicked(click, mouseClickedFlag);
    }
 
@@ -30,13 +30,13 @@ public final class MouseInventoryScreen extends InventoryScreen {
       return this.isInputBlocked() || super.mouseScrolled(mouseScrolledValue, mouseScrolledValue2, mouseScrolledValue3, mouseScrolledValue4);
    }
 
-   public MouseInventoryScreen(PlayerEntity playerEntity, Object object) {
+   public MouseInventoryScreen(Player playerEntity, Object object) {
       super(playerEntity);
       this.inputLockOwner = object;
    }
 
    @Override
-   public boolean charTyped(CharInput charInput) {
+   public boolean charTyped(CharacterEvent charInput) {
       return this.isInputBlocked() || super.charTyped(charInput);
    }
 
@@ -45,7 +45,7 @@ public final class MouseInventoryScreen extends InventoryScreen {
    }
 
    @Override
-   public boolean mouseDragged(Click click, double mouseDraggedValue, double mouseDraggedValue2) {
+   public boolean mouseDragged(MouseButtonEvent click, double mouseDraggedValue, double mouseDraggedValue2) {
       return this.isInputBlocked() || super.mouseDragged(click, mouseDraggedValue, mouseDraggedValue2);
    }
 }

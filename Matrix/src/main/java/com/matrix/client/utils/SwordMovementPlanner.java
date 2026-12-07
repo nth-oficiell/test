@@ -1,9 +1,9 @@
 package com.matrix.client.utils;
 
 import java.util.Random;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.PathFollower;
 import com.matrix.client.utils.PlayerCombatState;
 import com.matrix.client.utils.PlayerInputOverride;
@@ -33,13 +33,13 @@ public final class SwordMovementPlanner {
       return entityPlayerLimit >= 1 && entityPlayerLimit <= 2 && entityPlayerValue == 0 && !entityPlayerFlag && entityPlayerFlag2 && !entityPlayerFlag3;
    }
 
-   public SwordMovementPlanner.Plan planNextMove(ClientPlayerEntity player, LivingEntity entity, SwordMovementPlanner.Ctx ctx) {
+   public SwordMovementPlanner.Plan planNextMove(LocalPlayer player, LivingEntity entity, SwordMovementPlanner.Ctx ctx) {
       if (player != null && entity != null && ctx != null) {
-         Vec3d vec3d = new Vec3d(player.getX(), player.getY(), player.getZ());
-         Vec3d vec3d2 = new Vec3d(entity.getX(), entity.getY(), entity.getZ());
+         Vec3 vec3d = new Vec3(player.getX(), player.getY(), player.getZ());
+         Vec3 vec3d2 = new Vec3(entity.getX(), entity.getY(), entity.getZ());
          double[] yaw = getDirectionToTarget(player, vec3d, vec3d2);
-         boolean onGround = player.isOnGround();
-         boolean resetFlag = player.isTouchingWater() || player.isInLava();
+         boolean onGround = player.onGround();
+         boolean resetFlag = player.isInWater() || player.isInLava();
          long tick = ctx.tick();
          if (this.nextStrafeSwapTick == Long.MIN_VALUE || tick >= this.nextStrafeSwapTick) {
             this.scheduleStrafeSwap(tick);
@@ -89,12 +89,12 @@ public final class SwordMovementPlanner {
       }
    }
 
-   private PlayerInputOverride.Intent getTapMoveIntent(ClientPlayerEntity player, Vec3d vec, double[] touchingLavaValues, boolean touchingLavaFlag) {
+   private PlayerInputOverride.Intent getTapMoveIntent(LocalPlayer player, Vec3 vec, double[] touchingLavaValues, boolean touchingLavaFlag) {
       int touchingLavaValue = this.closeRangeActive ? -1 : 0;
       double gapChargeValue = touchingLavaFlag ? (this.closeRangeActive ? 0.8 : 1.0) : 0.0;
       return touchingLavaValue == 0 && gapChargeValue == 0.0
          ? PlayerInputOverride.Intent.idle().asUrgent()
-         : this.buildStrafeIntent(player, vec, touchingLavaValues, touchingLavaValue, gapChargeValue, false, false, player.isTouchingWater() || player.isInLava(), true);
+         : this.buildStrafeIntent(player, vec, touchingLavaValues, touchingLavaValue, gapChargeValue, false, false, player.isInWater() || player.isInLava(), true);
    }
 
    public boolean isTapping() {
@@ -112,15 +112,15 @@ public final class SwordMovementPlanner {
       this.vecHash = vecHash;
    }
 
-   public PlayerInputOverride.Intent startWTap(ClientPlayerEntity player, LivingEntity entity, double randomValue, boolean randomFlag) {
+   public PlayerInputOverride.Intent startWTap(LocalPlayer player, LivingEntity entity, double randomValue, boolean randomFlag) {
       this.hitDelayCount = 0;
       this.critJumpActive = false;
       this.randomJitter = (this.random.nextDouble() * 2.0 - 1.0) * 0.06;
       this.closeRangeActive = SwordCombatMath.isWithinCloseRange(randomValue);
       this.remainingTapTicks = Math.max(0, SwordCombatMath.getStepCountForFlag(randomValue, false) - 1);
       if (player != null && entity != null) {
-         Vec3d vec3d = new Vec3d(player.getX(), player.getY(), player.getZ());
-         double[] yaw = getDirectionToTarget(player, vec3d, new Vec3d(entity.getX(), entity.getY(), entity.getZ()));
+         Vec3 vec3d = new Vec3(player.getX(), player.getY(), player.getZ());
+         double[] yaw = getDirectionToTarget(player, vec3d, new Vec3(entity.getX(), entity.getY(), entity.getZ()));
          return this.getTapMoveIntent(player, vec3d, yaw, randomFlag);
       } else {
          return PlayerInputOverride.Intent.idle().asUrgent();
@@ -132,7 +132,7 @@ public final class SwordMovementPlanner {
    }
 
    private SwordMovementPlanner.Plan planChase(
-      ClientPlayerEntity player, Vec3d vec, Vec3d vec2, double[] chaseVecValues, boolean chaseVecFlag, boolean resetFlag, SwordMovementPlanner.Ctx ctx, boolean chaseVecFlag3
+      LocalPlayer player, Vec3 vec, Vec3 vec2, double[] chaseVecValues, boolean chaseVecFlag, boolean resetFlag, SwordMovementPlanner.Ctx ctx, boolean chaseVecFlag3
    ) { boolean var60_u = false;  boolean var58_u = false;  double var56_u = (double) 0;  double var54_u = (double) 0;  boolean var52_u = false; 
       boolean chaseVecFlag4 = chaseVecFlag3 && ctx.toCharge() == 0 && ctx.targetReadyIn() <= 0 && !ctx.targetBlocking();
       if (this.vecHash != null) {
@@ -143,8 +143,8 @@ public final class SwordMovementPlanner {
                   false,
                   0.0F,
                   -1,
-                  player.isFireImmune(),
-                  player.getHungerManager().getFoodLevel(),
+                  player.fireImmune(),
+                  player.getFoodData().getFoodLevel(),
                   player.isUsingItem(),
                   ctx.pingMs(),
                   0
@@ -152,7 +152,7 @@ public final class SwordMovementPlanner {
             );
          PathFollower.Cmd searchingRouted = this.vecHash
             .computeWalkCommand(
-               ctx.tick(), vec, player.getVelocity(), chaseVecFlag, player.horizontalCollision, player.isTouchingWater(), PreferAnchorData.getMelee(vec2, null)
+               ctx.tick(), vec, player.getDeltaMovement(), chaseVecFlag, player.horizontalCollision, player.isInWater(), PreferAnchorData.getMelee(vec2, null)
             );
          if (searchingRouted instanceof PathFollower.Cmd) {
             PathFollower.Cmd cmd = searchingRouted;
@@ -263,7 +263,7 @@ public final class SwordMovementPlanner {
    }
 
    private PlayerInputOverride.Intent buildStrafeIntent(
-      ClientPlayerEntity player, Vec3d vec, double[] groundEntityValues, int groundEntityFactor, double gapChargeValue, boolean groundEntityFlag, boolean groundEntityFlag2, boolean resetFlag, boolean gapAwayFlag
+      LocalPlayer player, Vec3 vec, double[] groundEntityValues, int groundEntityFactor, double gapChargeValue, boolean groundEntityFlag, boolean groundEntityFlag2, boolean resetFlag, boolean gapAwayFlag
    ) {
       double groundEntityFactor3 = -groundEntityValues[1] * this.strafeSign;
       double groundEntityFactor4 = groundEntityValues[0] * this.strafeSign;
@@ -287,7 +287,7 @@ public final class SwordMovementPlanner {
          for (int i = 0; i < doubles.length; i++) {
             double[] groundEntityValues3 = doubles[i];
             if (!(Math.hypot(groundEntityValues3[0], groundEntityValues3[1]) < 1.0E-6)
-               && (!player.isOnGround() || resetFlag || SwordAttributeAndHazardUtils.isStepDirectionSafe(player.getEntityWorld(), vec, groundEntityValues3[0], groundEntityValues3[1]))) {
+               && (!player.onGround() || resetFlag || SwordAttributeAndHazardUtils.isStepDirectionSafe(player.level(), vec, groundEntityValues3[0], groundEntityValues3[1]))) {
                groundEntityValues2 = groundEntityValues3;
                groundEntityValue = i;
                break;
@@ -307,7 +307,7 @@ public final class SwordMovementPlanner {
             return gapAwayFlag ? idle.asUrgent() : idle;
          } else {
             boolean groundEntityFlag6 = groundEntityValues2[0] * groundEntityValues[0] + groundEntityValues2[1] * groundEntityValues[1] > 1.0E-6;
-            if (!groundEntityFlag5 && groundEntityFlag6 && player.horizontalCollision && player.isOnGround()) {
+            if (!groundEntityFlag5 && groundEntityFlag6 && player.horizontalCollision && player.onGround()) {
                groundEntityFlag5 = true;
             }
 
@@ -335,7 +335,7 @@ public final class SwordMovementPlanner {
    }
 
    private SwordMovementPlanner.Plan planEngagement(
-      ClientPlayerEntity player, LivingEntity entity, Vec3d vec, Vec3d vec2, double[] gapChargeValues, boolean gapChargeFlag, boolean resetFlag, SwordMovementPlanner.Ctx ctx
+      LocalPlayer player, LivingEntity entity, Vec3 vec, Vec3 vec2, double[] gapChargeValues, boolean gapChargeFlag, boolean resetFlag, SwordMovementPlanner.Ctx ctx
    ) {
       SwordBotConfig cfg = ctx.cfg();
       double gapChargeBound = SwordCombatMath.getEngageRangeFromPing(ctx.pingMs(), ctx.closing()) - (cfg.aggressive() ? 0.2 : 0.0);
@@ -353,7 +353,7 @@ public final class SwordMovementPlanner {
          }
 
          if (this.critJumpActive) {
-            double y = player.getVelocity().y;
+            double y = player.getDeltaMovement().y;
             boolean gapChargeFlag8 = ctx.toCharge() <= 1 && y < 0.1;
             boolean gapChargeFlag9 = ctx.toCharge() == 0 && gapChargeFlag4 && !ctx.serverSprinting() && ctx.targetReadyIn() <= 0;
             boolean gapChargeFlag10 = !gapChargeFlag9 && gapAwayFlag && gapChargeFlag4 && ctx.toCharge() == 0 && ctx.targetReadyIn() <= 0;
@@ -407,14 +407,14 @@ public final class SwordMovementPlanner {
       }
    }
 
-   private static double[] getDirectionToTarget(ClientPlayerEntity player, Vec3d vec, Vec3d vec2) {
+   private static double[] getDirectionToTarget(LocalPlayer player, Vec3 vec, Vec3 vec2) {
       double deltaX = vec2.x - vec.x;
       double deltaZ = vec2.z - vec.z;
       double hypot = Math.hypot(deltaX, deltaZ);
       if (hypot > 0.001) {
          return new double[]{deltaX / hypot, deltaZ / hypot};
       } else {
-         double angle = Math.toRadians(player.getYaw());
+         double angle = Math.toRadians(player.getYRot());
          return new double[]{-Math.sin(angle), Math.cos(angle)};
       }
    }

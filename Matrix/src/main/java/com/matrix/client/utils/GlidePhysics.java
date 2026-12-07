@@ -1,12 +1,12 @@
 package com.matrix.client.utils;
 
-import net.minecraft.util.math.MathHelper;
 import com.matrix.client.utils.RotationAccelerationLimiter;
+import net.minecraft.util.Mth;
 
 public final class GlidePhysics {
 
    public static float rotateToward(float wrapDegrees, float wrapDegreesValue, float humanAimDivisor) {
-      float planValuesItem = MathHelper.wrapDegrees(wrapDegreesValue - wrapDegrees);
+      float planValuesItem = Mth.wrapDegrees(wrapDegreesValue - wrapDegrees);
       float wrapDegreesBound = Math.abs(planValuesItem);
       if (wrapDegreesBound < 1.0E-4F) {
          return wrapDegrees;
@@ -30,11 +30,11 @@ public final class GlidePhysics {
    }
 
    public static float stepPitchToward(float clampValue, float value) {
-      return MathHelper.clamp(rotateToward(clampValue, MathHelper.clamp(value, -90.0F, 90.0F), 260.0F), -90.0F, 90.0F);
+      return Mth.clamp(rotateToward(clampValue, Mth.clamp(value, -90.0F, 90.0F), 260.0F), -90.0F, 90.0F);
    }
 
    public static double getLookY(float sinFactor) {
-      return -MathHelper.sin(sinFactor * (float) (Math.PI / 180.0));
+      return -Mth.sin(sinFactor * (float) (Math.PI / 180.0));
    }
 
    public static void applyGlideTick(GlidePhysics.Body body, double sinPitchFactor) {
@@ -59,7 +59,7 @@ public final class GlidePhysics {
       }
 
       if (angle < 0.0F && distance > 0.0) {
-         double sinPitchFactor4 = sqrt2 * -MathHelper.sin(angle) * 0.04;
+         double sinPitchFactor4 = sqrt2 * -Mth.sin(angle) * 0.04;
          x2 += -cosSin * sinPitchFactor4 / distance;
          sinPitchTotal += sinPitchFactor4 * 3.2;
          z += -cos * sinPitchFactor4 / distance;
@@ -76,7 +76,7 @@ public final class GlidePhysics {
    }
 
    public static double getLookZ(float cosValue, float cosFactor) {
-      return MathHelper.cos(-cosValue * (float) (Math.PI / 180.0)) * MathHelper.cos(cosFactor * (float) (Math.PI / 180.0));
+      return Mth.cos(-cosValue * (float) (Math.PI / 180.0)) * Mth.cos(cosFactor * (float) (Math.PI / 180.0));
    }
 
    public static void applyRocketBoost(GlidePhysics.Body body) {
@@ -89,7 +89,7 @@ public final class GlidePhysics {
    }
 
    public static double getLookX(float cosSinValue, float cosSinFactor) {
-      return MathHelper.sin(-cosSinValue * (float) (Math.PI / 180.0)) * MathHelper.cos(cosSinFactor * (float) (Math.PI / 180.0));
+      return Mth.sin(-cosSinValue * (float) (Math.PI / 180.0)) * Mth.cos(cosSinFactor * (float) (Math.PI / 180.0));
    }
 
    public static float getYawToward(double glidePhysicsValue, double glidePhysicsValue2, double glidePhysicsValue3, double glidePhysicsValue4) {

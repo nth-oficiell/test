@@ -4,10 +4,10 @@ import ai.auth.ModuleRegistry;
 import com.matrix.client.categories.settings.PinLock;
 import com.matrix.client.config.MenuBackgrounds;
 import com.matrix.client.render.MatrixStackUtilsAmount;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.input.KeyInput;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
 public class PinLockScreen extends Screen {
@@ -17,7 +17,7 @@ public class PinLockScreen extends Screen {
    private long wrongUntilMillis;
 
    public PinLockScreen() {
-      super(Text.literal("Matrix"));
+      super(Component.literal("Matrix"));
    }
 
    @Override
@@ -26,7 +26,7 @@ public class PinLockScreen extends Screen {
    }
 
    @Override
-   public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+   public void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
       MenuBackgrounds.draw(context, 1.0F);
       int cardX = this.width / 2 - CARD_WIDTH / 2;
       int cardY = this.height / 2 - CARD_HEIGHT / 2;
@@ -47,7 +47,7 @@ public class PinLockScreen extends Screen {
    }
 
    @Override
-   public boolean keyPressed(KeyInput keyInput) {
+   public boolean keyPressed(KeyEvent keyInput) {
       int key = keyInput.key();
       PinLock pinLock = (PinLock)ModuleRegistry.getModule(PinLock.class);
       String code = pinLock != null ? pinLock.getCode() : "";
@@ -74,7 +74,7 @@ public class PinLockScreen extends Screen {
 
    private void handleUnlock(String code) {
       if (code.isEmpty() || code.contentEquals(this.entered)) {
-         this.client.setScreen(new MatrixMatricesScreen());
+         this.minecraft.setScreen(new MatrixMatricesScreen());
       } else {
          this.entered.setLength(0);
          this.wrongUntilMillis = System.currentTimeMillis() + 900L;

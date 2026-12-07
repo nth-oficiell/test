@@ -14,27 +14,27 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.IntFunction;
-import net.minecraft.block.ShapeContext;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.decoration.EndCrystalEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.ActionResult.Success;
-import net.minecraft.util.ActionResult.SwingSource;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.HitResult.Type;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.RaycastContext;
-import net.minecraft.world.RaycastContext.FluidHandling;
-import net.minecraft.world.RaycastContext.ShapeType;
-import net.minecraft.world.World;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionResult.Success;
+import net.minecraft.world.InteractionResult.SwingSource;
+import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.ClipContext.Block;
+import net.minecraft.world.level.ClipContext.Fluid;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult.Type;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 import com.matrix.client.utils.HeightDeltaMath;
 import com.matrix.client.utils.BotActionType;
 import com.matrix.client.utils.HotbarSlotSwitcher;
@@ -92,20 +92,20 @@ public final class CooldownEscape {
    private final HandswapGate cooldownCooldownAim;
    private long cooldownTime;
    private IntFunction<AmountConstTime> intFunction;
-   private Vec3d entityPos;
+   private Vec3 entityPos;
    private long landingCooldownValue;
    private CooldownEscape.Plan escapeLanding;
-   private Vec3d entityPosCooldownAim;
+   private Vec3 entityPosCooldownAim;
    private AmountConstTime.Spot functionIntervalSpot;
    public static final double[] escapeLandingTable = new double[]{16.0, 22.0, 28.0};
    private AbsorptionPosData absorptionPosData;
    public static final String ZONE = "zone";
    private int cooldownEscapeCount;
 
-   private static List<Vec3d> getPosCreative(ClientWorld world, ClientPlayerEntity player, SelfPopData selfPopData) {
+   private static List<Vec3> getPosCreative(ClientLevel world, LocalPlayer player, SelfPopData selfPopData) {
       ArrayList arrayList = new ArrayList();
 
-      for (PlayerEntity playerEntity : world.getPlayers()) {
+      for (Player playerEntity : world.players()) {
          if (playerEntity != player
             && playerEntity.isAlive()
             && !playerEntity.isRemoved()
@@ -113,8 +113,8 @@ public final class CooldownEscape {
             && !playerEntity.isCreative()
             && !FriendNameStore.canFlag(playerEntity)
             && !EntityPlayerUtilsLiving.canScoreboardTeam(playerEntity)
-            && !(playerEntity.squaredDistanceTo(player) > 4096.0)) {
-            arrayList.add(playerEntity.getEntityPos());
+            && !(playerEntity.distanceToSqr(player) > 4096.0)) {
+            arrayList.add(playerEntity.position());
          }
       }
 
@@ -135,11 +135,11 @@ public final class CooldownEscape {
       return CooldownEscape.State.FAILED;
    }
 
-   private boolean canVecMoved(ClientPlayerEntity player, World world, long vecMovedValue, float cosSinFactor, float vecMovedValue3) {
+   private boolean canVecMoved(LocalPlayer player, Level world, long vecMovedValue, float cosSinFactor, float vecMovedValue3) {
       this.handleFunctionInterval(vecMovedValue, this.targetId);
       if (this.functionIntervalSpot != null && player != null) {
-         Vec3d eye = FloorMathUtilsDirection.getEye(player);
-         Vec3d cosSin = getCosSin(cosSinFactor, vecMovedValue3, getGround(player));
+         Vec3 eye = FloorMathUtilsDirection.getEye(player);
+         Vec3 cosSin = getCosSin(cosSinFactor, vecMovedValue3, getGround(player));
          FloorMathUtilsDirection.Result vecDirection = FloorMathUtilsDirection.getVecDirection(eye, cosSin, 160);
          return vecDirection != null && vecDirection.movedFlag && vecDirection.vec3d3VecMoved != null ? this.canAmount(world, eye, cosSin, vecDirection.vec3d3VecMoved, vecDirection.vec3d3VecMoved.y, Math.max(1, vecDirection.flightTicks)) : false;
       } else {
@@ -152,7 +152,7 @@ public final class CooldownEscape {
    }
 
    public boolean isCooldownCooling() {
-      ClientPlayerEntity player = MinecraftClient.getInstance().player;
+      LocalPlayer player = Minecraft.getInstance().player;
       if (player == null) {
          return false;
       } else if (ClientThreadUtils.getTime() < this.cooldownEscapingTime) {
@@ -160,21 +160,21 @@ public final class CooldownEscape {
       } else if (this.cooldown != CooldownEscape.State.IDLE && this.cooldown != CooldownEscape.State.AIM) {
          return false;
       } else {
-         int selectedSlot = this.inventorySelected.findSlotMatching(stack -> stack.isOf(Items.ENDER_PEARL), false);
+         int selectedSlot = this.inventorySelected.findSlotMatching(stack -> stack.is(Items.ENDER_PEARL), false);
          if (selectedSlot < 0) {
             return false;
          } else {
-            ItemStack stack2 = player.getInventory().getStack(selectedSlot);
-            return !player.getItemCooldownManager().isCoolingDown(stack2);
+            ItemStack stack2 = player.getInventory().getItem(selectedSlot);
+            return !player.getCooldowns().isOnCooldown(stack2);
          }
       }
    }
 
-   private static Vec3d getGround(ClientPlayerEntity player) {
-      return new Vec3d(player.getX() - player.lastX, player.isOnGround() ? 0.0 : player.getY() - player.lastY, player.getZ() - player.lastZ);
+   private static Vec3 getGround(LocalPlayer player) {
+      return new Vec3(player.getX() - player.xo, player.onGround() ? 0.0 : player.getY() - player.yo, player.getZ() - player.zo);
    }
 
-   static boolean canFlag(Box box, Vec3d vec) {
+   static boolean canFlag(AABB box, Vec3 vec) {
       return box != null && vec != null && box.contains(vec);
    }
 
@@ -213,35 +213,35 @@ public final class CooldownEscape {
    }
 
    public CooldownEscape.Plan getEscapeLanding(SelfPopData selfPopData) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      ClientPlayerEntity player = instance.player;
-      ClientWorld world = instance.world;
+      Minecraft instance = Minecraft.getInstance();
+      LocalPlayer player = instance.player;
+      ClientLevel world = instance.level;
       if (player != null && world != null && selfPopData != null && selfPopData.self() != null) {
          AbsorptionPosData self = selfPopData.self();
          if (!(self.getAbsorptionHealth() > 6.0) && !self.totemConfirmed()) {
             return null;
          } else {
             List posCreative = getPosCreative(world, player, selfPopData);
-            Vec3d entityPos = player.getEntityPos();
+            Vec3 entityPos = player.position();
             double escapeLandingTotal = 0.0;
             double escapeLandingTotal2 = 0.0;
 
-            for (Vec3d vec3d : (Iterable<net.minecraft.util.math.Vec3d>) (posCreative)) {
+            for (Vec3 vec3d : (Iterable<net.minecraft.world.phys.Vec3>) (posCreative)) {
                escapeLandingTotal += vec3d.x;
                escapeLandingTotal2 += vec3d.z;
             }
 
             float escapeLandingValue;
             if (posCreative.isEmpty()) {
-               escapeLandingValue = player.getYaw();
+               escapeLandingValue = player.getYRot();
             } else {
                double escapeLandingValue2 = escapeLandingTotal / posCreative.size();
                double escapeLandingValue3 = escapeLandingTotal2 / posCreative.size();
                escapeLandingValue = VecShieldUtilsAmounts.getAmount(entityPos.x - escapeLandingValue2, entityPos.z - escapeLandingValue3);
             }
 
-            Vec3d eye = FloorMathUtilsDirection.getEye(player);
-            Vec3d ground = getGround(player);
+            Vec3 eye = FloorMathUtilsDirection.getEye(player);
+            Vec3 ground = getGround(player);
             List list = getItems(escapeLandingValue);
             this.vecMovedCount = 0;
             this.handleFunctionInterval(selfPopData.tick(), selfPopData.target() == null ? -1 : selfPopData.target().id());
@@ -290,7 +290,7 @@ public final class CooldownEscape {
       return this.cooldownEscapingText;
    }
 
-   private static Vec3d getVecMoved(ClientPlayerEntity player, float vecMovedValue, float vecMovedValue2, int vecDirectionValue) {
+   private static Vec3 getVecMoved(LocalPlayer player, float vecMovedValue, float vecMovedValue2, int vecDirectionValue) {
       FloorMathUtilsDirection.Result vecDirection = FloorMathUtilsDirection.getVecDirection(
          FloorMathUtilsDirection.getEye(player), getCosSin(vecMovedValue, vecMovedValue2, getGround(player)), vecDirectionValue
       );
@@ -298,12 +298,12 @@ public final class CooldownEscape {
    }
 
    private boolean isCoolingDown() {
-      ClientPlayerEntity player = MinecraftClient.getInstance().player;
+      LocalPlayer player = Minecraft.getInstance().player;
       if (player == null) {
          return true;
       } else {
-         int selectedSlot = this.inventorySelected.findSlotMatching(stack -> stack.isOf(Items.ENDER_PEARL), false);
-         return selectedSlot < 0 ? true : player.getItemCooldownManager().isCoolingDown(player.getInventory().getStack(selectedSlot));
+         int selectedSlot = this.inventorySelected.findSlotMatching(stack -> stack.is(Items.ENDER_PEARL), false);
+         return selectedSlot < 0 ? true : player.getCooldowns().isOnCooldown(player.getInventory().getItem(selectedSlot));
       }
    }
 
@@ -313,10 +313,10 @@ public final class CooldownEscape {
          : 8;
    }
 
-   private static boolean canExpandEntities(ClientWorld world, ClientPlayerEntity player, Vec3d vec) {
+   private static boolean canExpandEntities(ClientLevel world, LocalPlayer player, Vec3 vec) {
       if (world != null && player != null && vec != null) {
-         Box expand = new Box(vec, vec).expand(1.0E-4);
-         return !world.getOtherEntities(player, expand, entity -> entity instanceof EndCrystalEntity && canFlag(entity.getBoundingBox(), vec)).isEmpty();
+         AABB expand = new AABB(vec, vec).inflate(1.0E-4);
+         return !world.getEntities(player, expand, entity -> entity instanceof EndCrystal && canFlag(entity.getBoundingBox(), vec)).isEmpty();
       } else {
          return false;
       }
@@ -346,10 +346,10 @@ public final class CooldownEscape {
       return this.lastUpdateTick == ClientThreadUtils.getTime();
    }
 
-   private static double getFlooredBottom(ClientWorld world, Vec3d vec, BlockPos pos, List<Vec3d> list) {
+   private static double getFlooredBottom(ClientLevel world, Vec3 vec, BlockPos pos, List<Vec3> list) {
       double flooredBottomBound = Double.POSITIVE_INFINITY;
 
-      for (Vec3d vec3d : list) {
+      for (Vec3 vec3d : list) {
          flooredBottomBound = Math.min(flooredBottomBound, vec3d.distanceTo(vec));
       }
 
@@ -360,7 +360,7 @@ public final class CooldownEscape {
             flooredBottomBound = 40.0;
          }
 
-         int downState = BlockHazardFlags.countOpenBlocksBelow(world, BlockPos.ofFloored(vec), 4);
+         int downState = BlockHazardFlags.countOpenBlocksBelow(world, BlockPos.containing(vec), 4);
          boolean flooredBottomFlag = false;
          BlockStateUtilsDirections.Hole bedrockState = BlockStateUtilsDirections.getBedrockState(world, pos);
          if (bedrockState != null && bedrockState.type() != BlockStateUtilsDirections.Type.NONE && bedrockState.openSides() <= 1) {
@@ -368,10 +368,10 @@ public final class CooldownEscape {
          }
 
          if (!flooredBottomFlag && !list.isEmpty()) {
-            Vec3d add = Vec3d.ofBottomCenter(pos).add(0.0, 1.6, 0.0);
+            Vec3 add = Vec3.atBottomCenterOf(pos).add(0.0, 1.6, 0.0);
             boolean flooredBottomFlag2 = true;
 
-            for (Vec3d vec3d2 : list) {
+            for (Vec3 vec3d2 : list) {
                if (BlockEntityUtils.canSubtractRaycast(vec3d2.add(0.0, 1.62, 0.0), add)) {
                   flooredBottomFlag2 = false;
                   break;
@@ -385,7 +385,7 @@ public final class CooldownEscape {
       }
    }
 
-   private ZoneEscapeUtilsFlag.Clear getInstance(World world) {
+   private ZoneEscapeUtilsFlag.Clear getInstance(Level world) {
       return world == null
          ? ZoneEscapeUtilsFlag.Clear.INSTANCE
          : (x, y, z, x2, y2, z2) -> {
@@ -393,17 +393,17 @@ public final class CooldownEscape {
                return true;
             } else {
                this.functionIntervalCount--;
-               Vec3d vec3d = new Vec3d(x, y, z);
-               Vec3d vec3d2 = new Vec3d(x2, y2, z2);
-               return vec3d.squaredDistanceTo(vec3d2) < 1.0E-8
+               Vec3 vec3d = new Vec3(x, y, z);
+               Vec3 vec3d2 = new Vec3(x2, y2, z2);
+               return vec3d.distanceToSqr(vec3d2) < 1.0E-8
                   ? true
-                  : world.raycast(new RaycastContext(vec3d, vec3d2, ShapeType.COLLIDER, FluidHandling.NONE, ShapeContext.absent())).getType() == Type.MISS;
+                  : world.clip(new ClipContext(vec3d, vec3d2, Block.COLLIDER, Fluid.NONE, CollisionContext.empty())).getType() == Type.MISS;
             }
          };
    }
 
    static double getAmount(
-      Vec3d vec, Vec3d vec2, double cooldownEscapeValue, int cooldownEscapeLimit, AmountConstTime.Spot spot, int zoneEscapeValue, double zoneEscapeBound, ZoneEscapeUtilsFlag.Clear clear
+      Vec3 vec, Vec3 vec2, double cooldownEscapeValue, int cooldownEscapeLimit, AmountConstTime.Spot spot, int zoneEscapeValue, double zoneEscapeBound, ZoneEscapeUtilsFlag.Clear clear
    ) {
       if (vec != null && vec2 != null && spot != null && cooldownEscapeLimit >= 1 && !Double.isNaN(cooldownEscapeValue)) {
          int[] cooldownEscapeValues = ZoneEscapeUtilsFlag.getValues(zoneEscapeValue, zoneEscapeBound, cooldownEscapeLimit);
@@ -454,7 +454,7 @@ public final class CooldownEscape {
       }
    }
 
-   public static boolean canDistance(Vec3d vec, Vec3d vec2, double distanceLimit) {
+   public static boolean canDistance(Vec3 vec, Vec3 vec2, double distanceLimit) {
       if (vec == null || vec2 == null || !(distanceLimit > 0.0) || Double.isInfinite(distanceLimit)) {
          return false;
       } else {
@@ -462,16 +462,16 @@ public final class CooldownEscape {
       }
    }
 
-   private static boolean canEntityInstance(ClientPlayerEntity player, float entityValue, float entityValue2, int boundingBoxLimit) {
-      Vec3d eye = FloorMathUtilsDirection.getEye(player);
-      ClientWorld world = MinecraftClient.getInstance().world;
+   private static boolean canEntityInstance(LocalPlayer player, float entityValue, float entityValue2, int boundingBoxLimit) {
+      Vec3 eye = FloorMathUtilsDirection.getEye(player);
+      ClientLevel world = Minecraft.getInstance().level;
       if (canExpandEntities(world, player, eye)) {
          return true;
       } else {
          FloorMathUtilsDirection.Result boundingBox = FloorMathUtilsDirection.getBoundingBox(
             eye, getCosSin(entityValue, entityValue2, getGround(player)), false, 0, null, player, true, boundingBoxLimit
          );
-         return boundingBox != null && boundingBox.entityValue >= 0 && world != null && world.getEntityById(boundingBox.entityValue) instanceof EndCrystalEntity;
+         return boundingBox != null && boundingBox.entityValue >= 0 && world != null && world.getEntity(boundingBox.entityValue) instanceof EndCrystal;
       }
    }
 
@@ -479,12 +479,12 @@ public final class CooldownEscape {
       return !Double.isFinite(cooldownEscapeValue) ? 8 : Math.max(8, (int)Math.ceil(cooldownEscapeValue / 20.0) + 3);
    }
 
-   private CooldownEscape.Plan getVecLanding(ClientPlayerEntity player, long vecLandingValue) {
+   private CooldownEscape.Plan getVecLanding(LocalPlayer player, long vecLandingValue) {
       if (this.vecData != null && this.vecData.landing() != null) {
-         Vec3d eye = FloorMathUtilsDirection.getEye(player);
-         Vec3d ground = getGround(player);
-         double[] vecLandingValues = DeflectAmountsUtils.getAmounts(ground.x, ground.y, ground.z, player.isOnGround(), 1);
-         Vec3d vec3d = new Vec3d(vecLandingValues[0], vecLandingValues[1], vecLandingValues[2]);
+         Vec3 eye = FloorMathUtilsDirection.getEye(player);
+         Vec3 ground = getGround(player);
+         double[] vecLandingValues = DeflectAmountsUtils.getAmounts(ground.x, ground.y, ground.z, player.onGround(), 1);
+         Vec3 vec3d = new Vec3(vecLandingValues[0], vecLandingValues[1], vecLandingValues[2]);
          FloorMathUtilsDirection.Result vecDirection = FloorMathUtilsDirection.getVecDirection(eye, getCosSin(this.vecData.yaw(), this.vecData.pitch(), vec3d), 200);
          if (vecDirection != null && vecDirection.movedFlag && vecDirection.vec3d3VecMoved != null && canDistance(vecDirection.vec3d3VecMoved, this.vecData.landing(), this.acceptDeflectAmount * 0.5)) {
             return null;
@@ -510,17 +510,17 @@ public final class CooldownEscape {
       }
    }
 
-   private static BlockPos getFlooredCollision(ClientWorld world, Vec3d vec) {
-      BlockPos floored = BlockPos.ofFloored(vec);
+   private static BlockPos getFlooredCollision(ClientLevel world, Vec3 vec) {
+      BlockPos floored = BlockPos.containing(vec);
       if (!world.getBlockState(floored).getCollisionShape(world, floored).isEmpty()) {
-         floored = floored.up();
+         floored = floored.above();
       }
 
       int downState = BlockHazardFlags.countOpenBlocksBelow(world, floored, 4);
       if (downState > 3) {
          return null;
       } else {
-         BlockPos down = floored.down(downState);
+         BlockPos down = floored.below(downState);
          if (!BlockHazardFlags.isSafeToStand(world, down)) {
             return null;
          } else {
@@ -545,11 +545,11 @@ public final class CooldownEscape {
    }
 
    public CooldownEscape.State getCooldownAim() {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      ClientPlayerEntity player = instance.player;
+      Minecraft instance = Minecraft.getInstance();
+      LocalPlayer player = instance.player;
       long aimStuckTime = ClientThreadUtils.getTime();
       this.cooldownAimText = this.landingCooldownValue == aimStuckTime ? this.landingCooldownText : "-";
-      if (player != null && instance.world != null && instance.interactionManager != null) {
+      if (player != null && instance.level != null && instance.gameMode != null) {
          if (this.cooldown == CooldownEscape.State.THROWN || this.cooldown == CooldownEscape.State.FAILED) {
             this.cooldown = CooldownEscape.State.IDLE;
          }
@@ -565,7 +565,7 @@ public final class CooldownEscape {
             this.acceptDeflectAmount = 2.5;
             this.aimDeadlineTick = this.pearlLandingTime + 4L + 8L;
             this.escapeDistance = this.cooldownAimAmount;
-            this.entityPosCooldownAim = player.getEntityPos();
+            this.entityPosCooldownAim = player.position();
             this.aimStuckTime = aimStuckTime;
             this.aimTimeoutValue = 8;
             this.cooldown = CooldownEscape.State.AIM;
@@ -582,19 +582,19 @@ public final class CooldownEscape {
          } else if (aimStuckTime - this.aimStuckTime > this.aimTimeoutValue) {
             return this.getCooldownEscaping(aimStuckTime, "aim timeout");
          } else {
-            int selectedSlot = this.inventorySelected.findSlotMatching(stack -> stack.isOf(Items.ENDER_PEARL), false);
+            int selectedSlot = this.inventorySelected.findSlotMatching(stack -> stack.is(Items.ENDER_PEARL), false);
             if (selectedSlot < 0) {
                return this.getCooldownEscaping(aimStuckTime, "no pearl");
             } else {
                if (this.accept
                   && this.entityPosCooldownAim != null
-                  && player.getEntityPos().distanceTo(this.entityPosCooldownAim) > 0.6
+                  && player.position().distanceTo(this.entityPosCooldownAim) > 0.6
                   && (this.pearlTime == Long.MIN_VALUE || aimStuckTime - this.pearlTime >= 2L)) {
                   this.pearlTime = aimStuckTime;
-                  CooldownEscape.Plan vecData = this.getVecEscape(instance.world, player, aimStuckTime);
+                  CooldownEscape.Plan vecData = this.getVecEscape(instance.level, player, aimStuckTime);
                   if (vecData != null) {
                      this.vecData = vecData;
-                     this.entityPosCooldownAim = player.getEntityPos();
+                     this.entityPosCooldownAim = player.position();
                   }
                }
 
@@ -606,8 +606,8 @@ public final class CooldownEscape {
                }
 
                this.trackFlick.requestSmoothedRotation(BotActionType.PEARL, this.vecData.yaw(), this.vecData.pitch(), TrackFlick.Speed.FLICK, 90);
-               ItemStack stack2 = player.getInventory().getStack(selectedSlot);
-               if (!stack2.isOf(Items.ENDER_PEARL) || player.getItemCooldownManager().isCoolingDown(stack2)) {
+               ItemStack stack2 = player.getInventory().getItem(selectedSlot);
+               if (!stack2.is(Items.ENDER_PEARL) || player.getCooldowns().isOnCooldown(stack2)) {
                   return this.getAimText("cooldown");
                } else if (!this.cooldownCooldownAim.isSwitchAllowed() || !this.cooldownCooldownAim.isRotationSynced()) {
                   return this.getAimText("gates");
@@ -615,10 +615,10 @@ public final class CooldownEscape {
                   this.updateAimStuck();
                   return CooldownEscape.State.IDLE;
                } else {
-                  Vec3d vecMoved = getVecMoved(player, this.trackFlick.getCurrentYaw(), this.trackFlick.getCurrentPitch(), this.accept ? 160 : 200);
+                  Vec3 vecMoved = getVecMoved(player, this.trackFlick.getCurrentYaw(), this.trackFlick.getCurrentPitch(), this.accept ? 160 : 200);
                   if (!canDistance(vecMoved, this.vecData.landing(), this.acceptDeflectAmount)) {
                      return this.getAimText("accept");
-                  } else if (this.accept && this.canVecMoved(player, instance.world, aimStuckTime, this.trackFlick.getCurrentYaw(), this.trackFlick.getCurrentPitch())) {
+                  } else if (this.accept && this.canVecMoved(player, instance.level, aimStuckTime, this.trackFlick.getCurrentYaw(), this.trackFlick.getCurrentPitch())) {
                      return this.getAimText("deflect");
                   } else if (canEntityInstance(player, this.trackFlick.getCurrentYaw(), this.trackFlick.getCurrentPitch(), this.accept ? 160 : 200)) {
                      this.crystalSelectValue = getValue(this.crystalSelectValue, this.crystalDeflectTime, aimStuckTime);
@@ -629,13 +629,13 @@ public final class CooldownEscape {
                      if (!this.inventorySelected.trySelectSlot(selectedSlot, aimStuckTime)) {
                         return this.getAimText("select");
                      } else {
-                        ActionResult actionResult;
+                        InteractionResult actionResult;
                         try (HandswapGate.SwitchHandle handler = this.cooldownCooldownAim.acquireHandle()) {
-                           actionResult = instance.interactionManager.interactItem(player, Hand.MAIN_HAND);
+                           actionResult = instance.gameMode.useItem(player, InteractionHand.MAIN_HAND);
                         }
 
                         if (actionResult instanceof Success success && success.swingSource() == SwingSource.CLIENT) {
-                           player.swingHand(Hand.MAIN_HAND);
+                           player.swing(InteractionHand.MAIN_HAND);
                         }
 
                         this.cooldownTime = aimStuckTime;
@@ -661,14 +661,14 @@ public final class CooldownEscape {
       this.intFunction = intFunction;
    }
 
-   private CooldownEscape.Candidate getVecMoved(ClientWorld world, Vec3d vec, Vec3d vec2, float degrees, double vecMovedFactor) {
+   private CooldownEscape.Candidate getVecMoved(ClientLevel world, Vec3 vec, Vec3 vec2, float degrees, double vecMovedFactor) {
       double angle = Math.toRadians(degrees);
       double sin = -Math.sin(angle);
       double cos = Math.cos(angle);
-      Vec3d vec3d = new Vec3d(vec.x + sin * vecMovedFactor, vec.y - 1.52, vec.z + cos * vecMovedFactor);
+      Vec3 vec3d = new Vec3(vec.x + sin * vecMovedFactor, vec.y - 1.52, vec.z + cos * vecMovedFactor);
       float vecMovedValue = FloorMathUtilsDirection.getAmount(vec, vec3d, 1.5, 0.03);
       double zoneEscapeValue = Float.isFinite(vecMovedValue) ? Math.max(-38.0, Math.min(30.0, (double)vecMovedValue)) : 0.0;
-      Vec3d[] vec3ds = new Vec3d[1];
+      Vec3[] vec3ds = new Vec3[1];
       double[] doubles = new double[]{Double.POSITIVE_INFINITY};
       double[] doubles2 = new double[]{Double.NaN};
       int[] ints = new int[]{0};
@@ -679,7 +679,7 @@ public final class CooldownEscape {
             this.vecMovedCount++;
             FloorMathUtilsDirection.Result vecDirection = FloorMathUtilsDirection.getVecDirection(vec, getCosSin(degrees, (float)yawx, vec2), 160);
             if (vecDirection != null && vecDirection.movedFlag && vecDirection.vec3d3VecMoved != null) {
-               Vec3d var17x = vecDirection.vec3d3VecMoved.subtract(vec);
+               Vec3 var17x = vecDirection.vec3d3VecMoved.subtract(vec);
                double var18x = var17x.x * sin + var17x.z * cos - vecMovedFactor;
                if (Math.abs(var18x) < doubles[0]) {
                   doubles[0] = Math.abs(var18x);
@@ -700,7 +700,7 @@ public final class CooldownEscape {
       }
 
       if (!Double.isNaN(vecHashValue) && vec3ds[0] != null) {
-         Vec3d vec3d2 = vec3ds[0];
+         Vec3 vec3d2 = vec3ds[0];
          int vecMovedBound = ints[0];
          if (Double.isNaN(doubles2[0]) || Math.abs(doubles2[0] - vecHashValue) > 1.0E-6) {
             if (this.vecMovedCount >= 72) {
@@ -744,8 +744,8 @@ public final class CooldownEscape {
       } else if (!this.isCooldownCooling()) {
          return CaseMaxData.getCaseMaxData(SurroundKitType.PEARL, "no pearl");
       } else {
-         ClientPlayerEntity player = MinecraftClient.getInstance().player;
-         Vec3d entityPos = player == null ? null : player.getEntityPos();
+         LocalPlayer player = Minecraft.getInstance().player;
+         Vec3 entityPos = player == null ? null : player.position();
          boolean pearlLandingFlag = this.pearlLandingTime != Long.MIN_VALUE
             && pearlLandingTime - this.pearlLandingTime < 4L
             && pearlLandingTime >= this.pearlLandingTime
@@ -779,7 +779,7 @@ public final class CooldownEscape {
       }
    }
 
-   private boolean canAmount(World world, Vec3d vec, Vec3d vec2, Vec3d vec3, double cooldownEscapeValue, int cooldownEscapeLimit) {
+   private boolean canAmount(Level world, Vec3 vec, Vec3 vec2, Vec3 vec3, double cooldownEscapeValue, int cooldownEscapeLimit) {
       AmountConstTime.Spot spot = this.functionIntervalSpot;
       if (spot == null || vec3 == null) {
          return false;
@@ -814,7 +814,7 @@ public final class CooldownEscape {
       return plan != null && plan2 != null ? !(BoxLengthUtils.getAmount(plan.yaw(), plan.pitch(), plan2.yaw(), plan2.pitch()) <= 30.0) : true;
    }
 
-   private static boolean canFlag(Vec3d vec) {
+   private static boolean canFlag(Vec3 vec) {
       return Double.isFinite(vec.x) && Double.isFinite(vec.y) && Double.isFinite(vec.z);
    }
 
@@ -839,11 +839,11 @@ public final class CooldownEscape {
       this.landingCooldownValue = Long.MIN_VALUE;
    }
 
-   private CooldownEscape.Plan getVecEscape(ClientWorld world, ClientPlayerEntity player, long vecEscapeValue) {
+   private CooldownEscape.Plan getVecEscape(ClientLevel world, LocalPlayer player, long vecEscapeValue) {
       if (this.vecData != null && world != null && this.escapeDistance > 0.0) {
          this.vecMovedCount = 0;
-         Vec3d eye = FloorMathUtilsDirection.getEye(player);
-         Vec3d ground = getGround(player);
+         Vec3 eye = FloorMathUtilsDirection.getEye(player);
+         Vec3 ground = getGround(player);
          CooldownEscape.Candidate vecMoved = this.getVecMoved(world, eye, ground, this.vecData.yaw(), this.escapeDistance);
          if (vecMoved == null) {
             return null;
@@ -867,11 +867,11 @@ public final class CooldownEscape {
       return this.vecData;
    }
 
-   static Vec3d getCosSin(float cosSinFactor, float cosSinFactor2, Vec3d vec) {
-      float x = -MathHelper.sin(cosSinFactor * (float) (Math.PI / 180.0)) * MathHelper.cos(cosSinFactor2 * (float) (Math.PI / 180.0));
-      float sin = -MathHelper.sin(cosSinFactor2 * (float) (Math.PI / 180.0));
-      float z = MathHelper.cos(cosSinFactor * (float) (Math.PI / 180.0)) * MathHelper.cos(cosSinFactor2 * (float) (Math.PI / 180.0));
-      Vec3d multiply = new Vec3d(x, sin, z).normalize().multiply(1.5);
+   static Vec3 getCosSin(float cosSinFactor, float cosSinFactor2, Vec3 vec) {
+      float x = -Mth.sin(cosSinFactor * (float) (Math.PI / 180.0)) * Mth.cos(cosSinFactor2 * (float) (Math.PI / 180.0));
+      float sin = -Mth.sin(cosSinFactor2 * (float) (Math.PI / 180.0));
+      float z = Mth.cos(cosSinFactor * (float) (Math.PI / 180.0)) * Mth.cos(cosSinFactor2 * (float) (Math.PI / 180.0));
+      Vec3 multiply = new Vec3(x, sin, z).normalize().scale(1.5);
       return vec == null ? multiply : multiply.add(vec);
    }
 
@@ -915,10 +915,10 @@ public final class CooldownEscape {
       return arrayList;
    }
 
-   private record Candidate(float pitch, Vec3d landing, BlockPos stand, int flight) {
+   private record Candidate(float pitch, Vec3 landing, BlockPos stand, int flight) {
    }
 
-   public record Plan(float yaw, float pitch, Vec3d landing, String why) {
+   public record Plan(float yaw, float pitch, Vec3 landing, String why) {
    }
 
    public static enum State {

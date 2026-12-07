@@ -1,14 +1,14 @@
 package com.matrix.client.categories.combat;
 
 import com.matrix.client.entity.ClientThreadUtils;
-import net.minecraft.item.Items;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult.Type;
 import org.lwjgl.glfw.GLFW;
 import ai.auth.Module;
 import ai.auth.ModuleRegistry;
 import com.matrix.client.utils.IconsPngType;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult.Type;
 
 public class ObsidianOptimizer extends Module {
    private int lastSelectedSlot = -1;
@@ -27,19 +27,19 @@ public class ObsidianOptimizer extends Module {
 
    @Override
    public void onReset() {
-      if (mc.player != null && mc.interactionManager != null && mc.world != null) {
-         if (mc.currentScreen == null) {
+      if (mc.player != null && mc.gameMode != null && mc.level != null) {
+         if (mc.screen == null) {
             int selectedSlot = mc.player.getInventory().getSelectedSlot();
             int lastSelectedSlot2 = this.lastSelectedSlot;
             this.lastSelectedSlot = selectedSlot;
             if (!ClientThreadUtils.isFlag() && !ClientThreadUtils.isFlag6()) {
                if (selectedSlot != lastSelectedSlot2) {
-                  if (mc.player.getInventory().getStack(selectedSlot).isOf(Items.OBSIDIAN)) {
-                     if (GLFW.glfwGetMouseButton(mc.getWindow().getHandle(), 1) != 1) {
-                        if (mc.crosshairTarget instanceof BlockHitResult blockHitResult
+                  if (mc.player.getInventory().getItem(selectedSlot).is(Items.OBSIDIAN)) {
+                     if (GLFW.glfwGetMouseButton(mc.getWindow().handle(), 1) != 1) {
+                        if (mc.hitResult instanceof BlockHitResult blockHitResult
                            && blockHitResult.getType() == Type.BLOCK
-                           && mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, blockHitResult).isAccepted()) {
-                           mc.player.swingHand(Hand.MAIN_HAND);
+                           && mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, blockHitResult).consumesAction()) {
+                           mc.player.swing(InteractionHand.MAIN_HAND);
                         }
                      }
                   }

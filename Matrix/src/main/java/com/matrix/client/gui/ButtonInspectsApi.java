@@ -1,7 +1,7 @@
 package com.matrix.client.gui;
 
-import net.minecraft.client.gui.DrawContext;
 import com.matrix.client.utils.ScannedSkipped;
+import net.minecraft.client.gui.GuiGraphics;
 
 public interface ButtonInspectsApi {
    default boolean isClericLimits() {
@@ -43,7 +43,7 @@ public interface ButtonInspectsApi {
       return false;
    }
 
-   default void renderThumbsInspects(DrawContext context, int thumbsInspectsValue, float thumbsOffset, float matrixStackValue, float thumbsInspectsValue4) {
+   default void renderThumbsInspects(GuiGraphics context, int thumbsInspectsValue, float thumbsOffset, float matrixStackValue, float thumbsInspectsValue4) {
    }
 
    default boolean canMatrixStack(int matrixStackValue, int matrixStackValue2) {
@@ -53,7 +53,7 @@ public interface ButtonInspectsApi {
    default void handleFolderDone(PreviewText previewText) {
    }
 
-   default void renderCubeAmount(DrawContext context, ButtonMin buttonMin) {
+   default void renderCubeAmount(GuiGraphics context, ButtonMin buttonMin) {
    }
 
    default float getAmount() {
@@ -72,10 +72,10 @@ public interface ButtonInspectsApi {
       return 460.0F;
    }
 
-   default void renderSkippedLim(DrawContext context, ScannedSkipped scannedSkipped) {
+   default void renderSkippedLim(GuiGraphics context, ScannedSkipped scannedSkipped) {
    }
 
-   default void renderCubeAmountForDrawContextButtonMin(DrawContext context, ButtonMin buttonMin) {
+   default void renderCubeAmountForDrawContextButtonMin(GuiGraphics context, ButtonMin buttonMin) {
    }
 
    default boolean isShowFlag() {
@@ -88,7 +88,7 @@ public interface ButtonInspectsApi {
    default void handleMatrixStack(ButtonMin buttonMin, double matrixStackValue, double matrixStackValue2, int button) {
    }
 
-   void renderCubeSchematic(DrawContext context, ButtonMin buttonMin);
+   void renderCubeSchematic(GuiGraphics context, ButtonMin buttonMin);
 
    default void updateShowFlag() {
    }

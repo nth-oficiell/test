@@ -4,12 +4,12 @@ import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.BooleanSetting;
 import com.matrix.client.config.EnumSetting;
 import com.matrix.client.gui.DisabledEnabled;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.text.MutableText;
-import net.minecraft.text.Text;
 import ai.auth.Module;
 import com.matrix.client.utils.IconsPngType;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.sounds.SoundEvents;
 
 public class WeatherNotifier extends Module {
    private final BooleanSetting booleanBase;
@@ -21,7 +21,7 @@ public class WeatherNotifier extends Module {
 
    @Override
    protected void onReset() {
-      ClientWorld world = mc.world;
+      ClientLevel world = mc.level;
       if (world != null && mc.player != null) {
          boolean raining = world.isRaining();
          boolean thundering = world.isThundering();
@@ -74,14 +74,14 @@ public class WeatherNotifier extends Module {
          DisabledEnabled.getInstance().handleDisabledEnabled(notificationBarText, substringText, notificationBarFlag);
       } else {
          boolean equals = "Action Bar".equals(formatText);
-         MutableText literal = Text.literal("\u00a7d[Matrix] \u00a7f" + notificationBarText + " \u2014 " + substringText);
+         MutableComponent literal = Component.literal("\u00a7d[Matrix] \u00a7f" + notificationBarText + " \u2014 " + substringText);
          if (mc.player != null) {
-            mc.player.sendMessage(literal, equals);
+            mc.player.displayClientMessage(literal, equals);
          }
       }
 
       if (this.soundNotificationBar.isEnabled() && mc.player != null) {
-         mc.player.playSound(SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, 0.6F, notificationBarFlag ? 1.2F : 0.8F);
+         mc.player.playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 0.6F, notificationBarFlag ? 1.2F : 0.8F);
       }
    }
 }

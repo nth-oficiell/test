@@ -1,19 +1,19 @@
 package com.matrix.client.render;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.awt.Color;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.Identifier;
 import org.joml.Matrix4f;
 
 public class MatrixPeekUtilsIdentifier {
-   public static void handleWhite(float whiteValue, float roundOffset, float peekPositionFactor, float whiteValue4, Identifier id, MatrixStack matrixStack) {
+   public static void handleWhite(float whiteValue, float roundOffset, float peekPositionFactor, float whiteValue4, Identifier id, PoseStack matrixStack) {
       handle(whiteValue, roundOffset, peekPositionFactor, whiteValue4, id, Color.WHITE, matrixStack);
    }
 
    public static void handlePeekPosition(
-      float peekPositionTotal, float roundOffset, float peekPositionFactor, float peekPositionFactor2, float peekPositionValue, float peekPositionValue2, float peekPositionValue3, float peekPositionValue4, Identifier id, Color color, MatrixStack matrixStack
+      float peekPositionTotal, float roundOffset, float peekPositionFactor, float peekPositionFactor2, float peekPositionValue, float peekPositionValue2, float peekPositionValue3, float peekPositionValue4, Identifier id, Color color, PoseStack matrixStack
    ) {
-      Matrix4f positionMatrix = matrixStack.peek().getPositionMatrix();
+      Matrix4f positionMatrix = matrixStack.last().pose();
       boolean peekPositionFlag = peekPositionValue == 0.0F && peekPositionValue3 == 1.0F || peekPositionValue == 1.0F && peekPositionValue3 == 0.0F;
       boolean peekPositionFlag2 = peekPositionValue2 == 0.0F && peekPositionValue4 == 1.0F || peekPositionValue2 == 1.0F && peekPositionValue4 == 0.0F;
       if (peekPositionFlag && peekPositionFlag2 && MatrixRoundedUtils.canFlag(positionMatrix)) {
@@ -54,7 +54,7 @@ public class MatrixPeekUtilsIdentifier {
       );
    }
 
-   public static void handle(float matrixPeekValue, float roundOffset, float peekPositionFactor, float matrixPeekValue4, Identifier id, Color color, MatrixStack matrixStack) {
+   public static void handle(float matrixPeekValue, float roundOffset, float peekPositionFactor, float matrixPeekValue4, Identifier id, Color color, PoseStack matrixStack) {
       handlePeekPosition(matrixPeekValue, roundOffset, peekPositionFactor, matrixPeekValue4, 0.0F, 0.0F, 1.0F, 1.0F, id, color, matrixStack);
    }
 }

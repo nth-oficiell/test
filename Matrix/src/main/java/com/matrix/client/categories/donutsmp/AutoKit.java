@@ -9,13 +9,13 @@ import com.matrix.client.utils.IconsPngType;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
-import net.minecraft.client.gui.screen.DeathScreen;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.item.ItemStack;
-import net.minecraft.screen.GenericContainerScreenHandler;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.screens.DeathScreen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.ItemStack;
 
 /**
  * AutoKit - buys your gear back after a respawn, through the DonutSMP Quick Buy menu.
@@ -75,7 +75,7 @@ public class AutoKit extends Module {
 
    @Override
    protected void onEnable() {
-      this.wasDead = mc.player != null && mc.player.isDead();
+      this.wasDead = mc.player != null && mc.player.isDeadOrDying();
       this.openAtMs = 0L;
       this.state = STATE_IDLE;
       this.stateEnteredMs = System.currentTimeMillis();
@@ -92,12 +92,12 @@ public class AutoKit extends Module {
 
    @Override
    public void onReset() {
-      if (mc.player == null || mc.interactionManager == null) {
+      if (mc.player == null || mc.gameMode == null) {
          return;
       }
 
       long now = System.currentTimeMillis();
-      boolean dead = mc.player.isDead() || mc.currentScreen instanceof DeathScreen;
+      boolean dead = mc.player.isDeadOrDying() || mc.screen instanceof DeathScreen;
       if (this.wasDead && !dead) {
          this.openAtMs = now + this.delaySetting.getValue();
          this.state = STATE_IDLE;
@@ -119,7 +119,7 @@ public class AutoKit extends Module {
       }
 
       if (this.state == STATE_IDLE) {
-         if (this.openAtMs <= 0L || now < this.openAtMs || mc.currentScreen != null) {
+         if (this.openAtMs <= 0L || now < this.openAtMs || mc.screen != null) {
             return;
          }
          if (this.retryDeadlineMs > 0L && now > this.retryDeadlineMs) {
@@ -135,7 +135,7 @@ public class AutoKit extends Module {
          return;
       }
 
-      if (mc.currentScreen == null) {
+      if (mc.screen == null) {
          if (now - this.stateEnteredMs > SHOP_WINDOW_MS) {
             this.state = STATE_IDLE;
          }
@@ -145,7 +145,7 @@ public class AutoKit extends Module {
       if (!this.looksLikeQuickBuy()) {
          // Never click a menu that only looks similar: an item named like the listing could be
          // bought there. The screen is left open, it may be one the user opened.
-         String title = mc.currentScreen.getTitle().getString();
+         String title = mc.screen.getTitle().getString();
          if (!this.retriedWrongMenu) {
             this.retriedWrongMenu = true;
             this.openAtMs = now + 2000L;
@@ -165,10 +165,10 @@ public class AutoKit extends Module {
          return;
       }
 
-      ScreenHandler handler = mc.player.currentScreenHandler;
+      AbstractContainerMenu handler = mc.player.containerMenu;
       int slot = this.findListingSlot(handler, item);
       if (slot >= 0) {
-         mc.interactionManager.clickSlot(handler.syncId, slot, 0, SlotActionType.PICKUP, mc.player);
+         mc.gameMode.handleInventoryMouseClick(handler.containerId, slot, 0, ClickType.PICKUP, mc.player);
          if (this.notifications.isEnabled()) {
             this.notifyPlayer("clicked the Quick Buy listing " + item + " - the server confirms the purchase if you can afford it.");
          }
@@ -186,12 +186,12 @@ public class AutoKit extends Module {
     * <p>Precondition: a screen is open and mc.player is not null (onReset checks both before it).
     */
    private boolean looksLikeQuickBuy() {
-      if (!(mc.currentScreen instanceof HandledScreen)
-         || !(mc.player.currentScreenHandler instanceof GenericContainerScreenHandler)) {
+      if (!(mc.screen instanceof AbstractContainerScreen)
+         || !(mc.player.containerMenu instanceof ChestMenu)) {
          return false;
       }
 
-      String title = normaliseTitle(mc.currentScreen.getTitle().getString());
+      String title = normaliseTitle(mc.screen.getTitle().getString());
       return title.equals(normaliseTitle(this.menuTitleSetting.getCurrentText()))
          || BUILT_IN_TITLES.contains(title);
    }
@@ -204,12 +204,12 @@ public class AutoKit extends Module {
       return WHITESPACE.matcher(title.trim().toLowerCase(Locale.ROOT)).replaceAll(" ");
    }
 
-   private int findListingSlot(ScreenHandler handler, String item) {
+   private int findListingSlot(AbstractContainerMenu handler, String item) {
       int containerSlots = Math.max(0, handler.slots.size() - 36);
       String wanted = item.toLowerCase(Locale.ROOT);
       for (int i = 0; i < containerSlots; i++) {
-         ItemStack stack = handler.getSlot(i).getStack();
-         if (!stack.isEmpty() && stack.getName().getString().toLowerCase(Locale.ROOT).contains(wanted)) {
+         ItemStack stack = handler.getSlot(i).getItem();
+         if (!stack.isEmpty() && stack.getHoverName().getString().toLowerCase(Locale.ROOT).contains(wanted)) {
             return i;
          }
       }
@@ -223,21 +223,21 @@ public class AutoKit extends Module {
    }
 
    private void sendCommand(String command) {
-      if (mc.player != null && mc.player.networkHandler != null) {
-         mc.player.networkHandler.sendChatCommand(command.startsWith("/") ? command.substring(1) : command);
+      if (mc.player != null && mc.player.connection != null) {
+         mc.player.connection.sendCommand(command.startsWith("/") ? command.substring(1) : command);
       }
    }
 
    private void closeMenu() {
-      if (mc.player != null && mc.currentScreen instanceof HandledScreen
-         && mc.player.currentScreenHandler != mc.player.playerScreenHandler) {
-         mc.player.closeHandledScreen();
+      if (mc.player != null && mc.screen instanceof AbstractContainerScreen
+         && mc.player.containerMenu != mc.player.inventoryMenu) {
+         mc.player.closeContainer();
       }
    }
 
    private void notifyPlayer(String text) {
       if (mc.player != null) {
-         mc.player.sendMessage(Text.literal("\u00a7b[AutoKit]\u00a7r " + text), false);
+         mc.player.displayClientMessage(Component.literal("\u00a7b[AutoKit]\u00a7r " + text), false);
       }
    }
 }

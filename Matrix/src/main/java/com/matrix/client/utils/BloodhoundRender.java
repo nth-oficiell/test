@@ -9,20 +9,20 @@ import com.matrix.client.render.VertexConsumerUtilsVector;
 import com.matrix.client.render.VertexTexturePeek;
 import java.util.List;
 import java.util.Locale;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import com.matrix.client.categories.visuals.ShowHUD;
 import com.matrix.client.utils.Site;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.matrix.client.utils.Places;
 
 public final class BloodhoundRender {
    private final String[] bloodhoundRenderTexts;
-   private final Vec3d[] vecVec3ds;
+   private final Vec3[] vecVec3ds;
    private final float[] bloodhoundRenderTable;
    private final int[] table;
    private final Object[] bloodhoundRenderObjs;
@@ -31,7 +31,7 @@ public final class BloodhoundRender {
    private final String[] cachedAmountTexts;
    private final long[] cachedAmountValues;
    private final float[] columnWidths;
-   private final MatrixStack matrixStack = new MatrixStack();
+   private final PoseStack matrixStack = new PoseStack();
    private final Site[] sites;
    private final String[] cachedPercentTexts;
 
@@ -47,28 +47,28 @@ public final class BloodhoundRender {
       this.cachedPercentTexts = new String[6];
       this.cachedClueListTexts = new String[6];
       this.cachedAmountTexts = new String[6];
-      this.vecVec3ds = new Vec3d[6];
+      this.vecVec3ds = new Vec3[6];
    }
 
-   private Vec3d getVec(int index, Site site) {
-      Vec3d vec = this.vecVec3ds[index];
+   private Vec3 getVec(int index, Site site) {
+      Vec3 vec = this.vecVec3ds[index];
       double x = site.getJoinAmount() + 0.5;
       double y = site.getAmount() + 1.6;
       double z = site.getClueJoinAmount() + 0.5;
       if (vec == null || vec.x != x || vec.y != y || vec.z != z) {
-         this.vecVec3ds[index] = vec = new Vec3d(x, y, z);
+         this.vecVec3ds[index] = vec = new Vec3(x, y, z);
       }
 
       return vec;
    }
 
    private static int getClamp(int clampValue, float clampValue2) {
-      int clamp = MathHelper.clamp(Math.round(clampValue2), 0, 255);
+      int clamp = Mth.clamp(Math.round(clampValue2), 0, 255);
       return clamp << 24 | clampValue & 16777215;
    }
 
-   private void renderTextsAmounts(DrawContext context, VertexTexturePeek vertexTexturePeek, Site site, int index, double bloodhoundRenderValue, float bloodhoundRenderValue2, float bloodhoundRenderValue3, float scaledWindowValue, float bloodhoundRenderValue5) {
-      float clamp = MathHelper.clamp(1.1F - (float)bloodhoundRenderValue / 900.0F, 0.78F, 1.0F);
+   private void renderTextsAmounts(GuiGraphics context, VertexTexturePeek vertexTexturePeek, Site site, int index, double bloodhoundRenderValue, float bloodhoundRenderValue2, float bloodhoundRenderValue3, float scaledWindowValue, float bloodhoundRenderValue5) {
+      float clamp = Mth.clamp(1.1F - (float)bloodhoundRenderValue / 900.0F, 0.78F, 1.0F);
       float bloodhoundRenderValue6 = 18.0F * clamp;
       float bloodhoundRenderValue7 = 7.0F * clamp;
       float matrixclientValue = 11.0F * clamp;
@@ -130,9 +130,9 @@ public final class BloodhoundRender {
 
    public void handleCameraClamp(List<Site> list, boolean cameraClampFlag, boolean cameraClampFlag2) {
       if (!list.isEmpty()) {
-         MinecraftClient instance = MinecraftClient.getInstance();
+         Minecraft instance = Minecraft.getInstance();
          if (instance.player != null) {
-            Vec3d cameraPos = instance.gameRenderer.getCamera().getCameraPos();
+            Vec3 cameraPos = instance.gameRenderer.getMainCamera().position();
             Matrix4f matrix = VertexBuilderUtils.getMatrix();
             VertexConsumer vertexConsumer = cameraClampFlag ? VertexBuilderUtils.getBufferIMMEDIATE() : null;
             float cameraClampFactor = 0.85F + 0.15F * (float)Math.sin(System.currentTimeMillis() % 10000L / 1000.0 * 2.4);
@@ -146,11 +146,11 @@ public final class BloodhoundRender {
                double cameraClampFactor2 = cameraClampValue2 - cameraPos.x;
                double cameraClampFactor3 = vertexBuilderValue - cameraPos.z;
                double distance = Math.sqrt(cameraClampFactor2 * cameraClampFactor2 + cameraClampFactor3 * cameraClampFactor3);
-               float clamp = (float)MathHelper.clamp(1.0 - (distance - 900.0) / 1400.0, 0.35, 1.0);
+               float clamp = (float)Mth.clamp(1.0 - (distance - 900.0) / 1400.0, 0.35, 1.0);
                if (vertexConsumer != null) {
                   float cameraClampFactor4 = distance > 0.001 ? (float)(cameraClampFactor3 / distance) : 1.0F;
                   float cameraClampFactor5 = distance > 0.001 ? (float)(-cameraClampFactor2 / distance) : 0.0F;
-                  float cameraClampFactor6 = 0.16F * (float)MathHelper.clamp(distance / 48.0, 1.0, 6.0);
+                  float cameraClampFactor6 = 0.16F * (float)Mth.clamp(distance / 48.0, 1.0, 6.0);
                   float amountX = VertexBuilderUtils.getAmountX(cameraClampValue2);
                   float amountForDouble = VertexBuilderUtils.getAmountForDouble(vertexBuilderValue);
                   float cameraClampValue7 = VertexBuilderUtils.getAmount(cameraClampValue3);
@@ -222,19 +222,19 @@ public final class BloodhoundRender {
       }
    }
 
-   public void renderScaledWindow(DrawContext context, List<Site> list) {
+   public void renderScaledWindow(GuiGraphics context, List<Site> list) {
       if (!list.isEmpty()) {
-         MinecraftClient instance = MinecraftClient.getInstance();
-         if (instance.player != null && instance.currentScreen == null) {
+         Minecraft instance = Minecraft.getInstance();
+         if (instance.player != null && instance.screen == null) {
             MatrixClient.fontManager.setMatrixStack(this.matrixStack);
             MatrixPeekUtilsRender.handleMatrixStack(this.matrixStack);
-            double scaleFactor = instance.getWindow().getScaleFactor();
-            int calculateScaleFactor = instance.getWindow().calculateScaleFactor(ShowHUD.getMax(instance), instance.forcesUnicodeFont());
+            double scaleFactor = instance.getWindow().getGuiScale();
+            int calculateScaleFactor = instance.getWindow().calculateScale(ShowHUD.getMax(instance), instance.isEnforceUnicode());
             float scaledWindowDivisor = (float)(calculateScaleFactor / scaleFactor);
             boolean scaledWindowFlag = Math.abs(scaledWindowDivisor - 1.0F) > 1.0E-4F;
             if (scaledWindowFlag) {
-               MatrixRoundedUtils.scaledWidth = Math.round(instance.getWindow().getScaledWidth() / scaledWindowDivisor);
-               MatrixRoundedUtils.scaledHeight = Math.round(instance.getWindow().getScaledHeight() / scaledWindowDivisor);
+               MatrixRoundedUtils.scaledWidth = Math.round(instance.getWindow().getGuiScaledWidth() / scaledWindowDivisor);
+               MatrixRoundedUtils.scaledHeight = Math.round(instance.getWindow().getGuiScaledHeight() / scaledWindowDivisor);
             }
 
             VertexTexturePeek regular = VertexTexturePeek.getRegular();
@@ -245,13 +245,13 @@ public final class BloodhoundRender {
                   return;
                }
 
-               Vec3d cameraPos = instance.gameRenderer.getCamera().getCameraPos();
+               Vec3 cameraPos = instance.gameRenderer.getMainCamera().position();
                float scaledWindowValue = MatrixRoundedUtils.scaledWidth > 0.0F
                   ? MatrixRoundedUtils.scaledWidth
-                  : (float)instance.getWindow().getFramebufferWidth() / instance.getWindow().getScaleFactor();
+                  : (float)instance.getWindow().getWidth() / instance.getWindow().getGuiScale();
                float scaledWindowValue2 = MatrixRoundedUtils.scaledHeight > 0.0F
                   ? MatrixRoundedUtils.scaledHeight
-                  : (float)instance.getWindow().getFramebufferHeight() / instance.getWindow().getScaleFactor();
+                  : (float)instance.getWindow().getHeight() / instance.getWindow().getGuiScale();
                int min3 = Math.min(6, list.size());
 
                for (int i = min3 - 1; i >= 0; i--) {
@@ -261,7 +261,7 @@ public final class BloodhoundRender {
                   double scaledWindowFactor3 = site.getClueJoinAmount() + 0.5 - cameraPos.z;
                   double distance = Math.sqrt(scaledWindowFactor * scaledWindowFactor + scaledWindowFactor2 * scaledWindowFactor2 + scaledWindowFactor3 * scaledWindowFactor3);
                   if (i <= 0 || !(distance > 640.0)) {
-                     Vec3d windowFramebuffer = VertexConsumerUtilsVector.getWindowFramebuffer(this.getVec(i, site));
+                     Vec3 windowFramebuffer = VertexConsumerUtilsVector.getWindowFramebuffer(this.getVec(i, site));
                      if (windowFramebuffer != null && !(windowFramebuffer.z <= 0.0) && !(windowFramebuffer.z >= 1.0)) {
                         this.renderTextsAmounts(
                            context, vertexTexturePeek, site, i, Math.sqrt(scaledWindowFactor * scaledWindowFactor + scaledWindowFactor3 * scaledWindowFactor3), (float)(windowFramebuffer.x / scaledWindowDivisor), (float)(windowFramebuffer.y / scaledWindowDivisor), scaledWindowValue, scaledWindowValue2

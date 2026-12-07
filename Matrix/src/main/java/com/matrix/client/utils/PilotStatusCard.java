@@ -13,10 +13,9 @@ import com.matrix.client.render.MatrixRoundedUtils;
 import com.matrix.client.render.IcoGenUtils;
 import com.matrix.client.render.VertexTextureFont;
 import java.awt.Color;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.resources.Identifier;
 import com.matrix.client.categories.bots.AutoTpaHere;
 import com.matrix.client.categories.bots.AutoElytraFinder;
 import com.matrix.client.categories.visuals.ShowHUD;
@@ -24,6 +23,7 @@ import com.matrix.client.categories.visuals.SpotifyHUD;
 import ai.auth.Module;
 import ai.auth.ModuleRegistry;
 import com.matrix.client.utils.PilotStatus;
+import com.mojang.blaze3d.vertex.PoseStack;
 
 public final class PilotStatusCard {
    private float smoothedDurability;
@@ -94,7 +94,7 @@ public final class PilotStatusCard {
    private final Field elytraPercentField;
    private final Smooth speedSmoother;
    private float xpLabelWidth;
-   private MatrixStack matrixStack = new MatrixStack();
+   private PoseStack matrixStack = new PoseStack();
    private static final String PERCENT_SUFFIX = "%";
    private float lastDurabilityFraction;
    private final Field altitudeField;
@@ -156,15 +156,15 @@ public final class PilotStatusCard {
       }
    }
 
-   public void renderStatusCard(DrawContext context, PilotStatus pilotStatus) {
+   public void renderStatusCard(GuiGraphics context, PilotStatus pilotStatus) {
       if (!this.renderFailed && context != null) {
-         MinecraftClient instance = MinecraftClient.getInstance();
+         Minecraft instance = Minecraft.getInstance();
          if (instance != null && instance.player != null && instance.getWindow() != null) {
             try {
                this.renderWithHudScale(context, instance, pilotStatus == null ? PilotStatus.INSTANCE : pilotStatus);
             } catch (Throwable e) {
                this.renderFailed = true;
-               this.matrixStack = new MatrixStack();
+               this.matrixStack = new PoseStack();
             }
          }
       }
@@ -206,17 +206,17 @@ public final class PilotStatusCard {
       this.destinationText = "";
    }
 
-   private void renderWithHudScale(DrawContext context, MinecraftClient client, PilotStatus pilotStatus) {
+   private void renderWithHudScale(GuiGraphics context, Minecraft client, PilotStatus pilotStatus) {
       MatrixClient.fontManager.setMatrixStack(this.matrixStack);
       MatrixPeekUtilsRender.handleMatrixStack(this.matrixStack);
-      double scaleFactor = client.getWindow().getScaleFactor();
-      int calculateScaleFactor = client.getWindow().calculateScaleFactor(ShowHUD.getMax(client), client.forcesUnicodeFont());
+      double scaleFactor = client.getWindow().getGuiScale();
+      int calculateScaleFactor = client.getWindow().calculateScale(ShowHUD.getMax(client), client.isEnforceUnicode());
       float scaledWidthDivisor = (float)(calculateScaleFactor / scaleFactor);
       boolean scaledWidthFlag = Math.abs(scaledWidthDivisor - 1.0F) > 1.0E-4F;
-      int scaledWidth = scaledWidthFlag ? Math.round(client.getWindow().getScaledWidth() / scaledWidthDivisor) : client.getWindow().getScaledWidth();
+      int scaledWidth = scaledWidthFlag ? Math.round(client.getWindow().getGuiScaledWidth() / scaledWidthDivisor) : client.getWindow().getGuiScaledWidth();
       if (scaledWidthFlag) {
          MatrixRoundedUtils.scaledWidth = scaledWidth;
-         MatrixRoundedUtils.scaledHeight = Math.round(client.getWindow().getScaledHeight() / scaledWidthDivisor);
+         MatrixRoundedUtils.scaledHeight = Math.round(client.getWindow().getGuiScaledHeight() / scaledWidthDivisor);
       }
 
       try {
@@ -539,7 +539,7 @@ public final class PilotStatusCard {
       return iliIiiliiiii != null && iliIiiliiiii.isEnabled();
    }
 
-   private void renderCardContent(DrawContext context, int rocketsElytraValue, float smoothValue, long pilotStatusValue) {
+   private void renderCardContent(GuiGraphics context, int rocketsElytraValue, float smoothValue, long pilotStatusValue) {
       float rocketsElytraValue4 = 7.0F;
       float rocketsElytraValue5 = 4.0F;
       float rocketsElytraValue6 = 15.0F;
@@ -637,7 +637,7 @@ public final class PilotStatusCard {
          NativeHud.renderPopMatrices(context, translateMatrices);
          MatrixRoundedUtils.handlePanelOverlay(panelOverlay);
          if (hudHotbar != null) {
-            this.matrixStack.pop();
+            this.matrixStack.popPose();
          }
       }
    }

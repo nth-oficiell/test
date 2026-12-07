@@ -7,12 +7,12 @@ import com.matrix.client.render.CodeCategoryUtils;
 import com.matrix.client.world.MathClampUtils;
 import java.lang.ref.WeakReference;
 import java.util.Random;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.option.GameOptions;
-import net.minecraft.client.option.SimpleOption;
-import net.minecraft.util.PlayerInput;
-import net.minecraft.util.math.Vec2f;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.OptionInstance;
+import net.minecraft.client.Options;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.phys.Vec2;
 import com.matrix.client.utils.ConnectionTimeUtils;
 import com.matrix.client.utils.KeyInputSimulation;
 
@@ -23,14 +23,14 @@ public final class PlayerInputOverride {
    private static final KeyInputSimulation.SprintGuard SPRINT_GUARD = new KeyInputSimulation.SprintGuard();
    private static boolean inputAppliedThisTick;
    private static final PlayerInputOverride.TeleportFreeze TELEPORT_FREEZE = new PlayerInputOverride.TeleportFreeze();
-   private static WeakReference<ClientPlayerEntity> lastPlayerRef = new WeakReference<>(null);
+   private static WeakReference<LocalPlayer> lastPlayerRef = new WeakReference<>(null);
    private static int[] lastDirection = PlayerInputOverride.ZERO_DIRECTION;
    private static PlayerInputOverride.Request pendingRequest;
    private static boolean physicalKeysPressed;
    private static long lastInputTick = Long.MIN_VALUE;
    private static KeyInputSimulation.Keys lastAppliedKeys = KeyInputSimulation.Keys.INSTANCE;
 
-   public static void applyInputOverride(AccessorInput accessorInput, ClientPlayerEntity player) { boolean var75_u = false;  boolean var73_u = false;  boolean var71_u = false; 
+   public static void applyInputOverride(AccessorInput accessorInput, LocalPlayer player) { boolean var75_u = false;  boolean var73_u = false;  boolean var71_u = false; 
       inputAppliedThisTick = false;
       rotationOverrideActive = false;
       physicalKeysPressed = false;
@@ -49,15 +49,15 @@ public final class PlayerInputOverride {
          long teleportFreezeLimit = ClientThreadUtils.getTime();
          boolean inputBackwardFlag = TELEPORT_FREEZE.isFrozen(teleportFreezeLimit, ConnectionTimeUtils.getTime(), ConnectionTimeUtils.getTimeTimeMillis());
          if (pendingRequest1312 != null && pendingRequest1312.tick() == teleportFreezeLimit) {
-            MinecraftClient instance = MinecraftClient.getInstance();
+            Minecraft instance = Minecraft.getInstance();
             if (instance != null && instance.options != null) {
-               if (instance.currentScreen == null && player.isAlive() && !player.hasVehicle() && !player.isSpectator() && !player.getAbilities().flying && !player.isGliding()) {
+               if (instance.screen == null && player.isAlive() && !player.isPassenger() && !player.isSpectator() && !player.getAbilities().flying && !player.isFallFlying()) {
                   physicalKeysPressed = isAnyMovementKeyDown(instance.options);
                   if (!physicalKeysPressed) {
                      if (!MathClampUtils.isClampActive() || MathClampUtils.isClampSettled()) {
-                        PlayerInput playerInput = accessorInput.getPlayerInput();
-                        if (playerInput instanceof PlayerInput) {
-                           PlayerInput playerInput2 = playerInput;
+                        Input playerInput = accessorInput.getPlayerInput();
+                        if (playerInput instanceof Input) {
+                           Input playerInput2 = playerInput;
 
                            try {
                               playerInput2.forward();
@@ -101,7 +101,7 @@ public final class PlayerInputOverride {
                            playerInput2 = playerInput;
 
                            try {
-                              var73_u = playerInput2.sneak();
+                              var73_u = playerInput2.shift();
                            } catch (Throwable e6) {
                               throw new MatchException(e6.toString(), e6);
                            }
@@ -122,16 +122,16 @@ public final class PlayerInputOverride {
                             {
                               boolean forwardFlag = inputBackwardFlag3;
                               boolean clampSettled = MathClampUtils.isClampSettled();
-                              float degrees = clampSettled ? MathClampUtils.getYaw() : player.getYaw();
+                              float degrees = clampSettled ? MathClampUtils.getYaw() : player.getYRot();
                               if (lastInputTick != teleportFreezeLimit - 1L) {
-                                 INPUT_DWELL.syncChangedKeys(fromPlayerInput(player.getLastPlayerInput()));
+                                 INPUT_DWELL.syncChangedKeys(fromPlayerInput(player.getLastSentInput()));
                               }
 
                               boolean floorMin = FloorMathUtilsBlock.canFloorMin(player);
                               boolean inputBackwardFlag5 = floorMin || inputBackwardFlag;
                               int[] values3 = !inputBackwardFlag5 && inputBackwardFlag2 ? KeyInputSimulation.chooseKeyDirection(inputBackwardValue, inputBackwardValue2, degrees, lastDirection) : new int[]{0, 0};
                               lastDirection = values3;
-                              boolean inputBackwardFlag6 = inputBackwardFlag || player.isOnGround() && (FloorMathUtilsBlock.canFloorMinForClientPlayerEntity(player) || floorMin);
+                              boolean inputBackwardFlag6 = inputBackwardFlag || player.onGround() && (FloorMathUtilsBlock.canFloorMinForClientPlayerEntity(player) || floorMin);
                               KeyInputSimulation.Keys keys = new KeyInputSimulation.Keys(
                                  values3[1] > 0,
                                  values3[1] < 0,
@@ -148,7 +148,7 @@ public final class PlayerInputOverride {
                                  forwardFlag,
                                  tri3 == PlayerInputOverride.Tri.OFF,
                                  player.isSprinting() && !player.isSwimming(),
-                                 isMovingForward(player.getLastPlayerInput()),
+                                 isMovingForward(player.getLastSentInput()),
                                  getSprintWindow(instance.options)
                               );
                               if (inputBackwardFlag6 && isJumpKeySet(guardedKeys)) {
@@ -163,7 +163,7 @@ public final class PlayerInputOverride {
 
                               accessorInput.setPlayerInput(toPlayerInput(guardedKeys));
                               float[] forwardBack = KeyInputSimulation.getMovementVector(guardedKeys);
-                              accessorInput.setMovementVector(new Vec2f(forwardBack[0], forwardBack[1]));
+                              accessorInput.setMovementVector(new Vec2(forwardBack[0], forwardBack[1]));
                               lastAppliedKeys = guardedKeys;
                               inputAppliedThisTick = true;
                               rotationOverrideActive = clampSettled;
@@ -255,7 +255,7 @@ public final class PlayerInputOverride {
       }
    }
 
-   private static boolean isMovingForward(PlayerInput playerInput) {
+   private static boolean isMovingForward(Input playerInput) {
       return playerInput != null && playerInput.forward() && !playerInput.backward();
    }
 
@@ -330,10 +330,10 @@ public final class PlayerInputOverride {
       return false;
    }
 
-   private static PlayerInput toPlayerInput(KeyInputSimulation.Keys guardedKeys) {
+   private static Input toPlayerInput(KeyInputSimulation.Keys guardedKeys) {
       switch (guardedKeys) {
          case KeyInputSimulation.Keys(boolean forwardSprintFlag, boolean forwardSprintFlag2, boolean forwardSprintFlag3, boolean forwardSprintFlag4, boolean forwardSprintFlag5, boolean forwardSprintFlag6, boolean forwardSprintFlag7):
-            return new PlayerInput(forwardSprintFlag, forwardSprintFlag2, forwardSprintFlag3, forwardSprintFlag4, forwardSprintFlag5, forwardSprintFlag6, forwardSprintFlag7 && forwardSprintFlag && !forwardSprintFlag2);
+            return new Input(forwardSprintFlag, forwardSprintFlag2, forwardSprintFlag3, forwardSprintFlag4, forwardSprintFlag5, forwardSprintFlag6, forwardSprintFlag7 && forwardSprintFlag && !forwardSprintFlag2);
          default:
             throw new MatchException(null, null);
       }
@@ -396,13 +396,13 @@ public final class PlayerInputOverride {
       return inputAppliedThisTick;
    }
 
-   private static boolean isAnyMovementKeyDown(GameOptions gameOptions) {
-      return CodeCategoryUtils.isKeyPressed(gameOptions.forwardKey)
-         || CodeCategoryUtils.isKeyPressed(gameOptions.backKey)
-         || CodeCategoryUtils.isKeyPressed(gameOptions.leftKey)
-         || CodeCategoryUtils.isKeyPressed(gameOptions.rightKey)
-         || CodeCategoryUtils.isKeyPressed(gameOptions.jumpKey)
-         || CodeCategoryUtils.isKeyPressed(gameOptions.sneakKey);
+   private static boolean isAnyMovementKeyDown(Options gameOptions) {
+      return CodeCategoryUtils.isKeyPressed(gameOptions.keyUp)
+         || CodeCategoryUtils.isKeyPressed(gameOptions.keyDown)
+         || CodeCategoryUtils.isKeyPressed(gameOptions.keyLeft)
+         || CodeCategoryUtils.isKeyPressed(gameOptions.keyRight)
+         || CodeCategoryUtils.isKeyPressed(gameOptions.keyJump)
+         || CodeCategoryUtils.isKeyPressed(gameOptions.keyShift);
    }
 
    static boolean isJumpKeySet(KeyInputSimulation.Keys guardedKeys) { boolean var28_u = false; 
@@ -542,15 +542,15 @@ public final class PlayerInputOverride {
       }
    }
 
-   private static KeyInputSimulation.Keys fromPlayerInput(PlayerInput playerInput) {
-      return playerInput instanceof PlayerInput(boolean backwardForwardFlag, boolean backwardForwardFlag2, boolean backwardForwardFlag3, boolean backwardForwardFlag4, boolean backwardForwardFlag5, boolean backwardForwardFlag6, boolean backwardForwardFlag7)
+   private static KeyInputSimulation.Keys fromPlayerInput(Input playerInput) {
+      return playerInput instanceof Input(boolean backwardForwardFlag, boolean backwardForwardFlag2, boolean backwardForwardFlag3, boolean backwardForwardFlag4, boolean backwardForwardFlag5, boolean backwardForwardFlag6, boolean backwardForwardFlag7)
          ? new KeyInputSimulation.Keys(backwardForwardFlag, backwardForwardFlag2, backwardForwardFlag3, backwardForwardFlag4, backwardForwardFlag5, backwardForwardFlag6, backwardForwardFlag7)
          : KeyInputSimulation.Keys.INSTANCE;
    }
 
-   private static int getSprintWindow(GameOptions gameOptions) {
-      SimpleOption sprintWindow = gameOptions.getSprintWindow();
-      Integer integer = sprintWindow != null ? (Integer)sprintWindow.getValue() : null;
+   private static int getSprintWindow(Options gameOptions) {
+      OptionInstance sprintWindow = gameOptions.sprintWindow();
+      Integer integer = sprintWindow != null ? (Integer)sprintWindow.get() : null;
       return integer != null ? Math.max(0, integer) : 7;
    }
 

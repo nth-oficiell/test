@@ -1,8 +1,8 @@
 package com.matrix.client.world;
 
 import com.matrix.client.inventory.BlockEntityUtils;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 
 public record ForcedFaceData(
    BlockPos forcedBase,

@@ -15,19 +15,19 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.ShapeContext;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.BlockPos.Mutable;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.BlockPos.MutableBlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 import com.matrix.client.utils.BonusLevelData;
 import com.matrix.client.utils.GlowstoneTimeout;
 import com.matrix.client.utils.RefBareData;
@@ -39,7 +39,7 @@ public final class PosBlockUtilsSelf {
    static final int[][] flooredOffsetInts = new int[][]{{1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
    static final int[][] posBlockInts = new int[][]{{2, 1}, {1, 2}, {2, 2}};
 
-   private static boolean canFlag(Vec3d vec, BlockPos pos2, Direction direction) {
+   private static boolean canFlag(Vec3 vec, BlockPos pos2, Direction direction) {
       return switch (direction) {
          case UP -> vec.y > pos2.getY() + 1.0;
          case DOWN -> vec.y < pos2.getY();
@@ -63,9 +63,9 @@ public final class PosBlockUtilsSelf {
    }
 
    public static PosBlockUtilsSelf.Plan getForcedImmutable(PosBlockUtilsSelf.Request request) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      ClientPlayerEntity player = instance.player;
-      ClientWorld world = instance.world;
+      Minecraft instance = Minecraft.getInstance();
+      LocalPlayer player = instance.player;
+      ClientLevel world = instance.level;
       if (request == null || request.target() == null || request.predicted() == null || player == null || world == null) {
          return null;
       } else if (!BlockPosUtilsRespawn.isRegistryWorld()) {
@@ -73,7 +73,7 @@ public final class PosBlockUtilsSelf {
       } else {
          PosBlockUtilsSelf.Scan scan = new PosBlockUtilsSelf.Scan(request, player, world);
          if (request.forcedCell() != null) {
-            return scan.getLivingVec(request.forcedCell().toImmutable(), true);
+            return scan.getLivingVec(request.forcedCell().immutable(), true);
          } else {
             for (BlockPos blockPos : scan.getFlooredOffset()) {
                if (scan.livingVecAttemptCount >= 10) {
@@ -126,7 +126,7 @@ public final class PosBlockUtilsSelf {
       return getValue(posBlockValue, !posBlockFlag && !posBlockFlag2 && posBlockLimit > 0 ? 20.0 : 15.0);
    }
 
-   static Vec3d getVec3d(Vec3d vec, Vec3d vec2, boolean vec3dFlag) {
+   static Vec3 getVec3d(Vec3 vec, Vec3 vec2, boolean vec3dFlag) {
       if (vec != null && vec2 != null && (!vec3dFlag || canFlagForDouble(vec2.x, vec2.z))) {
          double vec3dValue = vec3dFlag ? 0.546 : 0.91;
          double x = vec.x;
@@ -147,26 +147,26 @@ public final class PosBlockUtilsSelf {
             }
          }
 
-         return new Vec3d(x, Math.max(y, vec.y - 1.25), z);
+         return new Vec3(x, Math.max(y, vec.y - 1.25), z);
       } else {
          return null;
       }
    }
 
-   public static boolean canRaycastAmounts(Vec3d vec, double raycastFactor, BlockPos pos, BlockPos pos2, Box box, Box box2) {
+   public static boolean canRaycastAmounts(Vec3 vec, double raycastFactor, BlockPos pos, BlockPos pos2, AABB box, AABB box2) {
       if (vec != null && pos != null) {
-         Box box3 = pos2 == null ? null : BlockEntityUtils.getBoxForBlockPos(pos2);
+         AABB box3 = pos2 == null ? null : BlockEntityUtils.getBoxForBlockPos(pos2);
          double raycastValue = raycastFactor * raycastFactor;
 
          for (Direction direction : livingVecDirections) {
-            if (canFlag(vec, pos, direction) && (pos2 == null || !pos.offset(direction).equals(pos2))) {
+            if (canFlag(vec, pos, direction) && (pos2 == null || !pos.relative(direction).equals(pos2))) {
                for (double raycastTableItem : raycastTable) {
                   for (double vec3dValue2 : raycastTable) {
-                     Vec3d vec3d = getVec3d(pos, direction, raycastTableItem, vec3dValue2);
-                     if (!(vec.squaredDistanceTo(vec3d) > raycastValue)
-                        && (box3 == null || !box3.raycast(vec, vec3d).isPresent())
-                        && (box == null || !box.raycast(vec, vec3d).isPresent())
-                        && (box2 == null || !box2.raycast(vec, vec3d).isPresent())
+                     Vec3 vec3d = getVec3d(pos, direction, raycastTableItem, vec3dValue2);
+                     if (!(vec.distanceToSqr(vec3d) > raycastValue)
+                        && (box3 == null || !box3.clip(vec, vec3d).isPresent())
+                        && (box == null || !box.clip(vec, vec3d).isPresent())
+                        && (box2 == null || !box2.clip(vec, vec3d).isPresent())
                         && BlockEntityUtils.canSubtractRaycast(vec, vec3d)) {
                         return true;
                      }
@@ -245,18 +245,18 @@ public final class PosBlockUtilsSelf {
       return posBlockValue <= 1.3 && posBlockLimit >= posBlockValue + 2.0;
    }
 
-   private static Vec3d getVec3d(BlockPos pos2, Direction direction, double vec3dValue, double vec3dValue2) {
+   private static Vec3 getVec3d(BlockPos pos2, Direction direction, double vec3dValue, double vec3dValue2) {
       double x = pos2.getX();
       double y = pos2.getY();
       double z = pos2.getZ();
 
       return switch (direction) {
-         case UP -> new Vec3d(x + vec3dValue, y + 1.0, z + vec3dValue2);
-         case DOWN -> new Vec3d(x + vec3dValue, y, z + vec3dValue2);
-         case NORTH -> new Vec3d(x + vec3dValue, y + vec3dValue2, z);
-         case SOUTH -> new Vec3d(x + vec3dValue, y + vec3dValue2, z + 1.0);
-         case WEST -> new Vec3d(x, y + vec3dValue2, z + vec3dValue);
-         case EAST -> new Vec3d(x + 1.0, y + vec3dValue2, z + vec3dValue);
+         case UP -> new Vec3(x + vec3dValue, y + 1.0, z + vec3dValue2);
+         case DOWN -> new Vec3(x + vec3dValue, y, z + vec3dValue2);
+         case NORTH -> new Vec3(x + vec3dValue, y + vec3dValue2, z);
+         case SOUTH -> new Vec3(x + vec3dValue, y + vec3dValue2, z + 1.0);
+         case WEST -> new Vec3(x, y + vec3dValue2, z + vec3dValue);
+         case EAST -> new Vec3(x + 1.0, y + vec3dValue2, z + vec3dValue);
       };
    }
 
@@ -412,9 +412,9 @@ public final class PosBlockUtilsSelf {
       boolean allowCover,
       int glowstone,
       BonusLevelData tuning,
-      Predicate<Vec3d> veto,
+      Predicate<Vec3> veto,
       BlockPos forcedCell,
-      Vec3d digToward
+      Vec3 digToward
    ) {
       public Request(
          LivingEntity fromPitch,
@@ -431,7 +431,7 @@ public final class PosBlockUtilsSelf {
          boolean self,
          int target,
          BonusLevelData targetTotem,
-         Predicate<Vec3d> maxSelfDamage,
+         Predicate<Vec3> maxSelfDamage,
          BlockPos predicted
       ) {
          this(
@@ -470,7 +470,7 @@ public final class PosBlockUtilsSelf {
          boolean targetWindow,
          int allowTotemTrade,
          BonusLevelData veto,
-         Predicate<Vec3d> targetEhp
+         Predicate<Vec3> targetEhp
       ) {
          this(
             tuning,
@@ -498,7 +498,7 @@ public final class PosBlockUtilsSelf {
       private final double interactionRange;
       private final Map<Long, BlockHitResult> posBlockBlockHitResultMap = new HashMap<>();
       private final LivingEntity livingEntity;
-      private final ClientPlayerEntity player;
+      private final LocalPlayer player;
       private final boolean livingVecActive;
       private final BlockPos floored;
       private final RefBareData tradeMode;
@@ -506,38 +506,38 @@ public final class PosBlockUtilsSelf {
       private double posAmount = -Double.MAX_VALUE;
       private final double livingAmount;
       private final float livingVecAmount;
-      private final Vec3d digToward;
+      private final Vec3 digToward;
       private final Window livingVecWindow;
       private final BonusLevelData minData;
-      private final Vec3d eyePos;
+      private final Vec3 eyePos;
       private final double moveDeltaX;
       private final Armor attributeArmor;
       private final Predicted intersectsBoxPredicted;
       private PosBlockUtilsSelf.Plan posBlockData;
       private final double anchorReach;
-      private final Vec3d projectedEyePos;
+      private final Vec3 projectedEyePos;
       private int livingVecAttemptCount;
       private final int intersectsBoxValue;
       private final boolean sameFeetLevel;
-      private final ClientWorld world;
+      private final ClientLevel world;
       private final BlockPos blockPos;
       private final float effectiveHealth;
       private final Window activeTargetWindow;
       private final boolean isAirborne;
       private final Armor attributeArmorLivingVec;
 
-      private boolean canEyePos(BlockPos pos, BlockPos pos2, Box box) {
+      private boolean canEyePos(BlockPos pos, BlockPos pos2, AABB box) {
          double eyePosValue = this.interactionRange * this.interactionRange;
 
          for (Direction direction : PosBlockUtilsSelf.livingVecDirections) {
-            BlockPos offset = pos.offset(direction);
+            BlockPos offset = pos.relative(direction);
             if (!offset.equals(pos2) && !BlockPosUtilsRespawn.canReplaceableAir(offset)) {
                Direction opposite = direction.getOpposite();
                if (PosBlockUtilsSelf.canFlag(this.eyePos, offset, opposite) && BlockEntityUtils.canBlockSquare(offset, opposite)) {
                   for (double vec3dValue : PosBlockUtilsSelf.raycastTable) {
                      for (double vec3dValue2 : PosBlockUtilsSelf.raycastTable) {
-                        Vec3d vec3d = PosBlockUtilsSelf.getVec3d(offset, opposite, vec3dValue, vec3dValue2);
-                        if (!(this.eyePos.squaredDistanceTo(vec3d) > eyePosValue) && !box.raycast(this.eyePos, vec3d).isPresent()) {
+                        Vec3 vec3d = PosBlockUtilsSelf.getVec3d(offset, opposite, vec3dValue, vec3dValue2);
+                        if (!(this.eyePos.distanceToSqr(vec3d) > eyePosValue) && !box.clip(this.eyePos, vec3d).isPresent()) {
                            float[] wrapDegrees = MathClampUtils.getWrapDegrees(this.eyePos, vec3d);
                            if (BlockEntityUtils.getPosBlock(
                                  BlockEntityUtils.getMultiplySquared(this.eyePos, wrapDegrees[0], wrapDegrees[1]), offset, opposite, this.eyePos, this.interactionRange
@@ -556,13 +556,13 @@ public final class PosBlockUtilsSelf {
       }
 
       private static boolean canDown(BlockPos pos, BlockPos pos2) {
-         return pos.equals(pos2) || pos.equals(pos2.up()) || pos.equals(pos2.down());
+         return pos.equals(pos2) || pos.equals(pos2.above()) || pos.equals(pos2.below());
       }
 
       private double getStandingHeight(BlockPos pos) {
-         Vec3d feet = this.intersectsBoxPredicted.feet();
-         Vec3d center = Vec3d.ofCenter(pos);
-         Vec3d vec3d = new Vec3d(feet.x, feet.y + this.player.getStandingEyeHeight(), feet.z);
+         Vec3 feet = this.intersectsBoxPredicted.feet();
+         Vec3 center = Vec3.atCenterOf(pos);
+         Vec3 vec3d = new Vec3(feet.x, feet.y + this.player.getEyeHeight(), feet.z);
          return RefBareData.getAmount(vec3d.y - center.y, vec3d.distanceTo(center));
       }
 
@@ -578,7 +578,7 @@ public final class PosBlockUtilsSelf {
       }
 
       private boolean canIntersectsBox(BlockPos pos) {
-         Box box = BlockEntityUtils.getBoxForBlockPos(pos);
+         AABB box = BlockEntityUtils.getBoxForBlockPos(pos);
          return !box.intersects(this.livingVecData.predicted().box())
             && !box.intersects(this.intersectsBoxPredicted.box())
             && !canDown(pos, this.blockPos)
@@ -599,20 +599,20 @@ public final class PosBlockUtilsSelf {
       }
 
       List<BlockPos> getFlooredOffset() {
-         Vec3d feet = this.livingVecData.predicted().feet();
+         Vec3 feet = this.livingVecData.predicted().feet();
          var arrayList = new ArrayList<BlockPos>();
          int flooredOffsetLimit = (int)Math.ceil(this.interactionRange);
-         BlockPos floored = BlockPos.ofFloored(this.eyePos);
-         Mutable mutable = new Mutable();
+         BlockPos floored = BlockPos.containing(this.eyePos);
+         MutableBlockPos mutable = new MutableBlockPos();
 
          for (int i = -flooredOffsetLimit; i <= flooredOffsetLimit; i++) {
             for (int j = -flooredOffsetLimit; j <= flooredOffsetLimit; j++) {
                for (int k = -flooredOffsetLimit; k <= flooredOffsetLimit; k++) {
                   mutable.set(floored.getX() + i, floored.getY() + j, floored.getZ() + k);
-                  if (this.world.getBlockState(mutable).isOf(Blocks.RESPAWN_ANCHOR)) {
-                     BlockPos immutable = mutable.toImmutable();
+                  if (this.world.getBlockState(mutable).is(Blocks.RESPAWN_ANCHOR)) {
+                     BlockPos immutable = mutable.immutable();
                      if (!(BlockEntityUtils.getMinMax(this.eyePos, BlockEntityUtils.getBoxForBlockPos(immutable)) > this.interactionRange)
-                        && !(feet.distanceTo(Vec3d.ofCenter(immutable)) > 10.0)) {
+                        && !(feet.distanceTo(Vec3.atCenterOf(immutable)) > 10.0)) {
                         arrayList.add(immutable);
                      }
                   }
@@ -620,51 +620,51 @@ public final class PosBlockUtilsSelf {
             }
          }
 
-         arrayList.sort(Comparator.comparingDouble(feetT -> feet.squaredDistanceTo(Vec3d.ofCenter(feetT))));
+         arrayList.sort(Comparator.comparingDouble(feetT -> feet.distanceToSqr(Vec3.atCenterOf(feetT))));
          var arrayList2 = new ArrayList(arrayList);
-         BlockPos ofFloored = BlockPos.ofFloored(feet);
-         handle(arrayList2, ofFloored.up(2));
+         BlockPos ofFloored = BlockPos.containing(feet);
+         handle(arrayList2, ofFloored.above(2));
 
          for (Direction direction : PosBlockUtilsSelf.directions) {
-            handle(arrayList2, ofFloored.offset(direction));
-            handle(arrayList2, ofFloored.up().offset(direction));
+            handle(arrayList2, ofFloored.relative(direction));
+            handle(arrayList2, ofFloored.above().relative(direction));
          }
 
-         handle(arrayList2, ofFloored.up().add(1, 0, 1));
-         handle(arrayList2, ofFloored.up().add(1, 0, -1));
-         handle(arrayList2, ofFloored.up().add(-1, 0, 1));
-         handle(arrayList2, ofFloored.up().add(-1, 0, -1));
+         handle(arrayList2, ofFloored.above().offset(1, 0, 1));
+         handle(arrayList2, ofFloored.above().offset(1, 0, -1));
+         handle(arrayList2, ofFloored.above().offset(-1, 0, 1));
+         handle(arrayList2, ofFloored.above().offset(-1, 0, -1));
 
          for (int[] flooredOffsetValues : PosBlockUtilsSelf.flooredOffsetInts) {
-            handle(arrayList2, ofFloored.add(flooredOffsetValues[0], 0, flooredOffsetValues[1]));
+            handle(arrayList2, ofFloored.offset(flooredOffsetValues[0], 0, flooredOffsetValues[1]));
          }
 
          int signum = Integer.signum(floored.getX() - ofFloored.getX());
          int signum2 = Integer.signum(floored.getZ() - ofFloored.getZ());
          if (signum != 0 || signum2 != 0) {
             for (int[] flooredOffsetValues2 : PosBlockUtilsSelf.posBlockInts) {
-               handle(arrayList2, ofFloored.add(flooredOffsetValues2[0] * signum, 0, flooredOffsetValues2[1] * signum2));
+               handle(arrayList2, ofFloored.offset(flooredOffsetValues2[0] * signum, 0, flooredOffsetValues2[1] * signum2));
             }
 
             for (int[] flooredOffsetValues3 : PosBlockUtilsSelf.posBlockInts) {
-               handle(arrayList2, ofFloored.up().add(flooredOffsetValues3[0] * signum, 0, flooredOffsetValues3[1] * signum2));
+               handle(arrayList2, ofFloored.above().offset(flooredOffsetValues3[0] * signum, 0, flooredOffsetValues3[1] * signum2));
             }
          }
 
          return arrayList2;
       }
 
-      Scan(PosBlockUtilsSelf.Request livingVecData, ClientPlayerEntity entity, ClientWorld world2) {
+      Scan(PosBlockUtilsSelf.Request livingVecData, LocalPlayer entity, ClientLevel world2) {
          this.livingVecData = livingVecData;
          this.player = entity;
          this.world = world2;
          this.livingEntity = livingVecData.target();
-         this.eyePos = entity.getEyePos();
-         this.isAirborne = !entity.isOnGround() && !entity.isTouchingWater();
-         this.projectedEyePos = PosBlockUtilsSelf.getVec3d(this.eyePos, entity.getVelocity(), !this.isAirborne);
+         this.eyePos = entity.getEyePosition();
+         this.isAirborne = !entity.onGround() && !entity.isInWater();
+         this.projectedEyePos = PosBlockUtilsSelf.getVec3d(this.eyePos, entity.getDeltaMovement(), !this.isAirborne);
          this.livingVecActive = entity.hurtTime >= 7;
          this.interactionRange = BlockPosUtilsRespawn.getRangeInteraction();
-         this.intersectsBoxPredicted = livingVecData.self() != null ? livingVecData.self() : new Predicted(entity.getEntityPos(), entity.getBoundingBox());
+         this.intersectsBoxPredicted = livingVecData.self() != null ? livingVecData.self() : new Predicted(entity.position(), entity.getBoundingBox());
          this.minData = livingVecData.tuning() != null ? livingVecData.tuning() : BonusLevelData.INSTANCE;
          this.tradeMode = this.minData.tradeMode();
          this.activeTargetWindow = livingVecData.targetWindow() != null ? livingVecData.targetWindow() : Window.INSTANCE;
@@ -673,19 +673,19 @@ public final class PosBlockUtilsSelf {
          this.attributeArmor = BlockEntityUtils.getAttributeArmor(entity);
          this.livingVecAmount = Float.isNaN(livingVecData.targetEhp()) ? this.livingEntity.getHealth() + this.livingEntity.getAbsorptionAmount() : livingVecData.targetEhp();
          this.effectiveHealth = entity.getHealth() + entity.getAbsorptionAmount();
-         this.blockPos = entity.getBlockPos();
-         this.floored = BlockPos.ofFloored(this.intersectsBoxPredicted.feet());
+         this.blockPos = entity.blockPosition();
+         this.floored = BlockPos.containing(this.intersectsBoxPredicted.feet());
          this.sameFeetLevel = PosBlockUtilsSelf.canFlag(this.intersectsBoxPredicted.feet().y, livingVecData.predicted().feet().y);
          this.digToward = livingVecData.digToward();
          this.anchorReach = this.digToward != null ? 6.0 : 3.0;
          this.intersectsBoxValue = FloorMathUtilsBlock.getValueInt();
-         Vec3d entityPos = this.livingEntity.getEntityPos();
-         this.moveDeltaX = entityPos.x - this.livingEntity.lastX;
-         this.livingAmount = entityPos.z - this.livingEntity.lastZ;
+         Vec3 entityPos = this.livingEntity.position();
+         this.moveDeltaX = entityPos.x - this.livingEntity.xo;
+         this.livingAmount = entityPos.z - this.livingEntity.zo;
       }
 
-      private float[] getSubtractLength(BlockPos pos, BlockPos pos2, Vec3d vec) {
-         Vec3d subtract = Vec3d.ofCenter(pos).subtract(vec);
+      private float[] getSubtractLength(BlockPos pos, BlockPos pos2, Vec3 vec) {
+         Vec3 subtract = Vec3.atCenterOf(pos).subtract(vec);
          double varLength = subtract.length();
          if (varLength < 1.0E-6) {
             return new float[0];
@@ -695,7 +695,7 @@ public final class PosBlockUtilsSelf {
             double subtractLengthFactor3 = subtract.z / varLength;
             int subtractLengthSize = Math.min(24, (int)Math.ceil(varLength / 0.3) + 2);
             float[] floats = new float[subtractLengthSize];
-            Mutable mutable = new Mutable();
+            MutableBlockPos mutable = new MutableBlockPos();
 
             for (int i = 0; i < subtractLengthSize; i++) {
                double subtractLengthFactor4 = i * 0.3;
@@ -719,8 +719,8 @@ public final class PosBlockUtilsSelf {
       }
 
       private int getVecCenter(BlockPos pos) {
-         Vec3d feet = this.livingVecData.predicted().feet();
-         Vec3d center = Vec3d.ofCenter(pos);
+         Vec3 feet = this.livingVecData.predicted().feet();
+         Vec3 center = Vec3.atCenterOf(pos);
          int vecCenterValue = (int)Math.floor(feet.y + 0.001);
          int vecCenter = 0;
 
@@ -748,10 +748,10 @@ public final class PosBlockUtilsSelf {
       private boolean canIntersectsBoxForBlockPos(BlockPos pos) {
          if (!BlockPosUtilsRespawn.canReplaceableAir(pos)) {
             return false;
-         } else if (!this.world.canPlace(Blocks.RESPAWN_ANCHOR.getDefaultState(), pos, ShapeContext.absent())) {
+         } else if (!this.world.isUnobstructed(Blocks.RESPAWN_ANCHOR.defaultBlockState(), pos, CollisionContext.empty())) {
             return false;
          } else {
-            Box box = BlockEntityUtils.getBoxForBlockPos(pos);
+            AABB box = BlockEntityUtils.getBoxForBlockPos(pos);
             return !box.intersects(this.livingVecData.predicted().box()) && !box.intersects(this.intersectsBoxPredicted.box())
                ? !canDown(pos, this.blockPos) && !canDown(pos, this.floored) && !FloorMathUtilsBlock.canInterpolatorLerped(pos, this.intersectsBoxValue)
                : false;
@@ -759,7 +759,7 @@ public final class PosBlockUtilsSelf {
       }
 
       private double getAmountLiving(BlockPos pos) {
-         Vec3d feet = this.livingVecData.predicted().feet();
+         Vec3 feet = this.livingVecData.predicted().feet();
          return PosBlockUtilsSelf.getAmount(feet.x, feet.z, (int)Math.floor(feet.y + 0.001), pos.getX(), pos.getY(), pos.getZ(), this.moveDeltaX, this.livingAmount);
       }
 
@@ -768,7 +768,7 @@ public final class PosBlockUtilsSelf {
             return false;
          } else {
             for (Direction direction : PosBlockUtilsSelf.livingVecDirections) {
-               if (!BlockPosUtilsRespawn.canReplaceableAir(pos.offset(direction))) {
+               if (!BlockPosUtilsRespawn.canReplaceableAir(pos.relative(direction))) {
                   return true;
                }
             }
@@ -787,12 +787,12 @@ public final class PosBlockUtilsSelf {
          BlockState blockState = this.world.getBlockState(pos);
          return blockState.isAir() && blockState.getFluidState().isEmpty()
             ? Float.NaN
-            : Math.max(blockState.getBlock().getBlastResistance(), blockState.getFluidState().getBlastResistance());
+            : Math.max(blockState.getBlock().getExplosionResistance(), blockState.getFluidState().getExplosionResistance());
       }
 
       private boolean canVecLiving(BlockPos pos, boolean vecLivingFlag, BlockHitResult blockHitResult) {
          if (this.projectedEyePos != null && blockHitResult != null) {
-            if (this.projectedEyePos.squaredDistanceTo(blockHitResult.getPos()) > this.interactionRange * this.interactionRange) {
+            if (this.projectedEyePos.distanceToSqr(blockHitResult.getLocation()) > this.interactionRange * this.interactionRange) {
                return false;
             } else {
                BlockHitResult blockHitResult2 = vecLivingFlag
@@ -801,8 +801,8 @@ public final class PosBlockUtilsSelf {
                   )
                   : BlockEntityUtils.getAmountsSquared(
                      blockHitResult.getBlockPos(),
-                     new Direction[]{blockHitResult.getSide()},
-                     blockHitResult.getSide(),
+                     new Direction[]{blockHitResult.getDirection()},
+                     blockHitResult.getDirection(),
                      this.projectedEyePos,
                      this.livingVecData.fromYaw(),
                      this.livingVecData.fromPitch(),
@@ -818,7 +818,7 @@ public final class PosBlockUtilsSelf {
       PosBlockUtilsSelf.Plan getLivingVec(BlockPos pos, boolean livingVecFlag) {
          int chargesRespawn = BlockPosUtilsRespawn.getChargesRespawn(pos);
          boolean vecLivingFlag = chargesRespawn >= 0;
-         Vec3d center = Vec3d.ofCenter(pos);
+         Vec3 center = Vec3.atCenterOf(pos);
          double distanceTo = this.livingVecData.predicted().feet().distanceTo(center);
          if (distanceTo > 10.0) {
             return null;
@@ -918,15 +918,15 @@ public final class PosBlockUtilsSelf {
          double livingVecLimit = Double.MAX_VALUE;
 
          for (Direction direction : PosBlockUtilsSelf.livingVecDirections) {
-            BlockPos offset = pos.offset(direction);
+            BlockPos offset = pos.relative(direction);
             if (!offset.equals(pos2) && !BlockPosUtilsRespawn.canReplaceableAir(offset)) {
                Direction opposite = direction.getOpposite();
                if (BlockEntityUtils.canBlockSquare(offset, opposite)) {
                   BlockHitResult amountsSquared = BlockEntityUtils.getAmountsSquared(
                      offset, new Direction[]{opposite}, opposite, this.eyePos, this.livingVecData.fromYaw(), this.livingVecData.fromPitch(), this.interactionRange
                   );
-                  if (amountsSquared != null && this.canRaycastLiving(amountsSquared.getPos())) {
-                     float[] wrapDegrees = MathClampUtils.getWrapDegrees(this.eyePos, amountsSquared.getPos());
+                  if (amountsSquared != null && this.canRaycastLiving(amountsSquared.getLocation())) {
+                     float[] wrapDegrees = MathClampUtils.getWrapDegrees(this.eyePos, amountsSquared.getLocation());
                      double livingVecValue = BoxLengthUtils.getAmount(this.livingVecData.fromYaw(), this.livingVecData.fromPitch(), wrapDegrees[0], wrapDegrees[1]);
                      if (livingVecValue < livingVecLimit) {
                         livingVecLimit = livingVecValue;
@@ -945,13 +945,13 @@ public final class PosBlockUtilsSelf {
             pos,
             this.intersectsBoxPredicted.box(),
             cellx -> this.canIntersectsBox(cellx) && this.canRaycastPos(cellx, pos, boxDefaultFlag),
-            Blocks.GLOWSTONE.getDefaultState()
+            Blocks.GLOWSTONE.defaultBlockState()
          );
          return minMax.isFlag() && !minMax.isShieldableBlocked() ? BlockPosUtilsRespawn.getBlockPos(pos, minMax.index()) : null;
       }
 
-      private boolean canRaycastLiving(Vec3d vec) {
-         return this.livingEntity.getBoundingBox().raycast(this.eyePos, vec).isEmpty() && this.livingVecData.predicted().box().raycast(this.eyePos, vec).isEmpty();
+      private boolean canRaycastLiving(Vec3 vec) {
+         return this.livingEntity.getBoundingBox().clip(this.eyePos, vec).isEmpty() && this.livingVecData.predicted().box().clip(this.eyePos, vec).isEmpty();
       }
 
       private boolean canEmptyState(BlockPos pos) {
@@ -959,8 +959,8 @@ public final class PosBlockUtilsSelf {
          return blockState.getCollisionShape(this.world, pos).isEmpty() && blockState.getFluidState().isEmpty();
       }
 
-      private boolean canSquareSolid(BlockPos pos, BlockPos pos2, Vec3d vec) {
-         BlockPos up = pos.up();
+      private boolean canSquareSolid(BlockPos pos, BlockPos pos2, Vec3 vec) {
+         BlockPos up = pos.above();
          boolean emptyState = this.canEmptyState(pos);
          boolean squareSolidFlag = this.canEmptyState(up) || up.equals(pos2);
          if (emptyState && squareSolidFlag) {
@@ -970,8 +970,8 @@ public final class PosBlockUtilsSelf {
          } else if (!squareSolidFlag && !this.canStateFluid(up, pos2, vec)) {
             return false;
          } else {
-            BlockPos down = pos.down();
-            return !this.world.getBlockState(down).isSideSolidFullSquare(this.world, down, Direction.UP)
+            BlockPos down = pos.below();
+            return !this.world.getBlockState(down).isFaceSturdy(this.world, down, Direction.UP)
                ? false
                : !this.canStateFluid(down, pos2, vec);
          }
@@ -979,7 +979,7 @@ public final class PosBlockUtilsSelf {
 
       private PosBlockUtilsSelf.Option getLivingVec(BlockPos pos, boolean livingVecFlag, int livingVecValue, BlockPos pos2, BlockHitResult blockHitResult, boolean posBlockFlag) {
          int posBlockBound = (livingVecFlag ? 1 : 0) + (pos2 != null ? 1 : 0) + (livingVecValue <= 0 ? 1 : 0) + 1;
-         Vec3d center = Vec3d.ofCenter(pos);
+         Vec3 center = Vec3.atCenterOf(pos);
          double distanceTo = this.livingVecData.predicted().feet().distanceTo(center);
          boolean livingVecFlag3 = livingVecFlag
             && Math.abs(pos.getX() - this.blockPos.getX()) <= 3
@@ -991,7 +991,7 @@ public final class PosBlockUtilsSelf {
             return null;
          } else {
             boolean livingVecFlag4 = livingVecFlag3 && PosBlockUtilsSelf.canFlag3(distanceTo, this.intersectsBoxPredicted.feet().distanceTo(center));
-            float[] wrapDegrees = MathClampUtils.getWrapDegrees(this.eyePos, blockHitResult.getPos());
+            float[] wrapDegrees = MathClampUtils.getWrapDegrees(this.eyePos, blockHitResult.getLocation());
             double posBlockValue = BoxLengthUtils.getAmount(this.livingVecData.fromYaw(), this.livingVecData.fromPitch(), wrapDegrees[0], wrapDegrees[1]);
             int livingVecFactor = PosBlockUtilsSelf.getValue(livingVecFlag, pos2 != null, livingVecValue, posBlockValue);
             int landTicks = PosBlockUtilsSelf.getValue(posBlockBound) + livingVecFactor;
@@ -1063,7 +1063,7 @@ public final class PosBlockUtilsSelf {
          }
       }
 
-      private boolean canStateFluid(BlockPos pos, BlockPos pos2, Vec3d vec) {
+      private boolean canStateFluid(BlockPos pos, BlockPos pos2, Vec3 vec) {
          return !this.world.getBlockState(pos).getFluidState().isEmpty() ? false : PosBlockUtilsSelf.canFlag(this.getSubtractLength(pos, pos2, vec));
       }
 
@@ -1074,8 +1074,8 @@ public final class PosBlockUtilsSelf {
          } else if (!raycastPosFlag) {
             return true;
          } else {
-            Box box = BlockEntityUtils.getBoxForBlockPos(pos2);
-            return box.raycast(this.eyePos, posBlock.getPos()).isEmpty() || this.canEyePos(pos, pos2, box);
+            AABB box = BlockEntityUtils.getBoxForBlockPos(pos2);
+            return box.clip(this.eyePos, posBlock.getLocation()).isEmpty() || this.canEyePos(pos, pos2, box);
          }
       }
    }

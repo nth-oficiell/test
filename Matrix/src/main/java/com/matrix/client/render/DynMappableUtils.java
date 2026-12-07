@@ -6,7 +6,7 @@ import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.systems.RenderSystem;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import net.minecraft.client.gl.MappableRingBuffer;
+import net.minecraft.client.renderer.MappableRingBuffer;
 
 public final class DynMappableUtils {
    public static int samplerMatrixCount;
@@ -49,7 +49,7 @@ public final class DynMappableUtils {
             mappableRingCount++;
          }
 
-         GpuBuffer blocking = mappableRingBuffer.getBlocking();
+         GpuBuffer blocking = mappableRingBuffer.currentBuffer();
          GpuBufferSlice slice = blocking.slice(mappableRingValue, remaining);
 
          try (MappedView mapBuffer = RenderSystem.getDevice().createCommandEncoder().mapBuffer(slice, false, true)) {
@@ -75,7 +75,7 @@ public final class DynMappableUtils {
          totalSlicesCreated++;
       }
 
-      GpuBuffer blocking = sliceMappableRingBuffer.getBlocking();
+      GpuBuffer blocking = sliceMappableRingBuffer.currentBuffer();
       GpuBufferSlice slice = blocking.slice(sliceCount, remaining);
 
       try (MappedView mapBuffer = RenderSystem.getDevice().createCommandEncoder().mapBuffer(slice, false, true)) {

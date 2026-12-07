@@ -10,26 +10,26 @@ import com.matrix.client.utils.SellMenu.Cell;
 import com.matrix.client.gui.DisabledEnabled;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.block.BarrelBlock;
-import net.minecraft.block.Block;
-import net.minecraft.block.ChestBlock;
-import net.minecraft.client.gui.screen.DeathScreen;
-import net.minecraft.client.gui.screen.ingame.GenericContainerScreen;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.network.ClientConnection;
-import net.minecraft.screen.GenericContainerScreenHandler;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.text.Text;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult.Type;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import net.minecraft.client.gui.screens.DeathScreen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.ContainerScreen;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.Connection;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.BarrelBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult.Type;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.SellChestFlow;
 import com.matrix.client.utils.SellMenu;
 import com.matrix.client.categories.settings.Notifications;
@@ -42,10 +42,10 @@ import com.matrix.client.utils.IconsPngType;
 
 public class AutoSellChest extends Module {
    private int actionStartTick;
-   private World targetWorld;
+   private Level targetWorld;
    private Runnable pendingAction;
-   private Vec3d startPlayerPos;
-   private ClientConnection connection;
+   private Vec3 startPlayerPos;
+   private Connection connection;
    private int tickCount;
    private boolean actionExecuted;
    private SellChestFlow sellChestFlow;
@@ -57,13 +57,13 @@ public class AutoSellChest extends Module {
    private int depositSlotCursor;
 
    private boolean hasPlayerMoved() {
-      ClientPlayerEntity player = mc.player;
+      LocalPlayer player = mc.player;
       if (this.startPlayerPos == null) {
          return false;
-      } else if (mc.world != this.targetWorld) {
+      } else if (mc.level != this.targetWorld) {
          return true;
       } else {
-         Vec3d entityPos = player.getEntityPos();
+         Vec3 entityPos = player.position();
          double deltaX = entityPos.x - this.startPlayerPos.x;
          double deltaZ = entityPos.z - this.startPlayerPos.z;
          return Math.sqrt(deltaX * deltaX + deltaZ * deltaZ) > 0.75 || Math.abs(entityPos.y - this.startPlayerPos.y) > 1.0;
@@ -78,28 +78,28 @@ public class AutoSellChest extends Module {
    }
 
    private void closeOpenContainer() {
-      ClientPlayerEntity player = mc.player;
-      if (player != null && mc.currentScreen instanceof HandledScreen && player.currentScreenHandler != player.playerScreenHandler) {
-         player.closeHandledScreen();
+      LocalPlayer player = mc.player;
+      if (player != null && mc.screen instanceof AbstractContainerScreen && player.containerMenu != player.inventoryMenu) {
+         player.closeContainer();
       }
    }
 
    private void queueDepositClick() {
-      ClientPlayerEntity player = mc.player;
-      if (player.currentScreenHandler instanceof GenericContainerScreenHandler genericContainerScreenHandle) {
-         int rowsSlotsValue = Math.min(genericContainerScreenHandle.getRows() * 9, genericContainerScreenHandle.slots.size());
+      LocalPlayer player = mc.player;
+      if (player.containerMenu instanceof ChestMenu genericContainerScreenHandle) {
+         int rowsSlotsValue = Math.min(genericContainerScreenHandle.getRowCount() * 9, genericContainerScreenHandle.slots.size());
          int rowsSlotsLimit = genericContainerScreenHandle.slots.size() - rowsSlotsValue;
 
          for (int i = 0; i < rowsSlotsLimit; i++) {
             int rowsSlotsValue2 = rowsSlotsValue + Math.floorMod(this.depositSlotCursor + i, rowsSlotsLimit);
             if (this.isNewInventoryItemSlot(genericContainerScreenHandle.getSlot(rowsSlotsValue2), player)) {
                this.depositSlotCursor = rowsSlotsValue2 - rowsSlotsValue + 1;
-               int syncId = genericContainerScreenHandle.syncId;
+               int syncId = genericContainerScreenHandle.containerId;
                this.scheduleAction(() -> {
-                  ClientPlayerEntity var4x = mc.player;
-                  if (var4x != null && mc.interactionManager != null && var4x.currentScreenHandler == genericContainerScreenHandle && genericContainerScreenHandle.syncId == syncId) {
+                  LocalPlayer var4x = mc.player;
+                  if (var4x != null && mc.gameMode != null && var4x.containerMenu == genericContainerScreenHandle && genericContainerScreenHandle.containerId == syncId) {
                      if (rowsSlotsValue2 < genericContainerScreenHandle.slots.size() && this.isNewInventoryItemSlot(genericContainerScreenHandle.getSlot(rowsSlotsValue2), var4x)) {
-                        mc.interactionManager.clickSlot(syncId, rowsSlotsValue2, 0, SlotActionType.QUICK_MOVE, var4x);
+                        mc.gameMode.handleInventoryMouseClick(syncId, rowsSlotsValue2, 0, ClickType.QUICK_MOVE, var4x);
                      }
                   }
                });
@@ -119,13 +119,13 @@ public class AutoSellChest extends Module {
    }
 
    private BlockHitResult getTargetedChestHit() {
-      ClientPlayerEntity player = mc.player;
-      if (player != null && mc.world != null && !player.isSneaking()) {
-         if (mc.crosshairTarget instanceof BlockHitResult blockHitResult && blockHitResult.getType() == Type.BLOCK) {
-            Block block = mc.world.getBlockState(blockHitResult.getBlockPos()).getBlock();
+      LocalPlayer player = mc.player;
+      if (player != null && mc.level != null && !player.isShiftKeyDown()) {
+         if (mc.hitResult instanceof BlockHitResult blockHitResult && blockHitResult.getType() == Type.BLOCK) {
+            Block block = mc.level.getBlockState(blockHitResult.getBlockPos()).getBlock();
             if (!(block instanceof ChestBlock) && !(block instanceof BarrelBlock)) {
                return null;
-            } else if (player.getEyePos().distanceTo(blockHitResult.getPos()) > 4.5) {
+            } else if (player.getEyePosition().distanceTo(blockHitResult.getLocation()) > 4.5) {
                return null;
             } else {
                return this.chestPos != null && !this.chestPos.equals(blockHitResult.getBlockPos()) ? null : blockHitResult;
@@ -150,28 +150,28 @@ public class AutoSellChest extends Module {
       this.tickCount = 0;
       if (mc != null) {
          if (mc.player != null
-            && mc.world != null
-            && mc.interactionManager != null
-            && mc.getNetworkHandler() != null) {
+            && mc.level != null
+            && mc.gameMode != null
+            && mc.getConnection() != null) {
             Module iliIiiliiiii = ModuleRegistry.getModule(AutoSell.class);
             if (iliIiiliiiii != null && iliIiiliiiii.isEnabled()) {
-               mc.send(() -> this.finishFlow("Turn off AutoSell first - both would use /sell.", false));
+               mc.schedule(() -> this.finishFlow("Turn off AutoSell first - both would use /sell.", false));
             } else {
-               PlayerInventory inventory = mc.player.getInventory();
+               Inventory inventory = mc.player.getInventory();
                int autoSellCounter = 0;
 
                for (int i = 0; i < 36; i++) {
-                  this.preexistingSlotFlags[i] = !inventory.getStack(i).isEmpty();
+                  this.preexistingSlotFlags[i] = !inventory.getItem(i).isEmpty();
                   if (this.preexistingSlotFlags[i]) {
                      autoSellCounter++;
                   }
                }
 
-               this.connection = mc.getNetworkHandler().getConnection();
+               this.connection = mc.getConnection().getConnection();
                this.sellChestFlow = new SellChestFlow(this.clickDelaySetting.getValue());
             }
          } else {
-            mc.send(() -> this.finishFlow(null, false));
+            mc.schedule(() -> this.finishFlow(null, false));
          }
       }
    }
@@ -200,7 +200,7 @@ public class AutoSellChest extends Module {
    private void sendStatusMessage(String sellChestText, boolean sellChestFlag) {
       if (!Notifications.isInstanceBase()) {
          if (mc.player != null) {
-            mc.player.sendMessage(Text.literal("\u00a77[Auto Sell Chest]\u00a7r " + sellChestText), false);
+            mc.player.displayClientMessage(Component.literal("\u00a77[Auto Sell Chest]\u00a7r " + sellChestText), false);
          }
       } else {
          DisabledEnabled.getInstance().handleDisabledEnabled("Auto Sell Chest", sellChestText, sellChestFlag);
@@ -236,7 +236,7 @@ public class AutoSellChest extends Module {
             this.closeOpenContainer();
             break;
          case SELL_COMMAND:
-            mc.getNetworkHandler().sendChatCommand("sell");
+            mc.getConnection().sendCommand("sell");
             break;
          case DEPOSIT:
             this.queueDepositClick();
@@ -264,10 +264,10 @@ public class AutoSellChest extends Module {
    protected void onReset() {
       if (this.sellChestFlow != null
          && mc.player != null
-         && mc.world != null
-         && mc.interactionManager != null
-         && mc.getNetworkHandler() != null) {
-         if (mc.getNetworkHandler().getConnection() != this.connection) {
+         && mc.level != null
+         && mc.gameMode != null
+         && mc.getConnection() != null) {
+         if (mc.getConnection().getConnection() != this.connection) {
             this.finishFlow("You left the server - Auto Sell Chest stopped.", false);
          } else {
             this.tickCount++;
@@ -288,15 +288,15 @@ public class AutoSellChest extends Module {
    }
 
    private void queueSellButtonClick() {
-      ClientPlayerEntity player = mc.player;
-      if (player.currentScreenHandler instanceof GenericContainerScreenHandler genericContainerScreenHandle) {
+      LocalPlayer player = mc.player;
+      if (player.containerMenu instanceof ChestMenu genericContainerScreenHandle) {
          int sellPane = SellMenu.findSellButtonIndex(getContainerCells(genericContainerScreenHandle));
          if (sellPane >= 0) {
-            int syncId = genericContainerScreenHandle.syncId;
+            int syncId = genericContainerScreenHandle.containerId;
             this.scheduleAction(() -> {
-               ClientPlayerEntity var3x = mc.player;
-               if (var3x != null && mc.interactionManager != null && var3x.currentScreenHandler == genericContainerScreenHandle && genericContainerScreenHandle.syncId == syncId) {
-                  mc.interactionManager.clickSlot(syncId, sellPane, 0, SlotActionType.PICKUP, var3x);
+               LocalPlayer var3x = mc.player;
+               if (var3x != null && mc.gameMode != null && var3x.containerMenu == genericContainerScreenHandle && genericContainerScreenHandle.containerId == syncId) {
+                  mc.gameMode.handleInventoryMouseClick(syncId, sellPane, 0, ClickType.PICKUP, var3x);
                }
             });
          }
@@ -304,13 +304,13 @@ public class AutoSellChest extends Module {
    }
 
    private void rememberTargetChest() {
-      ClientPlayerEntity player = mc.player;
+      LocalPlayer player = mc.player;
       BlockHitResult crosshairTarget = this.getTargetedChestHit();
       if (crosshairTarget != null) {
          if (this.chestPos == null) {
             this.chestPos = crosshairTarget.getBlockPos();
-            this.startPlayerPos = player.getEntityPos();
-            this.targetWorld = mc.world;
+            this.startPlayerPos = player.position();
+            this.targetWorld = mc.level;
          }
 
          BlockHitResolver.interactWithBlock(crosshairTarget);
@@ -318,20 +318,20 @@ public class AutoSellChest extends Module {
    }
 
    private View buildFlowView() {
-      ClientPlayerEntity player = mc.player;
+      LocalPlayer player = mc.player;
       Screen screen = Screen.NONE;
       int screenSellCounter = 0;
       int screenSellTotal = 0;
       boolean screenSellFlag = false;
       boolean emptyCellBesides2 = false;
       boolean screenSellFlag3 = false;
-      if (mc.currentScreen != null) {
-         if (mc.currentScreen instanceof GenericContainerScreen && player.currentScreenHandler instanceof GenericContainerScreenHandler genericContainerScreenHandle) {
+      if (mc.screen != null) {
+         if (mc.screen instanceof ContainerScreen && player.containerMenu instanceof ChestMenu genericContainerScreenHandle) {
             screen = Screen.CONTAINER;
-            int screenSellLimit = Math.min(genericContainerScreenHandle.getRows() * 9, genericContainerScreenHandle.slots.size());
+            int screenSellLimit = Math.min(genericContainerScreenHandle.getRowCount() * 9, genericContainerScreenHandle.slots.size());
 
             for (int i = 0; i < screenSellLimit; i++) {
-               ItemStack stack = genericContainerScreenHandle.getSlot(i).getStack();
+               ItemStack stack = genericContainerScreenHandle.getSlot(i).getItem();
                if (!stack.isEmpty()) {
                   screenSellCounter++;
                   screenSellTotal += stack.getCount();
@@ -340,7 +340,7 @@ public class AutoSellChest extends Module {
 
             var stainedPane = getContainerCells(genericContainerScreenHandle);
             int sellPane = SellMenu.findSellButtonIndex(stainedPane);
-            screenSellFlag = SellMenu.isSellMenu(mc.currentScreen.getTitle().getString(), stainedPane);
+            screenSellFlag = SellMenu.isSellMenu(mc.screen.getTitle().getString(), stainedPane);
             screenSellFlag3 = sellPane >= 0;
             emptyCellBesides2 = SellMenu.hasEmptyCellBesides(stainedPane, sellPane);
          } else {
@@ -348,13 +348,13 @@ public class AutoSellChest extends Module {
          }
       }
 
-      PlayerInventory inventory = player.getInventory();
+      Inventory inventory = player.getInventory();
       boolean screenSellFlag4 = false;
       int screenSellCounter2 = 0;
       int screenSellTotal2 = 0;
 
       for (int j = 0; j < 36; j++) {
-         ItemStack stack2 = inventory.getStack(j);
+         ItemStack stack2 = inventory.getItem(j);
          if (stack2.isEmpty()) {
             screenSellFlag4 = true;
          } else if (!this.preexistingSlotFlags[j]) {
@@ -363,7 +363,7 @@ public class AutoSellChest extends Module {
          }
       }
 
-      boolean screenSellFlag5 = !player.isAlive() || mc.currentScreen instanceof DeathScreen;
+      boolean screenSellFlag5 = !player.isAlive() || mc.screen instanceof DeathScreen;
       return new View(
          this.tickCount,
          screen,
@@ -382,29 +382,29 @@ public class AutoSellChest extends Module {
       );
    }
 
-   private boolean isNewInventoryItemSlot(Slot slot2, ClientPlayerEntity player) {
-      if (slot2 != null && slot2.inventory == player.getInventory()) {
-         int index = slot2.getIndex();
-         return index >= 0 && index < 36 && !this.preexistingSlotFlags[index] && !slot2.getStack().isEmpty();
+   private boolean isNewInventoryItemSlot(Slot slot2, LocalPlayer player) {
+      if (slot2 != null && slot2.container == player.getInventory()) {
+         int index = slot2.getContainerSlot();
+         return index >= 0 && index < 36 && !this.preexistingSlotFlags[index] && !slot2.getItem().isEmpty();
       } else {
          return false;
       }
    }
 
    private void queueTakeClick() {
-      ClientPlayerEntity player = mc.player;
-      if (player.currentScreenHandler instanceof GenericContainerScreenHandler genericContainerScreenHandle) {
-         int rowsSlotLimit = Math.min(genericContainerScreenHandle.getRows() * 9, genericContainerScreenHandle.slots.size());
+      LocalPlayer player = mc.player;
+      if (player.containerMenu instanceof ChestMenu genericContainerScreenHandle) {
+         int rowsSlotLimit = Math.min(genericContainerScreenHandle.getRowCount() * 9, genericContainerScreenHandle.slots.size());
 
          for (int i = 0; i < rowsSlotLimit; i++) {
-            if (!genericContainerScreenHandle.getSlot(i).getStack().isEmpty()) {
-               int syncId = genericContainerScreenHandle.syncId;
+            if (!genericContainerScreenHandle.getSlot(i).getItem().isEmpty()) {
+               int syncId = genericContainerScreenHandle.containerId;
                int rowsSlotValue = i;
                this.scheduleAction(() -> {
-                  ClientPlayerEntity var3x = mc.player;
-                  if (var3x != null && mc.interactionManager != null && var3x.currentScreenHandler == genericContainerScreenHandle && genericContainerScreenHandle.syncId == syncId) {
-                     if (rowsSlotValue < genericContainerScreenHandle.slots.size() && !genericContainerScreenHandle.getSlot(rowsSlotValue).getStack().isEmpty()) {
-                        mc.interactionManager.clickSlot(syncId, rowsSlotValue, 0, SlotActionType.QUICK_MOVE, var3x);
+                  LocalPlayer var3x = mc.player;
+                  if (var3x != null && mc.gameMode != null && var3x.containerMenu == genericContainerScreenHandle && genericContainerScreenHandle.containerId == syncId) {
+                     if (rowsSlotValue < genericContainerScreenHandle.slots.size() && !genericContainerScreenHandle.getSlot(rowsSlotValue).getItem().isEmpty()) {
+                        mc.gameMode.handleInventoryMouseClick(syncId, rowsSlotValue, 0, ClickType.QUICK_MOVE, var3x);
                      }
                   }
                });
@@ -414,17 +414,17 @@ public class AutoSellChest extends Module {
       }
    }
 
-   private static List<Cell> getContainerCells(GenericContainerScreenHandler genericContainerScreenHandle) {
-      int stainedPaneLimit = Math.min(genericContainerScreenHandle.getRows() * 9, genericContainerScreenHandle.slots.size());
+   private static List<Cell> getContainerCells(ChestMenu genericContainerScreenHandle) {
+      int stainedPaneLimit = Math.min(genericContainerScreenHandle.getRowCount() * 9, genericContainerScreenHandle.slots.size());
       var arrayList = new ArrayList(stainedPaneLimit);
 
       for (int i = 0; i < stainedPaneLimit; i++) {
-         ItemStack stack = genericContainerScreenHandle.getSlot(i).getStack();
+         ItemStack stack = genericContainerScreenHandle.getSlot(i).getItem();
          if (stack.isEmpty()) {
             arrayList.add(Cell.INSTANCE);
          } else {
-            boolean stainedPaneFlag = stack.isOf(Items.LIME_STAINED_GLASS_PANE) || stack.isOf(Items.GREEN_STAINED_GLASS_PANE);
-            arrayList.add(new Cell(false, stack.getName().getString(), stainedPaneFlag));
+            boolean stainedPaneFlag = stack.is(Items.LIME_STAINED_GLASS_PANE) || stack.is(Items.GREEN_STAINED_GLASS_PANE);
+            arrayList.add(new Cell(false, stack.getHoverName().getString(), stainedPaneFlag));
          }
       }
 

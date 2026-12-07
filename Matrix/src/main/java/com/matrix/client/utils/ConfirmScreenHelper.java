@@ -7,21 +7,21 @@ import java.util.Locale;
 import java.util.OptionalLong;
 import java.util.Set;
 import java.util.function.Predicate;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.ChatScreen;
-import net.minecraft.client.gui.screen.GameMenuScreen;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.client.gui.screen.ingame.InventoryScreen;
-import net.minecraft.client.input.KeyInput;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.LoreComponent;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.text.Text;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.PauseScreen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ItemLore;
 
 public final class ConfirmScreenHelper {
    private int maxTimedBoughtCount;
@@ -29,7 +29,7 @@ public final class ConfirmScreenHelper {
    private int maxBoughtFullBound;
    private String confirm;
    private ConfirmScreenHelper.Status status;
-   private static final MinecraftClient CLIENT = MinecraftClient.getInstance();
+   private static final Minecraft CLIENT = Minecraft.getInstance();
    private int boughtScreenValue;
    private static final Item[] redConfirmItems = new Item[]{
       Items.LIME_STAINED_GLASS_PANE, Items.GREEN_STAINED_GLASS_PANE, Items.LIME_WOOL, Items.GREEN_WOOL, Items.LIME_DYE, Items.EMERALD, Items.EMERALD_BLOCK
@@ -63,7 +63,7 @@ public final class ConfirmScreenHelper {
       this.updateMoneyLower();
       this.updateScreenClose();
       if (this.isScreenInstance()) {
-         CLIENT.player.closeHandledScreen();
+         CLIENT.player.closeContainer();
       }
 
       this.phase = ConfirmScreenHelper.Phase.DONE;
@@ -74,11 +74,11 @@ public final class ConfirmScreenHelper {
       if (CLIENT.player == null) {
          return 0;
       } else {
-         PlayerInventory inventory = CLIENT.player.getInventory();
+         Inventory inventory = CLIENT.player.getInventory();
          int instanceInventory = 0;
 
          for (int i = 0; i <= 35; i++) {
-            ItemStack stack = inventory.getStack(i);
+            ItemStack stack = inventory.getItem(i);
             if (this.isItemStack(stack)) {
                instanceInventory += stack.getCount();
             }
@@ -93,11 +93,11 @@ public final class ConfirmScreenHelper {
    }
 
    private void onScreenReleased(int screenReleasedValue) {
-      if (CLIENT.currentScreen != null) {
+      if (CLIENT.screen != null) {
          try {
-            KeyInput keyInput = new KeyInput(screenReleasedValue, 0, 0);
-            CLIENT.currentScreen.keyPressed(keyInput);
-            CLIENT.currentScreen.keyReleased(keyInput);
+            KeyEvent keyInput = new KeyEvent(screenReleasedValue, 0, 0);
+            CLIENT.screen.keyPressed(keyInput);
+            CLIENT.screen.keyReleased(keyInput);
          } catch (Throwable e) {
          }
       }
@@ -105,7 +105,7 @@ public final class ConfirmScreenHelper {
 
    public void updateTimedBought() {
       if (this.status == ConfirmScreenHelper.Status.RUNNING) {
-         if (CLIENT.player != null && CLIENT.interactionManager != null) {
+         if (CLIENT.player != null && CLIENT.gameMode != null) {
             this.boughtTimedCount++;
             if (this.getInstanceInventory() > this.timedPlayerValue) {
                this.updateSuccessHandled();
@@ -145,9 +145,9 @@ public final class ConfirmScreenHelper {
    }
 
    private boolean isRedConfirm() {
-      if (CLIENT.currentScreen != null && this.isScreenInstance()) {
+      if (CLIENT.screen != null && this.isScreenInstance()) {
          if (!this.confirm.isEmpty()) {
-            String lowerCase = KmbtSellerUtils.formatText(CLIENT.currentScreen.getTitle().getString()).toLowerCase(Locale.ROOT);
+            String lowerCase = KmbtSellerUtils.formatText(CLIENT.screen.getTitle().getString()).toLowerCase(Locale.ROOT);
             if (lowerCase.contains(this.confirm)) {
                return true;
             }
@@ -169,14 +169,14 @@ public final class ConfirmScreenHelper {
       if (!this.isScreenInstance()) {
          return -1;
       } else {
-         ScreenHandler currentScreenHandler = CLIENT.player.currentScreenHandler;
+         AbstractContainerMenu currentScreenHandler = CLIENT.player.containerMenu;
          int slotStackLimit = currentScreenHandler.slots.size() - 36;
 
          for (int i = 0; i < slotStackLimit; i++) {
-            ItemStack stack = currentScreenHandler.getSlot(i).getStack();
+            ItemStack stack = currentScreenHandler.getSlot(i).getItem();
             if (!stack.isEmpty()) {
                for (Item item : items) {
-                  if (stack.isOf(item)) {
+                  if (stack.is(item)) {
                      return i;
                   }
                }
@@ -191,7 +191,7 @@ public final class ConfirmScreenHelper {
       if (!this.isScreenInstance()) {
          return false;
       } else {
-         ScreenHandler currentScreenHandler = CLIENT.player.currentScreenHandler;
+         AbstractContainerMenu currentScreenHandler = CLIENT.player.containerMenu;
          int clickLimit = currentScreenHandler.slots.size() - 36;
          int rootSlot = this.getRootSlot(this.confirmAuctionText);
          if (rootSlot < 0) {
@@ -199,7 +199,7 @@ public final class ConfirmScreenHelper {
          }
 
          if (rootSlot >= 0 && rootSlot < clickLimit) {
-            CLIENT.interactionManager.clickSlot(currentScreenHandler.syncId, rootSlot, 0, SlotActionType.PICKUP, CLIENT.player);
+            CLIENT.gameMode.handleInventoryMouseClick(currentScreenHandler.containerId, rootSlot, 0, ClickType.PICKUP, CLIENT.player);
             return true;
          } else {
             return false;
@@ -245,21 +245,21 @@ public final class ConfirmScreenHelper {
    }
 
    private boolean isContains() {
-      if (CLIENT.currentScreen == null || this.isScreenInstance() || CLIENT.currentScreen instanceof InventoryScreen) {
+      if (CLIENT.screen == null || this.isScreenInstance() || CLIENT.screen instanceof InventoryScreen) {
          return false;
-      } else if (CLIENT.currentScreen instanceof ChatScreen) {
+      } else if (CLIENT.screen instanceof ChatScreen) {
          return false;
       } else if (this.confirm.isEmpty()) {
          return false;
       } else {
-         String lowerCase = KmbtSellerUtils.formatText(CLIENT.currentScreen.getTitle().getString()).toLowerCase(Locale.ROOT);
+         String lowerCase = KmbtSellerUtils.formatText(CLIENT.screen.getTitle().getString()).toLowerCase(Locale.ROOT);
          return lowerCase.contains(this.confirm);
       }
    }
 
    private void updateHandledClose() {
       if (this.isScreenInstance()) {
-         CLIENT.player.closeHandledScreen();
+         CLIENT.player.closeContainer();
       } else if (this.isContains()) {
          this.updateScreenClose();
       } else {
@@ -286,7 +286,7 @@ public final class ConfirmScreenHelper {
          this.confirmAttemptCount++;
          this.updateScreenClose();
          if (this.isScreenInstance()) {
-            CLIENT.player.closeHandledScreen();
+            CLIENT.player.closeContainer();
          }
 
          this.setPhase(ConfirmScreenHelper.Phase.RETRY_WAIT);
@@ -310,7 +310,7 @@ public final class ConfirmScreenHelper {
       if (!this.isScreenInstance()) {
          return false;
       } else {
-         String auctionTitleText = CLIENT.currentScreen != null ? KmbtSellerUtils.formatText(CLIENT.currentScreen.getTitle().getString()).toLowerCase(Locale.ROOT) : "";
+         String auctionTitleText = CLIENT.screen != null ? KmbtSellerUtils.formatText(CLIENT.screen.getTitle().getString()).toLowerCase(Locale.ROOT) : "";
          return !this.auction.isEmpty() && auctionTitleText.contains(this.auction) ? true : this.isSlotStack();
       }
    }
@@ -319,15 +319,15 @@ public final class ConfirmScreenHelper {
       if (CLIENT.player == null) {
          return false;
       } else {
-         PlayerInventory inventory = CLIENT.player.getInventory();
+         Inventory inventory = CLIENT.player.getInventory();
 
          for (int i = 0; i < 36; i++) {
-            ItemStack stack = inventory.getStack(i);
+            ItemStack stack = inventory.getItem(i);
             if (stack.isEmpty()) {
                return true;
             }
 
-            if (stack.isOf(item) && stack.getCount() < stack.getMaxCount()) {
+            if (stack.is(item) && stack.getCount() < stack.getMaxStackSize()) {
                return true;
             }
          }
@@ -338,10 +338,10 @@ public final class ConfirmScreenHelper {
 
    private boolean isScreenInstance() {
       return CLIENT.player != null
-         && CLIENT.currentScreen instanceof HandledScreen
-         && !(CLIENT.currentScreen instanceof InventoryScreen)
-         && CLIENT.player.currentScreenHandler != null
-         && CLIENT.player.currentScreenHandler != CLIENT.player.playerScreenHandler;
+         && CLIENT.screen instanceof AbstractContainerScreen
+         && !(CLIENT.screen instanceof InventoryScreen)
+         && CLIENT.player.containerMenu != null
+         && CLIENT.player.containerMenu != CLIENT.player.inventoryMenu;
    }
 
    private void updateBoughtListing() {
@@ -358,7 +358,7 @@ public final class ConfirmScreenHelper {
                this.confirmButtonSlot = confirmButtonValue;
                this.boughtListingValue = this.getInstanceInventory();
                boughtMoneyFlag = false;
-               CLIENT.interactionManager.clickSlot(this.syncId, confirmButtonValue, 0, SlotActionType.PICKUP, CLIENT.player);
+               CLIENT.gameMode.handleInventoryMouseClick(this.syncId, confirmButtonValue, 0, ClickType.PICKUP, CLIENT.player);
                this.boughtScreenValue = this.boughtTimedCount;
                this.setPhase(ConfirmScreenHelper.Phase.CONFIRM);
             }
@@ -373,13 +373,13 @@ public final class ConfirmScreenHelper {
    private int getRootSlot(String rootSlotText) {
       if (rootSlotText != null && !rootSlotText.isEmpty() && this.isScreenInstance()) {
          String[] split = rootSlotText.toLowerCase(Locale.ROOT).split(",");
-         ScreenHandler currentScreenHandler = CLIENT.player.currentScreenHandler;
+         AbstractContainerMenu currentScreenHandler = CLIENT.player.containerMenu;
          int rootSlotLimit = currentScreenHandler.slots.size() - 36;
 
          for (int i = 0; i < rootSlotLimit; i++) {
-            ItemStack stack = currentScreenHandler.getSlot(i).getStack();
+            ItemStack stack = currentScreenHandler.getSlot(i).getItem();
             if (!stack.isEmpty()) {
-               String lowerCase = KmbtSellerUtils.formatText(stack.getName().getString()).toLowerCase(Locale.ROOT);
+               String lowerCase = KmbtSellerUtils.formatText(stack.getHoverName().getString()).toLowerCase(Locale.ROOT);
 
                for (String rootSlotText2 : split) {
                   String trim = rootSlotText2.trim();
@@ -400,11 +400,11 @@ public final class ConfirmScreenHelper {
       if (!this.isScreenInstance()) {
          return false;
       } else {
-         ScreenHandler currentScreenHandler = CLIENT.player.currentScreenHandler;
+         AbstractContainerMenu currentScreenHandler = CLIENT.player.containerMenu;
          int slotStackLimit = currentScreenHandler.slots.size() - 36;
 
          for (int i = 0; i < slotStackLimit; i++) {
-            if (this.isItemStack(currentScreenHandler.getSlot(i).getStack())) {
+            if (this.isItemStack(currentScreenHandler.getSlot(i).getItem())) {
                return true;
             }
          }
@@ -415,12 +415,12 @@ public final class ConfirmScreenHelper {
 
    private void updateBoughtScreen() {
       if (this.isScreenInstance()) {
-         CLIENT.player.closeHandledScreen();
+         CLIENT.player.closeContainer();
          this.boughtScreenValue = this.boughtTimedCount;
       } else if (this.isContains()) {
          this.updateScreenClose();
          this.boughtScreenValue = this.boughtTimedCount;
-      } else if (CLIENT.currentScreen != null && !(CLIENT.currentScreen instanceof GameMenuScreen)) {
+      } else if (CLIENT.screen != null && !(CLIENT.screen instanceof PauseScreen)) {
          if (this.getTimedBought() > 100) {
             this.clickConfirmButton("screen open");
          }
@@ -428,7 +428,7 @@ public final class ConfirmScreenHelper {
          if (System.nanoTime() - lastNanoTime >= 1500000000L) {
             lastNanoTime = System.nanoTime();
             boughtMoneyFlag = false;
-            CLIENT.player.networkHandler.sendChatCommand(this.fullInventoryCommand);
+            CLIENT.player.connection.sendCommand(this.fullInventoryCommand);
             this.boughtScreenValue = this.boughtTimedCount;
             this.syncId = -1;
             this.confirmBoughtSet.clear();
@@ -439,7 +439,7 @@ public final class ConfirmScreenHelper {
    }
 
    private boolean isSyncHandler() {
-      return this.isAuctionTitle() && CLIENT.player.currentScreenHandler.syncId == this.syncId;
+      return this.isAuctionTitle() && CLIENT.player.containerMenu.containerId == this.syncId;
    }
 
    public static void setMoneyEnoughText(String kmbtSellerText) {
@@ -460,7 +460,7 @@ public final class ConfirmScreenHelper {
 
    private boolean isItemStack(ItemStack stack) {
       if (stack != null && !stack.isEmpty()) {
-         return this.itemPredicate != null ? this.itemPredicate.test(stack) : stack.isOf(this.targetItem);
+         return this.itemPredicate != null ? this.itemPredicate.test(stack) : stack.is(this.targetItem);
       } else {
          return false;
       }
@@ -477,9 +477,9 @@ public final class ConfirmScreenHelper {
    }
 
    private void updateScreenClose() {
-      if (CLIENT.currentScreen != null && this.isContains()) {
+      if (CLIENT.screen != null && this.isContains()) {
          try {
-            CLIENT.currentScreen.close();
+            CLIENT.screen.onClose();
          } catch (Throwable e) {
          }
       }
@@ -493,14 +493,14 @@ public final class ConfirmScreenHelper {
       if (!this.isScreenInstance()) {
          return -1;
       } else {
-         ScreenHandler currentScreenHandler = CLIENT.player.currentScreenHandler;
+         AbstractContainerMenu currentScreenHandler = CLIENT.player.containerMenu;
          int boughtConfirmLimit = currentScreenHandler.slots.size() - 36;
          int boughtConfirm = -1;
          long maxValue = Long.MAX_VALUE;
 
          for (int i = 0; i < boughtConfirmLimit; i++) {
             if (!this.confirmBoughtSet.contains(i)) {
-               ItemStack stack = currentScreenHandler.getSlot(i).getStack();
+               ItemStack stack = currentScreenHandler.getSlot(i).getItem();
                if (!stack.isEmpty() && this.isItemStack(stack)) {
                   List linesLore = getLinesLore(stack);
                   OptionalLong root = KmbtSellerUtils.getRoot(linesLore.subList(1, linesLore.size()), this.confirmBoughtText);
@@ -526,7 +526,7 @@ public final class ConfirmScreenHelper {
          }
       } else {
          if (this.syncId < 0) {
-            this.syncId = CLIENT.player.currentScreenHandler.syncId;
+            this.syncId = CLIENT.player.containerMenu.containerId;
          }
 
          if (this.getTimedBought() >= 5) {
@@ -577,7 +577,7 @@ public final class ConfirmScreenHelper {
       this.updateMoneyLower();
       this.updateScreenClose();
       if (CLIENT.player != null && this.isScreenInstance()) {
-         CLIENT.player.closeHandledScreen();
+         CLIENT.player.closeContainer();
       }
 
       this.phase = ConfirmScreenHelper.Phase.FAIL;
@@ -633,7 +633,7 @@ public final class ConfirmScreenHelper {
          }
       } else {
          if (this.isScreenInstance()) {
-            boolean boughtConfirmFlag = CLIENT.player.currentScreenHandler.syncId != this.syncId || this.isRedConfirm();
+            boolean boughtConfirmFlag = CLIENT.player.containerMenu.containerId != this.syncId || this.isRedConfirm();
             if (boughtConfirmFlag) {
                if (this.boughtTimedCount - this.boughtScreenValue < this.maxInteger) {
                   return;
@@ -653,7 +653,7 @@ public final class ConfirmScreenHelper {
             }
 
             if (this.confirmButtonSlot >= 0) {
-               ItemStack stack = CLIENT.player.currentScreenHandler.getSlot(this.confirmButtonSlot).getStack();
+               ItemStack stack = CLIENT.player.containerMenu.getSlot(this.confirmButtonSlot).getItem();
                if (stack.isEmpty() || !this.isItemStack(stack)) {
                   this.clickConfirmButton("listing gone");
                   return;
@@ -669,10 +669,10 @@ public final class ConfirmScreenHelper {
 
    private static List<String> getLinesLore(ItemStack stack) {
       ArrayList arrayList = new ArrayList();
-      arrayList.add(stack.getName().getString());
-      LoreComponent loreComponent = stack.get(DataComponentTypes.LORE);
+      arrayList.add(stack.getHoverName().getString());
+      ItemLore loreComponent = stack.get(DataComponents.LORE);
       if (loreComponent != null) {
-         for (Text text : loreComponent.lines()) {
+         for (Component text : loreComponent.lines()) {
             arrayList.add(text.getString());
          }
       }
@@ -689,7 +689,7 @@ public final class ConfirmScreenHelper {
       this.updateMoneyLower();
       this.updateScreenClose();
       if (CLIENT.player != null && this.isScreenInstance()) {
-         CLIENT.player.closeHandledScreen();
+         CLIENT.player.closeContainer();
       }
 
       this.phase = ConfirmScreenHelper.Phase.DONE;

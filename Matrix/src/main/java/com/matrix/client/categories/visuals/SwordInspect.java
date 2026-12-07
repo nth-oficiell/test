@@ -18,23 +18,20 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.IntToDoubleFunction;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.client.render.command.OrderedRenderCommandQueue;
-import net.minecraft.client.render.item.model.ItemModel;
-import net.minecraft.client.render.model.BakedModelManager;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.item.ItemDisplayContext;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.tag.ItemTags;
-import net.minecraft.util.Arm;
-import net.minecraft.util.Hand;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.RotationAxis;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.item.ItemModel;
+import net.minecraft.client.resources.model.ModelManager;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.resources.Identifier;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
 import org.lwjgl.glfw.GLFW;
 import com.matrix.client.utils.C2Butterfly;
 import com.matrix.client.utils.C2Cues;
@@ -52,6 +49,9 @@ import ai.auth.ModuleRegistry;
 import com.matrix.client.utils.IconsPngType;
 import com.matrix.client.utils.PageRaltUtils;
 import com.matrix.client.utils.SwordBot;
+import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 
 public class SwordInspect extends Module {
    private long deployButterflyTime;
@@ -69,7 +69,7 @@ public class SwordInspect extends Module {
    private String deployButterflyText;
    private static final Map<String, Identifier> PROBE_KNIFE_MAP = new HashMap<>();
    private long previewKnifeTime;
-   private static final Identifier identifier = Identifier.of("matrixclient", "knife_missing_probe");
+   private static final Identifier identifier = Identifier.fromNamespaceAndPath("matrixclient", "knife_missing_probe");
    private long deployButterflyValue;
    private List<Cue> knifePreviewCueList;
    private final KnifeCueClock cueClockKnifeCueClock;
@@ -122,7 +122,7 @@ public class SwordInspect extends Module {
       }
    }
 
-   private void handleSwishDeploy(LivingEntity livingEntity, Hand hand) {
+   private void handleSwishDeploy(LivingEntity livingEntity, InteractionHand hand) {
       if (this.swappedSlotFlag && C2Butterfly.canFlag(livingEntity, hand)) {
          KnifeSounds.handleSoundInstance(this.deployButterflyValue);
          this.deployButterflyValue = 0L;
@@ -168,15 +168,15 @@ public class SwordInspect extends Module {
          return false;
       } else {
          return PageRaltUtils.canFlag(pressedValue)
-            ? GLFW.glfwGetMouseButton(mc.getWindow().getHandle(), PageRaltUtils.getValue(pressedValue)) == 1
-            : InputUtil.isKeyPressed(mc.getWindow(), pressedValue);
+            ? GLFW.glfwGetMouseButton(mc.getWindow().handle(), PageRaltUtils.getValue(pressedValue)) == 1
+            : InputConstants.isKeyDown(mc.getWindow(), pressedValue);
       }
    }
 
    @Override
    protected void onSwordBot(SwordBot swordBot) {
       if (this.isEnabled() && swordBot.getValue() == 1) {
-         if (mc.player != null && mc.currentScreen == null) {
+         if (mc.player != null && mc.screen == null) {
             if (this.keybindBase.isBoundTo(swordBot.getKey())) {
                if (this.knifeInspectClip == null || !this.isPreviewKnife()) {
                   if (!this.swappedSlotFlag || !C2Butterfly.isFlag()) {
@@ -188,7 +188,7 @@ public class SwordInspect extends Module {
       }
    }
 
-   public void handleMultiplyTranslate(MatrixStack matrices, int multiplyTranslateValue, Arm arm) {
+   public void handleMultiplyTranslate(PoseStack matrices, int multiplyTranslateValue, HumanoidArm arm) {
       float roundPreview = this.getRoundPreview();
       float anim = this.getAnim(roundPreview);
       float flickScaled = this.ANIMMultiplyAnim.flick() / 34.0F;
@@ -198,8 +198,8 @@ public class SwordInspect extends Module {
       float y = -0.52F;
       float z = -0.72F;
       matrices.translate(x, y, z);
-      matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(multiplyTranslateFactor * anim));
-      matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(multiplyTranslateFactor2 * anim));
+      matrices.mulPose(Axis.ZP.rotationDegrees(multiplyTranslateFactor * anim));
+      matrices.mulPose(Axis.XP.rotationDegrees(multiplyTranslateFactor2 * anim));
       matrices.translate(-x, -y, -z);
    }
 
@@ -208,7 +208,7 @@ public class SwordInspect extends Module {
    }
 
    private static boolean isContains(ItemStack stack) {
-      return stack.getComponents().contains(DataComponentTypes.WEAPON);
+      return stack.getComponents().has(DataComponents.WEAPON);
    }
 
    @Override
@@ -220,11 +220,11 @@ public class SwordInspect extends Module {
 
    public ItemStack getModelProbe(ItemStack itemStack, KnifeRig knifeRig, int modelProbeValue) {
       ItemStack copy = itemStack.copy();
-      copy.set(DataComponentTypes.ITEM_MODEL, PROBE_KNIFE_MAP.computeIfAbsent(knifeRig.getParentParts(modelProbeValue).model(), modelProbeText -> Identifier.of("matrixclient", modelProbeText)));
+      copy.set(DataComponents.ITEM_MODEL, PROBE_KNIFE_MAP.computeIfAbsent(knifeRig.getParentParts(modelProbeValue).model(), modelProbeText -> Identifier.fromNamespaceAndPath("matrixclient", modelProbeText)));
       return copy;
    }
 
-   public boolean canSwappedSlot(AbstractClientPlayerEntity abstractClientPlayerEntity, Hand hand, ItemStack itemStack) {
+   public boolean canSwappedSlot(AbstractClientPlayer abstractClientPlayerEntity, InteractionHand hand, ItemStack itemStack) {
       return this.swappedSlotFlag && C2Butterfly.canFlag(abstractClientPlayerEntity, hand, itemStack);
    }
 
@@ -294,7 +294,7 @@ public class SwordInspect extends Module {
       return !(swordInspectLimit <= swordInspectLimit2) && !(swordInspectLimit >= swordInspectValue) ? (float)Math.sin(Math.PI * ((swordInspectLimit - swordInspectLimit2) / (swordInspectValue - swordInspectLimit2))) : 0.0F;
    }
 
-   public void handleAnimInspect(MatrixStack matrices, int animInspectValue, Arm arm) {
+   public void handleAnimInspect(PoseStack matrices, int animInspectValue, HumanoidArm arm) {
       handleMultiplyDegrees(matrices, randomInspectTexts[this.previewKnifeValue], this.getRoundPreview(), this.spinCount, this.ANIMMultiplyAnim);
    }
 
@@ -312,8 +312,8 @@ public class SwordInspect extends Module {
    }
 
    private void updateScreenInstance() {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      instance.setScreen(new KnifePreview(instance.currentScreen, this));
+      Minecraft instance = Minecraft.getInstance();
+      instance.setScreen(new KnifePreview(instance.screen, this));
    }
 
    static float getAmount(float swordInspectValue) {
@@ -324,23 +324,23 @@ public class SwordInspect extends Module {
    protected void onReset() {
       this.updateSwappedSlot();
       if (this.swappedSlotFlag) {
-         C2Butterfly.handleInstanceFlag(this.holdToLoop.isEnabled() && mc.currentScreen == null && this.isKeyPressed());
+         C2Butterfly.handleInstanceFlag(this.holdToLoop.isEnabled() && mc.screen == null && this.isKeyPressed());
       }
 
       this.updateCueClock();
       this.updateKnifeSwish();
-      if (this.isEnabled() && mc.player != null && mc.currentScreen == null) {
+      if (this.isEnabled() && mc.player != null && mc.screen == null) {
          this.updateDeployButterfly();
          if (!mc.isPaused()) {
             long previewSpinTime = getTime();
-            boolean iIiFlag = mc.player.handSwinging || mc.player.isUsingItem() || this.swappedSlotFlag && C2Butterfly.isFlag();
+            boolean iIiFlag = mc.player.swinging || mc.player.isUsingItem() || this.swappedSlotFlag && C2Butterfly.isFlag();
             if (iIiFlag && this.isPreviewKnife()) {
                this.previewKnifeTime = -1L;
                this.previewSpinTime = previewSpinTime;
             } else if (this.holdToLoop.isEnabled() && !iIiFlag && !this.isPreviewKnife() && this.isKeyPressed()) {
                this.updateKnifePreview();
             } else if (this.booleanBase.isEnabled()) {
-               if (!this.isPreviewKnife() && !iIiFlag && !(mc.player.getVelocity().horizontalLengthSquared() > 1.0E-4)) {
+               if (!this.isPreviewKnife() && !iIiFlag && !(mc.player.getDeltaMovement().horizontalDistanceSqr() > 1.0E-4)) {
                   if (previewSpinTime - this.previewSpinTime >= this.integerHelper.getValue() * 1000L) {
                      this.updateKnifePreview();
                   }
@@ -513,16 +513,16 @@ public class SwordInspect extends Module {
    public ItemStack getModelThird(LivingEntity livingEntity, ItemStack modelThird, ItemDisplayContext itemDisplayContext) {
       if (itemDisplayContext != ItemDisplayContext.THIRD_PERSON_RIGHT_HAND && itemDisplayContext != ItemDisplayContext.THIRD_PERSON_LEFT_HAND) {
          return modelThird;
-      } else if (mc.player != null && livingEntity == mc.player && modelThird == mc.player.getMainHandStack()) {
+      } else if (mc.player != null && livingEntity == mc.player && modelThird == mc.player.getMainHandItem()) {
          KnifeRig inspectKnife = this.getInspectKnife(livingEntity, modelThird);
          if (inspectKnife == null) {
             return modelThird;
          } else {
-            Identifier ifAbsent = PROBE_KNIFE_MAP.computeIfAbsent(inspectKnife.getChildParentTextChildParent(), modelThirdText -> Identifier.of("matrixclient", modelThirdText));
-            BakedModelManager bakedModelManager = mc.getBakedModelManager();
+            Identifier ifAbsent = PROBE_KNIFE_MAP.computeIfAbsent(inspectKnife.getChildParentTextChildParent(), modelThirdText -> Identifier.fromNamespaceAndPath("matrixclient", modelThirdText));
+            ModelManager bakedModelManager = mc.getModelManager();
             if (bakedModelManager != null && bakedModelManager.getItemModel(ifAbsent) != bakedModelManager.getItemModel(identifier)) {
                ItemStack copy = modelThird.copy();
-               copy.set(DataComponentTypes.ITEM_MODEL, ifAbsent);
+               copy.set(DataComponents.ITEM_MODEL, ifAbsent);
                return copy;
             } else {
                return modelThird;
@@ -534,7 +534,7 @@ public class SwordInspect extends Module {
    }
 
    private boolean canSwordsEmpty(ItemStack itemStack) {
-      return this.isEnabled() && !itemStack.isEmpty() && itemStack.isIn(ItemTags.SWORDS) && !"Off".equals(this.enumHelper.getCurrentOption());
+      return this.isEnabled() && !itemStack.isEmpty() && itemStack.is(ItemTags.SWORDS) && !"Off".equals(this.enumHelper.getCurrentOption());
    }
 
    public String formatSlotSwapped(String slotSwappedText) {
@@ -543,8 +543,8 @@ public class SwordInspect extends Module {
          mc.player.getInventory().setSelectedSlot(selectedSlot == 0 ? 1 : 0);
          return "slot swapped";
       } else {
-         if (!mc.isWindowFocused()) {
-            mc.onWindowFocusChanged(true);
+         if (!mc.isWindowActive()) {
+            mc.setWindowActive(true);
          }
 
          this.updateKnifePreview();
@@ -557,11 +557,11 @@ public class SwordInspect extends Module {
             + " clip="
             + C2Butterfly.formatText()
             + " focused="
-            + mc.isWindowFocused();
+            + mc.isWindowActive();
       }
    }
 
-   public void handleMultiplyAnim(MatrixStack matrices, int multiplyAnimFactor, Arm arm) {
+   public void handleMultiplyAnim(PoseStack matrices, int multiplyAnimFactor, HumanoidArm arm) {
       float roundPreview = this.getRoundPreview();
       float anim = this.getAnim(roundPreview);
       float multiplyAnimValue = getAmount(roundPreview, 0.0F, 0.26F);
@@ -570,9 +570,9 @@ public class SwordInspect extends Module {
       float y = -0.52F;
       float z = -0.72F;
       matrices.translate(sideScaled, y, z);
-      matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(multiplyAnimFactor * this.ANIMMultiplyAnim.roll() * anim));
-      matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(multiplyAnimFactor * this.ANIMMultiplyAnim.yaw() * anim));
-      matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(this.ANIMMultiplyAnim.pitch() * anim));
+      matrices.mulPose(Axis.ZP.rotationDegrees(multiplyAnimFactor * this.ANIMMultiplyAnim.roll() * anim));
+      matrices.mulPose(Axis.YP.rotationDegrees(multiplyAnimFactor * this.ANIMMultiplyAnim.yaw() * anim));
+      matrices.mulPose(Axis.XP.rotationDegrees(this.ANIMMultiplyAnim.pitch() * anim));
       matrices.translate(-sideScaled, -y, -z);
    }
 
@@ -584,7 +584,7 @@ public class SwordInspect extends Module {
       return STILETTO_ITEMS;
    }
 
-   public static void handle(LivingEntity livingEntity, Hand hand) {
+   public static void handle(LivingEntity livingEntity, InteractionHand hand) {
       SwordInspect swordInspect = (SwordInspect)ModuleRegistry.getModule(SwordInspect.class);
       if (swordInspect != null) {
          swordInspect.handleSwishDeploy(livingEntity, hand);
@@ -597,12 +597,12 @@ public class SwordInspect extends Module {
    }
 
    private void updateKnifePreview() {
-      ItemStack itemStack = mc.player != null ? mc.player.getMainHandStack() : ItemStack.EMPTY;
+      ItemStack itemStack = mc.player != null ? mc.player.getMainHandItem() : ItemStack.EMPTY;
       if (itemStack != null && !itemStack.isEmpty()) {
          if (!this.swordsOnly.isEnabled() || isContains(itemStack)) {
             boolean swordsEmpty = this.canSwordsEmpty(itemStack);
             if (swordsEmpty && this.swappedSlotFlag && C2Knife.getC2Knife(this.enumHelper.getCurrentOption()) != null) {
-               if (C2Butterfly.canFlag(mc.player, Hand.MAIN_HAND, itemStack)) {
+               if (C2Butterfly.canFlag(mc.player, InteractionHand.MAIN_HAND, itemStack)) {
                   this.knifeInspectClip = null;
                   this.previewKnifeTime = -1L;
                   this.previewSpinTime = getTime();
@@ -614,7 +614,7 @@ public class SwordInspect extends Module {
                if (lastKnife != null && this.swappedSlotFlag && KnifeRig.getBayonetStiletto(lastKnife) == KnifeRig.BUTTERFLY_TP) {
                   String lastKnife2 = this.lastKnife;
                   this.lastKnife = lastKnife;
-                  if (C2Butterfly.canFlag(mc.player, Hand.MAIN_HAND, itemStack)) {
+                  if (C2Butterfly.canFlag(mc.player, InteractionHand.MAIN_HAND, itemStack)) {
                      this.knifeInspectClip = null;
                      this.previewKnifeTime = -1L;
                      this.previewSpinTime = getTime();
@@ -663,8 +663,8 @@ public class SwordInspect extends Module {
       this.handleEnum(swordInspectText, swordInspectValue, enumValue, 0L);
    }
 
-   public KnifeRig getHand(LivingEntity livingEntity, Hand hand, ItemStack itemStack) {
-      return hand != Hand.MAIN_HAND ? null : this.getInspectKnife(livingEntity, itemStack);
+   public KnifeRig getHand(LivingEntity livingEntity, InteractionHand hand, ItemStack itemStack) {
+      return hand != InteractionHand.MAIN_HAND ? null : this.getInspectKnife(livingEntity, itemStack);
    }
 
    public void handleEnum(int enumValue) {
@@ -689,14 +689,14 @@ public class SwordInspect extends Module {
          this.deployButterflyText = null;
       }
 
-      ItemStack mainHandStack = mc.player.getMainHandStack();
+      ItemStack mainHandStack = mc.player.getMainHandItem();
       String text = mc.player.getInventory().getSelectedSlot() + "|" + mainHandStack.getItem();
       if (!text.equals(this.deployButterflyText)) {
          boolean noText = this.deployButterflyText == null;
          this.deployButterflyText = text;
          KnifeSounds.handleSoundInstance(this.deployButterflyValue);
          this.deployButterflyValue = 0L;
-         boolean deployButterflyFlag = !noText && mc.options.getPerspective().isFirstPerson();
+         boolean deployButterflyFlag = !noText && mc.options.getCameraType().isFirstPerson();
          KnifeRig knifeRig = deployButterflyFlag ? this.getInspectKnife(mc.player, mainHandStack) : null;
          C2Knife c2Knife = deployButterflyFlag && knifeRig == null ? this.getButterflyPlayer(mc.player, mainHandStack) : null;
          boolean hasVar = c2Knife != null;
@@ -710,8 +710,8 @@ public class SwordInspect extends Module {
       }
    }
 
-   public void handleGlintEnum(AbstractClientPlayerEntity abstractClientPlayerEntity, ItemStack itemStack, MatrixStack matrixStack, OrderedRenderCommandQueue orderedRenderCommandQueue, int glintEnumValue) {
-      C2Butterfly.handle(abstractClientPlayerEntity, matrixStack, orderedRenderCommandQueue, glintEnumValue, KnifeFinish.getFinish(this.knifeFinish.getCurrentOption()), itemStack != null && itemStack.hasGlint());
+   public void handleGlintEnum(AbstractClientPlayer abstractClientPlayerEntity, ItemStack itemStack, PoseStack matrixStack, SubmitNodeCollector orderedRenderCommandQueue, int glintEnumValue) {
+      C2Butterfly.handle(abstractClientPlayerEntity, matrixStack, orderedRenderCommandQueue, glintEnumValue, KnifeFinish.getFinish(this.knifeFinish.getCurrentOption()), itemStack != null && itemStack.hasFoil());
       this.updateCueClock();
    }
 
@@ -760,14 +760,14 @@ public class SwordInspect extends Module {
    }
 
    public boolean canModelBaked(KnifeRig knifeRig) {
-      BakedModelManager bakedModelManager = mc.getBakedModelManager();
+      ModelManager bakedModelManager = mc.getModelManager();
       if (bakedModelManager == null) {
          return false;
       } else {
          ItemModel itemModel = bakedModelManager.getItemModel(identifier);
 
          for (int i = 0; i < knifeRig.getParentParts(); i++) {
-            Identifier ifAbsent = PROBE_KNIFE_MAP.computeIfAbsent(knifeRig.getParentParts(i).model(), modelBakedText -> Identifier.of("matrixclient", modelBakedText));
+            Identifier ifAbsent = PROBE_KNIFE_MAP.computeIfAbsent(knifeRig.getParentParts(i).model(), modelBakedText -> Identifier.fromNamespaceAndPath("matrixclient", modelBakedText));
             if (bakedModelManager.getItemModel(ifAbsent) == itemModel) {
                return false;
             }
@@ -777,31 +777,31 @@ public class SwordInspect extends Module {
       }
    }
 
-   static void handleMultiplyDegrees(MatrixStack matrices, String multiplyDegreesText, float multiplyDegreesFactor, int multiplyDegreesBound, SwordInspect.Anim anim) {
+   static void handleMultiplyDegrees(PoseStack matrices, String multiplyDegreesText, float multiplyDegreesFactor, int multiplyDegreesBound, SwordInspect.Anim anim) {
       float riseSettle = getRiseSettle(multiplyDegreesFactor, anim);
       int maxTurns = Math.max(1, multiplyDegreesBound);
       float multiplyDegreesFactor2 = (float) (Math.PI * 2);
       switch (multiplyDegreesText) {
          case "Spin":
-            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(getAnticipationOvershoot(multiplyDegreesFactor, maxTurns, anim)));
+            matrices.mulPose(Axis.YP.rotationDegrees(getAnticipationOvershoot(multiplyDegreesFactor, maxTurns, anim)));
             break;
          case "Flip":
-            matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(getAnticipationOvershoot(multiplyDegreesFactor, maxTurns, anim)));
+            matrices.mulPose(Axis.XP.rotationDegrees(getAnticipationOvershoot(multiplyDegreesFactor, maxTurns, anim)));
             break;
          case "Barrel Roll":
-            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(getAnticipationOvershoot(multiplyDegreesFactor, maxTurns, anim)));
+            matrices.mulPose(Axis.ZP.rotationDegrees(getAnticipationOvershoot(multiplyDegreesFactor, maxTurns, anim)));
             break;
          case "Twirl":
-            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(getAnticipationOvershoot(multiplyDegreesFactor, maxTurns, anim)));
-            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(16.0F * MathHelper.sin(multiplyDegreesFactor2 * multiplyDegreesFactor) * riseSettle));
+            matrices.mulPose(Axis.ZP.rotationDegrees(getAnticipationOvershoot(multiplyDegreesFactor, maxTurns, anim)));
+            matrices.mulPose(Axis.YP.rotationDegrees(16.0F * Mth.sin(multiplyDegreesFactor2 * multiplyDegreesFactor) * riseSettle));
             break;
          case "Toss":
             float multiplyDegreesFactor3 = 4.0F * multiplyDegreesFactor * (1.0F - multiplyDegreesFactor);
             matrices.translate(0.0F, 0.62F * multiplyDegreesFactor3, -0.12F * multiplyDegreesFactor3);
-            matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(getAnticipationOvershoot(multiplyDegreesFactor, maxTurns, anim)));
+            matrices.mulPose(Axis.XP.rotationDegrees(getAnticipationOvershoot(multiplyDegreesFactor, maxTurns, anim)));
             break;
          default:
-            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(getAnticipationOvershoot(multiplyDegreesFactor, maxTurns, anim)));
+            matrices.mulPose(Axis.YP.rotationDegrees(getAnticipationOvershoot(multiplyDegreesFactor, maxTurns, anim)));
       }
    }
 
@@ -810,13 +810,13 @@ public class SwordInspect extends Module {
       return C2Knife.getC2Knife(formatText) != null ? formatText : this.animationEnum.getCurrentOption();
    }
 
-   public void handleAnimTranslate(MatrixStack matrices, int animTranslateFactor, Arm arm) {
+   public void handleAnimTranslate(PoseStack matrices, int animTranslateFactor, HumanoidArm arm) {
       float anim = this.getAnim(this.getRoundPreview());
       matrices.translate(animTranslateFactor * this.ANIMMultiplyAnim.side() * anim, this.ANIMMultiplyAnim.lift() * anim, this.ANIMMultiplyAnim.forward() * anim);
    }
 
-   public boolean canEmptyHand(Hand hand, ItemStack stack) {
-      if (!this.isEnabled() || hand != Hand.MAIN_HAND) {
+   public boolean canEmptyHand(InteractionHand hand, ItemStack stack) {
+      if (!this.isEnabled() || hand != InteractionHand.MAIN_HAND) {
          return false;
       } else if (stack == null || stack.isEmpty()) {
          return false;
@@ -898,7 +898,7 @@ public class SwordInspect extends Module {
       }
    }
 
-   public static void handleSpins(MatrixStack matrices, String spinsText, float spinsValue) {
+   public static void handleSpins(PoseStack matrices, String spinsText, float spinsValue) {
       SwordInspect.Anim animStiletto = getAnimStiletto(spinsText);
       handleMultiplyDegrees(matrices, spinsText, getAmountFloat(spinsValue), animStiletto.spins(), animStiletto);
    }

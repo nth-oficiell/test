@@ -16,17 +16,17 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
-import net.minecraft.block.Block;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.BlockState;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
-import net.minecraft.world.chunk.ChunkSection;
-import net.minecraft.world.chunk.WorldChunk;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
 public class Xray extends Module {
@@ -52,7 +52,7 @@ public class Xray extends Module {
    private volatile Set<Block> whitelist = Set.of();
    private volatile List<BlockSpot> display = List.of();
    private ExecutorService executor;
-   private RegistryKey<World> worldKey;
+   private ResourceKey<Level> worldKey;
    private int tickCounter;
    private int lastRadius = -1;
 
@@ -89,8 +89,8 @@ public class Xray extends Module {
          thread.setDaemon(true);
          return thread;
       });
-      ClientWorld level = mc.world;
-      this.worldKey = level == null ? null : level.getRegistryKey();
+      ClientLevel level = mc.level;
+      this.worldKey = level == null ? null : level.dimension();
       this.lastRadius = -1;
       this.rescanLoadedChunks();
    }
@@ -118,14 +118,14 @@ public class Xray extends Module {
 
    @Override
    protected void onReset() {
-      ClientWorld level = mc.world;
+      ClientLevel level = mc.level;
       if (level == null || mc.player == null) {
          return;
       }
 
-      if (level.getRegistryKey() != this.worldKey) {
+      if (level.dimension() != this.worldKey) {
          this.resetState();
-         this.worldKey = level.getRegistryKey();
+         this.worldKey = level.dimension();
          this.rescanLoadedChunks();
          return;
       }
@@ -143,7 +143,7 @@ public class Xray extends Module {
    }
 
    private void rescanLoadedChunks() {
-      ClientWorld level = mc.world;
+      ClientLevel level = mc.level;
       if (this.isEnabled() && mc.player != null && level != null) {
          synchronized (this.lock) {
             this.found.clear();
@@ -156,8 +156,8 @@ public class Xray extends Module {
 
          for (int x = px - range; x <= px + range; x++) {
             for (int z = pz - range; z <= pz + range; z++) {
-               if (level.isChunkLoaded(x, z)) {
-                  this.scheduleScan(ChunkPos.toLong(x, z));
+               if (level.hasChunk(x, z)) {
+                  this.scheduleScan(ChunkPos.asLong(x, z));
                }
             }
          }
@@ -173,20 +173,20 @@ public class Xray extends Module {
 
    private void runScan(long key) {
       try {
-         ClientWorld level = mc.world;
-         if (level == null || !this.isEnabled() || !level.isChunkLoaded(ChunkPos.getPackedX(key), ChunkPos.getPackedZ(key))) {
+         ClientLevel level = mc.level;
+         if (level == null || !this.isEnabled() || !level.hasChunk(ChunkPos.getX(key), ChunkPos.getZ(key))) {
             return;
          }
 
-         WorldChunk chunk = level.getChunk(ChunkPos.getPackedX(key), ChunkPos.getPackedZ(key));
+         LevelChunk chunk = level.getChunk(ChunkPos.getX(key), ChunkPos.getZ(key));
          Set<Block> allowed = this.whitelist;
          List<BlockSpot> spots = new ArrayList<>();
-         int bottom = level.getBottomY();
-         ChunkSection[] sections = chunk.getSectionArray();
+         int bottom = level.getMinY();
+         LevelChunkSection[] sections = chunk.getSections();
 
          for (int sy = 0; sy < sections.length; sy++) {
-            ChunkSection section = sections[sy];
-            if (section != null && !section.isEmpty()) {
+            LevelChunkSection section = sections[sy];
+            if (section != null && !section.hasOnlyAir()) {
                int baseY = bottom + (sy << 4);
 
                for (int y = 0; y < 16; y++) {
@@ -194,7 +194,7 @@ public class Xray extends Module {
                      for (int x = 0; x < 16; x++) {
                         BlockState state = section.getBlockState(x, y, z);
                         if (allowed.contains(state.getBlock())) {
-                           spots.add(new BlockSpot(new BlockPos((ChunkPos.getPackedX(key) << 4) + x, baseY + y, (ChunkPos.getPackedZ(key) << 4) + z), state.getBlock()));
+                           spots.add(new BlockSpot(new BlockPos((ChunkPos.getX(key) << 4) + x, baseY + y, (ChunkPos.getZ(key) << 4) + z), state.getBlock()));
                            if (spots.size() >= MAX_PER_CHUNK) {
                               this.commit(key, spots);
                               return;
@@ -222,24 +222,24 @@ public class Xray extends Module {
       }
    }
 
-   private void pruneDistant(ClientWorld level) {
+   private void pruneDistant(ClientLevel level) {
       int px = mc.player.getBlockX() >> 4;
       int pz = mc.player.getBlockZ() >> 4;
       int range = this.radius.getValue() + 1;
       synchronized (this.lock) {
          this.found.keySet().removeIf(key -> {
-            int dx = ChunkPos.getPackedX(key) - px;
-            int dz = ChunkPos.getPackedZ(key) - pz;
+            int dx = ChunkPos.getX(key) - px;
+            int dz = ChunkPos.getZ(key) - pz;
             return Math.abs(dx) > range || Math.abs(dz) > range;
          });
       }
    }
 
-   private void rebuildDisplay(ClientWorld level) {
+   private void rebuildDisplay(ClientLevel level) {
       Set<Block> allowed = this.buildWhitelist();
       this.whitelist = allowed;
       List<BlockSpot> next = new ArrayList<>();
-      Vec3d eye = mc.player.getEyePos();
+      Vec3 eye = mc.player.getEyePosition();
       double limit = (this.radius.getValue() << 4) + 24.0D;
       double limitSq = limit * limit;
       synchronized (this.lock) {
@@ -249,7 +249,7 @@ public class Xray extends Module {
                   break;
                }
 
-               if (spot.pos().getSquaredDistance(eye) <= limitSq && allowed.contains(spot.block())) {
+               if (spot.pos().distToCenterSqr(eye) <= limitSq && allowed.contains(spot.block())) {
                   next.add(spot);
                }
             }
@@ -315,7 +315,7 @@ public class Xray extends Module {
 
    @Override
    protected void onRender3D(QueueCommand queueCommand) {
-      if (mc.world == null || mc.player == null) {
+      if (mc.level == null || mc.player == null) {
          return;
       }
 

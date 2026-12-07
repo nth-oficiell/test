@@ -6,16 +6,16 @@ import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.IntegerSetting;
 import com.matrix.client.gui.DisabledEnabled;
 import com.matrix.client.utils.IconsPngType;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.client.sound.PositionedSoundInstance;
-import net.minecraft.registry.tag.FluidTags;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.state.property.Properties;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.Vec3;
 
 public class TrapAlert extends Module {
    private static final int COOLDOWN_TICKS = 100;
@@ -47,38 +47,38 @@ public class TrapAlert extends Module {
 
    @Override
    protected void onReset() {
-      if (mc.player == null || mc.world == null) {
+      if (mc.player == null || mc.level == null) {
          return;
       }
 
-      long ticks = mc.world.getTime();
+      long ticks = mc.level.getGameTime();
       if (ticks % SCAN_INTERVAL != 0L) {
          return;
       }
 
-      Vec3d pos = mc.player.getEntityPos();
-      Vec3d look = Vec3d.fromPolar(0.0F, mc.player.getYaw()).normalize();
-      Vec3d side = new Vec3d(-look.z, 0.0D, look.x);
+      Vec3 pos = mc.player.position();
+      Vec3 look = Vec3.directionFromRotation(0.0F, mc.player.getYRot()).normalize();
+      Vec3 side = new Vec3(-look.z, 0.0D, look.x);
       int range = this.range.getValue();
-      int headY = MathHelper.floor(pos.y) + 2;
-      BlockPos.Mutable cursor = new BlockPos.Mutable();
+      int headY = Mth.floor(pos.y) + 2;
+      BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
 
       for (int step = 1; step <= range; step++) {
          for (int lane = -1; lane <= 1; lane++) {
             double px = pos.x + look.x * (double)step + side.x * (double)lane;
             double pz = pos.z + look.z * (double)step + side.z * (double)lane;
-            int x = MathHelper.floor(px);
-            int z = MathHelper.floor(pz);
+            int x = Mth.floor(px);
+            int z = Mth.floor(pz);
 
             for (int dy = -1; dy <= 2; dy++) {
-               int y = MathHelper.floor(pos.y) + dy;
-               BlockState state = mc.world.getBlockState(cursor.set(x, y, z));
-               if (this.tnt.isEnabled() && state.isOf(Blocks.TNT) && this.ready(TNT, ticks)) {
+               int y = Mth.floor(pos.y) + dy;
+               BlockState state = mc.level.getBlockState(cursor.set(x, y, z));
+               if (this.tnt.isEnabled() && state.is(Blocks.TNT) && this.ready(TNT, ticks)) {
                   this.warn(TNT, ticks, "TNT planted in your path");
                }
 
                if (this.pistons.isEnabled()
-                  && (state.isOf(Blocks.PISTON) || state.isOf(Blocks.STICKY_PISTON))
+                  && (state.is(Blocks.PISTON) || state.is(Blocks.STICKY_PISTON))
                   && this.aimsAtPlayer(state, x, y, z, pos)
                   && this.ready(PISTON, ticks)) {
                   this.warn(PISTON, ticks, "Piston aimed at you");
@@ -86,14 +86,14 @@ public class TrapAlert extends Module {
             }
 
             for (int y = headY; y <= headY + HEIGHT_ABOVE; y++) {
-               BlockState state = mc.world.getBlockState(cursor.set(x, y, z));
-               if (this.lavaAbove.isEnabled() && state.getFluidState().isIn(FluidTags.LAVA) && this.ready(LAVA, ticks)) {
+               BlockState state = mc.level.getBlockState(cursor.set(x, y, z));
+               if (this.lavaAbove.isEnabled() && state.getFluidState().is(FluidTags.LAVA) && this.ready(LAVA, ticks)) {
                   this.warn(LAVA, ticks, "Lava hanging above your path");
                }
 
                if (this.falling.isEnabled()
                   && this.isFallingBlock(state)
-                  && mc.world.getBlockState(cursor.set(x, y - 1, z)).isAir()
+                  && mc.level.getBlockState(cursor.set(x, y - 1, z)).isAir()
                   && this.ready(FALLING, ticks)) {
                   this.warn(FALLING, ticks, "Falling blocks above your path");
                }
@@ -102,22 +102,22 @@ public class TrapAlert extends Module {
       }
    }
 
-   private boolean aimsAtPlayer(BlockState state, int x, int y, int z, Vec3d playerPos) {
-      Direction facing = state.get(Properties.FACING);
+   private boolean aimsAtPlayer(BlockState state, int x, int y, int z, Vec3 playerPos) {
+      Direction facing = state.getValue(BlockStateProperties.FACING);
       double dx = playerPos.x - ((double)x + 0.5D);
       double dy = playerPos.y - ((double)y + 0.5D);
       double dz = playerPos.z - ((double)z + 0.5D);
-      double ox = facing.getOffsetX();
-      double oy = facing.getOffsetY();
-      double oz = facing.getOffsetZ();
+      double ox = facing.getStepX();
+      double oy = facing.getStepY();
+      double oz = facing.getStepZ();
       return ox * dx + oy * dy + oz * dz > 0.0D;
    }
 
    private boolean isFallingBlock(BlockState state) {
-      return state.isOf(Blocks.SAND)
-         || state.isOf(Blocks.RED_SAND)
-         || state.isOf(Blocks.GRAVEL)
-         || state.isOf(Blocks.ANVIL);
+      return state.is(Blocks.SAND)
+         || state.is(Blocks.RED_SAND)
+         || state.is(Blocks.GRAVEL)
+         || state.is(Blocks.ANVIL);
    }
 
    private boolean ready(int index, long ticks) {
@@ -128,7 +128,7 @@ public class TrapAlert extends Module {
       this.cooldowns[index] = ticks;
       DisabledEnabled.getInstance().handleDisabledEnabled("Trap Alert", message, false);
       if (this.soundSetting.isEnabled()) {
-         mc.getSoundManager().play(PositionedSoundInstance.ui(SoundEvents.UI_BUTTON_CLICK.value(), 1.0F, 0.8F));
+         mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), 1.0F, 0.8F));
       }
    }
 }

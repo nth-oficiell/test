@@ -18,13 +18,12 @@ import java.util.Locale;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents.Load;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents.Unload;
-import net.minecraft.block.BlockState;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.chunk.WorldChunk;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import com.matrix.client.utils.ChunkScanScheduler;
 import com.matrix.client.utils.BuriedOpenBuried;
@@ -34,6 +33,7 @@ import com.matrix.client.utils.CopperBrickUtils;
 import com.matrix.client.utils.EspHoleApi;
 import com.matrix.client.utils.LinesQuads;
 import com.matrix.client.utils.MaxUtils;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import ai.auth.Module;
 import com.matrix.client.utils.IconsPngType;
 
@@ -51,7 +51,7 @@ public class HoleESP extends Module {
    private final Long2ObjectOpenHashMap<LongArrayList> pendingChunkLists;
    private final BooleanSetting tracers;
    private boolean chunksRenderFlag;
-   private ClientWorld world;
+   private ClientLevel world;
    private final ArrayList<HoleESP.Entry> holeEspEntryList;
    private final ArrayList<HoleESP.Entry> hashEntryList;
    private final IntegerSetting range = new IntegerSetting(
@@ -138,7 +138,7 @@ public class HoleESP extends Module {
       boolean enabled = this.shafts.isEnabled();
       if (booleanValue || enabled) {
          Matrix4f matrix = VertexBuilderUtils.getMatrix();
-         Vec3d cameraPos = mc.gameRenderer.getCamera().getCameraPos();
+         Vec3 cameraPos = mc.gameRenderer.getMainCamera().position();
          double x = cameraPos.x;
          double y = cameraPos.y;
          double z = cameraPos.z;
@@ -185,7 +185,7 @@ public class HoleESP extends Module {
                            float[] linesQuadsValues = class67.linesQuadsTable;
 
                            for (int j = 0; j < linesQuadsValues.length; j += 3) {
-                              vertexConsumer.vertex(matrix, amountX + linesQuadsValues[j], linesQuadsValue12 + linesQuadsValues[j + 1], amountForDouble + linesQuadsValues[j + 2]).color(linesQuadsValue14);
+                              vertexConsumer.addVertex(matrix, amountX + linesQuadsValues[j], linesQuadsValue12 + linesQuadsValues[j + 1], amountForDouble + linesQuadsValues[j + 2]).setColor(linesQuadsValue14);
                            }
                         }
 
@@ -196,14 +196,14 @@ public class HoleESP extends Module {
                            float linesQuadsValue16 = table[k + 3] != table[k] ? 1.0F : 0.0F;
                            float linesQuadsValue17 = table[k + 4] != table[k + 1] ? 1.0F : 0.0F;
                            float linesQuadsValue18 = table[k + 5] != table[k + 2] ? 1.0F : 0.0F;
-                           buffer.vertex(matrix, amountX + table[k], linesQuadsValue12 + table[k + 1], amountForDouble + table[k + 2])
-                              .color(linesQuadsValue15)
-                              .normal(linesQuadsValue16, linesQuadsValue17, linesQuadsValue18)
-                              .lineWidth(1.5F);
-                           buffer.vertex(matrix, amountX + table[k + 3], linesQuadsValue12 + table[k + 4], amountForDouble + table[k + 5])
-                              .color(linesQuadsValue15)
-                              .normal(linesQuadsValue16, linesQuadsValue17, linesQuadsValue18)
-                              .lineWidth(1.5F);
+                           buffer.addVertex(matrix, amountX + table[k], linesQuadsValue12 + table[k + 1], amountForDouble + table[k + 2])
+                              .setColor(linesQuadsValue15)
+                              .setNormal(linesQuadsValue16, linesQuadsValue17, linesQuadsValue18)
+                              .setLineWidth(1.5F);
+                           buffer.addVertex(matrix, amountX + table[k + 3], linesQuadsValue12 + table[k + 4], amountForDouble + table[k + 5])
+                              .setColor(linesQuadsValue15)
+                              .setNormal(linesQuadsValue16, linesQuadsValue17, linesQuadsValue18)
+                              .setLineWidth(1.5F);
                         }
 
                         if (enabled4) {
@@ -323,11 +323,11 @@ public class HoleESP extends Module {
 
    @Override
    protected void onReset() {
-      if (mc.world != null && mc.player != null && !this.renderScanFlag) {
+      if (mc.level != null && mc.player != null && !this.renderScanFlag) {
          long nanoTime = System.nanoTime();
 
          try {
-            ClientWorld world = mc.world;
+            ClientLevel world = mc.level;
             if (world != this.world) {
                this.handleClearHash(false);
                this.hashEntryList.clear();
@@ -345,7 +345,7 @@ public class HoleESP extends Module {
                this.maxUtils = MaxUtils.getMaxUtils(value);
             }
 
-            ChunkPos chunkPos = mc.player.getChunkPos();
+            ChunkPos chunkPos = mc.player.chunkPosition();
             int iIiValue = this.getMax();
             this.updateHashFast();
             this.hashChunk.scanChunks(world, chunkPos.x, chunkPos.z, iIiValue, 30000L, ChunkScanScheduler.getFpsScaledBudgetNanos(450), this::handleScansMax);
@@ -436,7 +436,7 @@ public class HoleESP extends Module {
 
    private int getMax() {
       int holeEspBound = (this.range.getValue() + 15) / 16 + 1;
-      return Math.max(1, Math.min(holeEspBound, mc.options.getClampedViewDistance() + 1));
+      return Math.max(1, Math.min(holeEspBound, mc.options.getEffectiveRenderDistance() + 1));
    }
 
    private void handleHashPut(long hashPutValue, long currentTimeMillisOffset) {
@@ -695,7 +695,7 @@ public class HoleESP extends Module {
       this.hashActive = true;
    }
 
-   private void handleScansMax(WorldChunk worldChunk, long scansValue) {
+   private void handleScansMax(LevelChunk worldChunk, long scansValue) {
       if (!this.renderScanFlag) {
          ChunkPos pos = worldChunk.getPos();
          long nanoTime = System.nanoTime();

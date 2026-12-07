@@ -14,8 +14,8 @@ import com.matrix.client.render.VertexBuilderUtils;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
-import net.minecraft.text.Text;
-import net.minecraft.sound.SoundEvents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
 import org.joml.Matrix4f;
 import ai.auth.Module;
 import com.matrix.client.utils.DonutBaseStore;
@@ -100,20 +100,20 @@ public class SusChunkFinderV2 extends Module {
       if (this.toastSetting.isEnabled()) {
          DisabledEnabled.getInstance().handleDisabledEnabled("Base Chunk Found!", "X " + bx + ", Z " + bz, true);
       }
-      if (this.chatSetting.isEnabled() && mc.inGameHud != null) {
-         mc.inGameHud.getChatHud().addMessage(FakeCoordinates.getLiteral(Text.literal("\u00a78[\u00a7eSusChunkFinderV2\u00a78] \u00a77Golden chunk found at \u00a7eX " + bx + "\u00a77, \u00a7eZ " + bz)));
+      if (this.chatSetting.isEnabled() && mc.gui != null) {
+         mc.gui.getChat().addMessage(FakeCoordinates.getLiteral(Component.literal("\u00a78[\u00a7eSusChunkFinderV2\u00a78] \u00a77Golden chunk found at \u00a7eX " + bx + "\u00a77, \u00a7eZ " + bz)));
       }
       if (this.soundSetting.isEnabled() && mc.player != null) {
-         mc.player.playSound(SoundEvents.ENTITY_PLAYER_LEVELUP, 0.6F, 1.2F);
+         mc.player.playSound(SoundEvents.PLAYER_LEVELUP, 0.6F, 1.2F);
       }
    }
 
    @Override
    protected void onEnable() {
       this.beams.clear();
-      if (mc.inGameHud != null) {
+      if (mc.gui != null) {
          int size = DonutBaseStore.size();
-         mc.inGameHud.getChatHud().addMessage(Text.literal(size == 0 ? "\u00a78[\u00a7eSusChunkFinderV2\u00a78] \u00a77Waiting for base data from the server..." : "\u00a78[\u00a7eSusChunkFinderV2\u00a78] \u00a77" + size + " base chunk" + (size == 1 ? "" : "s") + " known."));
+         mc.gui.getChat().addMessage(Component.literal(size == 0 ? "\u00a78[\u00a7eSusChunkFinderV2\u00a78] \u00a77Waiting for base data from the server..." : "\u00a78[\u00a7eSusChunkFinderV2\u00a78] \u00a77" + size + " base chunk" + (size == 1 ? "" : "s") + " known."));
       }
    }
 
@@ -177,7 +177,7 @@ public class SusChunkFinderV2 extends Module {
 
    @Override
    protected void onRender3D(QueueCommand queueCommand) {
-      if (mc.player == null || mc.world == null) {
+      if (mc.player == null || mc.level == null) {
          return;
       }
       String mode = this.renderMode.getCurrentOption();

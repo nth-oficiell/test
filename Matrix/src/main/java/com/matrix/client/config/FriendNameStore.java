@@ -13,7 +13,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.entity.Entity;
+import net.minecraft.world.entity.Entity;
 
 public final class FriendNameStore {
    private static final Path CONFIG_DIR = FabricLoader.getInstance().getConfigDir().resolve("matrixclient");

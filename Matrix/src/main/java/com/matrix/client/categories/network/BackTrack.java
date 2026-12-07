@@ -12,29 +12,29 @@ import com.matrix.client.render.VertexBuilderUtils;
 import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicReference;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.entity.EntityPosition;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.network.packet.BundlePacket;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.c2s.play.PlayerInteractEntityC2SPacket;
-import net.minecraft.network.packet.s2c.play.EntitiesDestroyS2CPacket;
-import net.minecraft.network.packet.s2c.play.EntityPositionS2CPacket;
-import net.minecraft.network.packet.s2c.play.EntityPositionSyncS2CPacket;
-import net.minecraft.network.packet.s2c.play.EntityS2CPacket;
-import net.minecraft.network.packet.s2c.play.EntitySpawnS2CPacket;
-import net.minecraft.network.packet.s2c.play.EntityVelocityUpdateS2CPacket;
-import net.minecraft.network.packet.s2c.play.ExplosionS2CPacket;
-import net.minecraft.network.packet.s2c.play.GameJoinS2CPacket;
-import net.minecraft.network.packet.s2c.play.PlayerRespawnS2CPacket;
-import net.minecraft.network.packet.s2c.play.PositionFlag;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.network.protocol.BundlePacket;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
+import net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket;
+import net.minecraft.network.protocol.game.ClientboundExplodePacket;
+import net.minecraft.network.protocol.game.ClientboundLoginPacket;
+import net.minecraft.network.protocol.game.ClientboundMoveEntityPacket;
+import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
+import net.minecraft.network.protocol.game.ClientboundRespawnPacket;
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
+import net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket;
+import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.PositionMoveRotation;
+import net.minecraft.world.entity.Relative;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import ai.auth.Module;
 import com.matrix.client.utils.DisconnectMultiplayerHandler;
 import com.matrix.client.utils.FrameArrivalData;
 import com.matrix.client.utils.WeakReferenceHelper;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.matrix.client.utils.BackTrackUtils;
 import com.matrix.client.utils.LagFakeUtilsAmount;
 import com.matrix.client.utils.AutoVanish;
@@ -65,44 +65,44 @@ public class BackTrack extends Module implements DisconnectMultiplayerHandler {
    private long entityWorldValue;
    private int trackedEntityId;
    private final ColorSetting colorBase;
-   private Vec3d vec3dVecSubtract;
-   private Vec3d prevPos;
+   private Vec3 vec3dVecSubtract;
+   private Vec3 prevPos;
    private volatile boolean referenceActive;
    private final BooleanSetting booleanBase = new BooleanSetting("Render Server Pos", "Draws a box where the server really has your target right now.", true);
    private volatile long referenceCount;
    private int interpolationStepsLeft;
    private long referenceValue;
-   private Vec3d add;
+   private Vec3 add;
    private volatile boolean iIiActive;
    private volatile Packet<?> packet;
 
    private void handlePositionPos(BackTrack.Fold fold, Packet<?> packet, BackTrack.View view, long positionPosValue) {
       int id = fold.positionPosData.id();
-      if (packet instanceof EntityS2CPacket entityS2CPacket) {
-         if (entityS2CPacket.isPositionChanged() && entityS2CPacket instanceof AccessorEntityS2CPacket accessorEntityS2CPacket && accessorEntityS2CPacket.matrixGetEntityId() == id) {
-            fold.positionPosData = fold.positionPosData.getBase(entityS2CPacket.getDeltaX(), entityS2CPacket.getDeltaY(), entityS2CPacket.getDeltaZ(), positionPosValue);
+      if (packet instanceof ClientboundMoveEntityPacket entityS2CPacket) {
+         if (entityS2CPacket.hasPosition() && entityS2CPacket instanceof AccessorEntityS2CPacket accessorEntityS2CPacket && accessorEntityS2CPacket.matrixGetEntityId() == id) {
+            fold.positionPosData = fold.positionPosData.getBase(entityS2CPacket.getXa(), entityS2CPacket.getYa(), entityS2CPacket.getZa(), positionPosValue);
          }
-      } else if (packet instanceof EntityPositionSyncS2CPacket entityPositionSyncS2CPacket) {
+      } else if (packet instanceof ClientboundEntityPositionSyncPacket entityPositionSyncS2CPacket) {
          if (entityPositionSyncS2CPacket.id() == id) {
             fold.positionPosData = fold.positionPosData.getPositionPosData(entityPositionSyncS2CPacket.values().position(), positionPosValue);
          }
-      } else if (packet instanceof EntityPositionS2CPacket entityPositionS2CPacket) {
-         if (entityPositionS2CPacket.entityId() == id) {
+      } else if (packet instanceof ClientboundTeleportEntityPacket entityPositionS2CPacket) {
+         if (entityPositionS2CPacket.id() == id) {
             fold.positionPosData = fold.positionPosData.getBase(getRelativesZero(fold.positionPosData.pos(), entityPositionS2CPacket), positionPosValue);
          }
-      } else if (packet instanceof EntitySpawnS2CPacket entitySpawnS2CPacket) {
-         if (entitySpawnS2CPacket.getEntityId() == id) {
-            fold.positionPosData = fold.positionPosData.getPositionPosData(new Vec3d(entitySpawnS2CPacket.getX(), entitySpawnS2CPacket.getY(), entitySpawnS2CPacket.getZ()), positionPosValue);
+      } else if (packet instanceof ClientboundAddEntityPacket entitySpawnS2CPacket) {
+         if (entitySpawnS2CPacket.getId() == id) {
+            fold.positionPosData = fold.positionPosData.getPositionPosData(new Vec3(entitySpawnS2CPacket.getX(), entitySpawnS2CPacket.getY(), entitySpawnS2CPacket.getZ()), positionPosValue);
          }
-      } else if (packet instanceof EntitiesDestroyS2CPacket entitiesDestroyS2CPacket) {
+      } else if (packet instanceof ClientboundRemoveEntitiesPacket entitiesDestroyS2CPacket) {
          if (entitiesDestroyS2CPacket.getEntityIds().contains(id)) {
             fold.iiIActive = true;
          }
-      } else if (packet instanceof EntityVelocityUpdateS2CPacket entityVelocityUpdateS2CPacke) {
-         if (entityVelocityUpdateS2CPacke.getEntityId() == view.selfId()) {
+      } else if (packet instanceof ClientboundSetEntityMotionPacket entityVelocityUpdateS2CPacke) {
+         if (entityVelocityUpdateS2CPacke.getId() == view.selfId()) {
             fold.positionPosActive = true;
          }
-      } else if (packet instanceof ExplosionS2CPacket explosionS2CPacket && explosionS2CPacket.playerKnockback().isPresent()) {
+      } else if (packet instanceof ClientboundExplodePacket explosionS2CPacket && explosionS2CPacket.playerKnockback().isPresent()) {
          fold.positionPosActive = true;
       }
    }
@@ -146,10 +146,10 @@ public class BackTrack extends Module implements DisconnectMultiplayerHandler {
       float vertexColorValue12,
       int intValue
    ) {
-      vertices.vertex(matrix, vertexColorValue, vertexColorValue2, vertexColorValue3).color(intValue);
-      vertices.vertex(matrix, vertexColorValue4, vertexColorValue5, vertexColorValue6).color(intValue);
-      vertices.vertex(matrix, vertexColorValue7, vertexColorValue8, amountForDouble).color(intValue);
-      vertices.vertex(matrix, backTrackValue, f2, vertexColorValue12).color(intValue);
+      vertices.addVertex(matrix, vertexColorValue, vertexColorValue2, vertexColorValue3).setColor(intValue);
+      vertices.addVertex(matrix, vertexColorValue4, vertexColorValue5, vertexColorValue6).setColor(intValue);
+      vertices.addVertex(matrix, vertexColorValue7, vertexColorValue8, amountForDouble).setColor(intValue);
+      vertices.addVertex(matrix, backTrackValue, f2, vertexColorValue12).setColor(intValue);
    }
 
    private void handleTimeReference(LivingEntity entity, long time) {
@@ -171,7 +171,7 @@ public class BackTrack extends Module implements DisconnectMultiplayerHandler {
       this.iIiWeakReferenceHelper.updateWeakReference();
    }
 
-   private static double getEyeHalf(BackTrack.View view, Vec3d vec) {
+   private static double getEyeHalf(BackTrack.View view, Vec3 vec) {
       return LagFakeUtilsAmount.getAmount(view.eyeX(), view.eyeY(), view.eyeZ(), vec.x, vec.y, vec.z, view.halfWidth(), view.height());
    }
 
@@ -186,7 +186,7 @@ public class BackTrack extends Module implements DisconnectMultiplayerHandler {
    }
 
    private void handleEntityWorld(int entityWorldValue, long time) {
-      if (mc.world.getEntityById(entityWorldValue) instanceof LivingEntity livingEntity && EntityPlayerUtilsLiving.canSpectatorDead(livingEntity, INVISIBLES_ANIMALS)) {
+      if (mc.level.getEntity(entityWorldValue) instanceof LivingEntity livingEntity && EntityPlayerUtilsLiving.canSpectatorDead(livingEntity, INVISIBLES_ANIMALS)) {
          if (!(EntityPlayerUtilsLiving.getMinMax(livingEntity) > 6.0)) {
             if (entityWorldValue != this.trackedEntityId) {
                this.handleTimeReference(livingEntity, time);
@@ -218,21 +218,21 @@ public class BackTrack extends Module implements DisconnectMultiplayerHandler {
       this.interpolationStepsLeft = 0;
    }
 
-   private static Vec3d getRelativesZero(Vec3d vec, EntityPositionS2CPacket entityPositionS2CPacket) {
+   private static Vec3 getRelativesZero(Vec3 vec, ClientboundTeleportEntityPacket entityPositionS2CPacket) {
       var relatives = entityPositionS2CPacket.relatives();
-      boolean relativesZeroFlag = relatives.contains(PositionFlag.X) || relatives.contains(PositionFlag.Y) || relatives.contains(PositionFlag.Z);
+      boolean relativesZeroFlag = relatives.contains(Relative.X) || relatives.contains(Relative.Y) || relatives.contains(Relative.Z);
       if (vec == null && relativesZeroFlag) {
          return null;
       } else {
-         EntityPosition entityPosition = new EntityPosition(vec != null ? vec : Vec3d.ZERO, Vec3d.ZERO, 0.0F, 0.0F);
-         return EntityPosition.apply(entityPosition, entityPositionS2CPacket.change(), relatives).position();
+         PositionMoveRotation entityPosition = new PositionMoveRotation(vec != null ? vec : Vec3.ZERO, Vec3.ZERO, 0.0F, 0.0F);
+         return PositionMoveRotation.calculateAbsolute(entityPosition, entityPositionS2CPacket.change(), relatives).position();
       }
    }
 
    @Override
    protected void onPacketReceive(AutoVanish autoVanish) {
       var packet = autoVanish.packet;
-      if (!(packet instanceof GameJoinS2CPacket) && !(packet instanceof PlayerRespawnS2CPacket)) {
+      if (!(packet instanceof ClientboundLoginPacket) && !(packet instanceof ClientboundRespawnPacket)) {
          BackTrack.View view = this.view;
          if (view != null && ConnectionTimeUtils.canPackets(packet, BackTrack::canFlag)) {
             long positionPosValue = this.referenceCount;
@@ -245,7 +245,7 @@ public class BackTrack extends Module implements DisconnectMultiplayerHandler {
                   fold.positionPosActive = false;
                   fold.iiIActive = false;
                   if (packet instanceof BundlePacket bundlePacket) {
-                     for (Packet packet2 : (Iterable<net.minecraft.network.packet.Packet>) (bundlePacket.getPackets())) {
+                     for (Packet packet2 : (Iterable<net.minecraft.network.protocol.Packet>) (bundlePacket.subPackets())) {
                         this.handlePositionPos(fold, packet2, view, positionPosValue);
                      }
                   } else {
@@ -300,8 +300,8 @@ public class BackTrack extends Module implements DisconnectMultiplayerHandler {
       if (atomicreference != null && atomicreference.id() == entity.getId()) {
          boolean canFlag2 = BackTrackUtils.canFlag(positionTrackedFlag, this.referenceValue, atomicreference.arrivalFrame(), this.referenceCount);
          if (canFlag2 || !atomicreference.isBasePos() && positionTrackedValue - this.lastTrackedTimeMs >= 1500L) {
-            Vec3d pos = entity.getTrackedPosition().getPos();
-            Vec3d position = EntityPosition.fromEntity(entity).position();
+            Vec3 pos = entity.getPositionCodec().getBase();
+            Vec3 position = PositionMoveRotation.of(entity).position();
             if (!atomicreference.isBasePos() || !pos.equals(atomicreference.base()) || !position.equals(atomicreference.pos())) {
                this.atomicReference.compareAndSet(atomicreference, atomicreference.getArrivalFrame(pos, position));
             }
@@ -322,10 +322,10 @@ public class BackTrack extends Module implements DisconnectMultiplayerHandler {
 
    @Override
    protected void onReset() {
-      if (mc.player != null && mc.world != null) {
-         if (!this.iIiWeakReferenceHelper.canWeakReference(mc.world) || this.iIiActive) {
+      if (mc.player != null && mc.level != null) {
+         if (!this.iIiWeakReferenceHelper.canWeakReference(mc.level) || this.iIiActive) {
             this.iIiActive = false;
-            this.iIiWeakReferenceHelper.handleWeakReference(mc.world);
+            this.iIiWeakReferenceHelper.handleWeakReference(mc.level);
             this.update();
          }
 
@@ -339,22 +339,22 @@ public class BackTrack extends Module implements DisconnectMultiplayerHandler {
 
          if (this.trackedEntityId != -1) {
             if (!this.referenceActive
-               && mc.world.getEntityById(this.trackedEntityId) instanceof LivingEntity livingEntity
+               && mc.level.getEntity(this.trackedEntityId) instanceof LivingEntity livingEntity
                && EntityPlayerUtilsLiving.canSpectatorDead(livingEntity, INVISIBLES_ANIMALS)
-               && !mc.player.isDead()
+               && !mc.player.isDeadOrDying()
                && iIiValue - this.entityWorldValue <= 3000L) {
                this.handlePositionTracked(livingEntity, iIiFlag, iIiValue);
                FrameArrivalData atomicreference = this.atomicReference.get();
-               Vec3d vec3d = atomicreference != null && atomicreference.id() == this.trackedEntityId && atomicreference.isBasePos() ? atomicreference.pos() : null;
-               Vec3d vec3d2 = vec3d != null ? vec3d : livingEntity.getEntityPos();
-               Vec3d eyePos = mc.player.getEyePos();
-               double widthScaled = livingEntity.getWidth() / 2.0;
-               double height = livingEntity.getHeight();
+               Vec3 vec3d = atomicreference != null && atomicreference.id() == this.trackedEntityId && atomicreference.isBasePos() ? atomicreference.pos() : null;
+               Vec3 vec3d2 = vec3d != null ? vec3d : livingEntity.position();
+               Vec3 eyePos = mc.player.getEyePosition();
+               double widthScaled = livingEntity.getBbWidth() / 2.0;
+               double height = livingEntity.getBbHeight();
                if (LagFakeUtilsAmount.getAmount(eyePos.x, eyePos.y, eyePos.z, vec3d2.x, vec3d2.y, vec3d2.z, widthScaled, height) > 6.0) {
                   this.update();
                } else {
-                  this.width = livingEntity.getWidth();
-                  this.height = livingEntity.getHeight();
+                  this.width = livingEntity.getBbWidth();
+                  this.height = livingEntity.getBbHeight();
                   this.view = new BackTrack.View(
                      this.trackedEntityId, mc.player.getId(), eyePos.x, eyePos.y, eyePos.z, widthScaled, height, this.latency.getMin(), this.latency.getMax()
                   );
@@ -374,8 +374,8 @@ public class BackTrack extends Module implements DisconnectMultiplayerHandler {
 
    @Override
    protected void onPacketSend(InventoryPlayer inventoryPlayer) {
-      if (mc.isOnThread()) {
-         if (inventoryPlayer.packet instanceof PlayerInteractEntityC2SPacket playerInteractEntityC2SPacke && PlayerCrystalUtils.canHandleFlag(playerInteractEntityC2SPacke)) {
+      if (mc.isSameThread()) {
+         if (inventoryPlayer.packet instanceof ServerboundInteractPacket playerInteractEntityC2SPacke && PlayerCrystalUtils.canHandleFlag(playerInteractEntityC2SPacke)) {
             this.serverBoxValue = PlayerCrystalUtils.getEntityId(playerInteractEntityC2SPacke);
          }
       }
@@ -387,10 +387,10 @@ public class BackTrack extends Module implements DisconnectMultiplayerHandler {
       this.serverBoxValue = -1;
       this.iIiActive = false;
       this.referenceValue = Long.MAX_VALUE;
-      this.iIiWeakReferenceHelper.handleWeakReference(mc.world);
+      this.iIiWeakReferenceHelper.handleWeakReference(mc.level);
    }
 
-   private void handleVecSubtract(Vec3d vec3d) {
+   private void handleVecSubtract(Vec3 vec3d) {
       if (vec3d != null) {
          if (this.add == null) {
             this.prevPos = vec3d;
@@ -405,7 +405,7 @@ public class BackTrack extends Module implements DisconnectMultiplayerHandler {
 
             this.prevPos = this.add;
             if (this.interpolationStepsLeft > 0) {
-               this.add = this.add.add(this.vec3dVecSubtract.subtract(this.add).multiply(1.0 / this.interpolationStepsLeft));
+               this.add = this.add.add(this.vec3dVecSubtract.subtract(this.add).scale(1.0 / this.interpolationStepsLeft));
                this.interpolationStepsLeft--;
             }
          }
@@ -424,13 +424,13 @@ public class BackTrack extends Module implements DisconnectMultiplayerHandler {
    }
 
    private static boolean canFlag(Packet<?> packet) {
-      return packet instanceof EntityS2CPacket
-         || packet instanceof EntityPositionSyncS2CPacket
-         || packet instanceof EntityPositionS2CPacket
-         || packet instanceof EntitySpawnS2CPacket
-         || packet instanceof EntitiesDestroyS2CPacket
-         || packet instanceof EntityVelocityUpdateS2CPacket
-         || packet instanceof ExplosionS2CPacket;
+      return packet instanceof ClientboundMoveEntityPacket
+         || packet instanceof ClientboundEntityPositionSyncPacket
+         || packet instanceof ClientboundTeleportEntityPacket
+         || packet instanceof ClientboundAddEntityPacket
+         || packet instanceof ClientboundRemoveEntitiesPacket
+         || packet instanceof ClientboundSetEntityMotionPacket
+         || packet instanceof ClientboundExplodePacket;
    }
 
    private void updateTime() {
@@ -446,9 +446,9 @@ public class BackTrack extends Module implements DisconnectMultiplayerHandler {
       this.referenceCount++;
       if (this.booleanBase.isEnabled() && this.trackedEntityId != -1 && this.add != null && this.prevPos != null) {
          float tickProgress = queueCommand.tickProgress;
-         double lerp = MathHelper.lerp((double)tickProgress, this.prevPos.x, this.add.x);
-         double lerp2 = MathHelper.lerp((double)tickProgress, this.prevPos.y, this.add.y);
-         double destinationZ = MathHelper.lerp((double)tickProgress, this.prevPos.z, this.add.z);
+         double lerp = Mth.lerp((double)tickProgress, this.prevPos.x, this.add.x);
+         double lerp2 = Mth.lerp((double)tickProgress, this.prevPos.y, this.add.y);
+         double destinationZ = Mth.lerp((double)tickProgress, this.prevPos.z, this.add.z);
          float widthScaled = this.width / 2.0F;
          if (!VertexBuilderUtils.canVector(lerp, lerp2 + this.height / 2.0, destinationZ, this.height)) {
             Matrix4f matrix = VertexBuilderUtils.getMatrix();

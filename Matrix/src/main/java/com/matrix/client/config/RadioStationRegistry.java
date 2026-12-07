@@ -230,7 +230,7 @@ public final class RadioStationRegistry {
       if (station != null && station.hasUrl()) {
          try {
             URI uri = new URI(station.url());
-            Util.getOperatingSystem().open(uri);
+            Util.getPlatform().openUri(uri);
             return true;
          } catch (Throwable e) {
             return false;

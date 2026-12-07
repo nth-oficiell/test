@@ -14,10 +14,10 @@ import com.matrix.client.render.IcoGenUtils;
 import com.matrix.client.render.VertexTextureFont;
 import com.matrix.client.utils.ScissorTgtHandler.Snapshot;
 import com.matrix.client.utils.ScissorTgtHandler.Tone;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.Identifier;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.resources.Identifier;
 import com.matrix.client.categories.bots.AutoElytraFinder;
 import com.matrix.client.categories.visuals.ShowHUD;
 import com.matrix.client.categories.visuals.SpotifyHUD;
@@ -54,7 +54,7 @@ public final class TpaStatusCard {
    private final Smooth widthSmooth;
    private VertexTextureFont lastFontRenderer;
    private long lastNanoTime;
-   private final MatrixStack matrixStack = new MatrixStack();
+   private final PoseStack matrixStack = new PoseStack();
    private static final String[] ELYTRA_FINDER_TOPBAR_TAGS = new String[]{"topbar", "perf", "clock", "elytrafinder"};
    private Tone currentTone;
    private String statusText;
@@ -84,7 +84,7 @@ public final class TpaStatusCard {
       this.statusText = "";
    }
 
-   private void renderCardContent(DrawContext context, int deathsHomeValue, float smoothValue, long dangerPausedValue) {
+   private void renderCardContent(GuiGraphics context, int deathsHomeValue, float smoothValue, long dangerPausedValue) {
       VertexTextureFont vertexTexture = NativeHud.getFontRenderer();
       if (vertexTexture != this.lastFontRenderer) {
          this.lastFontRenderer = vertexTexture;
@@ -150,7 +150,7 @@ public final class TpaStatusCard {
          NativeHud.renderPopMatrices(context, translateMatrices);
          MatrixRoundedUtils.handlePanelOverlay(panelOverlay);
          if (hudHotbar != null) {
-            this.matrixStack.pop();
+            this.matrixStack.popPose();
          }
       }
    }
@@ -247,19 +247,19 @@ public final class TpaStatusCard {
       }
    }
 
-   public void renderStatusCard(DrawContext context, Snapshot snapshot, int scaledWidthValue, int rocketsBuyBound) {
-      MinecraftClient instance = MinecraftClient.getInstance();
+   public void renderStatusCard(GuiGraphics context, Snapshot snapshot, int scaledWidthValue, int rocketsBuyBound) {
+      Minecraft instance = Minecraft.getInstance();
       if (context != null && instance.player != null && snapshot != null) {
          MatrixClient.fontManager.setMatrixStack(this.matrixStack);
          MatrixPeekUtilsRender.handleMatrixStack(this.matrixStack);
-         double scaleFactor = instance.getWindow().getScaleFactor();
-         int calculateScaleFactor = instance.getWindow().calculateScaleFactor(ShowHUD.getMax(instance), instance.forcesUnicodeFont());
+         double scaleFactor = instance.getWindow().getGuiScale();
+         int calculateScaleFactor = instance.getWindow().calculateScale(ShowHUD.getMax(instance), instance.isEnforceUnicode());
          float scaledWidthDivisor = (float)(calculateScaleFactor / scaleFactor);
          boolean scaledWidthFlag = Math.abs(scaledWidthDivisor - 1.0F) > 1.0E-4F;
-         int scaledWidth = scaledWidthFlag ? Math.round(instance.getWindow().getScaledWidth() / scaledWidthDivisor) : instance.getWindow().getScaledWidth();
+         int scaledWidth = scaledWidthFlag ? Math.round(instance.getWindow().getGuiScaledWidth() / scaledWidthDivisor) : instance.getWindow().getGuiScaledWidth();
          if (scaledWidthFlag) {
             MatrixRoundedUtils.scaledWidth = scaledWidth;
-            MatrixRoundedUtils.scaledHeight = Math.round(instance.getWindow().getScaledHeight() / scaledWidthDivisor);
+            MatrixRoundedUtils.scaledHeight = Math.round(instance.getWindow().getGuiScaledHeight() / scaledWidthDivisor);
          }
 
          try {

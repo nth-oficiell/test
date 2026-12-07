@@ -4,7 +4,7 @@ import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
-import net.minecraft.item.ItemStack;
+import net.minecraft.world.item.ItemStack;
 import com.matrix.client.utils.StackEmptyUtilsAbilities;
 
 public final class DequeEmpty {

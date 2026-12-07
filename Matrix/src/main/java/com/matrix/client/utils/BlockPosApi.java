@@ -1,17 +1,17 @@
 package com.matrix.client.utils;
 
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public interface BlockPosApi {
    float getBlastResistance(BlockPos pos);
 
    default boolean canStandAt(BlockPos pos) {
       return pos != null
-         && this.hasSolidTopFace(pos.down())
+         && this.hasSolidTopFace(pos.below())
          && this.isPassable(pos)
-         && this.isPassable(pos.up())
+         && this.isPassable(pos.above())
          && !this.hasFluid(pos)
-         && !this.hasFluid(pos.up());
+         && !this.hasFluid(pos.above());
    }
 
    boolean hasFluid(BlockPos pos);

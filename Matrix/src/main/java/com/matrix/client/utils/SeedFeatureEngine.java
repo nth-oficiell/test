@@ -6,40 +6,40 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import net.minecraft.registry.DynamicRegistryManager;
-import net.minecraft.registry.Registry;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.intprovider.IntProvider;
-import net.minecraft.util.math.random.CheckedRandom;
-import net.minecraft.util.math.random.ChunkRandom;
-import net.minecraft.util.math.random.Random;
-import net.minecraft.world.Heightmap.Type;
-import net.minecraft.world.WorldView;
-import net.minecraft.world.biome.Biome;
-import net.minecraft.world.chunk.Chunk;
-import net.minecraft.world.gen.feature.PlacedFeature;
-import net.minecraft.world.gen.placementmodifier.AbstractCountPlacementModifier;
-import net.minecraft.world.gen.placementmodifier.HeightRangePlacementModifier;
-import net.minecraft.world.gen.placementmodifier.HeightmapPlacementModifier;
-import net.minecraft.world.gen.placementmodifier.PlacementModifier;
-import net.minecraft.world.gen.placementmodifier.RarityFilterPlacementModifier;
-import net.minecraft.world.gen.placementmodifier.SquarePlacementModifier;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.Registry;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.util.RandomSource;
+import net.minecraft.util.valueproviders.IntProvider;
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.levelgen.Heightmap.Types;
+import net.minecraft.world.level.levelgen.LegacyRandomSource;
+import net.minecraft.world.level.levelgen.WorldgenRandom;
+import net.minecraft.world.level.levelgen.placement.HeightRangePlacement;
+import net.minecraft.world.level.levelgen.placement.HeightmapPlacement;
+import net.minecraft.world.level.levelgen.placement.InSquarePlacement;
+import net.minecraft.world.level.levelgen.placement.PlacedFeature;
+import net.minecraft.world.level.levelgen.placement.PlacementModifier;
+import net.minecraft.world.level.levelgen.placement.RarityFilter;
+import net.minecraft.world.level.levelgen.placement.RepeatingPlacement;
 
 public final class SeedFeatureEngine {
    private Registry<PlacedFeature> placedFeatureRegistry;
-   private Map<RegistryKey<PlacedFeature>, int[]> featureIndexMap;
-   private DynamicRegistryManager dynamicRegistryManager;
+   private Map<ResourceKey<PlacedFeature>, int[]> featureIndexMap;
+   private RegistryAccess dynamicRegistryManager;
 
-   private boolean containsFeature(List<RegistryEntry<PlacedFeature>> list2, RegistryEntry<PlacedFeature> registryEntry) {
-      Optional optional = registryEntry.getKey();
+   private boolean containsFeature(List<Holder<PlacedFeature>> list2, Holder<PlacedFeature> registryEntry) {
+      Optional optional = registryEntry.unwrapKey();
       if (optional.isEmpty()) {
          return list2.contains(registryEntry);
       } else {
-         for (RegistryEntry registryEntry2 : list2) {
-            if (((boolean) (Boolean) (registryEntry2.getKey().map(key -> key == optional.get()).orElse(false)))) {
+         for (Holder registryEntry2 : list2) {
+            if (((boolean) (Boolean) (registryEntry2.unwrapKey().map(key -> key == optional.get()).orElse(false)))) {
                return true;
             }
          }
@@ -48,15 +48,15 @@ public final class SeedFeatureEngine {
       }
    }
 
-   private Type normalizeHeightmapType(Type worldSurface) {
+   private Types normalizeHeightmapType(Types worldSurface) {
       if (worldSurface == null) {
-         return Type.WORLD_SURFACE;
+         return Types.WORLD_SURFACE;
       } else {
          switch (worldSurface) {
             case WORLD_SURFACE_WG:
-               return Type.WORLD_SURFACE;
+               return Types.WORLD_SURFACE;
             case OCEAN_FLOOR_WG:
-               return Type.OCEAN_FLOOR;
+               return Types.OCEAN_FLOOR;
             default:
                return worldSurface;
          }
@@ -80,18 +80,18 @@ public final class SeedFeatureEngine {
       return null;
    }
 
-   private void buildFeatureIndex(DynamicRegistryManager dynamicRegistryManager) {
+   private void buildFeatureIndex(RegistryAccess dynamicRegistryManager) {
       if (dynamicRegistryManager != this.dynamicRegistryManager || this.featureIndexMap == null) {
          this.dynamicRegistryManager = dynamicRegistryManager;
          this.featureIndexMap = new HashMap<>();
 
          try {
-            this.placedFeatureRegistry = dynamicRegistryManager.getOrThrow(RegistryKeys.PLACED_FEATURE);
-            Registry orThrow = dynamicRegistryManager.getOrThrow(RegistryKeys.BIOME);
+            this.placedFeatureRegistry = dynamicRegistryManager.lookupOrThrow(Registries.PLACED_FEATURE);
+            Registry orThrow = dynamicRegistryManager.lookupOrThrow(Registries.BIOME);
             ArrayList arrayList = new ArrayList();
 
-            for (Biome biome : (Iterable<net.minecraft.world.biome.Biome>) (orThrow)) {
-               List features = biome.getGenerationSettings().getFeatures();
+            for (Biome biome : (Iterable<net.minecraft.world.level.biome.Biome>) (orThrow)) {
+               List features = biome.getGenerationSettings().features();
 
                for (int i = 0; i < features.size(); i++) {
                   while (arrayList.size() <= i) {
@@ -101,7 +101,7 @@ public final class SeedFeatureEngine {
                   List list = (List)arrayList.get(i);
                   Object obj = features.get(i);
 
-                  for (RegistryEntry registryEntry : this.toEntryList(obj)) {
+                  for (Holder registryEntry : this.toEntryList(obj)) {
                      if (!this.containsFeature(list, registryEntry)) {
                         list.add(registryEntry);
                      }
@@ -115,7 +115,7 @@ public final class SeedFeatureEngine {
                for (int m = 0; m < list2.size(); m++) {
                   int throwDynamicValue = j;
                   int throwDynamicValue2 = m;
-                  ((RegistryEntry)list2.get(m)).getKey().ifPresent(obj2 -> this.featureIndexMap.putIfAbsent((RegistryKey<PlacedFeature>)obj2, new int[]{throwDynamicValue, throwDynamicValue2}));
+                  ((Holder)list2.get(m)).unwrapKey().ifPresent(obj2 -> this.featureIndexMap.putIfAbsent((ResourceKey<PlacedFeature>)obj2, new int[]{throwDynamicValue, throwDynamicValue2}));
                }
             }
          } catch (Throwable e) {
@@ -140,12 +140,12 @@ public final class SeedFeatureEngine {
       }
    }
 
-   private Iterable<RegistryEntry<PlacedFeature>> toEntryList(Object obj) {
+   private Iterable<Holder<PlacedFeature>> toEntryList(Object obj) {
       if (obj instanceof Iterable iterable) {
          ArrayList arrayList = new ArrayList();
 
          for (Object iterableItem : iterable) {
-            if (iterableItem instanceof RegistryEntry registryEntry) {
+            if (iterableItem instanceof Holder registryEntry) {
                arrayList.add(registryEntry);
             }
          }
@@ -156,13 +156,13 @@ public final class SeedFeatureEngine {
       }
    }
 
-   private int getCountFromModifier(PlacementModifier placementModifier, Random random) {
+   private int getCountFromModifier(PlacementModifier placementModifier, RandomSource random) {
       try {
          for (Field field : placementModifier.getClass().getDeclaredFields()) {
             if (IntProvider.class.isAssignableFrom(field.getType())) {
                field.setAccessible(true);
                if (field.get(placementModifier) instanceof IntProvider intProvider) {
-                  return Math.max(0, intProvider.get(random));
+                  return Math.max(0, intProvider.sample(random));
                }
             }
          }
@@ -177,24 +177,24 @@ public final class SeedFeatureEngine {
       return 1;
    }
 
-   private void applyPlacementModifier(PlacementModifier placementModifier, Random random, BlockPos pos2, WorldView worldView, List<BlockPos> list) {
-      if (!(placementModifier instanceof AbstractCountPlacementModifier)) {
-         if (placementModifier instanceof RarityFilterPlacementModifier) {
+   private void applyPlacementModifier(PlacementModifier placementModifier, RandomSource random, BlockPos pos2, LevelReader worldView, List<BlockPos> list) {
+      if (!(placementModifier instanceof RepeatingPlacement)) {
+         if (placementModifier instanceof RarityFilter) {
             int int2 = this.getFirstIntField(placementModifier);
             if (int2 > 0 && random.nextFloat() < 1.0F / int2) {
                list.add(pos2);
             }
-         } else if (placementModifier instanceof SquarePlacementModifier) {
+         } else if (placementModifier instanceof InSquarePlacement) {
             int x = pos2.getX() + random.nextInt(16);
             int z = pos2.getZ() + random.nextInt(16);
             list.add(new BlockPos(x, pos2.getY(), z));
-         } else if (placementModifier instanceof HeightmapPlacementModifier) {
-            Type worldSurface = this.normalizeHeightmapType(this.getHeightmapType(placementModifier));
-            Chunk chunk = worldView.getChunk(pos2.getX() >> 4, pos2.getZ() >> 4);
-            int sampleHeightmap = chunk.sampleHeightmap(worldSurface, pos2.getX(), pos2.getZ());
+         } else if (placementModifier instanceof HeightmapPlacement) {
+            Types worldSurface = this.normalizeHeightmapType(this.getHeightmapType(placementModifier));
+            ChunkAccess chunk = worldView.getChunk(pos2.getX() >> 4, pos2.getZ() >> 4);
+            int sampleHeightmap = chunk.getHeight(worldSurface, pos2.getX(), pos2.getZ());
             list.add(new BlockPos(pos2.getX(), sampleHeightmap, pos2.getZ()));
-         } else if (placementModifier instanceof HeightRangePlacementModifier) {
-            int bottomY = worldView.getBottomY();
+         } else if (placementModifier instanceof HeightRangePlacement) {
+            int bottomY = worldView.getMinY();
             int maxHeight = Math.max(1, worldView.getHeight());
             list.add(new BlockPos(pos2.getX(), bottomY + random.nextInt(maxHeight), pos2.getZ()));
          } else {
@@ -224,7 +224,7 @@ public final class SeedFeatureEngine {
    }
 
    public List<BlockPos> computeFeaturePositions(
-      WorldView worldView, DynamicRegistryManager dynamicRegistryManager, long seedDecoratorValue, int seedDecoratorValue2, int seedDecoratorValue3, RegistryKey<PlacedFeature> registryKey
+      LevelReader worldView, RegistryAccess dynamicRegistryManager, long seedDecoratorValue, int seedDecoratorValue2, int seedDecoratorValue3, ResourceKey<PlacedFeature> registryKey
    ) {
       ArrayList arrayList = new ArrayList();
 
@@ -239,7 +239,7 @@ public final class SeedFeatureEngine {
             return arrayList;
          }
 
-         PlacedFeature orthrow = this.placedFeatureRegistry.get(registryKey);
+         PlacedFeature orthrow = this.placedFeatureRegistry.getValue(registryKey);
          if (orthrow == null) {
             return arrayList;
          }
@@ -251,16 +251,16 @@ public final class SeedFeatureEngine {
 
          int x = seedDecoratorValue2 << 4;
          int z = seedDecoratorValue3 << 4;
-         ChunkRandom chunkRandom = new ChunkRandom(new CheckedRandom(0L));
-         long setPopulationSeed = chunkRandom.setPopulationSeed(seedDecoratorValue, x, z);
-         chunkRandom.setDecoratorSeed(setPopulationSeed, seedDecoratorValues[1], seedDecoratorValues[0]);
+         WorldgenRandom chunkRandom = new WorldgenRandom(new LegacyRandomSource(0L));
+         long setPopulationSeed = chunkRandom.setDecorationSeed(seedDecoratorValue, x, z);
+         chunkRandom.setFeatureSeed(setPopulationSeed, seedDecoratorValues[1], seedDecoratorValues[0]);
          ArrayList supplier = new ArrayList();
          supplier.add(new BlockPos(x, 0, z));
 
-         for (PlacementModifier placementModifier : (Iterable<net.minecraft.world.gen.placementmodifier.PlacementModifier>) (list)) {
+         for (PlacementModifier placementModifier : (Iterable<net.minecraft.world.level.levelgen.placement.PlacementModifier>) (list)) {
             ArrayList arrayList3 = new ArrayList();
 
-            for (BlockPos blockPos : (Iterable<net.minecraft.util.math.BlockPos>) (supplier)) {
+            for (BlockPos blockPos : (Iterable<net.minecraft.core.BlockPos>) (supplier)) {
                this.applyPlacementModifier(placementModifier, chunkRandom, blockPos, worldView, arrayList3);
             }
 
@@ -277,17 +277,17 @@ public final class SeedFeatureEngine {
       return arrayList;
    }
 
-   private Type getHeightmapType(PlacementModifier placementModifier) {
+   private Types getHeightmapType(PlacementModifier placementModifier) {
       try {
          for (Field field : placementModifier.getClass().getDeclaredFields()) {
-            if (field.getType() == Type.class) {
+            if (field.getType() == Types.class) {
                field.setAccessible(true);
-               return (Type)field.get(placementModifier);
+               return (Types)field.get(placementModifier);
             }
          }
       } catch (Throwable e) {
       }
 
-      return Type.WORLD_SURFACE;
+      return Types.WORLD_SURFACE;
    }
 }

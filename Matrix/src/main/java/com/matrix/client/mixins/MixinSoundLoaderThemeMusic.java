@@ -2,15 +2,15 @@ package com.matrix.client.mixins;
 
 import com.matrix.client.config.ThemeMusicPlayer;
 import java.util.concurrent.CompletableFuture;
-import net.minecraft.client.sound.AudioStream;
-import net.minecraft.client.sound.SoundLoader;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.sounds.AudioStream;
+import net.minecraft.client.sounds.SoundBufferLibrary;
+import net.minecraft.resources.Identifier;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-@Mixin({SoundLoader.class})
+@Mixin({SoundBufferLibrary.class})
 public class MixinSoundLoaderThemeMusic {
    @Inject(
       method = {"method_19744(Lnet/minecraft/class_2960;Z)Ljava/util/concurrent/CompletableFuture;"},

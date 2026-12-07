@@ -21,19 +21,19 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.OptionalLong;
 import java.util.Set;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.client.gui.screen.ingame.InventoryScreen;
-import net.minecraft.client.input.KeyInput;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.LoreComponent;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.Registries;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ItemLore;
 import com.matrix.client.utils.FlipperAuctionUtils;
 import ai.auth.Module;
 import com.matrix.client.utils.TotalPriceData;
@@ -149,15 +149,15 @@ public class AutoAuctionFlipper extends Module {
    }
 
    private boolean hasInventoryRoomFor(Item item) {
-      PlayerInventory inventory = mc.player.getInventory();
+      Inventory inventory = mc.player.getInventory();
 
       for (int i = 0; i < 36; i++) {
-         ItemStack stack = inventory.getStack(i);
+         ItemStack stack = inventory.getItem(i);
          if (stack.isEmpty()) {
             return true;
          }
 
-         if (stack.isOf(item) && stack.getCount() < stack.getMaxCount()) {
+         if (stack.is(item) && stack.getCount() < stack.getMaxStackSize()) {
             return true;
          }
       }
@@ -189,7 +189,7 @@ public class AutoAuctionFlipper extends Module {
 
       return switch (formatText) {
          case "Id" -> path;
-         case "Display" -> new ItemStack(item2).getName().getString();
+         case "Display" -> new ItemStack(item2).getHoverName().getString();
          default -> path.replace('_', ' ');
       };
    }
@@ -217,14 +217,14 @@ public class AutoAuctionFlipper extends Module {
          if (rootSlot < 0) {
             if (this.isAnalyzeMode()) {
                this.reportAnalysisResult();
-               mc.player.closeHandledScreen();
+               mc.player.closeContainer();
                this.advanceToNextItem();
             } else {
                this.skipToNextItem("no more pages");
             }
          } else {
-            mc.interactionManager
-               .clickSlot(mc.player.currentScreenHandler.syncId, rootSlot, 0, SlotActionType.PICKUP, mc.player);
+            mc.gameMode
+               .handleInventoryMouseClick(mc.player.containerMenu.containerId, rootSlot, 0, ClickType.PICKUP, mc.player);
             this.lastActionTick = this.tickCount;
             this.pageIndex++;
             this.enterState(AutoAuctionFlipper.State.SCAN);
@@ -266,14 +266,14 @@ public class AutoAuctionFlipper extends Module {
       if (!this.isContainerScreenOpen()) {
          return arrayList;
       } else {
-         ScreenHandler currentScreenHandler = mc.player.currentScreenHandler;
+         AbstractContainerMenu currentScreenHandler = mc.player.containerMenu;
          int wordListedLimit = currentScreenHandler.slots.size() - 36;
          boolean equals = "Item".equals(this.priceIsPer.getCurrentOption());
 
          for (int i = 0; i < wordListedLimit; i++) {
             if (!this.skippedSlots.contains(i)) {
-               ItemStack stack = currentScreenHandler.getSlot(i).getStack();
-               if (!stack.isEmpty() && stack.isOf(item2)) {
+               ItemStack stack = currentScreenHandler.getSlot(i).getItem();
+               if (!stack.isEmpty() && stack.is(item2)) {
                   int wordListedFactor = Math.max(1, stack.getCount());
                   OptionalLong sellerPrice = KmbtSellerUtils.getSellerPrice(getNameAndLoreLines(stack), this.priceKeyword.getCurrentText());
                   if (!sellerPrice.isEmpty()) {
@@ -300,7 +300,7 @@ public class AutoAuctionFlipper extends Module {
          }
       } else {
          if (this.boardSyncId < 0) {
-            this.boardSyncId = mc.player.currentScreenHandler.syncId;
+            this.boardSyncId = mc.player.containerMenu.containerId;
          }
 
          if (this.getTicksInState() >= 5) {
@@ -311,7 +311,7 @@ public class AutoAuctionFlipper extends Module {
                   this.enterState(AutoAuctionFlipper.State.NEXT_PAGE);
                } else {
                   this.reportAnalysisResult();
-                  mc.player.closeHandledScreen();
+                  mc.player.closeContainer();
                   this.advanceToNextItem();
                }
             } else {
@@ -339,12 +339,12 @@ public class AutoAuctionFlipper extends Module {
       if (mc.player == null) {
          return 0;
       } else {
-         PlayerInventory inventory = mc.player.getInventory();
+         Inventory inventory = mc.player.getInventory();
          int inventoryPlayer = 0;
 
          for (int i = 0; i <= 35; i++) {
-            ItemStack stack = inventory.getStack(i);
-            if (stack.isOf(item)) {
+            ItemStack stack = inventory.getItem(i);
+            if (stack.is(item)) {
                inventoryPlayer += stack.getCount();
             }
          }
@@ -354,10 +354,10 @@ public class AutoAuctionFlipper extends Module {
    }
 
    private boolean isPurchaseConfirmScreen() {
-      if (mc.currentScreen != null && this.isContainerScreenOpen()) {
+      if (mc.screen != null && this.isContainerScreenOpen()) {
          String lowerCase = normalizeWord(this.confirm.getCurrentText());
          if (!lowerCase.isEmpty()) {
-            String lowerCase2 = KmbtSellerUtils.formatText(mc.currentScreen.getTitle().getString()).toLowerCase(Locale.ROOT);
+            String lowerCase2 = KmbtSellerUtils.formatText(mc.screen.getTitle().getString()).toLowerCase(Locale.ROOT);
             if (lowerCase2.contains(lowerCase)) {
                return true;
             }
@@ -377,7 +377,7 @@ public class AutoAuctionFlipper extends Module {
    }
 
    private static String getItemPath(Item item2) {
-      return Registries.ITEM.getId(item2).getPath();
+      return BuiltInRegistries.ITEM.getKey(item2).getPath();
    }
 
    private void recordListedBatch() {
@@ -399,18 +399,18 @@ public class AutoAuctionFlipper extends Module {
       }
 
       if (this.isContainerScreenOpen()) {
-         mc.player.closeHandledScreen();
+         mc.player.closeContainer();
       }
 
       this.enterState(AutoAuctionFlipper.State.RESELL_PREP);
    }
 
    private void pressScreenKey(int screenReleasedValue) {
-      if (mc.currentScreen != null) {
+      if (mc.screen != null) {
          try {
-            KeyInput keyInput = new KeyInput(screenReleasedValue, 0, 0);
-            mc.currentScreen.keyPressed(keyInput);
-            mc.currentScreen.keyReleased(keyInput);
+            KeyEvent keyInput = new KeyEvent(screenReleasedValue, 0, 0);
+            mc.screen.keyPressed(keyInput);
+            mc.screen.keyReleased(keyInput);
          } catch (Throwable e) {
          }
       }
@@ -418,10 +418,10 @@ public class AutoAuctionFlipper extends Module {
 
    private boolean isContainerScreenOpen() {
       return mc.player != null
-         && mc.currentScreen instanceof HandledScreen
-         && !(mc.currentScreen instanceof InventoryScreen)
-         && mc.player.currentScreenHandler != null
-         && mc.player.currentScreenHandler != mc.player.playerScreenHandler;
+         && mc.screen instanceof AbstractContainerScreen
+         && !(mc.screen instanceof InventoryScreen)
+         && mc.player.containerMenu != null
+         && mc.player.containerMenu != mc.player.inventoryMenu;
    }
 
    private static String formatCoins(long autoAuctionValue) {
@@ -431,13 +431,13 @@ public class AutoAuctionFlipper extends Module {
    private int findSlotByNameKeyword(String rootSlotText) {
       if (rootSlotText != null && !rootSlotText.isEmpty() && this.isContainerScreenOpen()) {
          String[] split = rootSlotText.toLowerCase(Locale.ROOT).split(",");
-         ScreenHandler currentScreenHandler = mc.player.currentScreenHandler;
+         AbstractContainerMenu currentScreenHandler = mc.player.containerMenu;
          int rootSlotLimit = currentScreenHandler.slots.size() - 36;
 
          for (int i = 0; i < rootSlotLimit; i++) {
-            ItemStack stack = currentScreenHandler.getSlot(i).getStack();
+            ItemStack stack = currentScreenHandler.getSlot(i).getItem();
             if (!stack.isEmpty()) {
-               String lowerCase = KmbtSellerUtils.formatText(stack.getName().getString()).toLowerCase(Locale.ROOT);
+               String lowerCase = KmbtSellerUtils.formatText(stack.getHoverName().getString()).toLowerCase(Locale.ROOT);
 
                for (String rootSlotText2 : split) {
                   String trim = rootSlotText2.trim();
@@ -491,7 +491,7 @@ public class AutoAuctionFlipper extends Module {
       this.snipedItemTotal = 0;
       this.listedItemTotal = 0;
       this.resetState();
-      if (mc.player != null && mc.world != null) {
+      if (mc.player != null && mc.level != null) {
          this.announceStart();
          this.startSweep();
       } else {
@@ -502,10 +502,10 @@ public class AutoAuctionFlipper extends Module {
 
    private static List<String> getNameAndLoreLines(ItemStack stack) {
       var arrayList = new ArrayList();
-      arrayList.add(stack.getName().getString());
-      LoreComponent loreComponent = stack.get(DataComponentTypes.LORE);
+      arrayList.add(stack.getHoverName().getString());
+      ItemLore loreComponent = stack.get(DataComponents.LORE);
       if (loreComponent != null) {
-         for (Text text : loreComponent.lines()) {
+         for (Component text : loreComponent.lines()) {
             arrayList.add(text.getString());
          }
       }
@@ -514,12 +514,12 @@ public class AutoAuctionFlipper extends Module {
    }
 
    private boolean isSameBoardScreen() {
-      return this.isAuctionBoardOpen() && mc.player.currentScreenHandler.syncId == this.boardSyncId;
+      return this.isAuctionBoardOpen() && mc.player.containerMenu.containerId == this.boardSyncId;
    }
 
    private void sendFlipMessage(String messageLiteralText) {
       if (mc.player != null) {
-         mc.player.sendMessage(Text.literal(messageLiteralText), false);
+         mc.player.displayClientMessage(Component.literal(messageLiteralText), false);
       }
    }
 
@@ -551,7 +551,7 @@ public class AutoAuctionFlipper extends Module {
    private void onScanPricesPressed() {
       if (this.isEnabled()) {
          this.showToast("Scan Prices", "Turn the flipper off first", false);
-      } else if (mc.player != null && mc.world != null) {
+      } else if (mc.player != null && mc.level != null) {
          this.priceScanRequested = true;
          this.setEnabled(true);
       } else {
@@ -604,7 +604,7 @@ public class AutoAuctionFlipper extends Module {
       if (!this.isContainerScreenOpen()) {
          return false;
       } else {
-         ScreenHandler currentScreenHandler = mc.player.currentScreenHandler;
+         AbstractContainerMenu currentScreenHandler = mc.player.containerMenu;
          int clickPickupLimit = currentScreenHandler.slots.size() - 36;
          int rootSlot = this.findSlotByNameKeyword(this.confirmYesWord.getCurrentText());
          if (rootSlot < 0) {
@@ -619,7 +619,7 @@ public class AutoAuctionFlipper extends Module {
          }
 
          if (rootSlot >= 0 && rootSlot < clickPickupLimit) {
-            mc.interactionManager.clickSlot(currentScreenHandler.syncId, rootSlot, 0, SlotActionType.PICKUP, mc.player);
+            mc.gameMode.handleInventoryMouseClick(currentScreenHandler.containerId, rootSlot, 0, ClickType.PICKUP, mc.player);
             return true;
          } else {
             return false;
@@ -629,7 +629,7 @@ public class AutoAuctionFlipper extends Module {
 
    @Override
    public void onReset() {
-      if (mc.player != null && mc.interactionManager != null) {
+      if (mc.player != null && mc.gameMode != null) {
          this.tickCount++;
          switch (this.flipState) {
             case SEARCH:
@@ -850,14 +850,14 @@ public class AutoAuctionFlipper extends Module {
       if (!this.isContainerScreenOpen()) {
          return -1;
       } else {
-         ScreenHandler currentScreenHandler = mc.player.currentScreenHandler;
+         AbstractContainerMenu currentScreenHandler = mc.player.containerMenu;
          int slotStackLimit = currentScreenHandler.slots.size() - 36;
 
          for (int i = 0; i < slotStackLimit; i++) {
-            ItemStack stack = currentScreenHandler.getSlot(i).getStack();
+            ItemStack stack = currentScreenHandler.getSlot(i).getItem();
             if (!stack.isEmpty()) {
                for (Item item : items) {
-                  if (stack.isOf(item)) {
+                  if (stack.is(item)) {
                      return i;
                   }
                }
@@ -891,10 +891,10 @@ public class AutoAuctionFlipper extends Module {
    }
 
    private int findFreeHotbarSlot() {
-      PlayerInventory inventory = mc.player.getInventory();
+      Inventory inventory = mc.player.getInventory();
 
       for (int i = 0; i <= 8; i++) {
-         if (inventory.getStack(i).isEmpty()) {
+         if (inventory.getItem(i).isEmpty()) {
             return i;
          }
       }
@@ -906,8 +906,8 @@ public class AutoAuctionFlipper extends Module {
       if (!this.isContainerScreenOpen()) {
          return false;
       } else {
-         String titleScreenText = mc.currentScreen != null
-            ? KmbtSellerUtils.formatText(mc.currentScreen.getTitle().getString()).toLowerCase(Locale.ROOT)
+         String titleScreenText = mc.screen != null
+            ? KmbtSellerUtils.formatText(mc.screen.getTitle().getString()).toLowerCase(Locale.ROOT)
             : "";
          String lowerCase = normalizeWord(this.ahTitleWord.getCurrentText());
          return !lowerCase.isEmpty() && titleScreenText.contains(lowerCase) ? true : this.targetFlipItem != null && this.containerHasItem(this.targetFlipItem);
@@ -946,7 +946,7 @@ public class AutoAuctionFlipper extends Module {
 
    private void finishSweep(String flipScanText) {
       if (mc.player != null && this.isContainerScreenOpen()) {
-         mc.player.closeHandledScreen();
+         mc.player.closeContainer();
       }
 
       if (this.priceScanRequested) {
@@ -964,7 +964,7 @@ public class AutoAuctionFlipper extends Module {
    public void onDisable() {
       this.clearMessageMatchers();
       if (mc.player != null && this.isContainerScreenOpen()) {
-         mc.player.closeHandledScreen();
+         mc.player.closeContainer();
       }
 
       InventoryStackUtilsHandle.handle(this);
@@ -1017,17 +1017,17 @@ public class AutoAuctionFlipper extends Module {
 
    private void tickResellSend() {
       Item resellItem2 = this.resellItem;
-      PlayerInventory inventory = mc.player.getInventory();
+      Inventory inventory = mc.player.getInventory();
       if (this.resellHotbarSlot < 0) {
          this.finishResellAttempt();
       } else if (this.isContainerScreenOpen()) {
-         mc.player.closeHandledScreen();
+         mc.player.closeContainer();
          this.lastActionTick = this.tickCount;
       } else if (inventory.getSelectedSlot() != this.resellHotbarSlot) {
          inventory.setSelectedSlot(this.resellHotbarSlot);
       } else {
-         ItemStack stack = inventory.getStack(this.resellHotbarSlot);
-         if (!stack.isEmpty() && stack.isOf(resellItem2)) {
+         ItemStack stack = inventory.getItem(this.resellHotbarSlot);
+         if (!stack.isEmpty() && stack.is(resellItem2)) {
             if (this.tickCount - this.lastActionTick >= this.getClickSpacingTicks()) {
                int count = stack.getCount();
                long max = Math.max(1L, this.resellUnitPrice * count);
@@ -1036,7 +1036,7 @@ public class AutoAuctionFlipper extends Module {
                this.pendingListCount = count;
                listedMessageSeen = false;
                listFailMessageSeen = false;
-               mc.player.networkHandler.sendChatCommand(this.buildSellCommand(max, count));
+               mc.player.connection.sendCommand(this.buildSellCommand(max, count));
                this.lastActionTick = this.tickCount;
                this.enterState(AutoAuctionFlipper.State.RESELL_CONFIRM);
             }
@@ -1073,17 +1073,17 @@ public class AutoAuctionFlipper extends Module {
       if (resellItem2 == null) {
          this.advanceToNextItem();
       } else if (this.isContainerScreenOpen()) {
-         mc.player.closeHandledScreen();
-      } else if (mc.currentScreen == null) {
+         mc.player.closeContainer();
+      } else if (mc.screen == null) {
          int maximumListingsLimit = this.getSurplusCount(resellItem2);
          if (maximumListingsLimit <= 0) {
             this.finishResellAttempt();
          } else {
-            PlayerInventory inventory = mc.player.getInventory();
+            Inventory inventory = mc.player.getInventory();
 
             for (int i = 0; i <= 8; i++) {
-               ItemStack stack = inventory.getStack(i);
-               if (stack.isOf(resellItem2) && stack.getCount() > 0 && stack.getCount() <= maximumListingsLimit) {
+               ItemStack stack = inventory.getItem(i);
+               if (stack.is(resellItem2) && stack.getCount() > 0 && stack.getCount() <= maximumListingsLimit) {
                   this.resellHotbarSlot = i;
                   this.beginResellSend();
                   return;
@@ -1091,7 +1091,7 @@ public class AutoAuctionFlipper extends Module {
             }
 
             if (this.hotbarSwapState == 1) {
-               if (this.resellHotbarSlot >= 0 && inventory.getStack(this.resellHotbarSlot).isOf(resellItem2)) {
+               if (this.resellHotbarSlot >= 0 && inventory.getItem(this.resellHotbarSlot).is(resellItem2)) {
                   this.beginResellSend();
                } else {
                   if (this.getTicksInState() > 20) {
@@ -1102,8 +1102,8 @@ public class AutoAuctionFlipper extends Module {
                int maximumListingsValue = -1;
 
                for (int j = 9; j <= 35; j++) {
-                  ItemStack stack2 = inventory.getStack(j);
-                  if (stack2.isOf(resellItem2) && stack2.getCount() > 0 && stack2.getCount() <= maximumListingsLimit) {
+                  ItemStack stack2 = inventory.getItem(j);
+                  if (stack2.is(resellItem2) && stack2.getCount() > 0 && stack2.getCount() <= maximumListingsLimit) {
                      maximumListingsValue = j;
                      break;
                   }
@@ -1119,12 +1119,12 @@ public class AutoAuctionFlipper extends Module {
                   this.finishResellAttempt();
                } else if (InventoryStackUtilsHandle.canFlagForObject(this)) {
                   int freeHotbarSlot = this.findFreeHotbarSlot();
-                  mc.interactionManager
-                     .clickSlot(
-                        mc.player.playerScreenHandler.syncId,
+                  mc.gameMode
+                     .handleInventoryMouseClick(
+                        mc.player.inventoryMenu.containerId,
                         HotbarSlotUtils.toScreenSlot(maximumListingsValue),
                         HotbarSlotUtils.requireHotbarSlot(freeHotbarSlot),
-                        SlotActionType.SWAP,
+                        ClickType.SWAP,
                         mc.player
                      );
                   this.resellHotbarSlot = freeHotbarSlot;
@@ -1166,12 +1166,12 @@ public class AutoAuctionFlipper extends Module {
             if (!this.hasInventoryRoomFor(this.targetFlipItem)) {
                this.skipToNextItem("inventory full \u2014 make room");
             } else {
-               ItemStack stack = mc.player.currentScreenHandler.getSlot(this.currentCandidate.slot()).getStack();
-               if (!stack.isEmpty() && stack.isOf(this.targetFlipItem)) {
+               ItemStack stack = mc.player.containerMenu.getSlot(this.currentCandidate.slot()).getItem();
+               if (!stack.isEmpty() && stack.is(this.targetFlipItem)) {
                   this.inventoryCountBeforeBuy = this.countInventoryItem(this.targetFlipItem);
                   alreadyBoughtSeen = false;
                   this.confirmKeyStep = 0;
-                  mc.interactionManager.clickSlot(this.boardSyncId, this.currentCandidate.slot(), 0, SlotActionType.PICKUP, mc.player);
+                  mc.gameMode.handleInventoryMouseClick(this.boardSyncId, this.currentCandidate.slot(), 0, ClickType.PICKUP, mc.player);
                   this.lastActionTick = this.tickCount;
                   this.enterState(AutoAuctionFlipper.State.CONFIRM);
                } else {
@@ -1187,7 +1187,7 @@ public class AutoAuctionFlipper extends Module {
 
    private void tickCooldown() {
       if (this.isContainerScreenOpen()) {
-         mc.player.closeHandledScreen();
+         mc.player.closeContainer();
       } else {
          if (this.getTicksInState() >= this.getRefreshCooldownTicks()) {
             this.startSweep();
@@ -1320,11 +1320,11 @@ public class AutoAuctionFlipper extends Module {
 
    private void tickSearch() {
       if (this.isContainerScreenOpen()) {
-         mc.player.closeHandledScreen();
+         mc.player.closeContainer();
          this.lastActionTick = this.tickCount;
-      } else if (mc.currentScreen == null) {
+      } else if (mc.screen == null) {
          if (this.tickCount - this.lastActionTick >= 4) {
-            mc.player.networkHandler.sendChatCommand(this.buildSearchCommand(this.targetFlipItem));
+            mc.player.connection.sendCommand(this.buildSearchCommand(this.targetFlipItem));
             this.lastActionTick = this.tickCount;
             this.boardSyncId = -1;
             this.pageIndex = 0;
@@ -1342,7 +1342,7 @@ public class AutoAuctionFlipper extends Module {
          this.finishPurchase();
       } else {
          if (this.isContainerScreenOpen()) {
-            boolean unconfirmedListingFlag = mc.player.currentScreenHandler.syncId != this.boardSyncId || this.isPurchaseConfirmScreen();
+            boolean unconfirmedListingFlag = mc.player.containerMenu.containerId != this.boardSyncId || this.isPurchaseConfirmScreen();
             if (unconfirmedListingFlag) {
                if (this.tickCount - this.lastActionTick < this.getClickSpacingTicks()) {
                   return;
@@ -1369,8 +1369,8 @@ public class AutoAuctionFlipper extends Module {
             }
 
             if (this.currentCandidate != null) {
-               ItemStack stack = mc.player.currentScreenHandler.getSlot(this.currentCandidate.slot()).getStack();
-               if (stack.isEmpty() || !stack.isOf(this.targetFlipItem)) {
+               ItemStack stack = mc.player.containerMenu.getSlot(this.currentCandidate.slot()).getItem();
+               if (stack.isEmpty() || !stack.is(this.targetFlipItem)) {
                   this.registerMissedListing("listing gone");
                   return;
                }
@@ -1404,11 +1404,11 @@ public class AutoAuctionFlipper extends Module {
       if (!this.isContainerScreenOpen()) {
          return false;
       } else {
-         ScreenHandler currentScreenHandler = mc.player.currentScreenHandler;
+         AbstractContainerMenu currentScreenHandler = mc.player.containerMenu;
          int slotStackLimit = currentScreenHandler.slots.size() - 36;
 
          for (int i = 0; i < slotStackLimit; i++) {
-            if (currentScreenHandler.getSlot(i).getStack().isOf(item2)) {
+            if (currentScreenHandler.getSlot(i).getItem().is(item2)) {
                return true;
             }
          }

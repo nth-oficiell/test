@@ -1,27 +1,27 @@
 package com.matrix.client.mixins;
 
 import com.matrix.client.categories.combat.Velocity;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayNetworkHandler;
-import net.minecraft.entity.Entity;
-import net.minecraft.network.packet.s2c.play.EntityVelocityUpdateS2CPacket;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /** Scales the knockback packet before the client applies it to you. */
-@Mixin({ClientPlayNetworkHandler.class})
+@Mixin({ClientPacketListener.class})
 public class MixinClientPlayNetworkHandlerVelocity {
    @Inject(method = {"method_11132(Lnet/minecraft/class_2743;)V"}, at = {@At("HEAD")}, cancellable = true)
-   private void matrixVelocityReduce(EntityVelocityUpdateS2CPacket packet, CallbackInfo callbackInfo) {
-      MinecraftClient client = MinecraftClient.getInstance();
-      if (client.world == null || client.player == null) {
+   private void matrixVelocityReduce(ClientboundSetEntityMotionPacket packet, CallbackInfo callbackInfo) {
+      Minecraft client = Minecraft.getInstance();
+      if (client.level == null || client.player == null) {
          return;
       }
 
-      Entity entity = client.world.getEntityById(packet.getEntityId());
+      Entity entity = client.level.getEntity(packet.getId());
       if (entity != client.player) {
          return;
       }
@@ -32,8 +32,8 @@ public class MixinClientPlayNetworkHandlerVelocity {
          return;
       }
 
-      Vec3d velocity = packet.getVelocity();
-      client.player.setVelocityClient(new Vec3d(velocity.x * horizontal, velocity.y * vertical, velocity.z * horizontal));
+      Vec3 velocity = packet.getMovement();
+      client.player.lerpMotion(new Vec3(velocity.x * horizontal, velocity.y * vertical, velocity.z * horizontal));
       callbackInfo.cancel();
    }
 }

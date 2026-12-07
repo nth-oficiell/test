@@ -6,17 +6,17 @@ import com.matrix.client.config.DoubleSetting;
 import com.matrix.client.config.IntegerSetting;
 import com.matrix.client.inventory.SelectedInventoryUtils;
 import com.matrix.client.utils.IconsPngType;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.BedItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import ai.auth.Module;
-import net.minecraft.block.BlockState;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.item.BedItem;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
 
 /**
  * Bed aura: places a bed next to the closest enemy and detonates it on the next tick. Works in
@@ -44,7 +44,7 @@ public class BedAura extends Module {
 
    @Override
    protected void onReset() {
-      if (mc.player == null || mc.world == null || mc.interactionManager == null) {
+      if (mc.player == null || mc.level == null || mc.gameMode == null) {
          return;
       }
 
@@ -78,60 +78,60 @@ public class BedAura extends Module {
          return;
       }
 
-      BlockPos feet = target.getBlockPos();
-      BlockPos support = feet.down();
-      BlockState supportState = mc.world.getBlockState(support);
-      if (supportState.isAir() || !supportState.isSolidBlock(mc.world, support)) {
+      BlockPos feet = target.blockPosition();
+      BlockPos support = feet.below();
+      BlockState supportState = mc.level.getBlockState(support);
+      if (supportState.isAir() || !supportState.isRedstoneConductor(mc.level, support)) {
          return;
       }
 
-      if (!mc.world.getBlockState(feet).isReplaceable()) {
+      if (!mc.level.getBlockState(feet).canBeReplaced()) {
          return;
       }
 
-      Direction facing = mc.player.getHorizontalFacing();
-      if (!this.free(feet.offset(facing)) && !this.free(feet.offset(facing.getOpposite()))) {
+      Direction facing = mc.player.getDirection();
+      if (!this.free(feet.relative(facing)) && !this.free(feet.relative(facing.getOpposite()))) {
          return;
       }
 
       int previous = mc.player.getInventory().getSelectedSlot();
       SelectedInventoryUtils.handleSelectedSlot(slot);
-      BlockHitResult hit = new BlockHitResult(Vec3d.ofCenter(support), Direction.UP, support, false);
-      ActionResult result = mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, hit);
-      mc.player.swingHand(Hand.MAIN_HAND);
+      BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(support), Direction.UP, support, false);
+      InteractionResult result = mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, hit);
+      mc.player.swing(InteractionHand.MAIN_HAND);
       if (this.switchBack.isEnabled()) {
          SelectedInventoryUtils.handleSelectedSlot(previous);
       }
 
-      if (result.isAccepted()) {
+      if (result.consumesAction()) {
          this.bedPos = feet;
          this.timer = this.cooldown.getValue();
       }
    }
 
    private void detonate(BlockPos pos) {
-      BlockHitResult hit = new BlockHitResult(Vec3d.ofCenter(pos), Direction.UP, pos, false);
-      mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, hit);
-      mc.player.swingHand(Hand.MAIN_HAND);
+      BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
+      mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, hit);
+      mc.player.swing(InteractionHand.MAIN_HAND);
       this.bedPos = null;
    }
 
    private boolean free(BlockPos pos) {
-      if (!mc.world.getBlockState(pos).isReplaceable()) {
+      if (!mc.level.getBlockState(pos).canBeReplaced()) {
          return false;
       }
 
-      BlockState below = mc.world.getBlockState(pos.down());
-      return !below.isAir() && below.isSolidBlock(mc.world, pos.down());
+      BlockState below = mc.level.getBlockState(pos.below());
+      return !below.isAir() && below.isRedstoneConductor(mc.level, pos.below());
    }
 
    private LivingEntity target() {
       LivingEntity nearest = null;
       double best = this.range.getValue() * this.range.getValue();
-      Vec3d eye = mc.player.getEntityPos();
+      Vec3 eye = mc.player.position();
 
-      for (LivingEntity entity : mc.world.getEntitiesByClass(LivingEntity.class, mc.player.getBoundingBox().expand(this.range.getValue()), value -> value != mc.player && value.isAlive() && !com.matrix.client.config.FriendNameStore.canFlag(value))) {
-         double distance = eye.squaredDistanceTo(entity.getEntityPos());
+      for (LivingEntity entity : mc.level.getEntitiesOfClass(LivingEntity.class, mc.player.getBoundingBox().inflate(this.range.getValue()), value -> value != mc.player && value.isAlive() && !com.matrix.client.config.FriendNameStore.canFlag(value))) {
+         double distance = eye.distanceToSqr(entity.position());
          if (distance < best) {
             best = distance;
             nearest = entity;
@@ -143,7 +143,7 @@ public class BedAura extends Module {
 
    private int bedSlot() {
       for (int i = 0; i < 9; i++) {
-         ItemStack stack = mc.player.getInventory().getStack(i);
+         ItemStack stack = mc.player.getInventory().getItem(i);
          if (!stack.isEmpty() && stack.getItem() instanceof BedItem) {
             return i;
          }

@@ -1,13 +1,13 @@
 package com.matrix.client.world;
 
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 public record AbsorptionPosData(
-   Vec3d pos,
-   Vec3d eye,
-   Box box,
-   Vec3d velocity,
+   Vec3 pos,
+   Vec3 eye,
+   AABB box,
+   Vec3 velocity,
    boolean onGround,
    float health,
    float absorption,

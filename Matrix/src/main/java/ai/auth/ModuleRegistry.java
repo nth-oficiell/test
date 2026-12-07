@@ -7,13 +7,13 @@ import com.matrix.client.gui.ZoomHud;
 import com.matrix.client.render.QueueCommand;
 import com.matrix.client.render.VertexBuilderUtils;
 import com.matrix.client.world.MathClampUtils;
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import net.minecraft.client.util.math.MatrixStack;
 import com.matrix.client.categories.bots.AutoElytraPilot;
 import com.matrix.client.categories.bots.AutoTpaHere;
 import com.matrix.client.categories.bots.CrystalPvpBot;
@@ -675,7 +675,7 @@ public class ModuleRegistry {
             return;
         }
         long profilerStart = Optimizer.isProfiling() ? System.nanoTime() : 0L;
-        VertexBuilderUtils.handleCameraMatrix((MatrixStack) render3DEvent.matrices);
+        VertexBuilderUtils.handleCameraMatrix((PoseStack) render3DEvent.matrices);
         ensureEnabledView();
         Module[] view = enabledView;
         int limit = enabledCount;

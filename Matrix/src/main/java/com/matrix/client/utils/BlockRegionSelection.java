@@ -2,7 +2,7 @@ package com.matrix.client.utils;
 
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.Collection;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class BlockRegionSelection {
    private BlockPos cornerB;
@@ -10,8 +10,8 @@ public final class BlockRegionSelection {
    private BlockPos cornerA;
 
    public void setCorners(BlockPos pos, BlockPos pos2) {
-      this.cornerA = pos == null ? null : pos.toImmutable();
-      this.cornerB = pos2 == null ? null : pos2.toImmutable();
+      this.cornerA = pos == null ? null : pos.immutable();
+      this.cornerB = pos2 == null ? null : pos2.immutable();
    }
 
    public int getMinX() {

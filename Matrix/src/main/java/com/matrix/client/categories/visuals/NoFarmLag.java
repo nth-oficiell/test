@@ -5,18 +5,18 @@ import com.matrix.client.config.BooleanSetting;
 import com.matrix.client.config.EnumSetting;
 import com.matrix.client.config.IntegerSetting;
 import java.util.concurrent.ConcurrentHashMap;
-import net.minecraft.block.AbstractRedstoneGateBlock;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.client.sound.SoundInstance;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.ExperienceOrbEntity;
-import net.minecraft.entity.FallingBlockEntity;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.entity.TntEntity;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.world.entity.item.FallingBlockEntity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.item.PrimedTnt;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DiodeBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import ai.auth.Module;
 import ai.auth.ModuleRegistry;
 import com.matrix.client.utils.IconsPngType;
@@ -61,7 +61,7 @@ public class NoFarmLag extends Module {
          if (block == Blocks.REDSTONE_WIRE) {
             return true;
          } else {
-            return redstoneTorchValue < 2 ? false : block instanceof AbstractRedstoneGateBlock || block == Blocks.REDSTONE_TORCH || block == Blocks.REDSTONE_WALL_TORCH;
+            return redstoneTorchValue < 2 ? false : block instanceof DiodeBlock || block == Blocks.REDSTONE_TORCH || block == Blocks.REDSTONE_WALL_TORCH;
          }
       } else {
          return false;
@@ -69,8 +69,8 @@ public class NoFarmLag extends Module {
    }
 
    private static void updateExecuteWorld() {
-      if (mc != null && mc.worldRenderer != null && mc.world != null) {
-         mc.execute(() -> mc.worldRenderer.reload());
+      if (mc != null && mc.levelRenderer != null && mc.level != null) {
+         mc.execute(() -> mc.levelRenderer.allChanged());
       }
    }
 
@@ -128,12 +128,12 @@ public class NoFarmLag extends Module {
    public boolean canBase(Entity entity) {
       if (entity instanceof ItemEntity) {
          return this.noFarmBooleanBase.isEnabled();
-      } else if (entity instanceof ExperienceOrbEntity) {
+      } else if (entity instanceof ExperienceOrb) {
          return this.xpOrbs.isEnabled();
       } else if (entity instanceof FallingBlockEntity) {
          return this.booleanBase.isEnabled();
       } else {
-         return entity instanceof TntEntity ? this.tntSetting.isEnabled() : false;
+         return entity instanceof PrimedTnt ? this.tntSetting.isEnabled() : false;
       }
    }
 
@@ -143,18 +143,18 @@ public class NoFarmLag extends Module {
 
    public boolean canNoteBlock(SoundInstance soundInstance) {
       if (this.sounds.isEnabled() && soundInstance != null) {
-         SoundCategory category = soundInstance.getCategory();
-         Identifier id = soundInstance.getId();
+         SoundSource category = soundInstance.getSource();
+         Identifier id = soundInstance.getIdentifier();
          if (id == null) {
             return false;
          } else {
-            boolean noteBlockFlag = category == SoundCategory.RECORDS && id.getPath().startsWith("block.note_block");
+            boolean noteBlockFlag = category == SoundSource.RECORDS && id.getPath().startsWith("block.note_block");
             if (noteBlockFlag
-               || category != SoundCategory.MASTER
-                  && category != SoundCategory.MUSIC
-                  && category != SoundCategory.RECORDS
-                  && category != SoundCategory.UI
-                  && category != SoundCategory.VOICE) {
+               || category != SoundSource.MASTER
+                  && category != SoundSource.MUSIC
+                  && category != SoundSource.RECORDS
+                  && category != SoundSource.UI
+                  && category != SoundSource.VOICE) {
                long currentMillis = System.currentTimeMillis();
                long[] ifAbsent = this.concurrentHashMap.computeIfAbsent(id, now -> new long[]{currentMillis, 0L, 0L, 0L});
                synchronized (ifAbsent) {

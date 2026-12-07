@@ -2,25 +2,25 @@ package com.matrix.client.utils;
 
 import java.util.Optional;
 import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.Model;
-import net.minecraft.client.model.ModelPart;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.command.OrderedRenderCommandQueue;
-import net.minecraft.client.render.entity.model.BipedEntityModel;
-import net.minecraft.client.render.entity.state.PlayerEntityRenderState;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.EntityPose;
-import net.minecraft.entity.PlayerLikeEntity;
-import net.minecraft.entity.player.SkinTextures;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.AssetInfo.TextureAsset;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.core.ClientAsset.Texture;
+import net.minecraft.world.entity.Avatar;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.player.PlayerSkin;
+import net.minecraft.world.item.ItemStack;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import com.matrix.client.categories.misc.Capes;
 import com.matrix.client.utils.EmitVertex;
 import com.matrix.client.utils.SubmitRadians;
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.matrix.client.utils.SubmitMatrixApi;
 import com.matrix.client.utils.SubmitEmitUtils;
 import com.matrix.client.utils.RadiansAge;
@@ -52,18 +52,18 @@ public final class MatrixSubmitUtils {
       return itemStack != null && !itemStack.isEmpty();
    }
 
-   static float getPitchGliding(PlayerEntityRenderState playerEntityRenderState) {
+   static float getPitchGliding(AvatarRenderState playerEntityRenderState) {
       float pitchGlidingFactor = 0.0F;
-      if (playerEntityRenderState.isGliding) {
-         if (!playerEntityRenderState.usingRiptide) {
-            pitchGlidingFactor = playerEntityRenderState.getGlidingProgress() * (90.0F + playerEntityRenderState.pitch);
+      if (playerEntityRenderState.isFallFlying) {
+         if (!playerEntityRenderState.isAutoSpinAttack) {
+            pitchGlidingFactor = playerEntityRenderState.fallFlyingScale() * (90.0F + playerEntityRenderState.xRot);
          }
-      } else if (playerEntityRenderState.leaningPitch > 0.0F) {
-         pitchGlidingFactor = playerEntityRenderState.leaningPitch * (playerEntityRenderState.touchingWater ? 90.0F + playerEntityRenderState.pitch : 90.0F);
+      } else if (playerEntityRenderState.swimAmount > 0.0F) {
+         pitchGlidingFactor = playerEntityRenderState.swimAmount * (playerEntityRenderState.isInWater ? 90.0F + playerEntityRenderState.xRot : 90.0F);
       }
 
       float pitchGliding = pitchGlidingFactor * (float) (Math.PI / 180.0);
-      if (playerEntityRenderState.isInSneakingPose) {
+      if (playerEntityRenderState.isCrouching) {
          pitchGliding += 0.5F;
       }
 
@@ -77,7 +77,7 @@ public final class MatrixSubmitUtils {
    }
 
    private static void handleAngles(Model model, Object angles) {
-      model.setAngles(angles);
+      model.setupAnim(angles);
    }
 
    private static void handleMatrixVector(SubmitRadians submitRadians, float matrixVectorValue, float matrixVectorValue2, float matrixVectorValue3, float matrixVectorValue4, float matrixVectorValue5, float matrixVectorValue6, float matrixIdentityValue, float submitRadiansBound) {
@@ -95,14 +95,14 @@ public final class MatrixSubmitUtils {
       submitRadians.handleAmounts(matrixVectorTable, matrixSubmitTable, 8, submitRadiansBound);
    }
 
-   public static boolean canFlag(PlayerEntityRenderState playerEntityRenderState) {
+   public static boolean canFlag(AvatarRenderState playerEntityRenderState) {
       return !submitCustomActive && playerEntityRenderState.getData(dataKey) != null;
    }
 
    private static void handleScaleOrigin(Matrix4f matrix, ModelPart modelPart) {
-      matrix.translate(modelPart.originX, modelPart.originY, modelPart.originZ);
-      if (modelPart.pitch != 0.0F || modelPart.yaw != 0.0F || modelPart.roll != 0.0F) {
-         matrix.rotateZYX(modelPart.roll, modelPart.yaw, modelPart.pitch);
+      matrix.translate(modelPart.x, modelPart.y, modelPart.z);
+      if (modelPart.xRot != 0.0F || modelPart.yRot != 0.0F || modelPart.zRot != 0.0F) {
+         matrix.rotateZYX(modelPart.zRot, modelPart.yRot, modelPart.xRot);
       }
 
       if (modelPart.xScale != 1.0F || modelPart.yScale != 1.0F || modelPart.zScale != 1.0F) {
@@ -110,28 +110,28 @@ public final class MatrixSubmitUtils {
       }
    }
 
-   public static void handleCaptureCape(PlayerLikeEntity playerLikeEntity, PlayerEntityRenderState playerEntityRenderState, float captureCapeValue) {
-      if (isFlag() && !playerEntityRenderState.invisible && playerEntityRenderState.capeVisible) {
+   public static void handleCaptureCape(Avatar playerLikeEntity, AvatarRenderState playerEntityRenderState, float captureCapeValue) {
+      if (isFlag() && !playerEntityRenderState.isInvisible && playerEntityRenderState.showCape) {
          try {
-            SkinTextures skinTextures = playerEntityRenderState.skinTextures;
+            PlayerSkin skinTextures = playerEntityRenderState.skin;
             if (skinTextures == null) {
                return;
             }
 
-            TextureAsset cape = skinTextures.cape();
+            Texture cape = skinTextures.cape();
             if (cape == null || !Capes.canCapesTextures(cape.texturePath())) {
                return;
             }
 
-            if (!(playerLikeEntity instanceof AbstractClientPlayerEntity abstractClientPlayerEntity)) {
+            if (!(playerLikeEntity instanceof AbstractClientPlayer abstractClientPlayerEntity)) {
                return;
             }
 
-            boolean inPose = playerEntityRenderState.isInPose(EntityPose.SLEEPING);
+            boolean inPose = playerEntityRenderState.hasPose(Pose.SLEEPING);
             float captureCapeValue2 = 1.0F;
             EmitVertex emitVertex2;
             float submitEmitValue;
-            if (captureCapeActive && abstractClientPlayerEntity == MinecraftClient.getInstance().player) {
+            if (captureCapeActive && abstractClientPlayerEntity == Minecraft.getInstance().player) {
                if (emitVertex == null) {
                   emitVertex = new EmitVertex();
                }
@@ -151,7 +151,7 @@ public final class MatrixSubmitUtils {
                   submitMatrixApi.matrix$capeFrame(emitVertex2);
                }
 
-               emitVertex2.radiansAge.handleAmountAge(abstractClientPlayerEntity.age, abstractClientPlayerEntity.getX(), abstractClientPlayerEntity.getY(), abstractClientPlayerEntity.getZ(), abstractClientPlayerEntity.bodyYaw, getPitchGliding(playerEntityRenderState), inPose);
+               emitVertex2.radiansAge.handleAmountAge(abstractClientPlayerEntity.tickCount, abstractClientPlayerEntity.getX(), abstractClientPlayerEntity.getY(), abstractClientPlayerEntity.getZ(), abstractClientPlayerEntity.yBodyRot, getPitchGliding(playerEntityRenderState), inPose);
                submitEmitValue = captureCapeValue;
             }
 
@@ -162,8 +162,8 @@ public final class MatrixSubmitUtils {
                SubmitEmitUtils.handleAmountsAmount(
                   emitVertex2.radiansAge.minAmountsUpdate,
                   submitEmitValue,
-                  playerEntityRenderState.limbSwingAnimationProgress,
-                  playerEntityRenderState.limbSwingAmplitude,
+                  playerEntityRenderState.walkAnimationPos,
+                  playerEntityRenderState.walkAnimationSpeed,
                   captureCapeValue2,
                   emitVertex2.captureAmounts,
                   emitVertex2.captureTable
@@ -178,11 +178,11 @@ public final class MatrixSubmitUtils {
    }
 
    public static boolean canSubmitCustom(
-      OrderedRenderCommandQueue orderedRenderCommandQueue,
+      SubmitNodeCollector orderedRenderCommandQueue,
       Model<?> model,
-      PlayerEntityRenderState playerEntityRenderState,
-      MatrixStack matrixStack,
-      RenderLayer renderLayer,
+      AvatarRenderState playerEntityRenderState,
+      PoseStack matrixStack,
+      RenderType renderLayer,
       int emitValue,
       int matrixsubmitCape3dValue2,
       int value,
@@ -192,7 +192,7 @@ public final class MatrixSubmitUtils {
          return false;
       } else {
          EmitVertex emitVertex = (EmitVertex)playerEntityRenderState.getData(dataKey);
-         if (emitVertex != null && model instanceof BipedEntityModel bipedEntityModel) {
+         if (emitVertex != null && model instanceof HumanoidModel bipedEntityModel) {
             boolean submitCustomFlag2 = false;
 
             boolean submitCustom;
@@ -204,16 +204,16 @@ public final class MatrixSubmitUtils {
                emitVertex.emitValue = emitValue;
                emitVertex.emitValue2SubmitCustom = matrixsubmitCape3dValue2;
                emitVertex.vertexColor = value;
-               matrixStack.push();
+               matrixStack.pushPose();
                submitCustomFlag2 = true;
-               bipedEntityModel.getRootPart().applyTransform(matrixStack);
-               bipedEntityModel.body.applyTransform(matrixStack);
+               bipedEntityModel.root().translateAndRotate(matrixStack);
+               bipedEntityModel.body.translateAndRotate(matrixStack);
                matrixStack.scale(0.0625F, 0.0625F, 0.0625F);
-               orderedRenderCommandQueue.submitCustom(matrixStack, renderLayer, emitVertex.custom);
+               orderedRenderCommandQueue.submitCustomGeometry(matrixStack, renderLayer, emitVertex.custom);
                if (value != 0) {
-                  Optional affectedOutline = renderLayer.getAffectedOutline();
+                  Optional affectedOutline = renderLayer.outline();
                   if (affectedOutline.isPresent()) {
-                     orderedRenderCommandQueue.submitCustom(matrixStack, (RenderLayer)affectedOutline.get(), emitVertex.submitCustomCustom);
+                     orderedRenderCommandQueue.submitCustomGeometry(matrixStack, (RenderType)affectedOutline.get(), emitVertex.submitCustomCustom);
                   }
                }
 
@@ -223,7 +223,7 @@ public final class MatrixSubmitUtils {
                submitCustom = false;
             } finally {
                if (submitCustomFlag2) {
-                  matrixStack.pop();
+                  matrixStack.popPose();
                }
             }
 
@@ -238,9 +238,9 @@ public final class MatrixSubmitUtils {
       return !submitCustomActive && Capes.isBaseInstance();
    }
 
-   private static void handleMatrixIdentity(BipedEntityModel<?> bipedEntityModel, PlayerEntityRenderState playerEntityRenderState, boolean matrixIdentityFlag, SubmitRadians submitRadians) {
+   private static void handleMatrixIdentity(HumanoidModel<?> bipedEntityModel, AvatarRenderState playerEntityRenderState, boolean matrixIdentityFlag, SubmitRadians submitRadians) {
       submitRadians.updateAmountsAmount();
-      ModelPart rootPart = bipedEntityModel.getRootPart();
+      ModelPart rootPart = bipedEntityModel.root();
       MATRIX4_FMATRIX4F.identity();
       if (matrixIdentityFlag) {
          MATRIX4_FMATRIX4F.translate(0.0F, -0.85F, 1.1F);
@@ -253,7 +253,7 @@ public final class MatrixSubmitUtils {
       handleScaleOrigin(MATRIX4F3, rootPart);
       handleScaleOrigin(MATRIX4F3, bipedEntityModel.body);
       handleMatrixVector(submitRadians, -4.0F, 0.0F, -2.0F, 4.0F, 12.0F, 2.0F, 0.25F, Float.POSITIVE_INFINITY);
-      float matrixIdentityValue = canEmpty(playerEntityRenderState.equippedFeetStack) ? 1.0F : (canEmpty(playerEntityRenderState.equippedLegsStack) ? 0.5F : 0.25F);
+      float matrixIdentityValue = canEmpty(playerEntityRenderState.feetEquipment) ? 1.0F : (canEmpty(playerEntityRenderState.legsEquipment) ? 0.5F : 0.25F);
       MATRIX4F3.identity();
       handleScaleOrigin(MATRIX4F3, rootPart);
       handleScaleOrigin(MATRIX4F3, bipedEntityModel.rightLeg);
@@ -262,12 +262,12 @@ public final class MatrixSubmitUtils {
       handleScaleOrigin(MATRIX4F3, rootPart);
       handleScaleOrigin(MATRIX4F3, bipedEntityModel.leftLeg);
       handleMatrixVector(submitRadians, -2.0F, 0.0F, -2.0F, 2.0F, 12.0F, 2.0F, matrixIdentityValue, Float.POSITIVE_INFINITY);
-      float matrixIdentityValue2 = !canEmpty(playerEntityRenderState.equippedHeadStack) && playerEntityRenderState.wearingSkullType == null ? 0.5F : 1.25F;
+      float matrixIdentityValue2 = !canEmpty(playerEntityRenderState.headEquipment) && playerEntityRenderState.wornHeadType == null ? 0.5F : 1.25F;
       MATRIX4F3.identity();
       handleScaleOrigin(MATRIX4F3, rootPart);
       handleScaleOrigin(MATRIX4F3, bipedEntityModel.head);
       handleMatrixVector(submitRadians, -4.0F, -8.0F, -4.0F, 4.0F, 0.0F, 4.0F, matrixIdentityValue2, 0.0F);
-      if (playerEntityRenderState.hasVehicle) {
+      if (playerEntityRenderState.isPassenger) {
          submitRadians.handleAmount(13.0F);
       }
    }

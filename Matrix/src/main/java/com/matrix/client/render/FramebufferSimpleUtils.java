@@ -1,24 +1,24 @@
 package com.matrix.client.render;
 
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.Framebuffer;
-import net.minecraft.client.gl.SimpleFramebuffer;
+import net.minecraft.client.Minecraft;
 
 public final class FramebufferSimpleUtils {
    private static boolean beginCompositeFlag;
-   private static Framebuffer framebuffer;
-   private static SimpleFramebuffer simpleFramebuffer;
+   private static RenderTarget framebuffer;
+   private static TextureTarget simpleFramebuffer;
    private static boolean auxGuiFlag;
-   private static SimpleFramebuffer resizeTexture;
+   private static TextureTarget resizeTexture;
 
    static boolean isFramebufferSimple() {
       if (beginCompositeFlag && framebuffer == resizeTexture) {
-         simpleFramebuffer = getResizeTexture(simpleFramebuffer, "matrix_gui3d_aux", resizeTexture.textureWidth, resizeTexture.textureHeight);
+         simpleFramebuffer = getResizeTexture(simpleFramebuffer, "matrix_gui3d_aux", resizeTexture.width, resizeTexture.height);
          if (!auxGuiFlag) {
             RenderSystem.getDevice()
                .createCommandEncoder()
-               .clearColorAndDepthTextures(simpleFramebuffer.getColorAttachment(), 0, simpleFramebuffer.getDepthAttachment(), 1.0);
+               .clearColorAndDepthTextures(simpleFramebuffer.getColorTexture(), 0, simpleFramebuffer.getDepthTexture(), 1.0);
             auxGuiFlag = true;
          }
 
@@ -39,22 +39,22 @@ public final class FramebufferSimpleUtils {
                return;
             }
 
-            MinecraftClient instance = MinecraftClient.getInstance();
-            Framebuffer framebuffer2 = instance.getFramebuffer();
-            int textureWidth = framebuffer2.textureWidth;
-            int textureHeight = framebuffer2.textureHeight;
-            if (textureWidth <= 0 || textureHeight <= 0 || framebuffer2.getColorAttachment() == null) {
+            Minecraft instance = Minecraft.getInstance();
+            RenderTarget framebuffer2 = instance.getMainRenderTarget();
+            int textureWidth = framebuffer2.width;
+            int textureHeight = framebuffer2.height;
+            if (textureWidth <= 0 || textureHeight <= 0 || framebuffer2.getColorTexture() == null) {
                return;
             }
 
-            if (textureWidth != instance.getWindow().getFramebufferWidth() || textureHeight != instance.getWindow().getFramebufferHeight()) {
+            if (textureWidth != instance.getWindow().getWidth() || textureHeight != instance.getWindow().getHeight()) {
                return;
             }
 
             resizeTexture = getResizeTexture(resizeTexture, "matrix_gui3d", textureWidth, textureHeight);
             RenderSystem.getDevice()
                .createCommandEncoder()
-               .clearColorAndDepthTextures(resizeTexture.getColorAttachment(), 0, resizeTexture.getDepthAttachment(), 1.0);
+               .clearColorAndDepthTextures(resizeTexture.getColorTexture(), 0, resizeTexture.getDepthTexture(), 1.0);
             auxGuiFlag = false;
             ClampMatrixUtils.updateFlagContext();
             framebuffer = resizeTexture;
@@ -65,15 +65,15 @@ public final class FramebufferSimpleUtils {
       }
    }
 
-   public static Framebuffer getFramebuffer() {
+   public static RenderTarget getFramebuffer() {
       return framebuffer;
    }
 
-   private static SimpleFramebuffer getResizeTexture(SimpleFramebuffer resizeTexture, String resizeTextureText, int resizeTextureValue, int textureHeight) {
+   private static TextureTarget getResizeTexture(TextureTarget resizeTexture, String resizeTextureText, int resizeTextureValue, int textureHeight) {
       if (resizeTexture == null) {
-         return new SimpleFramebuffer(resizeTextureText, resizeTextureValue, textureHeight, true);
+         return new TextureTarget(resizeTextureText, resizeTextureValue, textureHeight, true);
       } else {
-         if (resizeTexture.textureWidth != resizeTextureValue || resizeTexture.textureHeight != textureHeight) {
+         if (resizeTexture.width != resizeTextureValue || resizeTexture.height != textureHeight) {
             resizeTexture.resize(resizeTextureValue, textureHeight);
          }
 
@@ -89,12 +89,12 @@ public final class FramebufferSimpleUtils {
    public static void updateSimpleFramebuffer() {
       if (!beginCompositeFlag) {
          if (resizeTexture != null) {
-            resizeTexture.delete();
+            resizeTexture.destroyBuffers();
             resizeTexture = null;
          }
 
          if (simpleFramebuffer != null) {
-            simpleFramebuffer.delete();
+            simpleFramebuffer.destroyBuffers();
             simpleFramebuffer = null;
          }
       }

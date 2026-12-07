@@ -3,10 +3,10 @@ package com.matrix.client.utils;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
-import net.minecraft.network.packet.BundlePacket;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.s2c.play.EntityVelocityUpdateS2CPacket;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.network.protocol.BundlePacket;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.ConnectionTimeUtils;
 
 public final class VelocityCpacket {
@@ -35,7 +35,7 @@ public final class VelocityCpacket {
       if (!(packet instanceof BundlePacket bundlePacket)) {
          this.handleAtomicInteger(packet);
       } else {
-         for (Packet packet3 : (Iterable<net.minecraft.network.packet.Packet>) (bundlePacket.getPackets())) {
+         for (Packet packet3 : (Iterable<net.minecraft.network.protocol.Packet>) (bundlePacket.subPackets())) {
             this.handleAtomicInteger(packet3);
          }
       }
@@ -52,11 +52,11 @@ public final class VelocityCpacket {
    }
 
    private void handleAtomicInteger(Packet<?> packet) {
-      if (packet instanceof EntityVelocityUpdateS2CPacket entityVelocityUpdateS2CPacke) {
-         int entityId = entityVelocityUpdateS2CPacke.getEntityId();
+      if (packet instanceof ClientboundSetEntityMotionPacket entityVelocityUpdateS2CPacke) {
+         int entityId = entityVelocityUpdateS2CPacke.getId();
          int atomicIntegerValue = this.latestVelocityTick;
          if (atomicIntegerValue == Integer.MIN_VALUE || atomicIntegerValue == entityId) {
-            Vec3d velocity = entityVelocityUpdateS2CPacke.getVelocity();
+            Vec3 velocity = entityVelocityUpdateS2CPacke.getMovement();
             if (velocity != null && Double.isFinite(velocity.x) && Double.isFinite(velocity.y) && Double.isFinite(velocity.z)) {
                while (this.atomicInteger.get() >= 256 && this.concurrentLinkedQueue.poll() != null) {
                   this.atomicInteger.decrementAndGet();
@@ -73,6 +73,6 @@ public final class VelocityCpacket {
       this.latestVelocityTick = Integer.MIN_VALUE;
    }
 
-   public record Velocity(int entityId, Vec3d velocity, long atMs) {
+   public record Velocity(int entityId, Vec3 velocity, long atMs) {
    }
 }

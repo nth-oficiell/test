@@ -11,6 +11,7 @@ import com.matrix.client.render.MatrixIdentifierUtils;
 import com.matrix.client.render.MatrixPeekUtilsIdentifier;
 import com.matrix.client.render.MatrixStackUtilsAmount;
 import com.matrix.client.render.VertexTextureFont;
+import com.mojang.blaze3d.platform.Window;
 import java.awt.Color;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -20,13 +21,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.util.Window;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.Registries;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 public class SearchEdit {
    private float thumbScrollOffset;
@@ -103,7 +103,7 @@ public class SearchEdit {
       this.clearbtnSearchClearEdit.updateTime();
    }
 
-   private void renderMatrices(DrawContext context, ItemStack itemStack, int matricesValue, int configsLikeValue, float matricesValue3) {
+   private void renderMatrices(GuiGraphics context, ItemStack itemStack, int matricesValue, int configsLikeValue, float matricesValue3) {
       int editLimit = matricesValue + 3;
       int floorCtx = configsLikeValue + 3;
       int matricesBound = editLimit - 1;
@@ -113,7 +113,7 @@ public class SearchEdit {
       int scissorDisableLimit = (int)Math.floor(matricesValue + 22 - 1 - 3.5F - matricesValue3 + 0.01F);
       int matricesLimit = (int)Math.ceil(configsLikeValue + 1 + 3.5F + matricesValue3 - 0.01F);
       if (!(matricesValue3 <= 0.0F) && scissorDisableLimit < editLimit + 16 && matricesLimit > floorCtx) {
-         int matricesValue10 = Math.abs(context.getMatrices().m00() - 1.0F) > 1.0E-4F ? 2 : 0;
+         int matricesValue10 = Math.abs(context.pose().m00() - 1.0F) > 1.0E-4F ? 2 : 0;
          this.renderMaxFlag(context, itemStack, editLimit, floorCtx, matricesBound, matricesValue6, scissorDisableLimit, intersectsCenterBound);
          this.renderMaxFlag(context, itemStack, editLimit, floorCtx, Math.max(matricesBound, scissorDisableLimit - matricesValue10), matricesLimit, matricesValue7, intersectsCenterBound);
       } else {
@@ -149,7 +149,7 @@ public class SearchEdit {
       }
    }
 
-   private void renderThumbAmount(DrawContext context, int thumbValue, int value, int downloadCommunityValue, int matrixStackLimit, int mouseY, long nanoTime) {
+   private void renderThumbAmount(GuiGraphics context, int thumbValue, int value, int downloadCommunityValue, int matrixStackLimit, int mouseY, long nanoTime) {
       int itemsSize = this.thumbItemList.size();
       int thumbDivisor = (itemsSize + 12 - 1) / 12;
       float amount = Math.max(0, thumbDivisor - 7) * 24;
@@ -227,10 +227,10 @@ public class SearchEdit {
          boolean thumbFlag5 = deltaVar > 0.0F;
          context.enableScissor(value - 2, downloadCommunityValue - 1, value + 286 + 2, downloadCommunityValue + 166 + 1);
          if (thumbFlag5) {
-            MatrixPeekUtilsRender.getMatrixStack().push();
+            MatrixPeekUtilsRender.getMatrixStack().pushPose();
             MatrixPeekUtilsRender.getMatrixStack().translate(0.0F, -deltaVar, 0.0F);
-            context.getMatrices().pushMatrix();
-            context.getMatrices().translate(0.0F, -deltaVar);
+            context.pose().pushMatrix();
+            context.pose().translate(0.0F, -deltaVar);
          }
 
          try {
@@ -256,8 +256,8 @@ public class SearchEdit {
             }
          } finally {
             if (thumbFlag5) {
-               context.getMatrices().popMatrix();
-               MatrixPeekUtilsRender.getMatrixStack().pop();
+               context.pose().popMatrix();
+               MatrixPeekUtilsRender.getMatrixStack().popPose();
             }
 
             context.disableScissor();
@@ -289,7 +289,7 @@ public class SearchEdit {
       }
    }
 
-   public void renderEditSelected(DrawContext context, int editSelectedValue, int mouseY) {
+   public void renderEditSelected(GuiGraphics context, int editSelectedValue, int mouseY) {
       VertexTextureFont fontRenderer = MatrixStackUtilsAmount.getFontRenderer();
       List list = this.itemList.getContainsItemList();
       int selectedValue = list.size();
@@ -407,7 +407,7 @@ public class SearchEdit {
       return this.openClusterFlag;
    }
 
-   private void renderAmountTime(DrawContext context, Item goodsSlot, int editValue, int configsLikeValue, int entranceBound, boolean editFlag, long time) {
+   private void renderAmountTime(GuiGraphics context, Item goodsSlot, int editValue, int configsLikeValue, int entranceBound, boolean editFlag, long time) {
       MatrixStackUtilsAmount.Entrance amountFlag = this.thumbEntrance.getAmountFlag(entranceBound);
       if (!amountFlag.isAmount()) {
          float tabsSettingsAmount = amountFlag.tabsSettingsAmount;
@@ -531,7 +531,7 @@ public class SearchEdit {
       }
    }
 
-   private void renderThumbAmount(DrawContext context, int thumbValue, int downloadCommunityValue, int thumbDivisor, float thumbLimit, boolean thumbFlag, boolean thumbFlag2, int matrixStackLimit, int scaledY, long nanoTime) {
+   private void renderThumbAmount(GuiGraphics context, int thumbValue, int downloadCommunityValue, int thumbDivisor, float thumbLimit, boolean thumbFlag, boolean thumbFlag2, int matrixStackLimit, int scaledY, long nanoTime) {
       float matrixPeekValue = thumbValue + 286 + 4;
       boolean animsFlag = this.thumbActive || MatrixStackUtilsAmount.canFlag(matrixStackLimit, scaledY, matrixPeekValue - 3.0F, downloadCommunityValue, 8.0F, 166.0F);
       boolean thumbFlag4 = thumbLimit > 0.0F && (animsFlag || thumbFlag2 || nanoTime - this.nanoTimeThumb < 900000000L);
@@ -629,7 +629,7 @@ public class SearchEdit {
       }
    }
 
-   private void renderSaveSaved(DrawContext context, int savedValue, int scaledHeight) {
+   private void renderSaveSaved(GuiGraphics context, int savedValue, int scaledHeight) {
       VertexTextureFont fontRenderer = MatrixStackUtilsAmount.getFontRenderer();
       long nanoTime = System.nanoTime();
       int matrixStackLimit = this.switchSelectedFlag ? -4000 : this.scaledMouseValue;
@@ -701,7 +701,7 @@ public class SearchEdit {
    }
 
    private static int getScaledHeight() {
-      return (MinecraftClient.getInstance().getWindow().getScaledHeight() - 280) / 2;
+      return (Minecraft.getInstance().getWindow().getGuiScaledHeight() - 280) / 2;
    }
 
    private SearchEdit.Fx getAmountFlag(Item goodsSlot, boolean contains) {
@@ -735,7 +735,7 @@ public class SearchEdit {
       if (editFlag) {
          if (this.displayedItem != this.thumbItem) {
             this.displayedItem = this.thumbItem;
-            this.editText = MatrixStackUtilsAmount.getFontRenderer().formatText(this.getItemStack(this.displayedItem).getName().getString(), 348.7805F);
+            this.editText = MatrixStackUtilsAmount.getFontRenderer().formatText(this.getItemStack(this.displayedItem).getHoverName().getString(), 348.7805F);
             this.editValue = (int)Math.ceil(MatrixStackUtilsAmount.getAmount(this.editText, 0.82F)) + 12;
             this.itemFadeStartNanos = time;
             this.editFadeStartNanos = 0L;
@@ -756,7 +756,7 @@ public class SearchEdit {
       }
    }
 
-   private void renderMaxText(DrawContext context, long editValue) {
+   private void renderMaxText(GuiGraphics context, long editValue) {
       float panelOverlayLimit = this.getTime(editValue);
       if (this.displayedItem != null && !(panelOverlayLimit <= 0.01F)) {
          float x2 = 0.92F + 0.08F * MatrixStackUtilsAmount.getAmount((float)(editValue - this.itemFadeStartNanos) / 1.5E8F, 1.8F);
@@ -775,7 +775,7 @@ public class SearchEdit {
    }
 
    private static int getScaledWidth() {
-      return (MinecraftClient.getInstance().getWindow().getScaledWidth() - 310) / 2;
+      return (Minecraft.getInstance().getWindow().getGuiScaledWidth() - 310) / 2;
    }
 
    private static String formatText(String editText, float editValue) {
@@ -817,7 +817,7 @@ public class SearchEdit {
       return this.open != 0L;
    }
 
-   private void renderClearbtnSearch(DrawContext context, int clearbtnSearchValue, int brownValue, int matrixStackValue, int matrixStackLimit, int scaledY) {
+   private void renderClearbtnSearch(GuiGraphics context, int clearbtnSearchValue, int brownValue, int matrixStackValue, int matrixStackLimit, int scaledY) {
       VertexTextureFont fontRenderer = MatrixStackUtilsAmount.getFontRenderer();
       float amountForDrawContextHits = MatrixStackUtilsAmount.getAmountForDrawContextHits(
          context, this.savedHits, this.savedAnims, "m:view", viewSelectedTexts, this.search, matrixStackValue, brownValue, 20.0F, matrixStackLimit, scaledY, this::handleSearchTime
@@ -887,7 +887,7 @@ public class SearchEdit {
       }
    }
 
-   private static void renderScissorDisable(DrawContext context, ItemStack itemStack, int scissorDisableValue, int floorCtx, int editBound, int matricesLimit, int scissorDisableLimit, int intersectsCenterBound) {
+   private static void renderScissorDisable(GuiGraphics context, ItemStack itemStack, int scissorDisableValue, int floorCtx, int editBound, int matricesLimit, int scissorDisableLimit, int intersectsCenterBound) {
       if (scissorDisableLimit > editBound && intersectsCenterBound > matricesLimit) {
          context.enableScissor(editBound, matricesLimit, scissorDisableLimit, intersectsCenterBound);
 
@@ -899,7 +899,7 @@ public class SearchEdit {
       }
    }
 
-   private void renderMaxFlag(DrawContext context, ItemStack itemStack, int editLimit, int floorCtx, int editBound, int matricesLimit, int scissorDisableLimit, int intersectsCenterBound) {
+   private void renderMaxFlag(GuiGraphics context, ItemStack itemStack, int editLimit, int floorCtx, int editBound, int matricesLimit, int scissorDisableLimit, int intersectsCenterBound) {
       if (scissorDisableLimit > editBound && intersectsCenterBound > matricesLimit) {
          int rocketsBuyBound = this.editBoxX;
          int editBoxY5 = this.editBoxY;
@@ -1043,10 +1043,10 @@ public class SearchEdit {
    }
 
    private void updateScaledMouse() {
-      MinecraftClient instance = MinecraftClient.getInstance();
+      Minecraft instance = Minecraft.getInstance();
       Window window = instance.getWindow();
-      this.scaledMouseValue = (int)Math.floor(this.getAmount(instance.mouse.getScaledX(window)));
-      this.scaledMouseY = (int)Math.floor(this.getAmountForDouble(instance.mouse.getScaledY(window)));
+      this.scaledMouseValue = (int)Math.floor(this.getAmount(instance.mouseHandler.getScaledXPos(window)));
+      this.scaledMouseY = (int)Math.floor(this.getAmountForDouble(instance.mouseHandler.getScaledYPos(window)));
    }
 
    private void updateItemList() {
@@ -1055,7 +1055,7 @@ public class SearchEdit {
       this.updateSwitchFlag();
    }
 
-   private void renderReleaseRight(DrawContext context, int releaseRightValue, int configsLikeValue, float cardMatrixFactor, float releaseRightValue4) {
+   private void renderReleaseRight(GuiGraphics context, int releaseRightValue, int configsLikeValue, float cardMatrixFactor, float releaseRightValue4) {
       float matrixPeekValue = releaseRightValue + 22 - 1 - 7;
       float ctxOffset = configsLikeValue + 1;
       boolean translatePush = MatrixStackUtilsAmount.canTranslatePush(context, matrixPeekValue + 3.5F, ctxOffset + 3.5F, getAmountFloat(releaseRightValue4));
@@ -1122,10 +1122,10 @@ public class SearchEdit {
       boolean replaceThumbFlag = this.search == 1;
       this.thumbItemList.clear();
 
-      for (Item item : Registries.ITEM) {
+      for (Item item : BuiltInRegistries.ITEM) {
          if (item != Items.AIR
             && (!replaceThumbFlag || this.thumbItemSet.contains(item))
-            && (this.replace.isEmpty() || Registries.ITEM.getId(item).getPath().contains(this.replace))) {
+            && (this.replace.isEmpty() || BuiltInRegistries.ITEM.getKey(item).getPath().contains(this.replace))) {
             this.thumbItemList.add(item);
          }
       }
@@ -1147,14 +1147,14 @@ public class SearchEdit {
       return this.switchSelectedFlag;
    }
 
-   public void renderSwitchSelected(DrawContext context) {
+   public void renderSwitchSelected(GuiGraphics context) {
       if (this.openClusterFlag) {
          float switchSelected = this.getSwitchSelected();
          if (this.switchSelectedFlag && switchSelected >= 1.0F) {
             this.updateThumbFlag();
          } else {
             this.switchSelectedCount++;
-            Window window = MinecraftClient.getInstance().getWindow();
+            Window window = Minecraft.getInstance().getWindow();
             int scaledWidth = getScaledWidth();
             int scaledHeight = getScaledHeight();
             float amount = MatrixStackUtilsAmount.getAmount(switchSelected, this.switchSelectedFlag);
@@ -1162,7 +1162,7 @@ public class SearchEdit {
             this.updateScaledMouse();
             this.savedHits.update();
             MatrixStackUtilsAmount.render(
-               context, window.getScaledWidth(), window.getScaledHeight(), 0.56F * MatrixStackUtilsAmount.getAmountFloat(switchSelected, this.switchSelectedFlag)
+               context, window.getGuiScaledWidth(), window.getGuiScaledHeight(), 0.56F * MatrixStackUtilsAmount.getAmountFloat(switchSelected, this.switchSelectedFlag)
             );
             boolean translatePush = MatrixStackUtilsAmount.canTranslatePush(context, scaledWidth + 155.0F, scaledHeight + 140.0F, amount);
             float panelOverlay = MatrixRoundedUtils.getPanelOverlay(MatrixStackUtilsAmount.getAmountForFloatFlag(switchSelected, this.switchSelectedFlag));

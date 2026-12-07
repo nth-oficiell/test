@@ -4,16 +4,16 @@ import com.matrix.client.world.PosVecUtils;
 import com.matrix.client.world.VecPosUtilsAmount;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.enchantment.Enchantments;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.attribute.EntityAttributes;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.VelocityCpacket;
 import com.matrix.client.utils.AmountAmounts;
 import com.matrix.client.utils.PingTargetData;
@@ -28,7 +28,7 @@ public final class LivingEntityHelperVisible {
    private double maxVisibleAt;
    private int streakCount;
    private static final Item[] attributesEquipmentItems = new Item[]{Items.NETHERITE_HELMET, Items.NETHERITE_CHESTPLATE, Items.NETHERITE_LEGGINGS, Items.NETHERITE_BOOTS};
-   private Vec3d entityInstance;
+   private Vec3 entityInstance;
    private final ArrayList<LivingEntityHelperVisible.BlastExpect> sentBlastExpectList;
    private long attributesEquipmentValue;
    private final ArrayList<LivingEntityHelperVisible.Hist> groundHistList = new ArrayList<>(64);
@@ -77,13 +77,13 @@ public final class LivingEntityHelperVisible {
       return this.visibleValue != Long.MIN_VALUE && this.visibleValue > livingEntityValue;
    }
 
-   private static Vec3d getEntityInstance(Vec3d vec) {
-      ClientPlayerEntity player = MinecraftClient.getInstance().player;
+   private static Vec3 getEntityInstance(Vec3 vec) {
+      LocalPlayer player = Minecraft.getInstance().player;
       if (player != null && vec != null) {
-         Vec3d entityPos = player.getEntityPos();
-         return getVec3d(new Vec3d(entityPos.x - vec.x, 0.0, entityPos.z - vec.z));
+         Vec3 entityPos = player.position();
+         return getVec3d(new Vec3(entityPos.x - vec.x, 0.0, entityPos.z - vec.z));
       } else {
-         return new Vec3d(0.0, 0.0, 0.0);
+         return new Vec3(0.0, 0.0, 0.0);
       }
    }
 
@@ -132,7 +132,7 @@ public final class LivingEntityHelperVisible {
          }
 
          double groundFactor2 = this.groundAmountAmounts == null ? 0.0 : this.groundAmountAmounts.getSpeedOffset();
-         Vec3d vec3d = getVec3d(this.entityInstance);
+         Vec3 vec3d = getVec3d(this.entityInstance);
          PosVecUtils.Sample sample;
          if (groundBound <= 0 && arrayList.isEmpty()) {
             sample = visibleSample59;
@@ -179,9 +179,9 @@ public final class LivingEntityHelperVisible {
       int[] ints = new int[equipmentSlots.length];
 
       for (int i = 0; i < equipmentSlots.length; i++) {
-         ItemStack equippedStack = entity.getEquippedStack(equipmentSlots[i]);
+         ItemStack equippedStack = entity.getItemBySlot(equipmentSlots[i]);
          if (equippedStack != null && !equippedStack.isEmpty()) {
-            if (equippedStack.isOf(attributesEquipmentItems[i])) {
+            if (equippedStack.is(attributesEquipmentItems[i])) {
                attributesEquipmentCounter++;
             }
 
@@ -191,8 +191,8 @@ public final class LivingEntityHelperVisible {
 
       this.equipmentAttributeBonus = VecPosUtilsAmount.getAmount(attributesEquipmentCounter);
       double attributesEquipmentBound = 0.0;
-      if (entity.getAttributes() != null && entity.getAttributes().hasAttribute(EntityAttributes.EXPLOSION_KNOCKBACK_RESISTANCE)) {
-         attributesEquipmentBound = entity.getAttributeValue(EntityAttributes.EXPLOSION_KNOCKBACK_RESISTANCE);
+      if (entity.getAttributes() != null && entity.getAttributes().hasAttribute(Attributes.EXPLOSION_KNOCKBACK_RESISTANCE)) {
+         attributesEquipmentBound = entity.getAttributeValue(Attributes.EXPLOSION_KNOCKBACK_RESISTANCE);
       }
 
       double amount = Double.isFinite(attributesEquipmentBound) ? Math.max(0.0, Math.min(1.0, attributesEquipmentBound)) : 0.0;
@@ -229,11 +229,11 @@ public final class LivingEntityHelperVisible {
       this.maxVisibleAt = Double.NaN;
    }
 
-   public Vec3d getVec3d() {
+   public Vec3 getVec3d() {
       return this.entityInstance;
    }
 
-   public Vec3d getTickForLong(long livingEntityLimit) {
+   public Vec3 getTickForLong(long livingEntityLimit) {
       LivingEntityHelperVisible.Hist hist = null;
 
       for (LivingEntityHelperVisible.Hist hist2 : this.groundHistList) {
@@ -242,7 +242,7 @@ public final class LivingEntityHelperVisible {
          }
       }
 
-      return hist == null ? null : new Vec3d(hist.x(), hist.y(), hist.z());
+      return hist == null ? null : new Vec3(hist.x(), hist.y(), hist.z());
    }
 
    public boolean canTick(long livingEntityValue, double livingEntityValue2) {
@@ -255,16 +255,16 @@ public final class LivingEntityHelperVisible {
       return false;
    }
 
-   public static Vec3d getVec3d(Vec3d vec) {
+   public static Vec3 getVec3d(Vec3 vec) {
       if (vec == null) {
-         return new Vec3d(0.0, 0.0, 0.0);
+         return new Vec3(0.0, 0.0, 0.0);
       } else {
          double distance = Math.sqrt(vec.x * vec.x + vec.z * vec.z);
-         return !(distance > 1.0E-6) ? new Vec3d(0.0, 0.0, 0.0) : new Vec3d(vec.x / distance, 0.0, vec.z / distance);
+         return !(distance > 1.0E-6) ? new Vec3(0.0, 0.0, 0.0) : new Vec3(vec.x / distance, 0.0, vec.z / distance);
       }
    }
 
-   private void handleVisibleTime(long time, Vec3d vec, boolean visibleFlag) {
+   private void handleVisibleTime(long time, Vec3 vec, boolean visibleFlag) {
       if (this.visibleSample == null) {
          boolean visibleFlag2 = !visibleFlag;
          this.handleTimeGround(time, new PosVecUtils.Sample(vec.x, vec.y, vec.z, 0.0, visibleFlag2 ? 0.0 : -0.0784, 0.0, !visibleFlag2, 0.15), false, true);
@@ -376,7 +376,7 @@ public final class LivingEntityHelperVisible {
       this.interpolatorValue = Long.MIN_VALUE;
       this.visibleValue = Long.MIN_VALUE;
       this.fullValue = Long.MIN_VALUE;
-      this.entityInstance = new Vec3d(0.0, 0.0, 0.0);
+      this.entityInstance = new Vec3(0.0, 0.0, 0.0);
       this.maxVisibleAt = Double.NaN;
    }
 
@@ -388,14 +388,14 @@ public final class LivingEntityHelperVisible {
       return this.interpolatorPingTargetData;
    }
 
-   public PosVecUtils.Path getSampleTick(int sampleTickBound, PosVecUtils.Terrain terrain, AmountAmounts amountAmounts, Vec3d vec, List<PosVecUtils.Kick> list) {
+   public PosVecUtils.Path getSampleTick(int sampleTickBound, PosVecUtils.Terrain terrain, AmountAmounts amountAmounts, Vec3 vec, List<PosVecUtils.Kick> list) {
       LivingEntityHelperVisible.Seed groundMax57 = this.groundMax;
       if (groundMax57 == null) {
          return null;
       } else {
          PosVecUtils.Terrain terrain3 = terrain == null ? this.handler : terrain;
          double sampleTickFactor = amountAmounts == null ? 0.0 : amountAmounts.getSpeedOffset();
-         Vec3d vec3d = getVec3d(vec);
+         Vec3 vec3d = getVec3d(vec);
          boolean sampleTickFlag = !groundMax57.sample().onGround();
          ArrayList arrayList = new ArrayList(this.visibleKickList.size() + (list == null ? 0 : list.size()));
          double sampleTickValue = groundMax57.sampleTick() + this.getValue(groundMax57.sampleTick(), this.interpolatorValue);
@@ -421,7 +421,7 @@ public final class LivingEntityHelperVisible {
 
    public void handleTimeVelocity(VelocityCpacket.Velocity velocity, long time) {
       if (velocity != null && velocity.entityId() == this.trackedEntityId && velocity.velocity() != null) {
-         Vec3d velocity2 = velocity.velocity();
+         Vec3 velocity2 = velocity.velocity();
          this.fullValue = time;
          this.y = velocity2.y;
          if (this.velocityVelocitySeenList.size() >= 16) {
@@ -465,7 +465,7 @@ public final class LivingEntityHelperVisible {
       return this.visibleActive;
    }
 
-   public int getValue(PosVecUtils.Terrain terrain, AmountAmounts amountAmounts, Vec3d vec) {
+   public int getValue(PosVecUtils.Terrain terrain, AmountAmounts amountAmounts, Vec3 vec) {
       if (!this.isSampleGround()) {
          return 0;
       } else {
@@ -478,12 +478,12 @@ public final class LivingEntityHelperVisible {
       return this.visibleValue;
    }
 
-   public Vec3d getVec3dGroundHistList() {
+   public Vec3 getVec3dGroundHistList() {
       if (this.groundHistList.isEmpty()) {
          return null;
       } else {
          LivingEntityHelperVisible.Hist hist = this.groundHistList.get(this.groundHistList.size() - 1);
-         return new Vec3d(hist.x(), hist.y(), hist.z());
+         return new Vec3(hist.x(), hist.y(), hist.z());
       }
    }
 
@@ -500,10 +500,10 @@ public final class LivingEntityHelperVisible {
             this.handleAttributesEquipment(entity, time);
          }
 
-         Vec3d vec3d = entity.getInterpolator() != null ? entity.getInterpolator().getLerpedPos() : entity.getEntityPos();
+         Vec3 vec3d = entity.getInterpolation() != null ? entity.getInterpolation().position() : entity.position();
          this.entityInstance = getEntityInstance(vec3d);
          if (vec3d != null && Double.isFinite(vec3d.x) && Double.isFinite(vec3d.y) && Double.isFinite(vec3d.z)) {
-            this.handleVisibleTime(time, vec3d, entity.isOnGround());
+            this.handleVisibleTime(time, vec3d, entity.onGround());
             this.visibleKickList.removeIf(tickx -> tickx.visibleAt() < time - 3L);
          }
 
@@ -559,7 +559,7 @@ public final class LivingEntityHelperVisible {
          double visibleFactor3 = deltaZ - visibleValue4;
          double visibleLimit2 = (exponent - 0.91 * (1.0 - pow) / 0.08999999999999997) / 0.08999999999999997;
          if (visibleLimit2 > 1.0E-6) {
-            Vec3d vec3d = this.entityInstance;
+            Vec3 vec3d = this.entityInstance;
             double distance = Math.sqrt(vec3d.x * vec3d.x + vec3d.z * vec3d.z);
             if (!(distance < 1.0E-6)) {
                double groundY = (visibleFactor2 * vec3d.x + visibleFactor3 * vec3d.z) / distance / visibleLimit2;

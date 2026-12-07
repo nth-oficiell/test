@@ -6,20 +6,20 @@ import com.mojang.blaze3d.pipeline.RenderPipeline.Builder;
 import com.mojang.blaze3d.platform.DepthTestFunction;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
-import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat.Mode;
+import com.mojang.math.Axis;
 import java.util.function.Function;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.RenderSetup;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.VertexConsumerProvider.Immediate;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.util.BufferAllocator;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.MultiBufferSource.BufferSource;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.rendertype.RenderSetup;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
-import net.minecraft.util.math.RotationAxis;
 import org.joml.Matrix4f;
 import com.matrix.client.utils.GhostPlayerGeometry;
 
@@ -52,18 +52,18 @@ public final class PearlGhost {
    public static final RenderPipeline BAND_PIPELINE = RenderPipelines.register(
       getDepthWrite("pearl_ghost_band").withBlend(BlendFunction.LIGHTNING).withCull(true).build()
    );
-   private static Immediate immediate;
+   private static BufferSource immediate;
    public static final RenderPipeline PAD_PIPELINE = RenderPipelines.register(
       getDepthWrite("pearl_ghost_pad").withBlend(BlendFunction.TRANSLUCENT).withCull(false).withDepthBias(-1.0F, -10.0F).build()
    );
-   private static final Function<Identifier, RenderLayer> pearlGhostFunction = Util.memoize(texture -> getSamplerBuild("matrix_pearl_ghost_depth", pearlGhostRenderPipeline, texture));
-   private static final Function<Identifier, RenderLayer> function = Util.memoize(texture -> getSamplerBuild("matrix_pearl_ghost_color", register, texture));
-   private static BufferAllocator bufferAllocator;
-   private static final Function<Identifier, RenderLayer> memoize = Util.memoize(
+   private static final Function<Identifier, RenderType> pearlGhostFunction = Util.memoize(texture -> getSamplerBuild("matrix_pearl_ghost_depth", pearlGhostRenderPipeline, texture));
+   private static final Function<Identifier, RenderType> function = Util.memoize(texture -> getSamplerBuild("matrix_pearl_ghost_color", register, texture));
+   private static ByteBufferBuilder bufferAllocator;
+   private static final Function<Identifier, RenderType> memoize = Util.memoize(
       texture -> getSamplerBuild("matrix_pearl_ghost_occluded", PearlGhost.renderPipeline, texture)
    );
-   private static final RenderLayer bufferRenderLayer = RenderLayer.of("matrix_pearl_ghost_band", RenderSetup.builder(PearlGhost.BAND_PIPELINE).build());
-   private static final RenderLayer renderLayer = RenderLayer.of("matrix_pearl_ghost_pad", RenderSetup.builder(PearlGhost.PAD_PIPELINE).build());
+   private static final RenderType bufferRenderLayer = RenderType.create("matrix_pearl_ghost_band", RenderSetup.builder(PearlGhost.BAND_PIPELINE).createRenderSetup());
+   private static final RenderType renderLayer = RenderType.create("matrix_pearl_ghost_pad", RenderSetup.builder(PearlGhost.PAD_PIPELINE).createRenderSetup());
    private static final float[] ghostPadAmounts = new float[7488];
    private static final Matrix4f MATRIX4F = new Matrix4f();
 
@@ -148,10 +148,10 @@ public final class PearlGhost {
    private PearlGhost() {
    }
 
-   private static Immediate getImmediateAllocator() {
+   private static BufferSource getImmediateAllocator() {
       if (immediate == null) {
-         bufferAllocator = new BufferAllocator(131072);
-         immediate = VertexConsumerProvider.immediate(bufferAllocator);
+         bufferAllocator = new ByteBufferBuilder(131072);
+         immediate = MultiBufferSource.immediate(bufferAllocator);
       }
 
       return immediate;
@@ -159,7 +159,7 @@ public final class PearlGhost {
 
    public static void handleVertexColor(Matrix4f matrix, double vertexColorValue, double y, double z, int pearlGhostValue, float vertexColorFactor) {
       if (!(vertexColorFactor < 0.04F)) {
-         Immediate immediateAllocator = getImmediateAllocator();
+         BufferSource immediateAllocator = getImmediateAllocator();
          VertexConsumer buffer = immediateAllocator.getBuffer(renderLayer);
          float vertexColorValue2 = (float)vertexColorValue;
          float vertexColorValue5 = (float)(y + 0.012F);
@@ -178,28 +178,28 @@ public final class PearlGhost {
                float vertexColorFactor3 = vertexColorTable[j + 1];
                int vertexColorValue6 = getValue(pearlGhostValue, pearlGhostTable[j] * vertexColorFactor);
                int vertexColorValue7 = getValue(pearlGhostValue, pearlGhostTable[j + 1] * vertexColorFactor);
-               buffer.vertex(matrix, vertexColorValue2 + cos * vertexColorFactor2, vertexColorValue5, rx2 + sin * vertexColorFactor2).color(vertexColorValue6);
-               buffer.vertex(matrix, vertexColorValue2 + cos * vertexColorFactor3, vertexColorValue5, rx2 + sin * vertexColorFactor3).color(vertexColorValue7);
-               buffer.vertex(matrix, vertexColorValue2 + cos2 * vertexColorFactor3, vertexColorValue5, rx2 + sin2 * vertexColorFactor3).color(vertexColorValue7);
-               buffer.vertex(matrix, vertexColorValue2 + cos2 * vertexColorFactor2, vertexColorValue5, rx2 + sin2 * vertexColorFactor2).color(vertexColorValue6);
+               buffer.addVertex(matrix, vertexColorValue2 + cos * vertexColorFactor2, vertexColorValue5, rx2 + sin * vertexColorFactor2).setColor(vertexColorValue6);
+               buffer.addVertex(matrix, vertexColorValue2 + cos * vertexColorFactor3, vertexColorValue5, rx2 + sin * vertexColorFactor3).setColor(vertexColorValue7);
+               buffer.addVertex(matrix, vertexColorValue2 + cos2 * vertexColorFactor3, vertexColorValue5, rx2 + sin2 * vertexColorFactor3).setColor(vertexColorValue7);
+               buffer.addVertex(matrix, vertexColorValue2 + cos2 * vertexColorFactor2, vertexColorValue5, rx2 + sin2 * vertexColorFactor2).setColor(vertexColorValue6);
             }
          }
 
-         immediateAllocator.draw(renderLayer);
+         immediateAllocator.endBatch(renderLayer);
       }
    }
 
    private static Builder getDepthWrite(String depthWriteText) {
-      return RenderPipeline.builder(RenderPipelines.POSITION_COLOR_SNIPPET)
-         .withLocation(Identifier.of("matrixclient", "pipeline/" + depthWriteText))
-         .withVertexFormat(VertexFormats.POSITION_COLOR, DrawMode.QUADS)
+      return RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
+         .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/" + depthWriteText))
+         .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, Mode.QUADS)
          .withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)
          .withDepthWrite(false);
    }
 
-   private static RenderLayer getSamplerBuild(String samplerBuildText, RenderPipeline renderPipeline, Identifier id) {
-      return RenderLayer.of(
-         samplerBuildText, RenderSetup.builder(renderPipeline).texture("Sampler0", id, () -> RenderSystem.getSamplerCache().get(FilterMode.NEAREST)).build()
+   private static RenderType getSamplerBuild(String samplerBuildText, RenderPipeline renderPipeline, Identifier id) {
+      return RenderType.create(
+         samplerBuildText, RenderSetup.builder(renderPipeline).withTexture("Sampler0", id, () -> RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST)).createRenderSetup()
       );
    }
 
@@ -209,12 +209,12 @@ public final class PearlGhost {
    }
 
    private static Builder getWithCull(String withCullText) {
-      return RenderPipeline.builder(RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET)
-         .withLocation(Identifier.of("matrixclient", "pipeline/" + withCullText))
+      return RenderPipeline.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
+         .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/" + withCullText))
          .withVertexShader("core/position_tex_color")
-         .withFragmentShader(Identifier.of("matrixclient", "core/matrix_pearl_ghost"))
+         .withFragmentShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_pearl_ghost"))
          .withSampler("Sampler0")
-         .withVertexFormat(VertexFormats.POSITION_TEXTURE_COLOR, DrawMode.QUADS)
+         .withVertexFormat(DefaultVertexFormat.POSITION_TEX_COLOR, Mode.QUADS)
          .withCull(true);
    }
 
@@ -226,10 +226,10 @@ public final class PearlGhost {
    }
 
    private static void handleVertexColor(VertexConsumer vertices, float vertexColorValue, float vertexColorValue2, float vertexColorValue3, float vertexColorValue4, float vertexColorValue5, float vertexColorValue6, int vertexColorValue7, int vertexColorValue8) {
-      vertices.vertex(MATRIX4F, vertexColorValue, vertexColorValue6, vertexColorValue2).color(vertexColorValue8);
-      vertices.vertex(MATRIX4F, vertexColorValue3, vertexColorValue6, vertexColorValue4).color(vertexColorValue8);
-      vertices.vertex(MATRIX4F, vertexColorValue3, vertexColorValue5, vertexColorValue4).color(vertexColorValue7);
-      vertices.vertex(MATRIX4F, vertexColorValue, vertexColorValue5, vertexColorValue2).color(vertexColorValue7);
+      vertices.addVertex(MATRIX4F, vertexColorValue, vertexColorValue6, vertexColorValue2).setColor(vertexColorValue8);
+      vertices.addVertex(MATRIX4F, vertexColorValue3, vertexColorValue6, vertexColorValue4).setColor(vertexColorValue8);
+      vertices.addVertex(MATRIX4F, vertexColorValue3, vertexColorValue5, vertexColorValue4).setColor(vertexColorValue7);
+      vertices.addVertex(MATRIX4F, vertexColorValue, vertexColorValue5, vertexColorValue2).setColor(vertexColorValue7);
    }
 
    private static void handlePadGhost(VertexConsumer vertexConsumer, int padGhostLimit, float padGhostFactor, int padGhostValue, boolean padGhostFlag) {
@@ -239,15 +239,15 @@ public final class PearlGhost {
 
       for (int i = 0; i < padGhostLimit; i++) {
          int index = i * 6;
-         vertexConsumer.vertex(MATRIX4F, ghostPadAmounts[index], ghostPadAmounts[index + 1], ghostPadAmounts[index + 2])
-            .texture(ghostPadAmounts[index + 3], ghostPadAmounts[index + 4]);
+         vertexConsumer.addVertex(MATRIX4F, ghostPadAmounts[index], ghostPadAmounts[index + 1], ghostPadAmounts[index + 2])
+            .setUv(ghostPadAmounts[index + 3], ghostPadAmounts[index + 4]);
          if (padGhostFlag) {
-            vertexConsumer.color(255, 255, 255, 255);
+            vertexConsumer.setColor(255, 255, 255, 255);
          } else {
             float padGhostValue5 = ghostPadAmounts[index + 5];
             float padGhostFactor2 = (1.0F - padGhostValue5) * 0.3F;
             int padGhostBound = Math.round((0.26F + 0.64F * padGhostValue5) * padGhostFactor * 255.0F);
-            vertexConsumer.color(
+            vertexConsumer.setColor(
                Math.round(255.0F + (padGhostValue2 - 255.0F) * padGhostFactor2),
                Math.round(255.0F + (padGhostValue3 - 255.0F) * padGhostFactor2),
                Math.round(255.0F + (padGhostValue4 - 255.0F) * padGhostFactor2),
@@ -258,7 +258,7 @@ public final class PearlGhost {
    }
 
    public static void handleDrawBuffer(
-      MatrixStack matrices,
+      PoseStack matrices,
       double x,
       double y,
       double z,
@@ -272,34 +272,34 @@ public final class PearlGhost {
       boolean pearlPredictionFlag
    ) {
       if (id != null && !(bufferFactor < 0.04F)) {
-         matrices.push();
+         matrices.pushPose();
          matrices.translate(x, y, z);
-         matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-bufferValue));
+         matrices.mulPose(Axis.YP.rotationDegrees(-bufferValue));
          matrices.scale(0.05859375F, 0.05859375F, 0.05859375F);
          matrices.translate(0.0F, 0.016F, 0.0F);
-         MATRIX4F.set(matrices.peek().getPositionMatrix());
-         matrices.pop();
+         MATRIX4F.set(matrices.last().pose());
+         matrices.popPose();
          float[] bufferValues = GhostPlayerGeometry.getAmountsForFlag(bufferFlag);
          float ghostPlayerLimit = GhostPlayerGeometry.getAmount(bufferValue3, 1.75F);
-         Immediate immediateAllocator = getImmediateAllocator();
+         BufferSource immediateAllocator = getImmediateAllocator();
          if (pearlPredictionFlag) {
             int bufferValue6 = GhostPlayerGeometry.getValue(bufferValues, ghostPlayerValue & 1365, ghostPlayerLimit, 1.75F, ghostPadAmounts, true);
-            RenderLayer apply = memoize.apply(id);
+            RenderType apply = memoize.apply(id);
             handlePadGhost(immediateAllocator.getBuffer(apply), bufferValue6, bufferFactor * 0.32F, padGhostValue, false);
-            immediateAllocator.draw(apply);
+            immediateAllocator.endBatch(apply);
          }
 
          int padGhostLimit = GhostPlayerGeometry.getValue(bufferValues, ghostPlayerValue, ghostPlayerLimit, 1.75F, ghostPadAmounts);
-         RenderLayer apply2 = pearlGhostFunction.apply(id);
+         RenderType apply2 = pearlGhostFunction.apply(id);
          handlePadGhost(immediateAllocator.getBuffer(apply2), padGhostLimit, 1.0F, padGhostValue, true);
-         immediateAllocator.draw(apply2);
-         RenderLayer apply3 = function.apply(id);
+         immediateAllocator.endBatch(apply2);
+         RenderType apply3 = function.apply(id);
          handlePadGhost(immediateAllocator.getBuffer(apply3), padGhostLimit, bufferFactor, padGhostValue, false);
-         immediateAllocator.draw(apply3);
+         immediateAllocator.endBatch(apply3);
          float bufferLimit = getAmount(bufferValue3 / 0.08F) * getAmount((1.0F - bufferValue3) / 0.08F) * bufferFactor;
          if (bufferLimit > 0.02F) {
             handleGhostPearl(immediateAllocator.getBuffer(bufferRenderLayer), GhostPlayerGeometry.getAmounts(bufferFlag), ghostPlayerLimit, bufferLimit, getValueForIntFloat(padGhostValue, 0.6F));
-            immediateAllocator.draw(bufferRenderLayer);
+            immediateAllocator.endBatch(bufferRenderLayer);
          }
       }
    }

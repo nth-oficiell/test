@@ -3,8 +3,8 @@ package com.matrix.client.render;
 import com.matrix.client.config.LayeredQuadBuffer;
 import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import java.nio.ByteBuffer;
-import net.minecraft.client.render.VertexFormats;
 import org.lwjgl.system.MemoryUtil;
 
 public final class GpuBufferHelper implements AutoCloseable {
@@ -21,8 +21,8 @@ public final class GpuBufferHelper implements AutoCloseable {
    }
 
    public static GpuBufferHelper getVertexClose(LayeredQuadBuffer unfinishedSink, LayeredQuadBuffer unfinishedSink2, LayeredQuadBuffer unfinishedSink3, String vertexCloseText) {
-      if (VertexFormats.POSITION_TEXTURE_COLOR.getVertexSize() != 24) {
-         throw new IllegalStateException("unexpected vertex size " + VertexFormats.POSITION_TEXTURE_COLOR.getVertexSize());
+      if (DefaultVertexFormat.POSITION_TEX_COLOR.getVertexSize() != 24) {
+         throw new IllegalStateException("unexpected vertex size " + DefaultVertexFormat.POSITION_TEX_COLOR.getVertexSize());
       } else {
          GpuBuffer memReleased = getMemReleased(unfinishedSink, vertexCloseText + "_solid");
          GpuBuffer gpuBuffer = null;

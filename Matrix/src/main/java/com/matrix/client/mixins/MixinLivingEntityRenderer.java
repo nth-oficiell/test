@@ -1,13 +1,13 @@
 package com.matrix.client.mixins;
 
-import net.minecraft.client.render.entity.LivingEntityRenderer;
-import net.minecraft.client.render.entity.state.LivingEntityRenderState;
-import net.minecraft.entity.LivingEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import com.matrix.client.categories.combat.SilentAim;
+import net.minecraft.client.renderer.entity.LivingEntityRenderer;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.world.entity.LivingEntity;
 import ai.auth.Module;
 
 @Mixin({LivingEntityRenderer.class})
@@ -19,9 +19,9 @@ public class MixinLivingEntityRenderer {
    private void matrix_silentAimPose(LivingEntity renderedEntity, LivingEntityRenderState livingEntityRenderState, float tickDelta, CallbackInfo callbackInfo) {
       if (renderedEntity == Module.mc.player) {
          if (SilentAim.isRevealPoseActive()) {
-            livingEntityRenderState.bodyYaw = SilentAim.getLockedYaw();
-            livingEntityRenderState.relativeHeadYaw = 0.0F;
-            livingEntityRenderState.pitch = SilentAim.getLockedPitch();
+            livingEntityRenderState.bodyRot = SilentAim.getLockedYaw();
+            livingEntityRenderState.yRot = 0.0F;
+            livingEntityRenderState.xRot = SilentAim.getLockedPitch();
          }
       }
    }

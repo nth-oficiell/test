@@ -6,8 +6,8 @@ import com.matrix.client.gui.ButtonBase;
 import com.matrix.client.gui.DisabledEnabled;
 import com.matrix.client.mixins.AccessorClientPlayerInteractionManager;
 import com.matrix.client.utils.IconsPngType;
+import net.minecraft.world.inventory.ClickType;
 import ai.auth.Module;
-import net.minecraft.screen.slot.SlotActionType;
 
 /**
  * Repairs the two desyncs that actually cost you fights: the server still holding an old hotbar
@@ -35,7 +35,7 @@ public class InventoryHealer extends Module {
 
    @Override
    protected void onReset() {
-      if (mc.player == null || mc.interactionManager == null) {
+      if (mc.player == null || mc.gameMode == null) {
          return;
       }
 
@@ -50,8 +50,8 @@ public class InventoryHealer extends Module {
 
       if (this.auto.isEnabled()
          && this.cursor.isEnabled()
-         && mc.currentScreen == null
-         && !mc.player.currentScreenHandler.getCursorStack().isEmpty()) {
+         && mc.screen == null
+         && !mc.player.containerMenu.getCarried().isEmpty()) {
          this.settleCursor();
       }
    }
@@ -64,20 +64,20 @@ public class InventoryHealer extends Module {
    }
 
    private void resyncSlot() {
-      if (mc.player == null || mc.interactionManager == null) {
+      if (mc.player == null || mc.gameMode == null) {
          return;
       }
 
-      ((AccessorClientPlayerInteractionManager)mc.interactionManager).matrixSyncSelectedSlot();
+      ((AccessorClientPlayerInteractionManager)mc.gameMode).matrixSyncSelectedSlot();
       this.repairs++;
    }
 
    private void settleCursor() {
-      if (mc.player == null || mc.interactionManager == null || mc.currentScreen != null) {
+      if (mc.player == null || mc.gameMode == null || mc.screen != null) {
          return;
       }
 
-      mc.interactionManager.clickSlot(mc.player.currentScreenHandler.syncId, -999, 0, SlotActionType.PICKUP, mc.player);
+      mc.gameMode.handleInventoryMouseClick(mc.player.containerMenu.containerId, -999, 0, ClickType.PICKUP, mc.player);
       this.repairs++;
    }
 }

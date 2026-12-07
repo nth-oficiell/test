@@ -1,13 +1,13 @@
 package com.matrix.client.mixins;
 
-import net.minecraft.client.render.LightmapTextureManager;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 import com.matrix.client.categories.visuals.Fullbright;
+import net.minecraft.client.renderer.LightTexture;
 import ai.auth.ModuleRegistry;
 
-@Mixin({LightmapTextureManager.class})
+@Mixin({LightTexture.class})
 public class MixinLightmapTextureManager {
    @ModifyArg(
       method = {"method_3313(F)V"},

@@ -30,44 +30,43 @@ import com.matrix.client.world.ClampMath;
 import com.matrix.client.world.ForcedFaceData;
 import com.matrix.client.world.MathClampUtils;
 import com.matrix.client.world.TickStatusData;
+import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.platform.InputConstants.Key;
+import com.mojang.blaze3d.platform.InputConstants.Type;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Predicate;
-import net.minecraft.block.Blocks;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.client.util.InputUtil.Key;
-import net.minecraft.client.util.InputUtil.Type;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.decoration.EndCrystalEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket.Action;
-import net.minecraft.network.packet.c2s.play.PlayerInteractBlockC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerInteractEntityC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerInteractItemC2SPacket;
-import net.minecraft.network.packet.c2s.play.UpdateSelectedSlotC2SPacket;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.ActionResult.Success;
-import net.minecraft.util.ActionResult.SwingSource;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.EntityHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action;
+import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionResult.Success;
+import net.minecraft.world.InteractionResult.SwingSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.lwjgl.glfw.GLFW;
 import com.matrix.client.categories.movement.Freecam;
@@ -89,7 +88,7 @@ import com.matrix.client.utils.IconsPngType;
 import com.matrix.client.utils.WeaknessGodApi;
 
 public class CrystalAura extends Module implements WeaknessGodApi {
-   private ClientWorld world;
+   private ClientLevel world;
    private boolean obsidianSwapActive;
    private CrystalSelectedApi weakness;
    private final HandleTime actionTracker;
@@ -141,7 +140,7 @@ public class CrystalAura extends Module implements WeaknessGodApi {
    private float lastAimPitch;
    private long retryAfterTick;
    private boolean performingOwnAction;
-   private ClientPlayerEntity player;
+   private LocalPlayer player;
    private long lastActionTick;
    private boolean slotSwapActive;
    private long deathTimeMs;
@@ -160,7 +159,7 @@ public class CrystalAura extends Module implements WeaknessGodApi {
    );
 
    static BlockPos resolveTargetBase(boolean blockPosFlag, BlockPos pos, BlockPos pos2) {
-      return blockPosFlag && pos != null && pos2 != null && pos2.equals(pos.up()) ? pos2 : pos;
+      return blockPosFlag && pos != null && pos2 != null && pos2.equals(pos.above()) ? pos2 : pos;
    }
 
    private void interactBlockAndRecord(BlockHitResult blockHitResult, BlockPos pos, long crystalAuraValue, long swingHandValue, float handStackValue, float f2) {
@@ -180,13 +179,13 @@ public class CrystalAura extends Module implements WeaknessGodApi {
    }
 
    private void executePlacement(
-      ImmutablePos immutablePos, BlockHitResult blockHitResult, boolean posBlockFlag, boolean posBlockFlag2, Vec3d vec, float posBlockValue, float f2, long yourCenterTime, long longValue, int weaknessValue
+      ImmutablePos immutablePos, BlockHitResult blockHitResult, boolean posBlockFlag, boolean posBlockFlag2, Vec3 vec, float posBlockValue, float f2, long yourCenterTime, long longValue, int weaknessValue
    ) {
       boolean weakness = this.isControllerFlagSet();
       if (!weakness && this.lastYawChange > 1.9) {
          float[] posBlockValues = BlockEntityUtils.getAmounts(vec, posBlockValue, f2, blockHitResult.getBlockPos(), posBlockFlag ? null : immutablePos.getUp(), ClampMath.getSensitivityMouse());
          if (posBlockValues == null) {
-            float[] wrapDegrees = MathClampUtils.getWrapDegrees(vec, BlockEntityUtils.getVec3d(blockHitResult.getBlockPos(), blockHitResult.getSide()));
+            float[] wrapDegrees = MathClampUtils.getWrapDegrees(vec, BlockEntityUtils.getVec3d(blockHitResult.getBlockPos(), blockHitResult.getDirection()));
             posBlockValues = this.getAimStep(posBlockValue, f2, wrapDegrees[0], wrapDegrees[1], true);
          }
 
@@ -232,7 +231,7 @@ public class CrystalAura extends Module implements WeaknessGodApi {
    }
 
    private void runAutoTick(long weaknessPausedValue, long time) {
-      ClientPlayerEntity player = mc.player;
+      LocalPlayer player = mc.player;
       if ((this.weakness != null || !this.isUseKeyHeld()) && !player.isUsingItem() && !isPausedByAnchorModule()) {
          if (this.weakness == null && this.stopOnLoot.isEnabled() && this.isRelevantLootNearby(time)) {
             this.setIdleReason(weaknessPausedValue, "loot");
@@ -309,7 +308,7 @@ public class CrystalAura extends Module implements WeaknessGodApi {
    }
 
    private void tryAutoPearl(long tick) {
-      if (mc.currentScreen != null || mc.player == null || mc.interactionManager == null || mc.world == null) {
+      if (mc.screen != null || mc.player == null || mc.gameMode == null || mc.level == null) {
          return;
       }
 
@@ -320,10 +319,10 @@ public class CrystalAura extends Module implements WeaknessGodApi {
       boolean inDanger = CrystalDamage.health(mc.player) <= (float)this.pearlHealth.getValue();
       if (!inDanger) {
          for (Entity entity : FrameSnapshot.entities()) {
-            if (entity instanceof EndCrystalEntity crystal
+            if (entity instanceof EndCrystal crystal
                && crystal.isAlive()
-               && mc.player.squaredDistanceTo(crystal) <= 144.0D
-               && CrystalDamage.estimate(crystal.getEntityPos(), mc.player) >= CrystalDamage.health(mc.player)) {
+               && mc.player.distanceToSqr(crystal) <= 144.0D
+               && CrystalDamage.estimate(crystal.position(), mc.player) >= CrystalDamage.health(mc.player)) {
                inDanger = true;
                break;
             }
@@ -341,20 +340,20 @@ public class CrystalAura extends Module implements WeaknessGodApi {
 
       int selectedSlot = mc.player.getInventory().getSelectedSlot();
       mc.player.getInventory().setSelectedSlot(pearlSlot);
-      mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
-      mc.player.swingHand(Hand.MAIN_HAND);
+      mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
+      mc.player.swing(InteractionHand.MAIN_HAND);
       mc.player.getInventory().setSelectedSlot(selectedSlot);
       this.pearlTimer.restart();
    }
 
-   private static boolean isRotationOutOfSync(ClientPlayerEntity clientPlayerEntity) {
-      return MathClampUtils.isClampApplied() ? true : clientPlayerEntity.getYaw() != SilentAim.getYawSilent() || clientPlayerEntity.getPitch() != SilentAim.getSilentPitch();
+   private static boolean isRotationOutOfSync(LocalPlayer clientPlayerEntity) {
+      return MathClampUtils.isClampApplied() ? true : clientPlayerEntity.getYRot() != SilentAim.getYawSilent() || clientPlayerEntity.getXRot() != SilentAim.getSilentPitch();
    }
 
-   private boolean isValidTargetInRange(LivingEntity entity, double entityPosLimit, Vec3d vec, float entityPosValue) {
+   private boolean isValidTargetInRange(LivingEntity entity, double entityPosLimit, Vec3 vec, float entityPosValue) {
       return EntityPlayerUtilsLiving.canSpectatorDead(entity, Options.INSTANCE2)
          && EntityPlayerUtilsLiving.getMinMax(entity) <= entityPosLimit
-         && BlockEntityUtils.canFlag(vec, entity.getEntityPos(), entityPosValue, 60.0);
+         && BlockEntityUtils.canFlag(vec, entity.position(), entityPosValue, 60.0);
    }
 
    private boolean isForcedActionStillValid(ImmutablePos immutablePos, BlockPos pos, boolean obsidianAliveFlag, LivingEntity entity, long obsidianAliveValue, long livingVecValue, boolean crystalAuraFlag) {
@@ -367,7 +366,7 @@ public class CrystalAura extends Module implements WeaknessGodApi {
       } else {
          long long2 = pos.asLong();
          if (immutablePos.getBreakObsidianTypeKind() == Kind.OBSIDIAN) {
-            boolean of = mc.world.getBlockState(pos).isOf(Blocks.OBSIDIAN);
+            boolean of = mc.level.getBlockState(pos).is(Blocks.OBSIDIAN);
             if (!immutablePos.isTime()) {
                if (!of) {
                   return true;
@@ -387,7 +386,7 @@ public class CrystalAura extends Module implements WeaknessGodApi {
          }
 
          if (immutablePos.getBreakObsidianTypeKind() == Kind.BREAK) {
-            EndCrystalEntity endCrystalEntity = immutablePos.getEndCrystalEntity();
+            EndCrystal endCrystalEntity = immutablePos.getEndCrystalEntity();
             if (endCrystalEntity != null && endCrystalEntity.isAlive() && !endCrystalEntity.isRemoved()) {
                return true;
             }
@@ -402,7 +401,7 @@ public class CrystalAura extends Module implements WeaknessGodApi {
          if (!BlockEntityUtils.canBedrockObsidian(pos)) {
             return false;
          } else {
-            EndCrystalEntity next = BlockEntityUtils.getNext(pos);
+            EndCrystal next = BlockEntityUtils.getNext(pos);
             if (next != null) {
                immutablePos.handleBreakTime(next, obsidianAliveValue);
             }
@@ -414,7 +413,7 @@ public class CrystalAura extends Module implements WeaknessGodApi {
 
    private boolean isOwnDeathDrop(ItemEntity itemEntity, long posBlockValue) {
       return this.deathPos != null && posBlockValue - this.deathTimeMs <= 300000L
-         ? itemEntity.squaredDistanceTo(this.deathPos.getX() + 0.5, this.deathPos.getY() + 0.5, this.deathPos.getZ() + 0.5) <= 100.0
+         ? itemEntity.distanceToSqr(this.deathPos.getX() + 0.5, this.deathPos.getY() + 0.5, this.deathPos.getZ() + 0.5) <= 100.0
          : false;
    }
 
@@ -445,23 +444,23 @@ public class CrystalAura extends Module implements WeaknessGodApi {
    }
 
    private void onOutgoingPacket(InventoryPlayer inventoryPlayer) {
-      if (mc.player != null && mc.isOnThread()) {
+      if (mc.player != null && mc.isSameThread()) {
          var packet = inventoryPlayer.packet;
-         if (packet instanceof UpdateSelectedSlotC2SPacket updateSelectedSlotC2SPacket) {
-            this.lastPacketSelectedSlot = updateSelectedSlotC2SPacket.getSelectedSlot();
+         if (packet instanceof ServerboundSetCarriedItemPacket updateSelectedSlotC2SPacket) {
+            this.lastPacketSelectedSlot = updateSelectedSlotC2SPacket.getSlot();
             if (!this.performingOwnAction && !inventoryPlayer.isOpenedByClient()) {
-               this.lastSlotPacketAge = mc.player.age;
+               this.lastSlotPacketAge = mc.player.tickCount;
             }
          } else {
-            boolean ageSelectedFlag = packet instanceof PlayerInteractEntityC2SPacket
-               || packet instanceof PlayerInteractBlockC2SPacket
-               || packet instanceof PlayerInteractItemC2SPacket
-               || packet instanceof PlayerActionC2SPacket playerActionC2SPacket && playerActionC2SPacket.getAction() != Action.SWAP_ITEM_WITH_OFFHAND;
+            boolean ageSelectedFlag = packet instanceof ServerboundInteractPacket
+               || packet instanceof ServerboundUseItemOnPacket
+               || packet instanceof ServerboundUseItemPacket
+               || packet instanceof ServerboundPlayerActionPacket playerActionC2SPacket && playerActionC2SPacket.getAction() != Action.SWAP_ITEM_WITH_OFFHAND;
             if (ageSelectedFlag && !this.performingOwnAction && !inventoryPlayer.isOpenedByClient()) {
-               this.lastActionPacketAge = mc.player.age;
+               this.lastActionPacketAge = mc.player.tickCount;
             }
 
-            if (packet instanceof PlayerInteractEntityC2SPacket playerInteractEntityC2SPacke && PlayerCrystalUtils.canHandleFlag(playerInteractEntityC2SPacke)) {
+            if (packet instanceof ServerboundInteractPacket playerInteractEntityC2SPacke && PlayerCrystalUtils.canHandleFlag(playerInteractEntityC2SPacke)) {
                this.lastAttackedEntityId = PlayerCrystalUtils.getEntityId(playerInteractEntityC2SPacke);
                this.lastAttackTick = ClientThreadUtils.getTime();
             }
@@ -475,13 +474,13 @@ public class CrystalAura extends Module implements WeaknessGodApi {
       } else if (weaknessLivingValue - immutablePos.getTime() > 20L) {
          return false;
       } else {
-         Vec3d eyePos = mc.player.getEyePos();
+         Vec3 eyePos = mc.player.getEyePosition();
          if (!BlockEntityUtils.canFlag(eyePos, BlockEntityUtils.getVec3d(immutablePos.getImmutable()), this.getReferenceYaw(), this.getKeepConeDegrees())) {
             return false;
          } else {
             long long2 = immutablePos.getImmutable().asLong();
             if (immutablePos.getBreakObsidianTypeKind() == Kind.OBSIDIAN) {
-               boolean of = mc.world.getBlockState(immutablePos.getImmutable()).isOf(Blocks.OBSIDIAN);
+               boolean of = mc.level.getBlockState(immutablePos.getImmutable()).is(Blocks.OBSIDIAN);
                if (this.actionTracker.canFlagForLong(long2, longValue)) {
                   return false;
                }
@@ -507,14 +506,14 @@ public class CrystalAura extends Module implements WeaknessGodApi {
             }
 
             if (immutablePos.getBreakObsidianTypeKind() == Kind.BREAK) {
-               EndCrystalEntity endCrystalEntity = immutablePos.getEndCrystalEntity();
+               EndCrystal endCrystalEntity = immutablePos.getEndCrystalEntity();
                if (endCrystalEntity != null && endCrystalEntity.isAlive() && !endCrystalEntity.isRemoved()) {
                   if (this.actionTracker.canFlag(endCrystalEntity.getId(), longValue)) {
                      return false;
                   }
 
                   if (this.weakness == null) {
-                     return BlockEntityUtils.canAbsorptionHealth(endCrystalEntity.getEntityPos(), null, this.antiSuicide.isEnabled(), this.getMaxSelfDamage());
+                     return BlockEntityUtils.canAbsorptionHealth(endCrystalEntity.position(), null, this.antiSuicide.isEnabled(), this.getMaxSelfDamage());
                   }
 
                   double guardsAlive = UnsafeEntityUtils.getGuardsAlive(this.buildPlanRequest(entity, predicted, weaknessLivingValue, longValue, this.controllerTargetData), endCrystalEntity);
@@ -536,13 +535,13 @@ public class CrystalAura extends Module implements WeaknessGodApi {
             if (!BlockEntityUtils.canBedrockObsidian(immutablePos.getImmutable())) {
                return false;
             } else {
-               EndCrystalEntity next = BlockEntityUtils.getNext(immutablePos.getImmutable());
+               EndCrystal next = BlockEntityUtils.getNext(immutablePos.getImmutable());
                if (next != null) {
                   if (this.actionTracker.canFlag(next.getId(), longValue)) {
                      return false;
                   } else {
                      if (this.weakness == null) {
-                        if (!BlockEntityUtils.canAbsorptionHealth(next.getEntityPos(), null, this.antiSuicide.isEnabled(), this.getMaxSelfDamage())) {
+                        if (!BlockEntityUtils.canAbsorptionHealth(next.position(), null, this.antiSuicide.isEnabled(), this.getMaxSelfDamage())) {
                            return false;
                         }
                      } else {
@@ -574,7 +573,7 @@ public class CrystalAura extends Module implements WeaknessGodApi {
                         return true;
                      }
                   } else {
-                     Vec3d vec3d = BlockEntityUtils.getVec3d(immutablePos.getImmutable());
+                     Vec3 vec3d = BlockEntityUtils.getVec3d(immutablePos.getImmutable());
                      double distanceFeet = BlockEntityUtils.getDistanceFeet(predicted, entity, vec3d, null);
                      if (distanceFeet < this.getMinEfficiency()) {
                         return false;
@@ -595,11 +594,11 @@ public class CrystalAura extends Module implements WeaknessGodApi {
       return kind == Kind.BREAK || kind == Kind.PLACE && crystalAuraFlag;
    }
 
-   private void breakCrystalUnderCrosshair(EndCrystalEntity endCrystalEntity, boolean posEntityFlag, long posEntityValue, long longValue) {
+   private void breakCrystalUnderCrosshair(EndCrystal endCrystalEntity, boolean posEntityFlag, long posEntityValue, long longValue) {
       this.highlightedPos = BlockEntityUtils.getDown(endCrystalEntity);
       boolean posEntityFlag2 = BlockEntityUtils.isAmplifierEffect()
          && !this.actionTracker.canFlag(endCrystalEntity.getId(), longValue)
-         && BlockEntityUtils.canAbsorptionHealth(endCrystalEntity.getEntityPos(), null, this.antiSuicide.isEnabled(), this.getMaxSelfDamage());
+         && BlockEntityUtils.canAbsorptionHealth(endCrystalEntity.position(), null, this.antiSuicide.isEnabled(), this.getMaxSelfDamage());
       this.highlightColor = posEntityFlag2 ? '\uffff' : 16711680;
       if (posEntityFlag2 && posEntityFlag && this.actionTracker.canTick(endCrystalEntity.getId(), posEntityValue, this.getPingDelayTicks(), longValue)) {
          this.attackCrystal(endCrystalEntity, posEntityValue, longValue);
@@ -608,7 +607,7 @@ public class CrystalAura extends Module implements WeaknessGodApi {
 
    @Override
    protected void onRender3D(QueueCommand queueCommand) {
-      if (this.showTarget.isEnabled() && mc.player != null && mc.world != null) {
+      if (this.showTarget.isEnabled() && mc.player != null && mc.level != null) {
          Matrix4f matrix = VertexBuilderUtils.getMatrix();
          if (this.isManualMode()) {
             if (this.highlightedPos != null && this.isManualPlacementHeld()) {
@@ -652,7 +651,7 @@ public class CrystalAura extends Module implements WeaknessGodApi {
             if (this.actionTracker.canFlag(blockPos.asLong(), limit, this.getPingDelayTicks())) {
                if (!this.actionTracker.canTime(blockPos.asLong(), handStackLimit) && handStackLimit >= this.placeAllowedAfterMs) {
                   if (this.actionTracker.canTimeFlag(limit) && !this.actionTracker.canAmountTime(handStackValue, f2, handStackLimit)) {
-                     if (mc.player.getMainHandStack().isOf(Items.END_CRYSTAL)) {
+                     if (mc.player.getMainHandItem().is(Items.END_CRYSTAL)) {
                         this.interactBlockAndRecord(blockHitResult, blockPos, limit, handStackLimit, handStackValue, f2);
                      }
                   }
@@ -675,8 +674,8 @@ public class CrystalAura extends Module implements WeaknessGodApi {
    private void placeSupportObsidian(BlockHitResult blockHitResult, boolean sideBlockFlag, float sideBlockValue, float f2, long showsCenterValue, long longValue) {
       BlockPos blockPos = blockHitResult.getBlockPos();
       if (BlockEntityUtils.isModifyBlocks()) {
-         if (!mc.world.getBlockState(blockPos).isReplaceable() && BlockEntityUtils.canBlockSquare(blockPos, blockHitResult.getSide())) {
-            BlockPos offset = blockPos.offset(blockHitResult.getSide());
+         if (!mc.level.getBlockState(blockPos).canBeReplaced() && BlockEntityUtils.canBlockSquare(blockPos, blockHitResult.getDirection())) {
+            BlockPos offset = blockPos.relative(blockHitResult.getDirection());
             if (!this.actionTracker.canFlagForLong(offset.asLong(), longValue) && BlockEntityUtils.isEmpty(offset)) {
                int sideBlockLimit = SelectedInventoryUtils.getValue(Items.OBSIDIAN);
                if (sideBlockLimit >= 0) {
@@ -700,10 +699,10 @@ public class CrystalAura extends Module implements WeaknessGodApi {
    }
 
    private boolean isRelevantLootNearby(long expandEntitiesValue) {
-      Box expand = mc.player.getBoundingBox().expand(8.0, 4.0, 8.0);
+      AABB expand = mc.player.getBoundingBox().inflate(8.0, 4.0, 8.0);
 
-      for (ItemEntity itemEntity : mc.world.getEntitiesByClass(ItemEntity.class, expand, itemEntity2 -> itemEntity2.isAlive() && !itemEntity2.isRemoved())) {
-         if (!this.isOwnDeathDrop(itemEntity, expandEntitiesValue) && isRelevantLootItem(itemEntity.getStack())) {
+      for (ItemEntity itemEntity : mc.level.getEntitiesOfClass(ItemEntity.class, expand, itemEntity2 -> itemEntity2.isAlive() && !itemEntity2.isRemoved())) {
+         if (!this.isOwnDeathDrop(itemEntity, expandEntitiesValue) && isRelevantLootItem(itemEntity.getItem())) {
             return true;
          }
       }
@@ -722,7 +721,7 @@ public class CrystalAura extends Module implements WeaknessGodApi {
    private static boolean isRelevantLootItem(ItemStack itemStack) {
       Item item = itemStack.getItem();
       return item != Items.TOTEM_OF_UNDYING && item != Items.END_CRYSTAL && item != Items.SHEARS
-         ? item.getComponents().contains(DataComponentTypes.EQUIPPABLE) || item.getComponents().contains(DataComponentTypes.TOOL)
+         ? item.components().has(DataComponents.EQUIPPABLE) || item.components().has(DataComponents.TOOL)
          : true;
    }
 
@@ -730,8 +729,8 @@ public class CrystalAura extends Module implements WeaknessGodApi {
       int inventoryStack = 0;
 
       for (int i = 0; i < 9; i++) {
-         ItemStack stack = mc.player.getInventory().getStack(i);
-         if (stack.isOf(Items.END_CRYSTAL)) {
+         ItemStack stack = mc.player.getInventory().getItem(i);
+         if (stack.is(Items.END_CRYSTAL)) {
             inventoryStack += stack.getCount();
          }
       }
@@ -753,8 +752,8 @@ public class CrystalAura extends Module implements WeaknessGodApi {
          if (this.lastAimTick != crystalsValue) {
             float yaw = MathClampUtils.getYaw();
             float clamp = MathClampUtils.getClamp();
-            float f = mc.player.getYaw();
-            float pitch = mc.player.getPitch();
+            float f = mc.player.getYRot();
+            float pitch = mc.player.getXRot();
             float sensitivityMouse = ClampMath.getSensitivityMouse();
             double crystalsLimit = BoxLengthUtils.getAmount(yaw, clamp, f, pitch);
             if (this.aimAttemptCount++ < 10 && !(crystalsLimit <= Math.max(0.5, sensitivityMouse * 2.0)) && !(crystalsLimit > 150.0)) {
@@ -767,19 +766,19 @@ public class CrystalAura extends Module implements WeaknessGodApi {
       }
    }
 
-   private static double getAimErrorToPoint(Vec3d vec, float crystalAuraValue, float clamp, Vec3d vec2) {
+   private static double getAimErrorToPoint(Vec3 vec, float crystalAuraValue, float clamp, Vec3 vec2) {
       float[] wrapDegrees = MathClampUtils.getWrapDegrees(vec, vec2);
       return BoxLengthUtils.getAmount(crystalAuraValue, clamp, wrapDegrees[0], wrapDegrees[1]);
    }
 
-   private boolean doesLookRayHitTopFace(BlockPos pos, Vec3d vec, float vectorMultiplyValue, float entity) {
-      Vec3d rotationVector = mc.player.getRotationVector(entity, vectorMultiplyValue);
+   private boolean doesLookRayHitTopFace(BlockPos pos, Vec3 vec, float vectorMultiplyValue, float entity) {
+      Vec3 rotationVector = mc.player.calculateViewVector(entity, vectorMultiplyValue);
       if (!(rotationVector.y < 0.0)) {
          return false;
       } else {
          double vectorMultiplyLimit = (pos.getY() + 1.0 - vec.y) / rotationVector.y;
          if (vectorMultiplyLimit > 0.0 && !(vectorMultiplyLimit > 4.4)) {
-            Vec3d add = vec.add(rotationVector.multiply(vectorMultiplyLimit));
+            Vec3 add = vec.add(rotationVector.scale(vectorMultiplyLimit));
             return add.x >= pos.getX()
                && add.x <= pos.getX() + 1.0
                && add.z >= pos.getZ()
@@ -801,27 +800,27 @@ public class CrystalAura extends Module implements WeaknessGodApi {
       this.obsidianSwapActive = false;
    }
 
-   private void attackCrystal(EndCrystalEntity endCrystalEntity, long time, long immutableHandValue) {
+   private void attackCrystal(EndCrystal endCrystalEntity, long time, long immutableHandValue) {
       this.performingOwnAction = true;
 
       try {
-         mc.interactionManager.attackEntity(mc.player, endCrystalEntity);
+         mc.gameMode.attack(mc.player, endCrystalEntity);
       } finally {
          this.performingOwnAction = false;
       }
 
-      mc.player.swingHand(Hand.MAIN_HAND);
+      mc.player.swing(InteractionHand.MAIN_HAND);
       this.actionTracker.handle(endCrystalEntity.getId(), time);
       this.actionTracker.handle(BlockEntityUtils.getDown(endCrystalEntity).asLong());
       this.placeAllowedAfterMs = immutableHandValue + ThreadLocalRandom.current().nextLong(101L);
       this.lastBreakTick = time;
-      this.lastBreakBase = BlockEntityUtils.getDown(endCrystalEntity).toImmutable();
+      this.lastBreakBase = BlockEntityUtils.getDown(endCrystalEntity).immutable();
       this.lastActionTick = time;
    }
 
    private void executeCurrentAction(ImmutablePos immutablePos, long time, long obsidianSelectedValue) {
-      ClientPlayerEntity player = mc.player;
-      Vec3d eyePos = player.getEyePos();
+      LocalPlayer player = mc.player;
+      Vec3 eyePos = player.getEyePosition();
       float yaw = MathClampUtils.getYaw();
       float clamp = MathClampUtils.getClamp();
       boolean obsidianSelectedFlag = immutablePos.getBreakObsidianTypeKind() == Kind.OBSIDIAN && !immutablePos.isTime();
@@ -849,11 +848,11 @@ public class CrystalAura extends Module implements WeaknessGodApi {
          int weaknessValue = obsidianSelectedFlag2 ? -1 : selectedSlot;
          boolean obsidianSelectedFlag3 = (obsidianSelectedFlag2 || weakness) && this.isAimReadyToAct(time) && this.isInteractionAvailable();
          HitResult multiplySquared = BlockEntityUtils.getMultiplySquared(eyePos, yaw, clamp);
-         Predicate<net.minecraft.util.hit.HitResult> predicate = null;
-         Vec3d vec3d;
+         Predicate<net.minecraft.world.phys.HitResult> predicate = null;
+         Vec3 vec3d;
          switch (immutablePos.getBreakObsidianTypeKind()) {
             case BREAK:
-               EndCrystalEntity endCrystalEntity = immutablePos.getEndCrystalEntity();
+               EndCrystal endCrystalEntity = immutablePos.getEndCrystalEntity();
                if (multiplySquared instanceof EntityHitResult entityHitResult && entityHitResult.getEntity() == endCrystalEntity) {
                   if (obsidianSelectedFlag3 && this.actionTracker.canTick(endCrystalEntity.getId(), time, this.getPingDelayTicks(), obsidianSelectedValue)) {
                      if (this.isControllerAllowingAction(immutablePos)) {
@@ -881,7 +880,7 @@ public class CrystalAura extends Module implements WeaknessGodApi {
                break;
             case PLACE:
                if (this.actionTracker.canTime(immutablePos.getImmutable().asLong(), obsidianSelectedValue)) {
-                  Box box = BlockEntityUtils.getBox(immutablePos.getImmutable());
+                  AABB box = BlockEntityUtils.getBox(immutablePos.getImmutable());
                   if (BlockEntityUtils.canRaycastVector(box, eyePos, yaw, clamp, 3.0)) {
                      this.applyAim(yaw, clamp, time);
                      return;
@@ -899,7 +898,7 @@ public class CrystalAura extends Module implements WeaknessGodApi {
                   }
 
                   BlockHitResult amountsSquared = BlockEntityUtils.getAmountsSquared(immutablePos.getImmutable(), this.getAllowedClickFaces(), null, eyePos, yaw, clamp, 4.4);
-                  vec3d = amountsSquared == null ? null : amountsSquared.getPos();
+                  vec3d = amountsSquared == null ? null : amountsSquared.getLocation();
                   predicate = hitResult2 -> BlockEntityUtils.getPosBlock(hitResult2, immutablePos.getImmutable(), null, eyePos, 4.4) != null;
                   if (weakness) {
                      vec3d = this.refineAimPoint(immutablePos.getImmutable(), null, eyePos, yaw, clamp, vec3d);
@@ -914,7 +913,7 @@ public class CrystalAura extends Module implements WeaknessGodApi {
                   }
 
                   BlockHitResult amountsSquared2 = BlockEntityUtils.getAmountsSquared(immutablePos.getImmutable(), this.getAllowedClickFaces(), null, eyePos, yaw, clamp, 4.4);
-                  vec3d = amountsSquared2 == null ? null : amountsSquared2.getPos();
+                  vec3d = amountsSquared2 == null ? null : amountsSquared2.getLocation();
                   predicate = hitResult3 -> BlockEntityUtils.getPosBlock(hitResult3, immutablePos.getImmutable(), null, eyePos, 4.4) != null;
                   if (weakness) {
                      vec3d = this.refineAimPoint(immutablePos.getImmutable(), null, eyePos, yaw, clamp, vec3d);
@@ -927,7 +926,7 @@ public class CrystalAura extends Module implements WeaknessGodApi {
                   }
 
                   BlockHitResult amountsSquared3 = BlockEntityUtils.getAmountsSquared(immutablePos.getDown(), new Direction[]{immutablePos.getUp()}, immutablePos.getUp(), eyePos, yaw, clamp, 4.4);
-                  vec3d = amountsSquared3 == null ? null : amountsSquared3.getPos();
+                  vec3d = amountsSquared3 == null ? null : amountsSquared3.getLocation();
                   predicate = hitResult4 -> BlockEntityUtils.getPosBlock(hitResult4, immutablePos.getDown(), immutablePos.getUp(), eyePos, 4.4) != null;
                }
          }
@@ -965,7 +964,7 @@ public class CrystalAura extends Module implements WeaknessGodApi {
    }
 
    public Request buildPredictionRequest(TargetSelfDataTarget targetSelfDataTarget) {
-      if (targetSelfDataTarget != null && targetSelfDataTarget.target() != null && mc.player != null && mc.world != null) {
+      if (targetSelfDataTarget != null && targetSelfDataTarget.target() != null && mc.player != null && mc.level != null) {
          long predictTargetValue = ClientThreadUtils.getTime();
          LivingEntity target = targetSelfDataTarget.target();
          boolean predictTargetFlag = this.lastAttackedEntityId == target.getId() && predictTargetValue - this.lastAttackTick <= 1L;
@@ -978,7 +977,7 @@ public class CrystalAura extends Module implements WeaknessGodApi {
 
    private void dropPlacementsWithCrystals() {
       for (long crystalAuraValue : this.actionTracker.getWindowedTimes()) {
-         if (BlockEntityUtils.getNext(BlockPos.fromLong(crystalAuraValue)) != null) {
+         if (BlockEntityUtils.getNext(BlockPos.of(crystalAuraValue)) != null) {
             this.actionTracker.handle(crystalAuraValue);
          }
       }
@@ -992,15 +991,15 @@ public class CrystalAura extends Module implements WeaknessGodApi {
    private void handleSwingHand(BlockHitResult blockHitResult, BlockPos pos, long time, long swingHandValue, float posBlockValue, float f2, boolean swingHandFlag) {
       this.performingOwnAction = true;
 
-      ActionResult actionResult;
+      InteractionResult actionResult;
       try {
-         actionResult = mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, blockHitResult);
+         actionResult = mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, blockHitResult);
       } finally {
          this.performingOwnAction = false;
       }
 
       if (actionResult instanceof Success success && success.swingSource() == SwingSource.CLIENT) {
-         mc.player.swingHand(Hand.MAIN_HAND);
+         mc.player.swing(InteractionHand.MAIN_HAND);
       }
 
       if (pos != null) {
@@ -1024,7 +1023,7 @@ public class CrystalAura extends Module implements WeaknessGodApi {
    public TickStatusData getStatusSnapshot() {
       ImmutablePos immutablePos = this.currentAction;
       long livingValue = ClientThreadUtils.getTime();
-      EndCrystalEntity endCrystalEntity = immutablePos == null ? null : immutablePos.getEndCrystalEntity();
+      EndCrystal endCrystalEntity = immutablePos == null ? null : immutablePos.getEndCrystalEntity();
       int livingValue2 = immutablePos != null ? immutablePos.getValue() : (this.currentTarget != null ? this.currentTarget.getId() : -1);
       return new TickStatusData(
          this.weakness != null,
@@ -1043,13 +1042,13 @@ public class CrystalAura extends Module implements WeaknessGodApi {
       );
    }
 
-   private Vec3d findBestTopFaceAimPoint(BlockPos pos, EndCrystalEntity endCrystalEntity, Vec3d vec, float squaredValue, float clamp, int squaredLimit) {
+   private Vec3 findBestTopFaceAimPoint(BlockPos pos, EndCrystal endCrystalEntity, Vec3 vec, float squaredValue, float clamp, int squaredLimit) {
       double y = pos.getY() + 1.0;
       if (!(vec.y > y)) {
          return null;
       } else {
          int squaredSize = TOP_FACE_SAMPLE_OFFSETS.length * TOP_FACE_SAMPLE_OFFSETS.length;
-         Vec3d[] vec3ds = new Vec3d[squaredSize];
+         Vec3[] vec3ds = new Vec3[squaredSize];
          float[][] floats = new float[squaredSize][];
          double[] doubles = new double[squaredSize];
          int index = 0;
@@ -1057,8 +1056,8 @@ public class CrystalAura extends Module implements WeaknessGodApi {
 
          for (double topFaceSampleOffsetsItem : TOP_FACE_SAMPLE_OFFSETS) {
             for (double squaredValue5 : TOP_FACE_SAMPLE_OFFSETS) {
-               Vec3d vec3d = new Vec3d(pos.getX() + topFaceSampleOffsetsItem, y, pos.getZ() + squaredValue5);
-               if (!(vec.squaredDistanceTo(vec3d) > squaredValue3)) {
+               Vec3 vec3d = new Vec3(pos.getX() + topFaceSampleOffsetsItem, y, pos.getZ() + squaredValue5);
+               if (!(vec.distanceToSqr(vec3d) > squaredValue3)) {
                   float[] wrapDegrees = MathClampUtils.getWrapDegrees(vec, vec3d);
                   double crystalAuraLimit = BoxLengthUtils.getAmount(squaredValue, clamp, wrapDegrees[0], wrapDegrees[1]);
                   if (angleToBucket(crystalAuraLimit) <= squaredLimit) {
@@ -1080,7 +1079,7 @@ public class CrystalAura extends Module implements WeaknessGodApi {
                }
             }
 
-            Vec3d amountsSquared = vec3ds[index2];
+            Vec3 amountsSquared = vec3ds[index2];
             vec3ds[index2] = null;
             if (this.isAimPointValid(pos, endCrystalEntity, vec, floats[index2][0], floats[index2][1])) {
                return amountsSquared;
@@ -1092,7 +1091,7 @@ public class CrystalAura extends Module implements WeaknessGodApi {
    }
 
    private boolean hasSlotPacketThisTick() {
-      return this.lastSlotPacketAge == mc.player.age;
+      return this.lastSlotPacketAge == mc.player.tickCount;
    }
 
    private boolean isAimReadyToAct(long weaknessValue) {
@@ -1119,11 +1118,11 @@ public class CrystalAura extends Module implements WeaknessGodApi {
    }
 
    private boolean isManualPlacementHeld() {
-      return !isKeyPhysicallyDown(mc.options.useKey) ? false : this.obsidianSwapActive || mc.player.getMainHandStack().isOf(Items.END_CRYSTAL);
+      return !isKeyPhysicallyDown(mc.options.keyUse) ? false : this.obsidianSwapActive || mc.player.getMainHandItem().is(Items.END_CRYSTAL);
    }
 
    private boolean hasActionPacketThisTick() {
-      return this.lastActionPacketAge == mc.player.age;
+      return this.lastActionPacketAge == mc.player.tickCount;
    }
 
    private LivingEntity getControllerTarget() {
@@ -1154,7 +1153,7 @@ public class CrystalAura extends Module implements WeaknessGodApi {
 
    private void updateObsidianTracking(long obsidianValue, long longValue) {
       for (long getItem : this.actionTracker.getSet()) {
-         if (obsidianValue - this.actionTracker.getTime(getItem) >= 1L && !mc.world.getBlockState(BlockPos.fromLong(getItem)).isOf(Blocks.OBSIDIAN)) {
+         if (obsidianValue - this.actionTracker.getTime(getItem) >= 1L && !mc.level.getBlockState(BlockPos.of(getItem)).is(Blocks.OBSIDIAN)) {
             this.actionTracker.handleForLong(getItem, longValue);
          }
       }
@@ -1166,9 +1165,9 @@ public class CrystalAura extends Module implements WeaknessGodApi {
          if (pos2 != null && direction != null) {
             return ImmutablePos.getImmutableObsidian(pos, 0.0, posDownValue, id, pos2, direction);
          } else {
-            if (!BlockEntityUtils.canFlag(pos.down())) {
+            if (!BlockEntityUtils.canFlag(pos.below())) {
                Support oppositeImmutable = BlockEntityUtils.getOppositeImmutable(
-                  pos, mc.player.getEyePos(), MathClampUtils.getYaw(), MathClampUtils.getClamp(), 4.4
+                  pos, mc.player.getEyePosition(), MathClampUtils.getYaw(), MathClampUtils.getClamp(), 4.4
                );
                if (oppositeImmutable != null) {
                   return ImmutablePos.getImmutableObsidian(pos, 0.0, posDownValue, id, oppositeImmutable.pos(), oppositeImmutable.face());
@@ -1178,7 +1177,7 @@ public class CrystalAura extends Module implements WeaknessGodApi {
             return ImmutablePos.getImmutableObsidian(pos, 0.0, posDownValue, id);
          }
       } else {
-         EndCrystalEntity next = BlockEntityUtils.getNext(pos);
+         EndCrystal next = BlockEntityUtils.getNext(pos);
          if (next != null) {
             return ImmutablePos.getImmutableBreak(next, 0.0, posDownValue, id);
          } else {
@@ -1279,7 +1278,7 @@ public class CrystalAura extends Module implements WeaknessGodApi {
             this.getPingDelayTicks(),
             MathClampUtils.getYaw(),
             MathClampUtils.getClamp(),
-            mc.player.getYaw(),
+            mc.player.getYRot(),
             targetSelfDataTarget.tuning(),
             targetSelfDataTarget.self(),
             targetSelfDataTarget.spread(),
@@ -1325,7 +1324,7 @@ public class CrystalAura extends Module implements WeaknessGodApi {
    private LivingEntity getNearestTarget() {
       double crystalAuraValue = this.rangeSetting.getValue();
       float yawSilent = SilentAim.getYawSilent();
-      Vec3d eyePos = mc.player.getEyePos();
+      Vec3 eyePos = mc.player.getEyePosition();
       if (this.currentTarget != null && this.isValidTargetInRange(this.currentTarget, crystalAuraValue, eyePos, yawSilent)) {
          return this.currentTarget;
       } else {
@@ -1333,7 +1332,7 @@ public class CrystalAura extends Module implements WeaknessGodApi {
          double crystalAuraLimit = Double.MAX_VALUE;
 
          for (LivingEntity livingEntity : EntityPlayerUtilsLiving.getInstanceWorld(crystalAuraValue, Options.INSTANCE2)) {
-            if (BlockEntityUtils.canFlag(eyePos, livingEntity.getEntityPos(), yawSilent, 60.0)) {
+            if (BlockEntityUtils.canFlag(eyePos, livingEntity.position(), yawSilent, 60.0)) {
                double minMax = EntityPlayerUtilsLiving.getMinMax(livingEntity);
                if (minMax < crystalAuraLimit) {
                   crystalAuraLimit = minMax;
@@ -1350,7 +1349,7 @@ public class CrystalAura extends Module implements WeaknessGodApi {
       BlockPos forcedObsidianCell = forcedFaceData.forcedObsidianCell();
       BlockPos forcedBase = forcedFaceData.forcedBase();
       boolean obsidianAliveFlag = forcedObsidianCell != null && !BlockEntityUtils.canBedrockObsidian(forcedObsidianCell);
-      if (!obsidianAliveFlag && forcedObsidianCell != null && forcedBase != null && forcedBase.equals(forcedObsidianCell.up()) && !BlockEntityUtils.canBedrockObsidian(forcedBase)) {
+      if (!obsidianAliveFlag && forcedObsidianCell != null && forcedBase != null && forcedBase.equals(forcedObsidianCell.above()) && !BlockEntityUtils.canBedrockObsidian(forcedBase)) {
          forcedObsidianCell = forcedBase;
          obsidianAliveFlag = true;
       }
@@ -1365,7 +1364,7 @@ public class CrystalAura extends Module implements WeaknessGodApi {
             this.clearCurrentAction(immutablePosValue);
          }
 
-         boolean immutablePosFlag3 = forcedFaceData.support() != null && forcedFaceData.supportFace() != null && forcedFaceData.support().offset(forcedFaceData.supportFace()).equals(blockPos);
+         boolean immutablePosFlag3 = forcedFaceData.support() != null && forcedFaceData.supportFace() != null && forcedFaceData.support().relative(forcedFaceData.supportFace()).equals(blockPos);
          BlockPos pos = immutablePosFlag3 ? forcedFaceData.support() : null;
          Direction direction = immutablePosFlag3 ? forcedFaceData.supportFace() : null;
          if (this.currentAction != null && obsidianAliveFlag && !isObsidianSupportMatching(this.currentAction, pos, direction)) {
@@ -1377,7 +1376,7 @@ public class CrystalAura extends Module implements WeaknessGodApi {
          }
 
          this.restoringAim = false;
-         EndCrystalEntity endCrystalEntity = !forcedFaceData.hold() && this.isTradeModeAction(this.currentAction, livingVecValue)
+         EndCrystal endCrystalEntity = !forcedFaceData.hold() && this.isTradeModeAction(this.currentAction, livingVecValue)
             ? UnsafeEntityUtils.getTuningExpand(this.buildPlanRequest(entity, predicted, immutablePosValue, livingVecValue, this.controllerTargetData), blockPos)
             : null;
          if (endCrystalEntity != null) {
@@ -1422,7 +1421,7 @@ public class CrystalAura extends Module implements WeaknessGodApi {
       }
    }
 
-   private boolean isAimPointValid(BlockPos pos, EndCrystalEntity endCrystalEntity, Vec3d vec, float entityValue, float entity) {
+   private boolean isAimPointValid(BlockPos pos, EndCrystal endCrystalEntity, Vec3 vec, float entityValue, float entity) {
       if (!BlockEntityUtils.canRaycastVector(BlockEntityUtils.getBox(pos), vec, entityValue, entity, 3.0)) {
          return false;
       } else {
@@ -1511,10 +1510,10 @@ public class CrystalAura extends Module implements WeaknessGodApi {
    }
 
    private void renderTargetCircle(Matrix4f matrix, LivingEntity livingEntity, float lerpedWidthValue, int lerpedWidthValue2) {
-      Vec3d lerpedPos = livingEntity.getLerpedPos(lerpedWidthValue);
-      double lerpedWidthFactor = livingEntity instanceof PlayerEntity ? 0.7 : Math.max(0.3, (double)livingEntity.getWidth());
+      Vec3 lerpedPos = livingEntity.getPosition(lerpedWidthValue);
+      double lerpedWidthFactor = livingEntity instanceof Player ? 0.7 : Math.max(0.3, (double)livingEntity.getBbWidth());
       float lerpedWidthValue3 = VertexBuilderUtils.getAmount(lerpedPos.y);
-      float deltaY = VertexBuilderUtils.getAmount(lerpedPos.y + livingEntity.getHeight());
+      float deltaY = VertexBuilderUtils.getAmount(lerpedPos.y + livingEntity.getBbHeight());
       int valueInt = 838860800 | lerpedWidthValue2;
       int entity3 = lerpedWidthValue2;
       VertexConsumer buffer = VertexBuilderUtils.getBufferIMMEDIATE();
@@ -1566,11 +1565,11 @@ public class CrystalAura extends Module implements WeaknessGodApi {
    }
 
    private void runTick(boolean playerPosFlag) {
-      if (mc.player != null && mc.world != null && mc.interactionManager != null) {
+      if (mc.player != null && mc.level != null && mc.gameMode != null) {
          long playerPosValue = ClientThreadUtils.getTime();
          long time = getNowMs();
-         if (mc.world != this.world) {
-            this.world = mc.world;
+         if (mc.level != this.world) {
+            this.world = mc.level;
             this.abortSlotSwap();
             this.resetAutoState();
             this.resetPacketAgeTracking();
@@ -1583,8 +1582,8 @@ public class CrystalAura extends Module implements WeaknessGodApi {
          }
 
          this.sampleRotation();
-         if (mc.player.isDead()) {
-            this.deathPos = mc.player.getBlockPos();
+         if (mc.player.isDeadOrDying()) {
+            this.deathPos = mc.player.blockPosition();
             this.deathTimeMs = time;
          }
 
@@ -1597,7 +1596,7 @@ public class CrystalAura extends Module implements WeaknessGodApi {
             this.obsidianSwapActive = false;
          }
 
-         if (mc.currentScreen != null || mc.player.isDead() || Freecam.isInstanceFlag()) {
+         if (mc.screen != null || mc.player.isDeadOrDying() || Freecam.isInstanceFlag()) {
             this.cancelActionAndAim(playerPosValue, false);
             this.resetIdleTimer(time);
             this.highlightedPos = null;
@@ -1635,7 +1634,7 @@ public class CrystalAura extends Module implements WeaknessGodApi {
    private void runManualTick(long posBlockValue, long expandEntitiesValue) {
       this.highlightedPos = null;
       if (this.isManualPlacementHeld()) {
-         ClientPlayerEntity player = mc.player;
+         LocalPlayer player = mc.player;
          if (!this.restoringAim && !player.isUsingItem() && !isRotationOutOfSync(player) && !isSafeAnchorAutoIdle()) {
             if (!this.stopOnLoot.isEnabled() || !this.isRelevantLootNearby(expandEntitiesValue)) {
                if (this.obsidianSwapActive) {
@@ -1643,18 +1642,18 @@ public class CrystalAura extends Module implements WeaknessGodApi {
                      return;
                   }
 
-                  if (!player.getMainHandStack().isOf(Items.END_CRYSTAL)) {
+                  if (!player.getMainHandItem().is(Items.END_CRYSTAL)) {
                      return;
                   }
                }
 
-               Vec3d eyePos = player.getEyePos();
-               float yaw = player.getYaw();
-               float pitch = player.getPitch();
+               Vec3 eyePos = player.getEyePosition();
+               float yaw = player.getYRot();
+               float pitch = player.getXRot();
                HitResult multiplySquared = BlockEntityUtils.getMultiplySquared(eyePos, yaw, pitch);
                boolean breakingInteraction = this.isInteractionAvailable();
                if (multiplySquared instanceof EntityHitResult entityHitResult) {
-                  if (entityHitResult.getEntity() instanceof EndCrystalEntity endCrystalEntity) {
+                  if (entityHitResult.getEntity() instanceof EndCrystal endCrystalEntity) {
                      this.breakCrystalUnderCrosshair(endCrystalEntity, breakingInteraction, posBlockValue, expandEntitiesValue);
                   }
                } else if (multiplySquared instanceof BlockHitResult blockHitResult) {
@@ -1682,8 +1681,8 @@ public class CrystalAura extends Module implements WeaknessGodApi {
       if (this.weakness != null
          && livingVecData != null
          && mc.player != null
-         && mc.world != null
-         && mc.interactionManager != null) {
+         && mc.level != null
+         && mc.gameMode != null) {
          this.controllerTargetData = livingVecData;
          this.idle = null;
          this.actionTracker.handleTime(this.isControllerFlagSet() ? Math.max(150L, 2L * EntityDamageUtils.getCachedHurtTimeLimit() + 100L) : 1000L);
@@ -1695,7 +1694,7 @@ public class CrystalAura extends Module implements WeaknessGodApi {
    }
 
    private float getReferenceYaw() {
-      return this.weakness == null ? SilentAim.getYawSilent() : mc.player.getYaw();
+      return this.weakness == null ? SilentAim.getYawSilent() : mc.player.getYRot();
    }
 
    private void requestControllerSlot(int selectedSlot, long time) {
@@ -1736,11 +1735,11 @@ public class CrystalAura extends Module implements WeaknessGodApi {
          return false;
       } else if (this.hasActionPacketThisTick()) {
          return false;
-      } else if (mc.interactionManager.isBreakingBlock()) {
+      } else if (mc.gameMode.isDestroying()) {
          this.performingOwnAction = true;
 
          try {
-            mc.interactionManager.cancelBlockBreaking();
+            mc.gameMode.stopDestroyBlock();
          } finally {
             this.performingOwnAction = false;
          }
@@ -1773,14 +1772,14 @@ public class CrystalAura extends Module implements WeaknessGodApi {
       VertexBuilderUtils.handle(matrix4f, amountX, f2, amountForDouble, amountX + 1.0F, f2 + 1.0F, amountForDouble + 1.0F, -1073741824 | crystalAuraValue, 1.5F);
    }
 
-   private static boolean isKeyPhysicallyDown(KeyBinding keyBinding) {
-      if (mc.currentScreen == null && mc.isWindowFocused()) {
+   private static boolean isKeyPhysicallyDown(KeyMapping keyBinding) {
+      if (mc.screen == null && mc.isWindowActive()) {
          Key boundKey = ((AccessorKeyBinding)keyBinding).getBoundKey();
-         long handle = mc.getWindow().getHandle();
-         if (boundKey.getCategory() == Type.MOUSE) {
-            return GLFW.glfwGetMouseButton(handle, boundKey.getCode()) == 1;
+         long handle = mc.getWindow().handle();
+         if (boundKey.getType() == Type.MOUSE) {
+            return GLFW.glfwGetMouseButton(handle, boundKey.getValue()) == 1;
          } else {
-            return boundKey.getCategory() != Type.KEYSYM ? false : boundKey.getCode() != InputUtil.UNKNOWN_KEY.getCode() && GLFW.glfwGetKey(handle, boundKey.getCode()) == 1;
+            return boundKey.getType() != Type.KEYSYM ? false : boundKey.getValue() != InputConstants.UNKNOWN.getValue() && GLFW.glfwGetKey(handle, boundKey.getValue()) == 1;
          }
       } else {
          return false;
@@ -1818,14 +1817,14 @@ public class CrystalAura extends Module implements WeaknessGodApi {
       if (this.weakness == null) {
          this.resetAutoState();
          this.resetPacketAgeTracking();
-         this.world = mc.world;
+         this.world = mc.level;
          this.player = mc.player;
       }
    }
 
    private boolean isUseKeyHeld() {
-      KeyBinding useKey = mc.options.useKey;
-      return useKey.isPressed() || ((AccessorKeyBinding)useKey).matrixGetTimesPressed() > 0 || isKeyPhysicallyDown(useKey);
+      KeyMapping useKey = mc.options.keyUse;
+      return useKey.isDown() || ((AccessorKeyBinding)useKey).matrixGetTimesPressed() > 0 || isKeyPhysicallyDown(useKey);
    }
 
    private void applyAim(float amount, float f2, long yourCenterTime) {
@@ -1844,10 +1843,10 @@ public class CrystalAura extends Module implements WeaknessGodApi {
       return this.isControllerFlagSet() && isRecentlyBrokenBase(pos, this.lastBreakBase, this.lastBreakTick, immutableValue);
    }
 
-   private Vec3d refineAimPoint(BlockPos pos, EndCrystalEntity endCrystalEntity, Vec3d vec, float vec3dValue, float vec3dValue2, Vec3d vec3d) {
+   private Vec3 refineAimPoint(BlockPos pos, EndCrystal endCrystalEntity, Vec3 vec, float vec3dValue, float vec3dValue2, Vec3 vec3d) {
       if (pos != null && this.allowsTopFaceClick()) {
          int vec3dValue3 = vec3d == null ? 9 : angleToBucket(getAimErrorToPoint(vec, vec3dValue, vec3dValue2, vec3d));
-         Vec3d amountsSquared = this.findBestTopFaceAimPoint(pos, endCrystalEntity, vec, vec3dValue, vec3dValue2, vec3dValue3);
+         Vec3 amountsSquared = this.findBestTopFaceAimPoint(pos, endCrystalEntity, vec, vec3dValue, vec3dValue2, vec3dValue3);
          return amountsSquared != null ? amountsSquared : vec3d;
       } else {
          return vec3d;
@@ -1886,7 +1885,7 @@ public class CrystalAura extends Module implements WeaknessGodApi {
             this.resetAutoState();
             if (!this.isEnabled()) {
                this.resetPacketAgeTracking();
-               this.world = mc.world;
+               this.world = mc.level;
                this.player = mc.player;
             }
 
@@ -1904,18 +1903,18 @@ public class CrystalAura extends Module implements WeaknessGodApi {
    @Override
    protected void onRender2D(TickProgress tickProgress) {
       if (this.centerScreen.isEnabled() && mc.player != null && tickProgress.drawContext != null) {
-         DrawContext drawContext = tickProgress.drawContext;
+         GuiGraphics drawContext = tickProgress.drawContext;
          int inventoryStack = this.countHotbarCrystals();
          boolean weaknessCrystals = this.isCrystalActionActive();
          int color = weaknessCrystals ? -5635841 : (inventoryStack >= 32 ? -16597446 : (inventoryStack >= 16 ? -1774 : -60396));
          String valueOf = String.valueOf(inventoryStack);
          String text = !weaknessCrystals && !this.isManualMode() && this.paused != null ? " [" + this.paused + "]" : "";
-         int width = mc.textRenderer.getWidth(valueOf + text);
-         int x = drawContext.getScaledWindowWidth() / 2 - width / 2;
-         int y = drawContext.getScaledWindowHeight() / 2 + 10;
-         drawContext.drawTextWithShadow(mc.textRenderer, valueOf, x, y, color);
+         int width = mc.font.width(valueOf + text);
+         int x = drawContext.guiWidth() / 2 - width / 2;
+         int y = drawContext.guiHeight() / 2 + 10;
+         drawContext.drawString(mc.font, valueOf, x, y, color);
          if (!text.isEmpty()) {
-            drawContext.drawTextWithShadow(mc.textRenderer, text, x + mc.textRenderer.getWidth(valueOf), y, -43691);
+            drawContext.drawString(mc.font, text, x + mc.font.width(valueOf), y, -43691);
          }
       }
    }

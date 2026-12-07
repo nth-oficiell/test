@@ -7,14 +7,14 @@ import com.matrix.client.config.IntegerSetting;
 import com.matrix.client.inventory.ItemList;
 import java.util.List;
 import java.util.Locale;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.screen.GenericContainerScreenHandler;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import ai.auth.Module;
 import com.matrix.client.utils.IconsPngType;
 
@@ -39,13 +39,13 @@ public class AutoSell extends Module {
       this.lastNudgeTimeMs = System.currentTimeMillis();
    }
 
-   private int findSellButtonSlot(ScreenHandler screenHandler, int sellStainedLimit) {
+   private int findSellButtonSlot(AbstractContainerMenu screenHandler, int sellStainedLimit) {
       int sellStained = -1;
 
       for (int i = 0; i < sellStainedLimit; i++) {
-         ItemStack stack = screenHandler.getSlot(i).getStack();
+         ItemStack stack = screenHandler.getSlot(i).getItem();
          if (!stack.isEmpty()) {
-            String lowerCase = stack.getName().getString().toLowerCase(Locale.ROOT);
+            String lowerCase = stack.getHoverName().getString().toLowerCase(Locale.ROOT);
             if (lowerCase.contains("sell")) {
                return i;
             }
@@ -60,8 +60,8 @@ public class AutoSell extends Module {
       return sellStained;
    }
 
-   private boolean isSellMenuOpen(ScreenHandler screenHandler) {
-      return mc.currentScreen != null && mc.currentScreen.getTitle().getString().toLowerCase(Locale.ROOT).contains("sell")
+   private boolean isSellMenuOpen(AbstractContainerMenu screenHandler) {
+      return mc.screen != null && mc.screen.getTitle().getString().toLowerCase(Locale.ROOT).contains("sell")
          ? true
          : this.findSellButtonSlot(screenHandler, Math.max(0, screenHandler.slots.size() - 36)) >= 0;
    }
@@ -72,21 +72,21 @@ public class AutoSell extends Module {
          if (timeMillis - this.lastNudgeTimeMs >= this.antiAfkInterval.getValue() * 1000L) {
             float yawPlayerValue = this.nudgeDirectionFlag ? 8.0F : -8.0F;
             this.nudgeDirectionFlag = !this.nudgeDirectionFlag;
-            mc.player.setYaw(mc.player.getYaw() + yawPlayerValue);
+            mc.player.setYRot(mc.player.getYRot() + yawPlayerValue);
             this.lastNudgeTimeMs = timeMillis;
          }
       }
    }
 
-   private void sellMatchingItems(ScreenHandler screenHandler) {
+   private void sellMatchingItems(AbstractContainerMenu screenHandler) {
       int slotsSize = screenHandler.slots.size();
       int sellSlotValue = Math.max(0, slotsSize - 36);
       int sellStained = this.findSellButtonSlot(screenHandler, sellSlotValue);
       if (this.hasEmptyMenuSlot(screenHandler, sellSlotValue, sellStained)) {
          for (int i = sellSlotValue; i < slotsSize; i++) {
-            ItemStack stack = screenHandler.getSlot(i).getStack();
+            ItemStack stack = screenHandler.getSlot(i).getItem();
             if (!stack.isEmpty() && this.isItemAllowed(stack.getItem())) {
-               mc.interactionManager.clickSlot(screenHandler.syncId, i, 0, SlotActionType.QUICK_MOVE, mc.player);
+               mc.gameMode.handleInventoryMouseClick(screenHandler.containerId, i, 0, ClickType.QUICK_MOVE, mc.player);
                this.soldStackCount++;
                this.sell = this.delaySetting.getValue();
                this.resetNudgeTimer();
@@ -97,9 +97,9 @@ public class AutoSell extends Module {
 
       if (sellStained >= 0) {
          if (this.soldStackCount > 0) {
-            mc.interactionManager.clickSlot(screenHandler.syncId, sellStained, 0, SlotActionType.PICKUP, mc.player);
+            mc.gameMode.handleInventoryMouseClick(screenHandler.containerId, sellStained, 0, ClickType.PICKUP, mc.player);
             if (this.notifications.isEnabled()) {
-               mc.player.sendMessage(Text.literal("\u00a7b[AutoSell]\u00a7r sold " + this.soldStackCount + " stack(s)."), false);
+               mc.player.displayClientMessage(Component.literal("\u00a7b[AutoSell]\u00a7r sold " + this.soldStackCount + " stack(s)."), false);
             }
 
             this.soldStackCount = 0;
@@ -108,7 +108,7 @@ public class AutoSell extends Module {
          }
       } else {
          if (!this.hasEmptyMenuSlot(screenHandler, sellSlotValue, -1)) {
-            mc.player.closeHandledScreen();
+            mc.player.closeContainer();
             this.sell = 20;
          }
       }
@@ -129,9 +129,9 @@ public class AutoSell extends Module {
       this.lastNudgeTimeMs = System.currentTimeMillis();
    }
 
-   private boolean hasEmptyMenuSlot(ScreenHandler screenHandler, int slotStackLimit, int slotStackValue) {
+   private boolean hasEmptyMenuSlot(AbstractContainerMenu screenHandler, int slotStackLimit, int slotStackValue) {
       for (int i = 0; i < slotStackLimit; i++) {
-         if (i != slotStackValue && screenHandler.getSlot(i).getStack().isEmpty()) {
+         if (i != slotStackValue && screenHandler.getSlot(i).getItem().isEmpty()) {
             return true;
          }
       }
@@ -141,18 +141,18 @@ public class AutoSell extends Module {
 
    @Override
    public void onReset() {
-      if (mc.player != null && mc.interactionManager != null) {
-         if (mc.currentScreen == null || mc.currentScreen instanceof HandledScreen) {
+      if (mc.player != null && mc.gameMode != null) {
+         if (mc.screen == null || mc.screen instanceof AbstractContainerScreen) {
             this.applyAntiAfkNudge();
             if (this.sell > 0) {
                this.sell--;
             } else {
-               ScreenHandler currentScreenHandler = mc.player.currentScreenHandler;
-               boolean iIiFlag = currentScreenHandler instanceof GenericContainerScreenHandler && this.isSellMenuOpen(currentScreenHandler);
+               AbstractContainerMenu currentScreenHandler = mc.player.containerMenu;
+               boolean iIiFlag = currentScreenHandler instanceof ChestMenu && this.isSellMenuOpen(currentScreenHandler);
                if (iIiFlag) {
                   this.sellMatchingItems(currentScreenHandler);
-               } else if (!(currentScreenHandler instanceof GenericContainerScreenHandler)) {
-                  mc.player.networkHandler.sendChatCommand("sell");
+               } else if (!(currentScreenHandler instanceof ChestMenu)) {
+                  mc.player.connection.sendCommand("sell");
                   this.sell = 20;
                }
             }

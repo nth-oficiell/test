@@ -1,18 +1,18 @@
 package com.matrix.client.render;
 
 import com.matrix.client.gui.MatrixPeekUtilsRender;
+import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import java.util.concurrent.CompletableFuture;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.texture.NativeImageBackedTexture;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.resources.Identifier;
 import com.matrix.client.utils.AmountPreviewUtils;
 import com.matrix.client.utils.GrassDarkUtils;
 
 public final class TextureImageUtils {
-   private static final NativeImageBackedTexture[] matrixclientNativeImageBackedTextures = new NativeImageBackedTexture[4];
+   private static final DynamicTexture[] matrixclientNativeImageBackedTextures = new DynamicTexture[4];
    public static final int UNUSED_ONE = 1;
    private static final long[] matrixclientTimes = new long[4];
    private static final CompletableFuture<int[]>[] completableFutures = new CompletableFuture[4];
@@ -35,7 +35,7 @@ public final class TextureImageUtils {
       }
    }
 
-   public static void renderBackdropZoom(DrawContext context, int index, float backdropZoomValue, float configsLikeValue, float materialFactor, float backdropZoomDivisor, float matrixLicenseLimit) {
+   public static void renderBackdropZoom(GuiGraphics context, int index, float backdropZoomValue, float configsLikeValue, float materialFactor, float backdropZoomDivisor, float matrixLicenseLimit) {
       if (!(materialFactor <= 0.0F) && !(backdropZoomDivisor <= 0.0F)) {
          index = getValue(index);
          int matrixStackValue = GrassDarkUtils.backdropZoomValues[index];
@@ -46,14 +46,14 @@ public final class TextureImageUtils {
 
          if (!(matrixclientBacked <= 0.001F)) {
             try {
-               GpuTextureView glTextureView = matrixclientNativeImageBackedTextures[index].getGlTextureView();
+               GpuTextureView glTextureView = matrixclientNativeImageBackedTextures[index].getTextureView();
                float grassDarkLimit = materialFactor / backdropZoomDivisor;
                float max7 = GrassDarkUtils.getMax(grassDarkLimit);
                float maxForFloat = GrassDarkUtils.getMaxForFloat(grassDarkLimit);
                float backdropZoomValue9 = (1.0F - max7) / 2.0F;
                float backdropZoomValue10 = (1.0F - maxForFloat) / 2.0F;
                MatrixRoundedUtils.handleTextureColor(
-                  MatrixPeekUtilsRender.getMatrixStack().peek().getPositionMatrix(),
+                  MatrixPeekUtilsRender.getMatrixStack().last().pose(),
                   backdropZoomValue,
                   configsLikeValue,
                   backdropZoomValue + materialFactor,
@@ -129,13 +129,13 @@ public final class TextureImageUtils {
             NativeImage nativeImage = new NativeImage(256, 160, false);
 
             for (int i = 0; i < join.length; i++) {
-               nativeImage.setColorArgb(i % 256, i / 256, join[i]);
+               nativeImage.setPixel(i % 256, i / 256, join[i]);
             }
 
             String matrixclientFuturesText = "matrix_preview_backdrop_" + index;
-            NativeImageBackedTexture nativeImageBackedTexture = new NativeImageBackedTexture(() -> matrixclientFuturesText, nativeImage);
-            Identifier of = Identifier.of("matrixclient", "gen/preview_backdrop_" + index);
-            MinecraftClient.getInstance().getTextureManager().registerTexture(of, nativeImageBackedTexture);
+            DynamicTexture nativeImageBackedTexture = new DynamicTexture(() -> matrixclientFuturesText, nativeImage);
+            Identifier of = Identifier.fromNamespaceAndPath("matrixclient", "gen/preview_backdrop_" + index);
+            Minecraft.getInstance().getTextureManager().register(of, nativeImageBackedTexture);
             matrixclientNativeImageBackedTextures[index] = nativeImageBackedTexture;
             matrixclientTimes[index] = System.nanoTime();
             return true;

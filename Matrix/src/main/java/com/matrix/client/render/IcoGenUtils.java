@@ -1,5 +1,6 @@
 package com.matrix.client.render;
 
+import com.mojang.blaze3d.platform.NativeImage;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
@@ -10,54 +11,53 @@ import java.awt.geom.GeneralPath;
 import java.awt.image.BufferedImage;
 import java.util.HashMap;
 import java.util.Map;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.texture.NativeImageBackedTexture;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.resources.Identifier;
 
 public final class IcoGenUtils {
-   private static final Identifier chevronIcoIdentifier = Identifier.of("matrixclient", "gen/chevron");
+   private static final Identifier chevronIcoIdentifier = Identifier.fromNamespaceAndPath("matrixclient", "gen/chevron");
    private static boolean mnextIcoFlag;
-   private static final Identifier icoCheckIdentifier = Identifier.of("matrixclient", "gen/check");
+   private static final Identifier icoCheckIdentifier = Identifier.fromNamespaceAndPath("matrixclient", "gen/check");
    private static boolean icoMatrixFlag;
-   private static final Identifier crossIcoIdentifier = Identifier.of("matrixclient", "gen/cross");
+   private static final Identifier crossIcoIdentifier = Identifier.fromNamespaceAndPath("matrixclient", "gen/cross");
    private static boolean icoResetFlag;
    private static boolean gaugeIcoFlag;
    private static boolean mplayIcoFlag;
-   private static final Identifier gaugeIcoIdentifier = Identifier.of("matrixclient", "gen/gauge");
+   private static final Identifier gaugeIcoIdentifier = Identifier.fromNamespaceAndPath("matrixclient", "gen/gauge");
    private static boolean noteIcoFlag;
-   private static final Identifier signalIcoIdentifier = Identifier.of("matrixclient", "gen/signal");
-   private static final Identifier icoSpeedIdentifier = Identifier.of("matrixclient", "gen/speed");
+   private static final Identifier signalIcoIdentifier = Identifier.fromNamespaceAndPath("matrixclient", "gen/signal");
+   private static final Identifier icoSpeedIdentifier = Identifier.fromNamespaceAndPath("matrixclient", "gen/speed");
    private static boolean icoCubeFlag;
-   private static final Identifier pinIcoIdentifier = Identifier.of("matrixclient", "gen/pin");
-   private static final Identifier navIcoIdentifier = Identifier.of("matrixclient", "gen/nav");
-   private static final Identifier cloudIcoIdentifier = Identifier.of("matrixclient", "gen/cloud");
+   private static final Identifier pinIcoIdentifier = Identifier.fromNamespaceAndPath("matrixclient", "gen/pin");
+   private static final Identifier navIcoIdentifier = Identifier.fromNamespaceAndPath("matrixclient", "gen/nav");
+   private static final Identifier cloudIcoIdentifier = Identifier.fromNamespaceAndPath("matrixclient", "gen/cloud");
    private static boolean chevrondnIcoFlag;
    private static boolean icoShieldFlag;
-   private static final Identifier icoMatrixIdentifier = Identifier.of("matrixclient", "gen/server");
-   private static final Identifier mprevIcoIdentifier = Identifier.of("matrixclient", "gen/mprev");
-   private static final Identifier mnextIcoIdentifier = Identifier.of("matrixclient", "gen/mnext");
-   private static final Identifier mplayIcoIdentifier = Identifier.of("matrixclient", "gen/mplay");
-   private static final Identifier mpauseIcoIdentifier = Identifier.of("matrixclient", "gen/mpause");
-   private static final Identifier noteIcoIdentifier = Identifier.of("matrixclient", "gen/note");
+   private static final Identifier icoMatrixIdentifier = Identifier.fromNamespaceAndPath("matrixclient", "gen/server");
+   private static final Identifier mprevIcoIdentifier = Identifier.fromNamespaceAndPath("matrixclient", "gen/mprev");
+   private static final Identifier mnextIcoIdentifier = Identifier.fromNamespaceAndPath("matrixclient", "gen/mnext");
+   private static final Identifier mplayIcoIdentifier = Identifier.fromNamespaceAndPath("matrixclient", "gen/mplay");
+   private static final Identifier mpauseIcoIdentifier = Identifier.fromNamespaceAndPath("matrixclient", "gen/mpause");
+   private static final Identifier noteIcoIdentifier = Identifier.fromNamespaceAndPath("matrixclient", "gen/note");
    private static boolean mpauseIcoFlag;
-   private static final Identifier icoResetIdentifier = Identifier.of("matrixclient", "gen/reset");
+   private static final Identifier icoResetIdentifier = Identifier.fromNamespaceAndPath("matrixclient", "gen/reset");
    private static boolean navIcoFlag;
    private static boolean icoClockFlag;
    private static boolean cloudIcoFlag;
-   private static final Identifier identifier = Identifier.of("matrixclient", "gen/shield");
+   private static final Identifier identifier = Identifier.fromNamespaceAndPath("matrixclient", "gen/shield");
    private static boolean signalIcoFlag;
-   private static final Identifier icoCubeIdentifier = Identifier.of("matrixclient", "gen/cube");
-   private static final Identifier chevrondnIcoIdentifier = Identifier.of("matrixclient", "gen/chevrondn");
+   private static final Identifier icoCubeIdentifier = Identifier.fromNamespaceAndPath("matrixclient", "gen/cube");
+   private static final Identifier chevrondnIcoIdentifier = Identifier.fromNamespaceAndPath("matrixclient", "gen/chevrondn");
    private static boolean icoCheckFlag;
    private static boolean mprevIcoFlag;
-   private static final Identifier starIcoIdentifier = Identifier.of("matrixclient", "gen/star");
+   private static final Identifier starIcoIdentifier = Identifier.fromNamespaceAndPath("matrixclient", "gen/star");
    private static boolean icoClockActive;
-   private static final Identifier icoClockIdentifier = Identifier.of("matrixclient", "gen/clock");
+   private static final Identifier icoClockIdentifier = Identifier.fromNamespaceAndPath("matrixclient", "gen/clock");
    private static boolean starIcoFlag;
    private static boolean chevronIcoFlag;
-   private static final Identifier heartIcoIdentifier = Identifier.of("matrixclient", "gen/heart");
-   private static final Identifier icoGenIdentifier = Identifier.of("matrixclient", "gen/clockhud");
+   private static final Identifier heartIcoIdentifier = Identifier.fromNamespaceAndPath("matrixclient", "gen/heart");
+   private static final Identifier icoGenIdentifier = Identifier.fromNamespaceAndPath("matrixclient", "gen/clockhud");
    private static final Map<String, Identifier> GEN_MATRIXCLIENT_MAP = new HashMap<>();
    private static boolean heartIcoFlag;
    private static final Map<String, Identifier> GENERATED_IDENTIFIER_CACHE = new HashMap<>();
@@ -85,11 +85,11 @@ public final class IcoGenUtils {
          int[] rgb = bufferedImage.getRGB(0, 0, 64, 64, null, 0, 64);
 
          for (int i = 0; i < rgb.length; i++) {
-            nativeImage.setColorArgb(i % 64, i / 64, rgb[i]);
+            nativeImage.setPixel(i % 64, i / 64, rgb[i]);
          }
 
-         NativeImageBackedTexture nativeImageBackedTexture = new NativeImageBackedTexture(() -> strokeTextureText, nativeImage);
-         MinecraftClient.getInstance().getTextureManager().registerTexture(id2, nativeImageBackedTexture);
+         DynamicTexture nativeImageBackedTexture = new DynamicTexture(() -> strokeTextureText, nativeImage);
+         Minecraft.getInstance().getTextureManager().register(id2, nativeImageBackedTexture);
          return true;
       } catch (Throwable e) {
          return false;
@@ -155,7 +155,7 @@ public final class IcoGenUtils {
       if (matrixclient_gen_map != null) {
          return matrixclient_gen_map;
       } else {
-         Identifier identifier = Identifier.of("matrixclient", "gen/lucide_" + identifierText.replace('-', '_'));
+         Identifier identifier = Identifier.fromNamespaceAndPath("matrixclient", "gen/lucide_" + identifierText.replace('-', '_'));
 
          String[] texts = switch (identifierText) {
             case "backpack" -> new String[]{
@@ -289,7 +289,7 @@ public final class IcoGenUtils {
       if (matrixclient_gen_map != null) {
          return matrixclient_gen_map;
       } else {
-         Identifier identifier = Identifier.of("matrixclient", "gen/line_" + identifierText);
+         Identifier identifier = Identifier.fromNamespaceAndPath("matrixclient", "gen/line_" + identifierText);
          String icoGenText = "matrix_ico_line_" + identifierText;
          switch (identifierText) {
             case "clock":
@@ -695,12 +695,12 @@ public final class IcoGenUtils {
                   }
                }
 
-               nativeImage.setColorArgb(j, i, strokeTextureTotal / (strokeTextureFactor * strokeTextureFactor) << 24 | 16777215);
+               nativeImage.setPixel(j, i, strokeTextureTotal / (strokeTextureFactor * strokeTextureFactor) << 24 | 16777215);
             }
          }
 
-         NativeImageBackedTexture nativeImageBackedTexture = new NativeImageBackedTexture(() -> strokeTextureText, nativeImage);
-         MinecraftClient.getInstance().getTextureManager().registerTexture(id2, nativeImageBackedTexture);
+         DynamicTexture nativeImageBackedTexture = new DynamicTexture(() -> strokeTextureText, nativeImage);
+         Minecraft.getInstance().getTextureManager().register(id2, nativeImageBackedTexture);
          return true;
       } catch (Throwable e) {
          return false;
@@ -1064,7 +1064,7 @@ public final class IcoGenUtils {
       if (gen_matrixclient_map != null) {
          return gen_matrixclient_map;
       } else {
-         Identifier identifier = Identifier.of("matrixclient", "gen/ui_" + identifierText);
+         Identifier identifier = Identifier.fromNamespaceAndPath("matrixclient", "gen/ui_" + identifierText);
          String icoGenText = "matrix_ico_ui_" + identifierText;
          double identifierValue = 64.0;
 
@@ -1262,7 +1262,7 @@ public final class IcoGenUtils {
       if (gen_matrixclient_map != null) {
          return gen_matrixclient_map;
       } else {
-         Identifier identifier = Identifier.of("matrixclient", "gen/hud_" + identifierText);
+         Identifier identifier = Identifier.fromNamespaceAndPath("matrixclient", "gen/hud_" + identifierText);
          String strokeTextureText = "matrix_ico_hud_" + identifierText;
          switch (identifierText) {
             case "person":
@@ -1430,11 +1430,11 @@ public final class IcoGenUtils {
          int[] rgb = bufferedImage.getRGB(0, 0, strokeTextureDivisor, strokeTextureDivisor, null, 0, strokeTextureDivisor);
 
          for (int i = 0; i < rgb.length; i++) {
-            nativeImage.setColorArgb(i % strokeTextureDivisor, i / strokeTextureDivisor, rgb[i] & 0xFF000000 | 16777215);
+            nativeImage.setPixel(i % strokeTextureDivisor, i / strokeTextureDivisor, rgb[i] & 0xFF000000 | 16777215);
          }
 
-         NativeImageBackedTexture nativeImageBackedTexture = new NativeImageBackedTexture(() -> strokeTextureText, nativeImage);
-         MinecraftClient.getInstance().getTextureManager().registerTexture(id2, nativeImageBackedTexture);
+         DynamicTexture nativeImageBackedTexture = new DynamicTexture(() -> strokeTextureText, nativeImage);
+         Minecraft.getInstance().getTextureManager().register(id2, nativeImageBackedTexture);
          return true;
       } catch (Throwable e) {
          return false;

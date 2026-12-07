@@ -1,10 +1,10 @@
 package com.matrix.client.utils;
 
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.Mth;
 
 public final class WrapDegreesUtils {
    public static float stepAngleProportional(float wrapDegrees, float wrapDegreesValue, float wrapDegreesFactor, float wrapDegreesValue2, float wrapDegreesLimit) {
-      float planValuesItem = MathHelper.wrapDegrees(wrapDegreesValue - wrapDegrees);
+      float planValuesItem = Mth.wrapDegrees(wrapDegreesValue - wrapDegrees);
       float abs2 = Math.abs(planValuesItem);
       if (abs2 < 1.0E-4F) {
          return wrapDegrees;
@@ -27,7 +27,7 @@ public final class WrapDegreesUtils {
    }
 
    public static float stepAngleClamped(float wrapDegreesValue, float wrapDegreesValue2, float wrapDegreesValue3) {
-      float wrapDegrees = MathHelper.wrapDegrees(wrapDegreesValue2 - wrapDegreesValue);
+      float wrapDegrees = Mth.wrapDegrees(wrapDegreesValue2 - wrapDegreesValue);
       if (wrapDegrees > wrapDegreesValue3) {
          wrapDegrees = wrapDegreesValue3;
       } else if (wrapDegrees < -wrapDegreesValue3) {

@@ -1,16 +1,16 @@
 package com.matrix.client.utils;
 
 import java.util.Set;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockEntityProvider;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Falling;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.BlockView;
-import net.minecraft.world.EmptyBlockView;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.Fallable;
+import net.minecraft.world.level.block.state.BlockState;
 
 public final class MinecraftOreUtils {
    public static final Set<String> MINECRAFT_TABLE_SET = Set.of(
@@ -79,23 +79,23 @@ public final class MinecraftOreUtils {
    public static boolean isFullCube(ItemStack itemStack) {
       if (!canEmpty(itemStack)) {
          return false;
-      } else if (canMinecraftTable(Registries.ITEM.getId(itemStack.getItem()).toString())) {
+      } else if (canMinecraftTable(BuiltInRegistries.ITEM.getKey(itemStack.getItem()).toString())) {
          return false;
       } else {
          Block block = ((BlockItem)itemStack.getItem()).getBlock();
-         return !(block instanceof Falling) && !(block instanceof BlockEntityProvider)
-            ? block.getDefaultState().isFullCube(EmptyBlockView.INSTANCE, BlockPos.ORIGIN)
+         return !(block instanceof Fallable) && !(block instanceof EntityBlock)
+            ? block.defaultBlockState().isCollisionShapeFullBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO)
             : false;
       }
    }
 
-   public static boolean canCubeTable(BlockState blockState, BlockView blockView, BlockPos pos2) {
+   public static boolean canCubeTable(BlockState blockState, BlockGetter blockView, BlockPos pos2) {
       if (blockState != null && !blockState.isAir()) {
          Block block = blockState.getBlock();
-         if (block instanceof BlockEntityProvider) {
+         if (block instanceof EntityBlock) {
             return false;
          } else {
-            return MINECRAFT_TABLE_SET.contains(Registries.BLOCK.getId(block).toString()) ? false : blockState.isFullCube(blockView, pos2);
+            return MINECRAFT_TABLE_SET.contains(BuiltInRegistries.BLOCK.getKey(block).toString()) ? false : blockState.isCollisionShapeFullBlock(blockView, pos2);
          }
       } else {
          return false;

@@ -4,9 +4,9 @@ import com.matrix.client.config.BooleanSetting;
 import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.DoubleSetting;
 import com.matrix.client.utils.IconsPngType;
+import net.minecraft.client.player.LocalPlayer;
 import ai.auth.Module;
 import ai.auth.ModuleRegistry;
-import net.minecraft.client.network.ClientPlayerEntity;
 
 /**
  * Real NoFall: every movement packet sent while falling claims you are on the ground, so the
@@ -26,13 +26,13 @@ public class NoFall extends Module {
       return (NoFall)ModuleRegistry.getModule(NoFall.class);
    }
 
-   public static boolean shouldSpoof(ClientPlayerEntity player) {
+   public static boolean shouldSpoof(LocalPlayer player) {
       NoFall noFall = get();
       if (noFall == null || !noFall.isEnabled() || player == null) {
          return false;
       }
 
-      return !player.isOnGround() && player.getVelocity().y < 0.0 && player.fallDistance >= noFall.minFall.getValue();
+      return !player.onGround() && player.getDeltaMovement().y < 0.0 && player.fallDistance >= noFall.minFall.getValue();
    }
 
    public static boolean shouldClearDistance() {

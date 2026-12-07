@@ -6,19 +6,19 @@ import com.matrix.client.entity.ClientThreadUtils;
 import com.matrix.client.entity.ThreadClientHandlerConst;
 import com.matrix.client.entity.ThreadClientHandlerConst.Result;
 import com.matrix.client.inventory.SelectedInventoryUtils;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.Items;
-import net.minecraft.item.MaceItem;
-import net.minecraft.util.hit.EntityHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.hit.HitResult.Type;
 import ai.auth.Module;
 import com.matrix.client.categories.combat.AutoInventoryTotem;
 import com.matrix.client.utils.IconsPngType;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.MaceItem;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.HitResult.Type;
 
 public class TridentAssist extends Module implements ThreadClientHandlerConst {
    private long approvedAttackTime;
@@ -40,12 +40,12 @@ public class TridentAssist extends Module implements ThreadClientHandlerConst {
       return tridentAssistLimit >= 10;
    }
 
-   private void releaseChargedTrident(ClientPlayerEntity player) {
-      if (player.isUsingItem() && player.getActiveItem().isOf(Items.TRIDENT)) {
-         int itemUseTime = player.getItemUseTime();
+   private void releaseChargedTrident(LocalPlayer player) {
+      if (player.isUsingItem() && player.getUseItem().is(Items.TRIDENT)) {
+         int itemUseTime = player.getTicksUsingItem();
          if (isTridentCharged(itemUseTime)) {
-            mc.interactionManager.stopUsingItem(player);
-            mc.options.useKey.setPressed(false);
+            mc.gameMode.releaseUsingItem(player);
+            mc.options.keyUse.setDown(false);
          }
       }
    }
@@ -61,8 +61,8 @@ public class TridentAssist extends Module implements ThreadClientHandlerConst {
       this.addSettings(new ConfigSetting[]{this.meleeTiming, this.critTiming, this.autoRelease});
    }
 
-   private static boolean isFreeFalling(ClientPlayerEntity player) {
-      return !player.isOnGround() && !player.isClimbing() && !player.isTouchingWater() && !player.isInLava() && !player.hasVehicle() && !player.isGliding() && !player.getAbilities().flying;
+   private static boolean isFreeFalling(LocalPlayer player) {
+      return !player.onGround() && !player.onClimbable() && !player.isInWater() && !player.isInLava() && !player.isPassenger() && !player.isFallFlying() && !player.getAbilities().flying;
    }
 
    private void resetState() {
@@ -81,12 +81,12 @@ public class TridentAssist extends Module implements ThreadClientHandlerConst {
       this.resetState();
    }
 
-   private static boolean hasMaceSmashAvailable(ClientPlayerEntity player) {
-      if (!MaceItem.shouldDealAdditionalDamage(player)) {
+   private static boolean hasMaceSmashAvailable(LocalPlayer player) {
+      if (!MaceItem.canSmashAttack(player)) {
          return false;
       } else {
-         for (int i = 0; i < PlayerInventory.getHotbarSize(); i++) {
-            if (player.getInventory().getStack(i).getItem() instanceof MaceItem) {
+         for (int i = 0; i < Inventory.getSelectionSize(); i++) {
+            if (player.getInventory().getItem(i).getItem() instanceof MaceItem) {
                return true;
             }
          }
@@ -105,7 +105,7 @@ public class TridentAssist extends Module implements ThreadClientHandlerConst {
    }
 
    private boolean isAttackBlocked() {
-      return mc.attackCooldown > 0
+      return mc.missTime > 0
          || ClientThreadUtils.isEntityActive()
          || ClientThreadUtils.isARRAY_DEQUE()
          || ClientThreadUtils.isFlag4()
@@ -115,14 +115,14 @@ public class TridentAssist extends Module implements ThreadClientHandlerConst {
 
    @Override
    public Result resolveAttackIntercept(Object obj, Entity entity) {
-      ClientPlayerEntity player = mc.player;
+      LocalPlayer player = mc.player;
       if (player == null || !this.isTimingEnabled() || !isHoldingTrident(player)) {
          return Result.PASS;
       } else if (obj != this) {
          if (obj != null) {
             return Result.PASS;
          } else if (entity == null) {
-            return this.meleeTiming.isEnabled() && this.isCrosshairMiss() && !isCooldownFull(player.getAttackCooldownProgress(0.0F)) ? Result.BLOCK : Result.PASS;
+            return this.meleeTiming.isEnabled() && this.isCrosshairMiss() && !isCooldownFull(player.getAttackStrengthScale(0.0F)) ? Result.BLOCK : Result.PASS;
          } else if (!(entity instanceof LivingEntity livingEntity && livingEntity.isAlive() && !hasMaceSmashAvailable(player))) {
             return Result.PASS;
          } else if (this.isReadyToAttack(player)) {
@@ -140,21 +140,21 @@ public class TridentAssist extends Module implements ThreadClientHandlerConst {
    }
 
    private LivingEntity getCrosshairEntity() {
-      return mc.crosshairTarget instanceof EntityHitResult entityHitResult && entityHitResult.getEntity() instanceof LivingEntity livingEntity ? livingEntity : null;
+      return mc.hitResult instanceof EntityHitResult entityHitResult && entityHitResult.getEntity() instanceof LivingEntity livingEntity ? livingEntity : null;
    }
 
    static boolean isWaitingForCritFall(boolean tridentAssistFlag, boolean tridentAssistFlag2, double tridentAssistValue, int tridentAssistValue2) {
       return tridentAssistFlag && tridentAssistFlag2 && tridentAssistValue <= 0.0 && tridentAssistValue2 < 8;
    }
 
-   private void updateScheduledAttack(ClientPlayerEntity player) {
+   private void updateScheduledAttack(LocalPlayer player) {
       long chargingRiptideTime = ClientThreadUtils.getTime();
-      if (this.isTimingEnabled() && isHoldingTrident(player) && !player.isUsingItem() && mc.currentScreen == null && !hasTargetExpired(chargingRiptideTime, this.targetSetTimeMs)) {
+      if (this.isTimingEnabled() && isHoldingTrident(player) && !player.isUsingItem() && mc.screen == null && !hasTargetExpired(chargingRiptideTime, this.targetSetTimeMs)) {
          LivingEntity crosshairEntity = this.getCrosshairEntity();
          if (crosshairEntity != null && crosshairEntity.getId() == this.targetEntityId) {
             if (!crosshairEntity.isAlive()) {
                this.clearTarget();
-            } else if (isCooldownSatisfied(this.meleeTiming.isEnabled(), player.getAttackCooldownProgress(0.0F))) {
+            } else if (isCooldownSatisfied(this.meleeTiming.isEnabled(), player.getAttackStrengthScale(0.0F))) {
                if (this.shouldWaitForCrit(player)) {
                   this.critWaitTicks++;
                } else if (!this.isAttackBlocked() && !ClientThreadUtils.isOptionsPressed()) {
@@ -174,8 +174,8 @@ public class TridentAssist extends Module implements ThreadClientHandlerConst {
 
    @Override
    protected void onReset() {
-      ClientPlayerEntity player = mc.player;
-      if (player != null && mc.interactionManager != null && mc.options != null) {
+      LocalPlayer player = mc.player;
+      if (player != null && mc.gameMode != null && mc.options != null) {
          if (this.autoRelease.isEnabled()) {
             this.releaseChargedTrident(player);
          }
@@ -188,7 +188,7 @@ public class TridentAssist extends Module implements ThreadClientHandlerConst {
       }
    }
 
-   private void setTarget(ClientPlayerEntity player, LivingEntity entity) {
+   private void setTarget(LocalPlayer player, LivingEntity entity) {
       long time = ClientThreadUtils.getTime();
       if (this.targetEntityId != entity.getId()) {
          this.critWaitTicks = 0;
@@ -198,12 +198,12 @@ public class TridentAssist extends Module implements ThreadClientHandlerConst {
       this.targetSetTimeMs = time;
    }
 
-   private boolean shouldWaitForCrit(ClientPlayerEntity player) {
+   private boolean shouldWaitForCrit(LocalPlayer player) {
       return this.critTiming.isEnabled() && isWaitingForCritFall(isFreeFalling(player), canCritNormally(player), player.fallDistance, this.critWaitTicks);
    }
 
-   private boolean isReadyToAttack(ClientPlayerEntity player) {
-      return isCooldownSatisfied(this.meleeTiming.isEnabled(), player.getAttackCooldownProgress(0.0F)) && !this.shouldWaitForCrit(player);
+   private boolean isReadyToAttack(LocalPlayer player) {
+      return isCooldownSatisfied(this.meleeTiming.isEnabled(), player.getAttackStrengthScale(0.0F)) && !this.shouldWaitForCrit(player);
    }
 
    static boolean isCooldownSatisfied(boolean tridentAssistFlag, float tridentAssistValue) {
@@ -211,12 +211,12 @@ public class TridentAssist extends Module implements ThreadClientHandlerConst {
    }
 
    private boolean isCrosshairMiss() {
-      HitResult crosshairTarget = mc.crosshairTarget;
+      HitResult crosshairTarget = mc.hitResult;
       return crosshairTarget == null || crosshairTarget.getType() == Type.MISS;
    }
 
-   private static boolean isHoldingTrident(ClientPlayerEntity player) {
-      return player.getMainHandStack().isOf(Items.TRIDENT);
+   private static boolean isHoldingTrident(LocalPlayer player) {
+      return player.getMainHandItem().is(Items.TRIDENT);
    }
 
    @Override
@@ -224,8 +224,8 @@ public class TridentAssist extends Module implements ThreadClientHandlerConst {
       this.resetState();
    }
 
-   private static boolean canCritNormally(ClientPlayerEntity player) {
-      return !player.isSprinting() && !player.hasBlindnessEffect() && !player.hasStatusEffect(StatusEffects.SLOW_FALLING) && !player.hasStatusEffect(StatusEffects.LEVITATION);
+   private static boolean canCritNormally(LocalPlayer player) {
+      return !player.isSprinting() && !player.isMobilityRestricted() && !player.hasEffect(MobEffects.SLOW_FALLING) && !player.hasEffect(MobEffects.LEVITATION);
    }
 
    private boolean isTimingEnabled() {

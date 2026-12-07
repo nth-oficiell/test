@@ -19,14 +19,14 @@ import java.util.Map;
 import java.util.Map.Entry;
 import java.util.PriorityQueue;
 import java.util.Set;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.ShapeContext;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.BlockView;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 import com.matrix.client.utils.WalkRouteFinder;
 import com.matrix.client.utils.BlockStateUtilsView;
 import com.matrix.client.utils.Nodes;
@@ -35,7 +35,7 @@ public final class BlockStateUtilsNodes {
    private static final int[][] tempsFeetInts = new int[][]{
       {1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {1, 1, 0}, {-1, 1, 0}, {0, 1, 1}, {0, 1, -1}, {1, -1, 0}, {-1, -1, 0}, {0, -1, 1}, {0, -1, -1}
    };
-   private static final BlockState DEFAULT_DIRT_STATE = Blocks.DIRT.getDefaultState();
+   private static final BlockState DEFAULT_DIRT_STATE = Blocks.DIRT.defaultBlockState();
 
    public static Nodes getNodes(BlockStateUtilsNodes.MutableWorld mutableWorld, BlockStateUtilsNodes.WorkSource workSource, BlockStateUtilsNodes.Survey survey) {
       var arrayList = new ArrayList();
@@ -58,24 +58,24 @@ public final class BlockStateUtilsNodes {
    }
 
    public static int getLongY(long longYValue) {
-      return BlockPos.unpackLongY(longYValue);
+      return BlockPos.getY(longYValue);
    }
 
    private BlockStateUtilsNodes() {
    }
 
-   public static Nodes getDirBatch(BlockView blockView, BlockStateUtilsNodes.WorkSource workSource, long dirBatchValue) {
+   public static Nodes getDirBatch(BlockGetter blockView, BlockStateUtilsNodes.WorkSource workSource, long dirBatchValue) {
       BlockPos long2 = unpackBlockPos(dirBatchValue);
       if (!WalkRouteFinder.isStandable(blockView, long2)) {
          return null;
       } else {
-         Vec3d add = getBlockCenter(long2);
+         Vec3 add = getBlockCenter(long2);
          double settingAuto = workSource.getSettingAuto();
          double dirBatchValue2 = (settingAuto + 1.0) * (settingAuto + 1.0);
          var arrayList = new ArrayList();
 
          for (long getAutoBuilderItem : workSource.getAutoBuilder(dirBatchValue, dirBatchValue2)) {
-            if (!(Vec3d.ofCenter(unpackBlockPos(getAutoBuilderItem)).squaredDistanceTo(add) > dirBatchValue2)) {
+            if (!(Vec3.atCenterOf(unpackBlockPos(getAutoBuilderItem)).distanceToSqr(add) > dirBatchValue2)) {
                BlockState autoBuilder = workSource.getAutoBuilder(getAutoBuilderItem);
                if (autoBuilder != null && !workSource.canBlock(autoBuilder) && workSource.canAutoBuilder(autoBuilder)) {
                   Requirements autoBuilder2 = workSource.getAutoBuilder(blockView, getAutoBuilderItem, autoBuilder);
@@ -126,22 +126,22 @@ public final class BlockStateUtilsNodes {
    }
 
    public static int getLongZ(long longZValue) {
-      return BlockPos.unpackLongZ(longZValue);
+      return BlockPos.getZ(longZValue);
    }
 
-   private static double getDistanceToBlockCenter(Vec3d vec, long centerValue) {
-      return MathClampUtils.getWrapDegrees(vec, Vec3d.ofCenter(unpackBlockPos(centerValue)))[0];
+   private static double getDistanceToBlockCenter(Vec3 vec, long centerValue) {
+      return MathClampUtils.getWrapDegrees(vec, Vec3.atCenterOf(unpackBlockPos(centerValue)))[0];
    }
 
-   public static Vec3d getBlockCenter(BlockPos pos) {
-      return Vec3d.ofCenter(pos).add(0.0, 1.12, 0.0);
+   public static Vec3 getBlockCenter(BlockPos pos) {
+      return Vec3.atCenterOf(pos).add(0.0, 1.12, 0.0);
    }
 
    public static long packBlockPos(int blockNodesValue, int blockNodesValue2, int blockNodesValue3) {
       return BlockPos.asLong(blockNodesValue, blockNodesValue2, blockNodesValue3);
    }
 
-   public static Nodes getNodes(BlockView blockView, BlockStateUtilsNodes.WorkSource workSource, BlockStateUtilsNodes.Survey survey, int nodesValue) {
+   public static Nodes getNodes(BlockGetter blockView, BlockStateUtilsNodes.WorkSource workSource, BlockStateUtilsNodes.Survey survey, int nodesValue) {
       return getLocalComponent(blockView, workSource, survey, nodesValue, Set.of());
    }
 
@@ -231,7 +231,7 @@ public final class BlockStateUtilsNodes {
       }
    }
 
-   public static Nodes getStaticBatchNodes(BlockView blockView, BlockStateUtilsNodes.WorkSource workSource, BlockStateUtilsNodes.Survey survey) {
+   public static Nodes getStaticBatchNodes(BlockGetter blockView, BlockStateUtilsNodes.WorkSource workSource, BlockStateUtilsNodes.Survey survey) {
       long batchStaticValue = 0L;
       int batchStaticValue2 = 0;
       int batchStaticLimit = Integer.MAX_VALUE;
@@ -284,13 +284,13 @@ public final class BlockStateUtilsNodes {
       return reject == Reject.NO_STAND || reject == Reject.OUT_OF_REACH || reject == Reject.NO_LOS;
    }
 
-   private static List<Long> getAbsentDir(BlockView blockView, BlockStateUtilsNodes.WorkSource workSource, long absentDirValue, List<Long> list) {
+   private static List<Long> getAbsentDir(BlockGetter blockView, BlockStateUtilsNodes.WorkSource workSource, long absentDirValue, List<Long> list) {
       var arrayList = new ArrayList();
-      Vec3d add = getBlockCenter(unpackBlockPos(absentDirValue));
+      Vec3 add = getBlockCenter(unpackBlockPos(absentDirValue));
       double settingAuto = workSource.getSettingAuto();
 
       for (long longValue : list) {
-         if (!(Vec3d.ofCenter(unpackBlockPos(longValue)).squaredDistanceTo(add) > (settingAuto + 1.0) * (settingAuto + 1.0))) {
+         if (!(Vec3.atCenterOf(unpackBlockPos(longValue)).distanceToSqr(add) > (settingAuto + 1.0) * (settingAuto + 1.0))) {
             BlockState autoBuilder = workSource.getAutoBuilder(longValue);
             if (autoBuilder != null && !workSource.canBlock(autoBuilder) && workSource.canAutoBuilder(autoBuilder)) {
                Requirements autoBuilder2 = workSource.getAutoBuilder(blockView, longValue, autoBuilder);
@@ -305,7 +305,7 @@ public final class BlockStateUtilsNodes {
                         autoBuilder2.yaw(),
                         autoBuilder2.axis(),
                         false,
-                        ShapeContext.absent(),
+                        CollisionContext.empty(),
                         workSource.getApiAuto()
                      )
                      .isHit()) {
@@ -318,11 +318,11 @@ public final class BlockStateUtilsNodes {
       return arrayList;
    }
 
-   public static BlockStateUtilsNodes.Survey buildSurvey(BlockView blockView, BlockStateUtilsNodes.WorkSource workSource) {
+   public static BlockStateUtilsNodes.Survey buildSurvey(BlockGetter blockView, BlockStateUtilsNodes.WorkSource workSource) {
       BlockStateUtilsNodes.Survey survey = new BlockStateUtilsNodes.Survey();
       double settingAuto = workSource.getSettingAuto();
       int sixDirLimit = (int)Math.ceil(settingAuto) + 1;
-      ShapeContext absent = workSource.getAbsent();
+      CollisionContext absent = workSource.getAbsent();
       var arrayList = new ArrayList();
 
       for (long sixDirValue : workSource.getAutoBuilder()) {
@@ -340,7 +340,7 @@ public final class BlockStateUtilsNodes {
          BlockPos long3 = unpackBlockPos(getFacelessPaveItem);
          if (WalkRouteFinder.isStandable(blockView, long3)) {
             survey.directionCount++;
-            Vec3d add = getBlockCenter(long3);
+            Vec3 add = getBlockCenter(long3);
             ArrayList botCrystalValue = null;
 
             for (int i = -sixDirLimit; i <= sixDirLimit; i++) {
@@ -352,7 +352,7 @@ public final class BlockStateUtilsNodes {
                            survey.surveyCount++;
                         } else {
                            BlockPos long4 = unpackBlockPos(longYValue);
-                           if (Vec3d.ofCenter(long4).squaredDistanceTo(add) > (settingAuto + 1.0) * (settingAuto + 1.0)) {
+                           if (Vec3.atCenterOf(long4).distanceToSqr(add) > (settingAuto + 1.0) * (settingAuto + 1.0)) {
                               survey.surveyCount++;
                            } else {
                               BlockState autoBuilder = workSource.getAutoBuilder(longYValue);
@@ -460,7 +460,7 @@ public final class BlockStateUtilsNodes {
    }
 
    private static String getBlockIdString(BlockState state) {
-      return state == null ? "" : Registries.BLOCK.getId(state.getBlock()).toString();
+      return state == null ? "" : BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
    }
 
    private static int getReachableCount(long blockNodesValue, Map<Long, Set<Long>> map, Map<Long, Integer> map2, Set<Long> set) {
@@ -487,7 +487,7 @@ public final class BlockStateUtilsNodes {
    }
 
    public static int getLongX(long longXValue) {
-      return BlockPos.unpackLongX(longXValue);
+      return BlockPos.getX(longXValue);
    }
 
    private static int getKeyDistance(long blockNodesValue, long longXValue) {
@@ -498,12 +498,12 @@ public final class BlockStateUtilsNodes {
       if (centerSquaredValue2 <= 0) {
          return true;
       } else {
-         Vec3d add = getBlockCenter(unpackBlockPos(centerSquaredValue));
+         Vec3 add = getBlockCenter(unpackBlockPos(centerSquaredValue));
          double centerSquaredLimit = (workSource.getSettingAuto() + 1.0) * (workSource.getSettingAuto() + 1.0);
          int centerSquaredCounter = 0;
 
          for (long longValue : list) {
-            if (Vec3d.ofCenter(unpackBlockPos(longValue)).squaredDistanceTo(add) <= centerSquaredLimit) {
+            if (Vec3.atCenterOf(unpackBlockPos(longValue)).distanceToSqr(add) <= centerSquaredLimit) {
                if (++centerSquaredCounter >= centerSquaredValue2) {
                   return true;
                }
@@ -522,8 +522,8 @@ public final class BlockStateUtilsNodes {
       return packBlockPos(getLongX(blockNodesValue) >> 2, getLongY(blockNodesValue) >> 2, getLongZ(blockNodesValue) >> 2);
    }
 
-   private static double getSquaredDistance(double squaredDistanceValue, Vec3d vec, long longXValue) {
-      return squaredDistanceValue + Math.sqrt(vec.squaredDistanceTo(getLongX(longXValue), getLongY(longXValue), getLongZ(longXValue)));
+   private static double getSquaredDistance(double squaredDistanceValue, Vec3 vec, long longXValue) {
+      return squaredDistanceValue + Math.sqrt(vec.distanceToSqr(getLongX(longXValue), getLongY(longXValue), getLongZ(longXValue)));
    }
 
    public static Nodes getNodes(
@@ -554,7 +554,7 @@ public final class BlockStateUtilsNodes {
    }
 
    public static BlockPos unpackBlockPos(long longValue) {
-      return BlockPos.fromLong(longValue);
+      return BlockPos.of(longValue);
    }
 
    public static Nodes computeNodesFromSurvey(BlockStateUtilsNodes.MutableWorld mutableWorld, BlockStateUtilsNodes.WorkSource workSource, BlockStateUtilsNodes.Survey survey) {
@@ -565,20 +565,20 @@ public final class BlockStateUtilsNodes {
       return blockNodesValue * 0.3 + batchStaticLimit * 0.2 + blockNodesValue3 * 0.9;
    }
 
-   private static boolean canReplaceableAir(BlockView blockView, BlockPos pos) {
+   private static boolean canReplaceableAir(BlockGetter blockView, BlockPos pos) {
       BlockState blockState = blockView.getBlockState(pos);
-      return blockState.isAir() || blockState.isReplaceable();
+      return blockState.isAir() || blockState.canBeReplaced();
    }
 
-   private static boolean canReplaceableCollision(BlockView blockView, BlockPos pos, Set<Long> set) {
+   private static boolean canReplaceableCollision(BlockGetter blockView, BlockPos pos, Set<Long> set) {
       for (Direction direction : Direction.values()) {
-         BlockPos offset = pos.offset(direction);
+         BlockPos offset = pos.relative(direction);
          if (set.contains(offset.asLong())) {
             return true;
          }
 
          BlockState blockState = blockView.getBlockState(offset);
-         if (!blockState.isAir() && !blockState.isReplaceable() && !blockState.getCollisionShape(blockView, offset).isEmpty()) {
+         if (!blockState.isAir() && !blockState.canBeReplaced() && !blockState.getCollisionShape(blockView, offset).isEmpty()) {
             return true;
          }
       }
@@ -586,8 +586,8 @@ public final class BlockStateUtilsNodes {
       return false;
    }
 
-   static List<Long> getReplaceableCollision(BlockView blockView, BlockStateUtilsNodes.WorkSource workSource, long replaceableCollisionValue, List<Long> list) {
-      Vec3d add = getBlockCenter(unpackBlockPos(replaceableCollisionValue));
+   static List<Long> getReplaceableCollision(BlockGetter blockView, BlockStateUtilsNodes.WorkSource workSource, long replaceableCollisionValue, List<Long> list) {
+      Vec3 add = getBlockCenter(unpackBlockPos(replaceableCollisionValue));
       var hashSet = new HashSet(list);
       var hashMap = new HashMap();
 
@@ -596,9 +596,9 @@ public final class BlockStateUtilsNodes {
          boolean replaceableCollisionFlag = false;
 
          for (Direction direction : Direction.values()) {
-            BlockPos offset = unpackBlockPos(longValue).offset(direction);
+            BlockPos offset = unpackBlockPos(longValue).relative(direction);
             BlockState blockState = blockView.getBlockState(offset);
-            if (!blockState.isAir() && !blockState.isReplaceable() && !blockState.getCollisionShape(blockView, offset).isEmpty()) {
+            if (!blockState.isAir() && !blockState.canBeReplaced() && !blockState.getCollisionShape(blockView, offset).isEmpty()) {
                replaceableCollisionFlag = true;
                break;
             }
@@ -620,7 +620,7 @@ public final class BlockStateUtilsNodes {
       var arrayList = new ArrayList(list);
       arrayList.sort(
          Comparator.<Long>comparingInt(long2 -> ((int) (Integer) (hashMap2.getOrDefault(long2, 0))))
-            .thenComparing(long3 -> -Vec3d.ofCenter(unpackBlockPos(long3)).squaredDistanceTo(add))
+            .thenComparing(long3 -> -Vec3.atCenterOf(unpackBlockPos(long3)).distanceToSqr(add))
             .thenComparing(srcx -> getBlockIdString(workSource.getAutoBuilder(srcx)))
             .thenComparingDouble(long4 -> getDistanceToBlockCenter(add, long4))
       );
@@ -708,14 +708,14 @@ public final class BlockStateUtilsNodes {
          }
       }
 
-      Vec3d center = Vec3d.ofCenter(unpackBlockPos(tempsFeetValue));
+      Vec3 center = Vec3.atCenterOf(unpackBlockPos(tempsFeetValue));
       PriorityQueue priorityQueue = new PriorityQueue<>(Comparator.comparingDouble(BlockStateUtilsNodes.Lane::priority));
       var hashMap = new HashMap();
 
       for (long getFacelessPaveItem : workSource.getFacelessPave()) {
          if (workSource.getFacelessPave(getFacelessPaveItem) >= 0
             && WalkRouteFinder.isStandable(mutableWorld, unpackBlockPos(getFacelessPaveItem))
-            && !(center.squaredDistanceTo(getLongX(getFacelessPaveItem), getLongY(getFacelessPaveItem), getLongZ(getFacelessPaveItem)) > 576.0)) {
+            && !(center.distanceToSqr(getLongX(getFacelessPaveItem), getLongY(getFacelessPaveItem), getLongZ(getFacelessPaveItem)) > 576.0)) {
             priorityQueue.add(new BlockStateUtilsNodes.Lane(getFacelessPaveItem, null, 0, 0.0, getSquaredDistance(0.0, center, getFacelessPaveItem), Set.of()));
             hashMap.put(getFacelessPaveItem * 31L, 0.0);
          }
@@ -739,21 +739,21 @@ public final class BlockStateUtilsNodes {
             }
 
             if (blockStateUtilsNodesLane.steps < 28) {
-               boolean replaceableAir = canReplaceableAir(mutableWorld, unpackBlockPos(blockStateUtilsNodesLane.feet).up(2));
+               boolean replaceableAir = canReplaceableAir(mutableWorld, unpackBlockPos(blockStateUtilsNodesLane.feet).above(2));
 
                for (int[] tempsFeetValues : tempsFeetInts) {
                   if (tempsFeetValues[1] <= 0 || replaceableAir) {
                      long packBlockPos5 = packBlockPos(getLongX(blockStateUtilsNodesLane.feet) + tempsFeetValues[0], getLongY(blockStateUtilsNodesLane.feet) + tempsFeetValues[1], getLongZ(blockStateUtilsNodesLane.feet) + tempsFeetValues[2]);
                      BlockPos long2 = unpackBlockPos(packBlockPos5);
-                     if (canReplaceableAir(mutableWorld, long2) && canReplaceableAir(mutableWorld, long2.up())) {
-                        long long3 = long2.down().asLong();
+                     if (canReplaceableAir(mutableWorld, long2) && canReplaceableAir(mutableWorld, long2.above())) {
+                        long long3 = long2.below().asLong();
                         boolean tempsFeetFlag = WalkRouteFinder.isStandable(mutableWorld, long2) || blockStateUtilsNodesLane.temps.contains(long3);
                         Set<Long> temps = blockStateUtilsNodesLane.temps;
                         double tempsFeetValue6;
                         if (tempsFeetFlag) {
                            tempsFeetValue6 = 1.0;
                         } else {
-                           if (blockStateUtilsNodesLane.temps.size() >= 12 || !canReplaceableAir(mutableWorld, long2.down()) || !canReplaceableCollision(mutableWorld, long2.down(), blockStateUtilsNodesLane.temps)) {
+                           if (blockStateUtilsNodesLane.temps.size() >= 12 || !canReplaceableAir(mutableWorld, long2.below()) || !canReplaceableCollision(mutableWorld, long2.below(), blockStateUtilsNodesLane.temps)) {
                               continue;
                            }
 
@@ -900,9 +900,9 @@ public final class BlockStateUtilsNodes {
    }
 
    private static long getDirSupport(BlockStateUtilsNodes.MutableWorld mutableWorld, BlockStateUtilsNodes.WorkSource workSource, long dirSupportValue, long longValue) {
-      Vec3d add = getBlockCenter(unpackBlockPos(dirSupportValue));
+      Vec3 add = getBlockCenter(unpackBlockPos(dirSupportValue));
       double settingAuto = workSource.getSettingAuto();
-      if (Vec3d.ofCenter(unpackBlockPos(longValue)).squaredDistanceTo(add) > (settingAuto + 1.0) * (settingAuto + 1.0)) {
+      if (Vec3.atCenterOf(unpackBlockPos(longValue)).distanceToSqr(add) > (settingAuto + 1.0) * (settingAuto + 1.0)) {
          return Long.MIN_VALUE;
       } else {
          BlockState autoBuilder = workSource.getAutoBuilder(longValue);
@@ -913,7 +913,7 @@ public final class BlockStateUtilsNodes {
             } else {
                for (Direction direction : Direction.values()) {
                   if (autoBuilder2.supportDir() == null || direction == autoBuilder2.supportDir()) {
-                     BlockPos offset = unpackBlockPos(longValue).offset(direction);
+                     BlockPos offset = unpackBlockPos(longValue).relative(direction);
                      if (canReplaceableAir(mutableWorld, offset) && workSource.getAutoBuilder(offset.asLong()) == null && canReplaceableCollision(mutableWorld, offset, Set.of())) {
                         mutableWorld.setOverrideState(offset.asLong(), DEFAULT_DIRT_STATE);
                         Requirements autoBuilder3 = workSource.getAutoBuilder(mutableWorld, longValue, autoBuilder);
@@ -948,7 +948,7 @@ public final class BlockStateUtilsNodes {
    }
 
    public static Nodes getLocalComponent(
-      BlockView blockView, BlockStateUtilsNodes.WorkSource workSource, BlockStateUtilsNodes.Survey survey, int localComponentLimit, Set<Long> set
+      BlockGetter blockView, BlockStateUtilsNodes.WorkSource workSource, BlockStateUtilsNodes.Survey survey, int localComponentLimit, Set<Long> set
    ) {
       if (survey.batchStaticListMap.isEmpty()) {
          return null;
@@ -1094,7 +1094,7 @@ public final class BlockStateUtilsNodes {
    private record Lane(long feet, BlockStateUtilsNodes.Lane parent, int steps, double cost, double priority, Set<Long> temps) {
    }
 
-   public interface MutableWorld extends BlockView {
+   public interface MutableWorld extends BlockGetter {
       void setOverrideState(long mutableWorldValue, BlockState state);
 
       void clearOverrideState(long mutableWorldValue);
@@ -1155,16 +1155,16 @@ public final class BlockStateUtilsNodes {
    }
 
    public interface WorkSource {
-      default ShapeContext getAbsent() {
-         return ShapeContext.absent();
+      default CollisionContext getAbsent() {
+         return CollisionContext.empty();
       }
 
       default Policy getApiAuto() {
          return Policy.INSTANCE;
       }
 
-      default Requirements getAutoBuilder(BlockView blockView, long autoBuilderValue, BlockState state) {
-         return BlockStateUtilsView.getDirectionAxisData(blockView, BlockPos.fromLong(autoBuilderValue), state);
+      default Requirements getAutoBuilder(BlockGetter blockView, long autoBuilderValue, BlockState state) {
+         return BlockStateUtilsView.getDirectionAxisData(blockView, BlockPos.of(autoBuilderValue), state);
       }
 
       boolean canFacelessPave(long facelessPaveValue);

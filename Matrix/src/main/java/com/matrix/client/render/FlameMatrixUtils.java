@@ -3,26 +3,26 @@ package com.matrix.client.render;
 import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.platform.DepthTestFunction;
+import com.mojang.blaze3d.shaders.UniformType;
 import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.GpuDevice;
 import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.systems.RenderSystem.ShapeIndexBuffer;
-import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
+import com.mojang.blaze3d.systems.RenderSystem.AutoStorageIndexBuffer;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.MeshData;
+import com.mojang.blaze3d.vertex.MeshData.DrawState;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat.Mode;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
-import net.minecraft.client.gl.Framebuffer;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.gl.UniformType;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.BuiltBuffer;
-import net.minecraft.client.render.BuiltBuffer.DrawParameters;
-import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 import org.joml.Matrix4f;
 import ai.auth.Module;
 import com.matrix.client.utils.MinimalSharpUtils;
@@ -30,10 +30,10 @@ import com.matrix.client.utils.MinimalSharpUtils;
 public final class FlameMatrixUtils {
    private static GpuBuffer gpuBuffer;
    public static final RenderPipeline build = RenderPipeline.builder()
-      .withLocation(Identifier.of("matrixclient", "pipeline/flame"))
-      .withVertexShader(Identifier.of("matrixclient", "core/matrix_flame"))
-      .withFragmentShader(Identifier.of("matrixclient", "core/matrix_flame"))
-      .withVertexFormat(VertexFormats.POSITION, DrawMode.QUADS)
+      .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/flame"))
+      .withVertexShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_flame"))
+      .withFragmentShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_flame"))
+      .withVertexFormat(DefaultVertexFormat.POSITION, Mode.QUADS)
       .withUniform("MatrixFlame", UniformType.UNIFORM_BUFFER)
       .withBlend(BlendFunction.TRANSLUCENT)
       .withCull(false)
@@ -121,34 +121,34 @@ public final class FlameMatrixUtils {
             order2.putFloat(84, flameMatrixValue19);
             order2.putFloat(88, flameMatrixValue22);
             order2.putFloat(92, flameMatrixValue20);
-            BufferBuilder begin = Tessellator.getInstance().begin(DrawMode.QUADS, VertexFormats.POSITION);
-            begin.vertex(MATRIX4F, 0.0F, flameMatrixValue21, 0.0F);
-            begin.vertex(MATRIX4F, 0.0F, flameMatrixFactor, 0.0F);
-            begin.vertex(MATRIX4F, flameMatrixValue, flameMatrixFactor, 0.0F);
-            begin.vertex(MATRIX4F, flameMatrixValue, flameMatrixValue21, 0.0F);
+            BufferBuilder begin = Tesselator.getInstance().begin(Mode.QUADS, DefaultVertexFormat.POSITION);
+            begin.addVertex(MATRIX4F, 0.0F, flameMatrixValue21, 0.0F);
+            begin.addVertex(MATRIX4F, 0.0F, flameMatrixFactor, 0.0F);
+            begin.addVertex(MATRIX4F, flameMatrixValue, flameMatrixFactor, 0.0F);
+            begin.addVertex(MATRIX4F, flameMatrixValue, flameMatrixValue21, 0.0F);
             GpuDevice device = RenderSystem.getDevice();
 
-            try (BuiltBuffer end = begin.end()) {
-               DrawParameters drawParameters = end.getDrawParameters();
-               ByteBuffer buffer = end.getBuffer();
+            try (MeshData end = begin.buildOrThrow()) {
+               DrawState drawParameters = end.drawState();
+               ByteBuffer buffer = end.vertexBuffer();
                int remaining = buffer.remaining();
                deviceCreate = getDeviceCreate(deviceCreate, "matrix_flame_vtx", 40, remaining);
                gpuBuffer = getDeviceCreate(gpuBuffer, "matrix_flame_ubo", 136, 96);
-               ShapeIndexBuffer sequentialBuffer = RenderSystem.getSequentialBuffer(DrawMode.QUADS);
-               GpuBuffer indexBuffer = sequentialBuffer.getIndexBuffer(drawParameters.indexCount());
-               Framebuffer framebuffer = Module.mc.getFramebuffer();
+               AutoStorageIndexBuffer sequentialBuffer = RenderSystem.getSequentialBuffer(Mode.QUADS);
+               GpuBuffer indexBuffer = sequentialBuffer.getBuffer(drawParameters.indexCount());
+               RenderTarget framebuffer = Module.mc.getMainRenderTarget();
                CommandEncoder commandEncoder = device.createCommandEncoder();
                commandEncoder.writeToBuffer(deviceCreate.slice(0L, remaining), buffer);
                commandEncoder.writeToBuffer(gpuBuffer.slice(0L, 96L), order2);
 
                try (RenderPass renderPass = commandEncoder.createRenderPass(
-                     () -> "matrix_flame", framebuffer.getColorAttachmentView(), OptionalInt.empty(), framebuffer.getDepthAttachmentView(), OptionalDouble.empty()
+                     () -> "matrix_flame", framebuffer.getColorTextureView(), OptionalInt.empty(), framebuffer.getDepthTextureView(), OptionalDouble.empty()
                   )) {
                   renderPass.setPipeline(build);
                   MatrixWindowUtils.handleDequeScissor(renderPass);
                   renderPass.setUniform("MatrixFlame", gpuBuffer);
                   renderPass.setVertexBuffer(0, deviceCreate);
-                  renderPass.setIndexBuffer(indexBuffer, sequentialBuffer.getIndexType());
+                  renderPass.setIndexBuffer(indexBuffer, sequentialBuffer.type());
                   renderPass.drawIndexed(0, 0, drawParameters.indexCount(), 1);
                }
             }

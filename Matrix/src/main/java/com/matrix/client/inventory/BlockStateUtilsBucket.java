@@ -1,9 +1,9 @@
 package com.matrix.client.inventory;
 
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.item.Item;
-import net.minecraft.item.Items;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 
 public final class BlockStateUtilsBucket {
    public static Item getAir(BlockState blockState) {
@@ -11,7 +11,7 @@ public final class BlockStateUtilsBucket {
          return Items.AIR;
       } else {
          BlockStateUtilsBucket.FluidMaterial bucketUnsupported = getBucketUnsupported(
-            blockState.getBlock() == Blocks.LAVA, blockState.getBlock() == Blocks.WATER, blockState.getFluidState().isStill()
+            blockState.getBlock() == Blocks.LAVA, blockState.getBlock() == Blocks.WATER, blockState.getFluidState().isSource()
          );
 
          return switch (bucketUnsupported) {

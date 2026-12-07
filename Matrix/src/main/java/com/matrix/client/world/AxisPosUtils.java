@@ -1,9 +1,9 @@
 package com.matrix.client.world;
 
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Direction.Axis;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Direction.Axis;
+import net.minecraft.world.phys.Vec3;
 
 public final class AxisPosUtils {
    public static final int UNIT_STEP = 1;
@@ -43,7 +43,7 @@ public final class AxisPosUtils {
    private AxisPosUtils() {
    }
 
-   public static Direction getDirection(Vec3d vec, BlockPos pos) {
+   public static Direction getDirection(Vec3 vec, BlockPos pos) {
       return getSouthNorth(vec.x, vec.y, vec.z, pos.getX(), pos.getY(), pos.getZ());
    }
 

@@ -1,16 +1,16 @@
 package com.matrix.client.mixins;
 
 import java.util.Map;
-import net.minecraft.entity.player.ItemCooldownManager;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.ItemCooldowns;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
-@Mixin({ItemCooldownManager.class})
+@Mixin({ItemCooldowns.class})
 public interface AccessorItemCooldownManager {
-   @Accessor("entries")
+   @Accessor("cooldowns")
    Map<Identifier, ?> matrixGetEntries();
 
-   @Accessor("tick")
+   @Accessor("tickCount")
    int matrixGetTick();
 }

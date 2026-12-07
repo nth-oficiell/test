@@ -8,12 +8,12 @@ import com.matrix.client.config.DoubleSetting;
 import com.matrix.client.render.QueueCommand;
 import com.matrix.client.render.VertexBuilderUtils;
 import com.matrix.client.utils.IconsPngType;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.MaceItem;
-import net.minecraft.item.TridentItem;
-import net.minecraft.registry.tag.ItemTags;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.util.Mth;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.MaceItem;
+import net.minecraft.world.item.TridentItem;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
 public class SlashTrail extends Module {
@@ -43,18 +43,18 @@ public class SlashTrail extends Module {
 
    @Override
    protected void onRender3D(QueueCommand queueCommand) {
-      if (mc.world == null || mc.player == null) {
+      if (mc.level == null || mc.player == null) {
          return;
       }
 
       long now = System.currentTimeMillis();
       long life = (long)(this.lifetime.getValue() * 1000.0D);
-      float swing = mc.player.handSwingProgress;
+      float swing = mc.player.attackAnim;
 
-      if (mc.player.handSwinging && swing > 0.0F && swing < 1.0F) {
-         ItemStack mainHand = mc.player.getMainHandStack();
+      if (mc.player.swinging && swing > 0.0F && swing < 1.0F) {
+         ItemStack mainHand = mc.player.getMainHandItem();
          if (!this.onlyWeapons.isEnabled() || this.isWeapon(mainHand)) {
-            Vec3d tip = this.tipPosition(swing);
+            Vec3 tip = this.tipPosition(swing);
             this.push(now, (float)tip.x, (float)tip.y, (float)tip.z);
          }
       }
@@ -67,24 +67,24 @@ public class SlashTrail extends Module {
       if (stack == null || stack.isEmpty()) {
          return false;
       } else {
-         return stack.isIn(ItemTags.SWORDS)
+         return stack.is(ItemTags.SWORDS)
             || stack.getItem() instanceof MaceItem
             || stack.getItem() instanceof TridentItem
             || stack.getItem().toString().toLowerCase().contains("knife");
       }
    }
 
-   private Vec3d tipPosition(float swing) {
-      Vec3d look = mc.player.getRotationVec(1.0F).normalize();
-      Vec3d side = new Vec3d(-look.z, 0.0D, look.x);
-      if (side.lengthSquared() > 1.0E-6D) {
+   private Vec3 tipPosition(float swing) {
+      Vec3 look = mc.player.getViewVector(1.0F).normalize();
+      Vec3 side = new Vec3(-look.z, 0.0D, look.x);
+      if (side.lengthSqr() > 1.0E-6D) {
          side = side.normalize();
       }
 
       double sweep = 0.8D + 0.5D * Math.sin((double)swing * Math.PI);
       double lateral = 0.45D - 0.9D * (double)swing;
-      Vec3d eye = mc.player.getEyePos();
-      return new Vec3d(
+      Vec3 eye = mc.player.getEyePosition();
+      return new Vec3(
          eye.x + look.x * sweep + side.x * lateral,
          eye.y + look.y * sweep + (-0.25D + 0.5D * Math.sin((double)swing * Math.PI)),
          eye.z + look.z * sweep + side.z * lateral
@@ -133,7 +133,7 @@ public class SlashTrail extends Module {
 
             int n = newer * 3;
             int o = older * 3;
-            float fade = MathHelper.clamp(1.0F - ageNewer / (float)life, 0.0F, 1.0F);
+            float fade = Mth.clamp(1.0F - ageNewer / (float)life, 0.0F, 1.0F);
             float alpha = fade * fade * 0.85F;
             int argb = (int)(alpha * 255.0F) << 24 | rgb;
             float ax1 = VertexBuilderUtils.getAmountX((double)this.points[n]);

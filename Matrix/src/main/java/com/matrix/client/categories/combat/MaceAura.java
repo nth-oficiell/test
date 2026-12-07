@@ -10,21 +10,21 @@ import com.matrix.client.utils.IconsPngType;
 import com.matrix.client.world.MathClampUtils;
 import ai.auth.Module;
 import java.util.List;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.client.network.PlayerListEntry;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.mob.MobEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.RaycastContext;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Mace aura: picks the closest target, keeps the mace in hand the whole time the target lives,
@@ -101,19 +101,19 @@ public class MaceAura extends Module {
 
    @Override
    protected void onReset() {
-      if (mc.player == null || mc.world == null || mc.interactionManager == null) {
+      if (mc.player == null || mc.level == null || mc.gameMode == null) {
          this.restoreSlot();
          return;
       }
 
-      if (mc.player.isDead()) {
+      if (mc.player.isDeadOrDying()) {
          this.restoreSlot();
          this.reset();
          this.state = "dead";
          return;
       }
 
-      if (mc.currentScreen != null) {
+      if (mc.screen != null) {
          this.state = "paused";
          return;
       }
@@ -146,7 +146,7 @@ public class MaceAura extends Module {
          return;
       }
 
-      if (!this.autoSlot.isEnabled() && !mc.player.getMainHandStack().isOf(Items.MACE)) {
+      if (!this.autoSlot.isEnabled() && !mc.player.getMainHandItem().is(Items.MACE)) {
          this.state = "mace not in hand";
          return;
       }
@@ -160,7 +160,7 @@ public class MaceAura extends Module {
       }
 
       int charge = this.windCharge.isEnabled() ? this.stunSlot(Items.WIND_CHARGE) : -1;
-      if (charge != -1 && mc.player.isOnGround() && !this.smashReady() && this.timer == 0) {
+      if (charge != -1 && mc.player.onGround() && !this.smashReady() && this.timer == 0) {
          this.launch(charge);
          return;
       }
@@ -169,9 +169,9 @@ public class MaceAura extends Module {
          && this.onlySmash.isEnabled()
          && this.timer == 0
          && this.ready()
-         && mc.player.isOnGround()
+         && mc.player.onGround()
          && !this.smashReady()) {
-         mc.player.jump();
+         mc.player.jumpFromGround();
          this.state = "jumping";
          return;
       }
@@ -242,31 +242,31 @@ public class MaceAura extends Module {
    }
 
    private void aim(LivingEntity entity) {
-      Vec3d point = entity.getBoundingBox().getCenter();
+      Vec3 point = entity.getBoundingBox().getCenter();
       if (this.predict.isEnabled()) {
-         point = point.add(entity.getVelocity().multiply(this.pingTicks()));
+         point = point.add(entity.getDeltaMovement().scale(this.pingTicks()));
       }
 
-      float[] rotation = MathClampUtils.getWrapDegrees(mc.player.getEyePos(), point);
+      float[] rotation = MathClampUtils.getWrapDegrees(mc.player.getEyePosition(), point);
       if (this.silentAim.isEnabled()) {
          MathClampUtils.handle(this, rotation[0], rotation[1], 50, false);
       } else {
-         mc.player.setYaw(rotation[0]);
-         mc.player.setPitch(rotation[1]);
+         mc.player.setYRot(rotation[0]);
+         mc.player.setXRot(rotation[1]);
       }
    }
 
    private void attack(LivingEntity entity) {
-      mc.interactionManager.attackEntity(mc.player, entity);
-      mc.player.swingHand(Hand.MAIN_HAND);
+      mc.gameMode.attack(mc.player, entity);
+      mc.player.swing(InteractionHand.MAIN_HAND);
       this.timer = this.attackDelay.getValue();
    }
 
    private void launch(int slot) {
       this.equip(slot);
-      MathClampUtils.handle(this, mc.player.getYaw(), 90.0F, 90, false);
-      mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
-      mc.player.swingHand(Hand.MAIN_HAND);
+      MathClampUtils.handle(this, mc.player.getYRot(), 90.0F, 90, false);
+      mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
+      mc.player.swing(InteractionHand.MAIN_HAND);
       this.timer = 12;
       this.state = "wind charge";
    }
@@ -291,11 +291,11 @@ public class MaceAura extends Module {
    }
 
    private boolean smashReady() {
-      return mc.player.fallDistance >= this.minFall.getValue() && mc.player.getVelocity().y < 0.0;
+      return mc.player.fallDistance >= this.minFall.getValue() && mc.player.getDeltaMovement().y < 0.0;
    }
 
    private boolean ready() {
-      return mc.player.getAttackCooldownProgress(0.5F) >= 0.95F;
+      return mc.player.getAttackStrengthScale(0.5F) >= 0.95F;
    }
 
    private boolean inRange(LivingEntity entity) {
@@ -303,32 +303,32 @@ public class MaceAura extends Module {
    }
 
    private double reach(LivingEntity entity) {
-      Vec3d eye = mc.player.getEyePos();
-      Box box = entity.getBoundingBox();
+      Vec3 eye = mc.player.getEyePosition();
+      AABB box = entity.getBoundingBox();
       return eye.distanceTo(
-         new Vec3d(
-            MathHelper.clamp(eye.x, box.minX, box.maxX),
-            MathHelper.clamp(eye.y, box.minY, box.maxY),
-            MathHelper.clamp(eye.z, box.minZ, box.maxZ)
+         new Vec3(
+            Mth.clamp(eye.x, box.minX, box.maxX),
+            Mth.clamp(eye.y, box.minY, box.maxY),
+            Mth.clamp(eye.z, box.minZ, box.maxZ)
          )
       );
    }
 
    private double pingTicks() {
-      if (mc.getNetworkHandler() == null || mc.player == null) {
+      if (mc.getConnection() == null || mc.player == null) {
          return 0.0;
       }
 
-      PlayerListEntry entry = mc.getNetworkHandler().getPlayerListEntry(mc.player.getUuid());
+      PlayerInfo entry = mc.getConnection().getPlayerInfo(mc.player.getUUID());
       return entry == null ? 0.0 : Math.min(6.0, Math.max(0, entry.getLatency()) / 50.0);
    }
 
    private LivingEntity findTarget() {
-      List<AbstractClientPlayerEntity> players = mc.world.getPlayers();
+      List<AbstractClientPlayer> players = mc.level.players();
       LivingEntity best = null;
       double bestDistance = this.range.getValue() * this.range.getValue();
 
-      for (AbstractClientPlayerEntity player : players) {
+      for (AbstractClientPlayer player : players) {
          if (player == mc.player
             || !player.isAlive()
             || player.isSpectator()
@@ -336,7 +336,7 @@ public class MaceAura extends Module {
             continue;
          }
 
-         double distance = mc.player.getEntityPos().squaredDistanceTo(player.getEntityPos());
+         double distance = mc.player.position().distanceToSqr(player.position());
          if (distance < bestDistance) {
             bestDistance = distance;
             best = player;
@@ -344,8 +344,8 @@ public class MaceAura extends Module {
       }
 
       if (this.mobs.isEnabled()) {
-         for (MobEntity mob : mc.world.getEntitiesByClass(MobEntity.class, mc.player.getBoundingBox().expand(this.range.getValue()), value -> value.isAlive())) {
-            double distance = mc.player.getEntityPos().squaredDistanceTo(mob.getEntityPos());
+         for (Mob mob : mc.level.getEntitiesOfClass(Mob.class, mc.player.getBoundingBox().inflate(this.range.getValue()), value -> value.isAlive())) {
+            double distance = mc.player.position().distanceToSqr(mob.position());
             if (distance < bestDistance) {
                bestDistance = distance;
                best = mob;
@@ -357,15 +357,15 @@ public class MaceAura extends Module {
    }
 
    private boolean visible(LivingEntity entity) {
-      Vec3d eye = mc.player.getEyePos();
-      Vec3d center = entity.getBoundingBox().getCenter();
-      HitResult result = mc.world.raycast(new RaycastContext(eye, center, RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, mc.player));
+      Vec3 eye = mc.player.getEyePosition();
+      Vec3 center = entity.getBoundingBox().getCenter();
+      HitResult result = mc.level.clip(new ClipContext(eye, center, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mc.player));
       if (result.getType() == HitResult.Type.MISS) {
          return true;
       }
 
       if (result instanceof BlockHitResult blockHit) {
-         return entity.getBoundingBox().expand(0.25).contains(Vec3d.ofCenter(blockHit.getBlockPos()));
+         return entity.getBoundingBox().inflate(0.25).contains(Vec3.atCenterOf(blockHit.getBlockPos()));
       }
 
       return false;
@@ -375,12 +375,12 @@ public class MaceAura extends Module {
       int fallback = -1;
 
       for (int i = 0; i < 9; i++) {
-         ItemStack stack = mc.player.getInventory().getStack(i);
-         if (stack.isEmpty() || !stack.isOf(Items.MACE)) {
+         ItemStack stack = mc.player.getInventory().getItem(i);
+         if (stack.isEmpty() || !stack.is(Items.MACE)) {
             continue;
          }
 
-         if (stack.hasEnchantments()) {
+         if (stack.isEnchanted()) {
             return i;
          }
 
@@ -394,12 +394,12 @@ public class MaceAura extends Module {
 
    private int axeSlot() {
       for (int i = 0; i < 9; i++) {
-         ItemStack stack = mc.player.getInventory().getStack(i);
+         ItemStack stack = mc.player.getInventory().getItem(i);
          if (stack.isEmpty()) {
             continue;
          }
 
-         String path = Registries.ITEM.getId(stack.getItem()).getPath();
+         String path = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
          if (path.endsWith("_axe")) {
             return i;
          }
@@ -408,9 +408,9 @@ public class MaceAura extends Module {
       return -1;
    }
 
-   private int stunSlot(net.minecraft.item.Item item) {
+   private int stunSlot(net.minecraft.world.item.Item item) {
       for (int i = 0; i < 9; i++) {
-         if (mc.player.getInventory().getStack(i).isOf(item)) {
+         if (mc.player.getInventory().getItem(i).is(item)) {
             return i;
          }
       }
@@ -424,14 +424,14 @@ public class MaceAura extends Module {
          return;
       }
 
-      DrawContext context = tickProgress.drawContext;
+      GuiGraphics context = tickProgress.drawContext;
       boolean smash = this.smashReady();
       String name = this.target == null ? "" : " · " + this.target.getName().getString();
       String text = "MACE · " + this.state + name;
-      int width = mc.textRenderer.getWidth(text) + 12;
-      int x = mc.getWindow().getScaledWidth() / 2 - width / 2;
-      int y = mc.getWindow().getScaledHeight() - 76;
+      int width = mc.font.width(text) + 12;
+      int x = mc.getWindow().getGuiScaledWidth() / 2 - width / 2;
+      int y = mc.getWindow().getGuiScaledHeight() - 76;
       context.fill(x, y, x + width, y + 13, 0xCC160B0B);
-      context.drawText(mc.textRenderer, text, x + 6, y + 3, smash ? 0xFF3BE07A : 0xFFE0B13B, false);
+      context.drawString(mc.font, text, x + 6, y + 3, smash ? 0xFF3BE07A : 0xFFE0B13B, false);
    }
 }

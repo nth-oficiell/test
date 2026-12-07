@@ -1,7 +1,7 @@
 package com.matrix.client.world;
 
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.phys.Vec3;
 
 public interface ThreadClientHandlerHandle {
-   void handlePlayerReduction(Vec3d vec, boolean playerReductionFlag);
+   void handlePlayerReduction(Vec3 vec, boolean playerReductionFlag);
 }

@@ -3,28 +3,28 @@ package com.matrix.client.render;
 import com.matrix.client.MatrixClient;
 import com.matrix.client.config.MsdfFontData;
 import com.google.gson.Gson;
-import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
 import java.awt.Color;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.texture.NativeImageBackedTexture;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.resources.Identifier;
 import org.joml.Matrix4f;
 import com.matrix.client.utils.CardStatusUtilsFlag;
+import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat.Mode;
 
 public class MatrixfontAbcdefghijklmnopqrstuvwxyzTexture extends VertexTextureFont {
    private  float abcdefghijklmnopqrstuvwxyzBrownAmount;
    private static float matrixfontParsedAmount;
-   private static final Identifier identifier = Identifier.of("matrixclient", "font/msdf_matrixfont");
+   private static final Identifier identifier = Identifier.fromNamespaceAndPath("matrixclient", "font/msdf_matrixfont");
    private static MatrixfontAbcdefghijklmnopqrstuvwxyzTexture.Glyph matrixfontParsedGlyph;
    private static NativeImage readMatrixfontParsed;
    private static final Map<Integer, MatrixfontAbcdefghijklmnopqrstuvwxyzTexture.Glyph> MATRIXFONT_MATRIXCLIENT_MAP = new HashMap<>();
@@ -43,8 +43,8 @@ public class MatrixfontAbcdefghijklmnopqrstuvwxyzTexture extends VertexTextureFo
    private static boolean fontMsdfFlag = false;
 
    private void handleFontBuffer(String[] strings, float[] fontBufferValues, float[] fontBufferValues2, float fontBufferValue, int fontBufferLimit, Color color) {
-      MatrixStack matrixStack = MatrixClient.fontManager.getMatrixStack();
-      Matrix4f positionMatrix = matrixStack.peek().getPositionMatrix();
+      PoseStack matrixStack = MatrixClient.fontManager.getMatrixStack();
+      Matrix4f positionMatrix = matrixStack.last().pose();
       float redScaled = color.getRed() / 255.0F;
       float greenScaled = color.getGreen() / 255.0F;
       float blueScaled = color.getBlue() / 255.0F;
@@ -67,7 +67,7 @@ public class MatrixfontAbcdefghijklmnopqrstuvwxyzTexture extends VertexTextureFo
          this.bufferBuilder = bufferBuilder;
       } else {
          if (bufferBuilder != null) {
-            MatrixRoundedUtils.handleTextureView(bufferBuilder.end(), identifier);
+            MatrixRoundedUtils.handleTextureView(bufferBuilder.buildOrThrow(), identifier);
          }
       }
    }
@@ -119,7 +119,7 @@ public class MatrixfontAbcdefghijklmnopqrstuvwxyzTexture extends VertexTextureFo
       this.fontBufferActive = false;
       this.bufferBuilder = null;
       if (bufferBuilder != null) {
-         MatrixRoundedUtils.handleTextureView(bufferBuilder.end(), identifier);
+         MatrixRoundedUtils.handleTextureView(bufferBuilder.buildOrThrow(), identifier);
       }
    }
 
@@ -261,8 +261,8 @@ public class MatrixfontAbcdefghijklmnopqrstuvwxyzTexture extends VertexTextureFo
       } else if (fontBufferText != null && !fontBufferText.isEmpty()) {
          updateMsdfTexture();
          if (fontMsdfFlag) {
-            MatrixStack matrixStack = MatrixClient.fontManager.getMatrixStack();
-            Matrix4f positionMatrix = matrixStack.peek().getPositionMatrix();
+            PoseStack matrixStack = MatrixClient.fontManager.getMatrixStack();
+            Matrix4f positionMatrix = matrixStack.last().pose();
             float redScaled = color.getRed() / 255.0F;
             float greenScaled = color.getGreen() / 255.0F;
             float blueScaled = color.getBlue() / 255.0F;
@@ -272,7 +272,7 @@ public class MatrixfontAbcdefghijklmnopqrstuvwxyzTexture extends VertexTextureFo
                this.bufferBuilder = bufferBuilder;
             } else {
                if (bufferBuilder != null) {
-                  MatrixRoundedUtils.handleTextureView(bufferBuilder.end(), identifier);
+                  MatrixRoundedUtils.handleTextureView(bufferBuilder.buildOrThrow(), identifier);
                }
             }
          }
@@ -301,16 +301,16 @@ public class MatrixfontAbcdefghijklmnopqrstuvwxyzTexture extends VertexTextureFo
 
             if (matrixfontMatrixclient.isAmount()) {
                if (begin2 == null) {
-                  begin2 = Tessellator.getInstance().begin(DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
+                  begin2 = Tesselator.getInstance().begin(Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
                }
 
                float matrixfontTextureValue9 = matrixfontTextureValue7 - matrixfontMatrixclient.planeTop * this.brownAmount;
                float matrixfontTextureValue10 = matrixfontMatrixclient.planeWidth * this.brownAmount;
                float matrixfontTextureValue11 = matrixfontMatrixclient.planeHeight * this.brownAmount;
-               begin2.vertex(matrix4f, matrixfontTextureTotal, matrixfontTextureValue9 + matrixfontTextureValue11, 0.0F).texture(matrixfontMatrixclient.textureULeft, matrixfontMatrixclient.glyphAmount).color(redScaled, greenScaled, blueScaled, matrixfontTextureValue6);
-               begin2.vertex(matrix4f, matrixfontTextureTotal + matrixfontTextureValue10, matrixfontTextureValue9 + matrixfontTextureValue11, 0.0F).texture(matrixfontMatrixclient.textureURight, matrixfontMatrixclient.glyphAmount).color(redScaled, greenScaled, blueScaled, matrixfontTextureValue6);
-               begin2.vertex(matrix4f, matrixfontTextureTotal + matrixfontTextureValue10, matrixfontTextureValue9, 0.0F).texture(matrixfontMatrixclient.textureURight, matrixfontMatrixclient.textureVTop).color(redScaled, greenScaled, blueScaled, matrixfontTextureValue6);
-               begin2.vertex(matrix4f, matrixfontTextureTotal, matrixfontTextureValue9, 0.0F).texture(matrixfontMatrixclient.textureULeft, matrixfontMatrixclient.textureVTop).color(redScaled, greenScaled, blueScaled, matrixfontTextureValue6);
+               begin2.addVertex(matrix4f, matrixfontTextureTotal, matrixfontTextureValue9 + matrixfontTextureValue11, 0.0F).setUv(matrixfontMatrixclient.textureULeft, matrixfontMatrixclient.glyphAmount).setColor(redScaled, greenScaled, blueScaled, matrixfontTextureValue6);
+               begin2.addVertex(matrix4f, matrixfontTextureTotal + matrixfontTextureValue10, matrixfontTextureValue9 + matrixfontTextureValue11, 0.0F).setUv(matrixfontMatrixclient.textureURight, matrixfontMatrixclient.glyphAmount).setColor(redScaled, greenScaled, blueScaled, matrixfontTextureValue6);
+               begin2.addVertex(matrix4f, matrixfontTextureTotal + matrixfontTextureValue10, matrixfontTextureValue9, 0.0F).setUv(matrixfontMatrixclient.textureURight, matrixfontMatrixclient.textureVTop).setColor(redScaled, greenScaled, blueScaled, matrixfontTextureValue6);
+               begin2.addVertex(matrix4f, matrixfontTextureTotal, matrixfontTextureValue9, 0.0F).setUv(matrixfontMatrixclient.textureULeft, matrixfontMatrixclient.textureVTop).setColor(redScaled, greenScaled, blueScaled, matrixfontTextureValue6);
             }
 
             matrixfontTextureTotal += matrixfontMatrixclient.matrixfontAmount * this.brownAmount;
@@ -361,8 +361,8 @@ public class MatrixfontAbcdefghijklmnopqrstuvwxyzTexture extends VertexTextureFo
 
    private static void updateMsdfTexture() {
       if (!fontMsdfFlag && readMatrixfontParsed != null) {
-         NativeImageBackedTexture nativeImageBackedTexture = new NativeImageBackedTexture(() -> "matrix_msdf_matrixfont", readMatrixfontParsed);
-         MinecraftClient.getInstance().getTextureManager().registerTexture(identifier, nativeImageBackedTexture);
+         DynamicTexture nativeImageBackedTexture = new DynamicTexture(() -> "matrix_msdf_matrixfont", readMatrixfontParsed);
+         Minecraft.getInstance().getTextureManager().register(identifier, nativeImageBackedTexture);
          fontMsdfFlag = true;
       }
    }

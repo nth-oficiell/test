@@ -4,8 +4,8 @@ import ai.auth.Module;
 import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.IntegerSetting;
 import com.matrix.client.utils.IconsPngType;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.DeathScreen;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.DeathScreen;
 
 /**
  * Respawns as soon as the death screen is usable: a death mid-fight or mid-farm
@@ -38,8 +38,8 @@ public class AutoRespawn extends Module {
 
    @Override
    protected void onReset() {
-      MinecraftClient client = MinecraftClient.getInstance();
-      if (client.player == null || !(client.currentScreen instanceof DeathScreen)) {
+      Minecraft client = Minecraft.getInstance();
+      if (client.player == null || !(client.screen instanceof DeathScreen)) {
          this.respawnAt = 0L;
          return;
       }
@@ -52,7 +52,7 @@ public class AutoRespawn extends Module {
 
       if (now >= this.respawnAt) {
          this.respawnAt = 0L;
-         client.player.requestRespawn();
+         client.player.respawn();
       }
    }
 }

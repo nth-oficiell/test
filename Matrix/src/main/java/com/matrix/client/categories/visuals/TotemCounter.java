@@ -14,17 +14,17 @@ import com.matrix.client.render.MatrixStackUtilsAmount;
 import com.matrix.client.render.VertexTextureFont;
 import com.matrix.client.render.VertexTexturePeek;
 import java.awt.Color;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import org.joml.Matrix3x2fStack;
 import ai.auth.Module;
 import com.matrix.client.categories.visuals.ShowHUD;
 import com.matrix.client.utils.IconsPngType;
 import com.matrix.client.utils.QuintBounceType;
 import com.matrix.client.utils.QuintScissor;
+import com.mojang.blaze3d.vertex.PoseStack;
 
 public class TotemCounter extends Module {
    private boolean classicFlag;
@@ -50,7 +50,7 @@ public class TotemCounter extends Module {
    private final BooleanSetting showLabel;
    private final QuintScissor matrixPopAnimation;
    private static final String TOTEMS_LABEL = "TOTEMS";
-   private final MatrixStack matrixStack;
+   private final PoseStack matrixStack;
    private final EnumSetting enumHelper = new EnumSetting(
       "Style", "Follow the HUD skin, or force the native pill / classic card", "Auto", "Auto", "Native", "Classic"
    );
@@ -61,8 +61,8 @@ public class TotemCounter extends Module {
    private String totemCounterText;
    private float totemsMatrixAmount;
 
-   private static void handleTranslatePush(MatrixStack matrices, float x, float y, float x2) {
-      matrices.push();
+   private static void handleTranslatePush(PoseStack matrices, float x, float y, float x2) {
+      matrices.pushPose();
       matrices.translate(x, y, 0.0F);
       matrices.scale(x2, x2, 1.0F);
       matrices.translate(-x, -y, 0.0F);
@@ -92,18 +92,18 @@ public class TotemCounter extends Module {
    }
 
    private void handleMatrixStack(VertexTextureFont vertexTextureFont, String matrixStackText, float matrixStackValue, float matrixStackValue2, float x2, Color color) {
-      this.matrixStack.push();
+      this.matrixStack.pushPose();
 
       try {
          this.matrixStack.scale(x2, x2, 1.0F);
          vertexTextureFont.handleForStringFloat(matrixStackText, matrixStackValue / x2, matrixStackValue2 / x2, color);
       } finally {
-         this.matrixStack.pop();
+         this.matrixStack.popPose();
       }
    }
 
    private void handleMatrixStack(VertexTextureFont vertexTextureFont, String matrixStackText, float matrixStackTotal, float matrixStackValue, Color color) {
-      this.matrixStack.push();
+      this.matrixStack.pushPose();
 
       try {
          this.matrixStack.scale(0.95F, 0.95F, 1.0F);
@@ -116,7 +116,7 @@ public class TotemCounter extends Module {
             }
          }
       } finally {
-         this.matrixStack.pop();
+         this.matrixStack.popPose();
       }
    }
 
@@ -125,7 +125,7 @@ public class TotemCounter extends Module {
       return 16.0F * maxRound / totemCounterDivisor;
    }
 
-   public void renderScaledClassic(DrawContext context) {
+   public void renderScaledClassic(GuiGraphics context) {
       if (mc.player != null && context != null) {
          if (this.lastTotemCount < 0) {
             this.updateTimeText();
@@ -134,12 +134,12 @@ public class TotemCounter extends Module {
          if (this.lastTotemCount >= 0) {
             MatrixClient.fontManager.setMatrixStack(this.matrixStack);
             MatrixPeekUtilsRender.handleMatrixStack(this.matrixStack);
-            double scaleFactor = mc.getWindow().getScaleFactor();
-            int calculateScaleFactor = mc.getWindow().calculateScaleFactor(ShowHUD.getMax(mc), mc.forcesUnicodeFont());
+            double scaleFactor = mc.getWindow().getGuiScale();
+            int calculateScaleFactor = mc.getWindow().calculateScale(ShowHUD.getMax(mc), mc.isEnforceUnicode());
             float scaledClassicDivisor = (float)(calculateScaleFactor / scaleFactor);
             boolean scaledClassicFlag = Math.abs(scaledClassicDivisor - 1.0F) > 1.0E-4F;
-            int scaledWidth = mc.getWindow().getScaledWidth();
-            int scaledHeight = mc.getWindow().getScaledHeight();
+            int scaledWidth = mc.getWindow().getGuiScaledWidth();
+            int scaledHeight = mc.getWindow().getGuiScaledHeight();
             int scaledWidth2 = scaledClassicFlag ? Math.round(scaledWidth / scaledClassicDivisor) : scaledWidth;
             int scaledHeight2 = scaledClassicFlag ? Math.round(scaledHeight / scaledClassicDivisor) : scaledHeight;
             if (scaledClassicFlag) {
@@ -196,7 +196,7 @@ public class TotemCounter extends Module {
       }
    }
 
-   private void renderTotemsMatrix(DrawContext context, int totemsMatrixValue, float totemsMatrixDivisor, int totemCounterDivisor, int scaledHeight) {
+   private void renderTotemsMatrix(GuiGraphics context, int totemsMatrixValue, float totemsMatrixDivisor, int totemCounterDivisor, int scaledHeight) {
       VertexTextureFont fontRenderer = MatrixClient.fontRenderer();
       this.handleTotemsRenderer(fontRenderer);
       boolean booleanValue = this.showLabel.isEnabled();
@@ -262,7 +262,7 @@ public class TotemCounter extends Module {
          float totemsMatrixValue20 = peekPositionValue + 6.0F;
          float totemsMatrixValue21 = nativeHudValue + (16.0F - totemsMatrixValue4) / 2.0F;
          float totemsMatrixValue22 = 1.0F + 0.22F * (1.0F - (float)this.quintScissor.getAmount());
-         Matrix3x2fStack matrices = context.getMatrices();
+         Matrix3x2fStack matrices = context.pose();
          matrices.pushMatrix();
 
          try {
@@ -319,7 +319,7 @@ public class TotemCounter extends Module {
             try {
                this.handleMatrixStack(fontRenderer, this.totemCounterText, matrixStackTotal, matrixStackValue, this.color);
             } finally {
-               this.matrixStack.pop();
+               this.matrixStack.popPose();
                MatrixRoundedUtils.handlePanelOverlay(panelOverlay2);
             }
          } else {
@@ -339,16 +339,16 @@ public class TotemCounter extends Module {
          }
       } finally {
          if (totemsMatrixFlag) {
-            this.matrixStack.pop();
+            this.matrixStack.popPose();
          }
 
          if (hudHotbar != null) {
-            this.matrixStack.pop();
+            this.matrixStack.popPose();
          }
       }
    }
 
-   private void renderMatricesTotems(DrawContext context, int matricesTotemsValue, float matricesTotemsDivisor, int scaledHeight, int pilotElytraValue) {
+   private void renderMatricesTotems(GuiGraphics context, int matricesTotemsValue, float matricesTotemsDivisor, int scaledHeight, int pilotElytraValue) {
       VertexTexturePeek regular = VertexTexturePeek.getRegular();
       VertexTexturePeek vertexTexturePeek = regular.isMatrixclientFlag() ? regular : VertexTexturePeek.getSuisse();
       if (vertexTexturePeek.isMatrixclientFlag()) {
@@ -371,21 +371,21 @@ public class TotemCounter extends Module {
             ShowHUD.getAmount(context, hudValue, matricesTotemsValue11, bottomFactor, 20.0F, null);
             float matricesTotemsValue12 = hudValue + 8.0F;
             float matricesTotemsValue13 = matricesTotemsValue11 + 4.0F;
-            context.getMatrices().pushMatrix();
-            context.getMatrices().scale(matricesTotemsDivisor, matricesTotemsDivisor);
+            context.pose().pushMatrix();
+            context.pose().scale(matricesTotemsDivisor, matricesTotemsDivisor);
             if (hudHotbar != null) {
-               hudHotbar.handleAmountTranslate(context.getMatrices());
+               hudHotbar.handleAmountTranslate(context.pose());
             }
 
-            context.getMatrices().translate(matricesTotemsValue12, matricesTotemsValue13);
-            context.getMatrices().scale(0.75F, 0.75F);
+            context.pose().translate(matricesTotemsValue12, matricesTotemsValue13);
+            context.pose().scale(0.75F, 0.75F);
             DrawMatricesUtils.renderMatricesMatrix(context, ITEM_STACK, 0, 0, 16);
-            context.getMatrices().popMatrix();
+            context.pose().popMatrix();
             int vertexTextureValue = pilotElytraValue == 0 ? -42406 : -1;
             vertexTexturePeek.handlePeekEnd(valueOf, matricesTotemsValue12 + 12.0F + 5.0F, matricesTotemsValue11 + (20.0F - vertexTexturePeek.getAmountForFloat(12.0F)) / 2.0F, vertexTextureValue, 12.0F);
          } finally {
             if (hudHotbar != null) {
-               this.matrixStack.pop();
+               this.matrixStack.popPose();
             }
          }
       }
@@ -395,7 +395,7 @@ public class TotemCounter extends Module {
       super("Totem Counter", IconsPngType.VISUAL);
       this.showLabel = new BooleanSetting("Show Label", "Small Totems label next to the count", true);
       this.booleanBase = new BooleanSetting("Warn Colors", "Number turns red at zero totems and amber at one", true);
-      this.matrixStack = new MatrixStack();
+      this.matrixStack = new PoseStack();
       this.matrixPopAnimation = new QuintScissor(QuintBounceType.BACK_OUT, 220, 1.0);
       this.quintScissor = new QuintScissor(QuintBounceType.BACK_OUT, 240, 1.0);
       this.totemCounterQuintScissor = new QuintScissor(QuintBounceType.QUART_OUT, 220);
@@ -446,17 +446,17 @@ public class TotemCounter extends Module {
 
    private int getUndyingStack() {
       int undyingStack = 0;
-      PlayerInventory inventory = mc.player.getInventory();
+      Inventory inventory = mc.player.getInventory();
 
       for (int i = 0; i < 36; i++) {
-         ItemStack stack = inventory.getStack(i);
-         if (stack.isOf(Items.TOTEM_OF_UNDYING)) {
+         ItemStack stack = inventory.getItem(i);
+         if (stack.is(Items.TOTEM_OF_UNDYING)) {
             undyingStack += stack.getCount();
          }
       }
 
-      ItemStack stack2 = inventory.getStack(40);
-      if (stack2.isOf(Items.TOTEM_OF_UNDYING)) {
+      ItemStack stack2 = inventory.getItem(40);
+      if (stack2.is(Items.TOTEM_OF_UNDYING)) {
          undyingStack += stack2.getCount();
       }
 

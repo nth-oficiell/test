@@ -17,20 +17,20 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayNetworkHandler;
-import net.minecraft.client.network.PlayerListEntry;
-import net.minecraft.client.network.ServerInfo;
-import net.minecraft.scoreboard.Team;
-import net.minecraft.text.CharacterVisitor;
-import net.minecraft.text.Style;
-import net.minecraft.text.StyleSpriteSource;
-import net.minecraft.text.StyleSpriteSource.Font;
-import net.minecraft.text.StyleSpriteSource.Sprite;
-import net.minecraft.text.Text;
-import net.minecraft.text.TextCodecs;
-import net.minecraft.text.TextColor;
-import net.minecraft.util.Formatting;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentSerialization;
+import net.minecraft.network.chat.FontDescription;
+import net.minecraft.network.chat.FontDescription.AtlasSprite;
+import net.minecraft.network.chat.FontDescription.Resource;
+import net.minecraft.network.chat.Style;
+import net.minecraft.network.chat.TextColor;
+import net.minecraft.util.FormattedCharSink;
+import net.minecraft.world.scores.PlayerTeam;
 import ai.auth.Module;
 import ai.auth.ModuleRegistry;
 import com.matrix.client.utils.IconsPngType;
@@ -44,7 +44,7 @@ public class StaffList extends Module {
    private final HashMap<UUID, StaffList.Slot> showDonutMap;
    private final StaffRoster staffRoster;
    private final BooleanSetting booleanBase = new BooleanSetting("DonutSMP Only", "Only show while connected to a DonutSMP server.", true);
-   private ClientPlayNetworkHandler networkHandler;
+   private ClientPacketListener networkHandler;
    private static String[] texts;
    private static final String DONUTSMP = "donutsmp";
    public static final String[] cryptoDaveTexts = new String[]{
@@ -133,8 +133,8 @@ public class StaffList extends Module {
 
    public static boolean isDonutsmpAddress() {
       try {
-         ServerInfo currentServerEntry = MinecraftClient.getInstance().getCurrentServerEntry();
-         String staffText = currentServerEntry == null ? null : currentServerEntry.address;
+         ServerData currentServerEntry = Minecraft.getInstance().getCurrentServer();
+         String staffText = currentServerEntry == null ? null : currentServerEntry.ip;
          if (staffText == null) {
             return false;
          } else {
@@ -190,13 +190,13 @@ public class StaffList extends Module {
    }
 
    public static void applyDevTabCommand(String cryptoText) {
-      ClientPlayNetworkHandler networkHandler = MinecraftClient.getInstance().getNetworkHandler();
+      ClientPacketListener networkHandler = Minecraft.getInstance().getConnection();
       if (networkHandler != null) {
          String cryptoText2 = cryptoText == null ? "" : cryptoText.trim();
 
          try {
-            Field declaredField = ClientPlayNetworkHandler.class.getDeclaredField("playerListEntries");
-            Field declaredField2 = ClientPlayNetworkHandler.class.getDeclaredField("listedPlayerListEntries");
+            Field declaredField = ClientPacketListener.class.getDeclaredField("playerListEntries");
+            Field declaredField2 = ClientPacketListener.class.getDeclaredField("listedPlayerListEntries");
             declaredField.setAccessible(true);
             declaredField2.setAccessible(true);
             var map = (Map)declaredField.get(networkHandler);
@@ -217,17 +217,17 @@ public class StaffList extends Module {
                String botCrystalText = indexOf < 0 ? cryptoText2 : cryptoText2.substring(0, indexOf);
                String cryptoText4 = indexOf < 0 ? botCrystalText : cryptoText2.substring(indexOf + 1).trim();
                UUID nameUUIDFromBytes = UUID.nameUUIDFromBytes(("matrix-devtab:" + botCrystalText).getBytes(StandardCharsets.UTF_8));
-               PlayerListEntry playerListEntry = (PlayerListEntry)map.get(nameUUIDFromBytes);
+               PlayerInfo playerListEntry = (PlayerInfo)map.get(nameUUIDFromBytes);
                if (playerListEntry == null) {
-                  playerListEntry = new PlayerListEntry(new GameProfile(nameUUIDFromBytes, botCrystalText), false);
+                  playerListEntry = new PlayerInfo(new GameProfile(nameUUIDFromBytes, botCrystalText), false);
                   map.put(nameUUIDFromBytes, playerListEntry);
                   set.add(playerListEntry);
                }
 
-               playerListEntry.setDisplayName(
-                  (Text)(!cryptoText4.startsWith("{") && !cryptoText4.startsWith("[")
-                     ? Text.literal(cryptoText4.replace('&', '\u00a7'))
-                     : (Text)TextCodecs.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(cryptoText4)).getOrThrow())
+               playerListEntry.setTabListDisplayName(
+                  (Component)(!cryptoText4.startsWith("{") && !cryptoText4.startsWith("[")
+                     ? Component.literal(cryptoText4.replace('&', '\u00a7'))
+                     : (Component)ComponentSerialization.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(cryptoText4)).getOrThrow())
                );
                CLEAR_CRYPTO_MAP.put(botCrystalText, nameUUIDFromBytes);
             }
@@ -256,8 +256,8 @@ public class StaffList extends Module {
    }
 
    private void scanPlayerList() {
-      ClientPlayNetworkHandler networkHandler = mc.getNetworkHandler();
-      if (networkHandler != null && mc.world != null && (!this.booleanBase.isEnabled() || isDonutsmpAddress())) {
+      ClientPacketListener networkHandler = mc.getConnection();
+      if (networkHandler != null && mc.level != null && (!this.booleanBase.isEnabled() || isDonutsmpAddress())) {
          if (networkHandler != this.networkHandler) {
             this.showDonutMap.clear();
             this.networkHandler = networkHandler;
@@ -268,7 +268,7 @@ public class StaffList extends Module {
          int donutShowCounter2 = 0;
          this.staffRoster.update();
 
-         for (PlayerListEntry playerListEntry : networkHandler.getListedPlayerListEntries()) {
+         for (PlayerInfo playerListEntry : networkHandler.getListedOnlinePlayers()) {
             GameProfile profile = playerListEntry.getProfile();
             if (profile != null && profile.id() != null) {
                UUID id = profile.id();
@@ -322,25 +322,25 @@ public class StaffList extends Module {
       return this.staffRoster.getItems();
    }
 
-   private Hit matchBadgeFromText(Text text, String collectorOrderedText) {
+   private Hit matchBadgeFromText(Component text, String collectorOrderedText) {
       this.collector.reset();
-      text.asOrderedText().accept(this.collector);
+      text.getVisualOrderText().accept(this.collector);
       this.collector.flushRun();
       return StaffBadge.getText(this.collector.runs, collectorOrderedText);
    }
 
-   private Hit detectStaffHit(PlayerListEntry playerListEntry, GameProfile gameProfile) {
+   private Hit detectStaffHit(PlayerInfo playerListEntry, GameProfile gameProfile) {
       String name = gameProfile.name();
-      Team scoreboardTeam = playerListEntry.getScoreboardTeam();
-      Text displayName = playerListEntry.getDisplayName();
-      Object obj = displayName != null ? displayName : Team.decorateName(scoreboardTeam, Text.literal(name == null ? "" : name));
-      return StaffBadge.getPurpleGreen(this.matchBadgeFromText((Text)obj, name), StaffBadge.getValue(scoreboardTeam == null ? null : scoreboardTeam.getName(), name), name);
+      PlayerTeam scoreboardTeam = playerListEntry.getTeam();
+      Component displayName = playerListEntry.getTabListDisplayName();
+      Object obj = displayName != null ? displayName : PlayerTeam.formatNameForTeam(scoreboardTeam, Component.literal(name == null ? "" : name));
+      return StaffBadge.getPurpleGreen(this.matchBadgeFromText((Component)obj, name), StaffBadge.getValue(scoreboardTeam == null ? null : scoreboardTeam.getName(), name), name);
    }
 
-   private static final class Collector implements CharacterVisitor {
+   private static final class Collector implements FormattedCharSink {
       private String fontId;
       final ArrayList<Run> runs = new ArrayList<>();
-      private StyleSpriteSource currentFont;
+      private FontDescription currentFont;
       private int currentColor;
       private final StringBuilder pendingText = new StringBuilder(48);
 
@@ -354,8 +354,8 @@ public class StaffList extends Module {
       @Override
       public boolean accept(int acceptValue, Style style, int acceptValue2) {
          TextColor color = style.getColor();
-         int value = color == null ? -1 : color.getRgb() & 16777215;
-         StyleSpriteSource font = style.getFont();
+         int value = color == null ? -1 : color.getValue() & 16777215;
+         FontDescription font = style.getFont();
          if (this.pendingText.length() > 0 && (value != this.currentColor || !font.equals(this.currentFont))) {
             this.flushRun();
          }
@@ -376,11 +376,11 @@ public class StaffList extends Module {
          this.currentColor = -1;
       }
 
-      private static String getFontId(StyleSpriteSource styleSpriteSource) {
-         if (styleSpriteSource instanceof Font font) {
+      private static String getFontId(FontDescription styleSpriteSource) {
+         if (styleSpriteSource instanceof Resource font) {
             return font.id().toString();
          } else {
-            return styleSpriteSource instanceof Sprite sprite ? "sprite:" + sprite.atlasId() + "/" + sprite.spriteId() : "player:";
+            return styleSpriteSource instanceof AtlasSprite sprite ? "sprite:" + sprite.atlasId() + "/" + sprite.spriteId() : "player:";
          }
       }
 
@@ -394,36 +394,36 @@ public class StaffList extends Module {
    }
 
    private static final class Slot {
-      Text displayName;
-      Text cachedSuffix;
+      Component displayName;
+      Component cachedSuffix;
       boolean cacheValid;
-      Text cachedPrefix;
+      Component cachedPrefix;
       int scanGeneration;
       Hit hit;
       String name;
-      Team scoreboardTeam;
-      Formatting formatting;
+      PlayerTeam scoreboardTeam;
+      ChatFormatting formatting;
 
-      void cacheEntry(PlayerListEntry playerListEntry, GameProfile gameProfile) {
+      void cacheEntry(PlayerInfo playerListEntry, GameProfile gameProfile) {
          this.cacheValid = true;
-         this.displayName = playerListEntry.getDisplayName();
+         this.displayName = playerListEntry.getTabListDisplayName();
          this.name = gameProfile.name();
-         Team scoreboardTeam = playerListEntry.getScoreboardTeam();
+         PlayerTeam scoreboardTeam = playerListEntry.getTeam();
          this.scoreboardTeam = scoreboardTeam;
          boolean displayScoreboardFlag = scoreboardTeam != null && this.displayName == null;
-         this.cachedPrefix = displayScoreboardFlag ? scoreboardTeam.getPrefix() : null;
-         this.cachedSuffix = displayScoreboardFlag ? scoreboardTeam.getSuffix() : null;
+         this.cachedPrefix = displayScoreboardFlag ? scoreboardTeam.getPlayerPrefix() : null;
+         this.cachedSuffix = displayScoreboardFlag ? scoreboardTeam.getPlayerSuffix() : null;
          this.formatting = displayScoreboardFlag ? scoreboardTeam.getColor() : null;
       }
 
-      boolean isCacheCurrent(PlayerListEntry playerListEntry, GameProfile gameProfile) {
-         if (this.cacheValid && playerListEntry.getDisplayName() == this.displayName && gameProfile.name() == this.name) {
-            Team scoreboardTeam = playerListEntry.getScoreboardTeam();
+      boolean isCacheCurrent(PlayerInfo playerListEntry, GameProfile gameProfile) {
+         if (this.cacheValid && playerListEntry.getTabListDisplayName() == this.displayName && gameProfile.name() == this.name) {
+            PlayerTeam scoreboardTeam = playerListEntry.getTeam();
             return scoreboardTeam != this.scoreboardTeam
                ? false
                : scoreboardTeam == null
                   || this.displayName != null
-                  || scoreboardTeam.getPrefix() == this.cachedPrefix && scoreboardTeam.getSuffix() == this.cachedSuffix && scoreboardTeam.getColor() == this.formatting;
+                  || scoreboardTeam.getPlayerPrefix() == this.cachedPrefix && scoreboardTeam.getPlayerSuffix() == this.cachedSuffix && scoreboardTeam.getColor() == this.formatting;
          } else {
             return false;
          }

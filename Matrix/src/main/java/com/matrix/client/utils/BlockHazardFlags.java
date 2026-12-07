@@ -2,36 +2,36 @@ package com.matrix.client.utils;
 
 import com.matrix.client.entity.FloorMathUtilsBlock;
 import com.matrix.client.world.StateBlockUtilsCenter;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.CampfireBlock;
-import net.minecraft.registry.tag.BlockTags;
-import net.minecraft.registry.tag.FluidTags;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CampfireBlock;
+import net.minecraft.world.level.block.state.BlockState;
 
 public final class BlockHazardFlags {
    public static final int LAVA_FLAG = 1;
    private static final Direction[] HORIZONTAL_DIRECTIONS = new Direction[]{Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST};
 
-   public static int getHazardFlags(World world, BlockPos pos) {
+   public static int getHazardFlags(Level world, BlockPos pos) {
       if (world != null && pos != null) {
          byte blockValue = 0;
-         BlockPos up = pos.up();
-         BlockPos down = pos.down();
+         BlockPos up = pos.above();
+         BlockPos down = pos.below();
          BlockState blockState = world.getBlockState(down);
          int blockValue2 = blockValue | getBlockHazardBits(world.getBlockState(pos));
          int stateBlock = blockValue2 | getBlockHazardBits(world.getBlockState(up));
-         if (blockState.getFluidState().isIn(FluidTags.LAVA)) {
+         if (blockState.getFluidState().is(FluidTags.LAVA)) {
             stateBlock |= 1;
          }
 
-         if (blockState.isOf(Blocks.MAGMA_BLOCK)) {
+         if (blockState.is(Blocks.MAGMA_BLOCK)) {
             stateBlock |= 8;
          }
 
-         if (blockState.isOf(Blocks.CACTUS)) {
+         if (blockState.is(Blocks.CACTUS)) {
             stateBlock |= 4;
          }
 
@@ -44,7 +44,7 @@ public final class BlockHazardFlags {
          }
 
          for (Direction direction : HORIZONTAL_DIRECTIONS) {
-            if (world.getBlockState(pos.offset(direction)).isOf(Blocks.CACTUS) || world.getBlockState(up.offset(direction)).isOf(Blocks.CACTUS)) {
+            if (world.getBlockState(pos.relative(direction)).is(Blocks.CACTUS) || world.getBlockState(up.relative(direction)).is(Blocks.CACTUS)) {
                stateBlock |= 4;
                break;
             }
@@ -56,18 +56,18 @@ public final class BlockHazardFlags {
       }
    }
 
-   public static int countOpenBlocksBelow(World world, BlockPos pos, int downState) {
+   public static int countOpenBlocksBelow(Level world, BlockPos pos, int downState) {
       if (world != null && pos != null) {
-         int bottomY = world.getBottomY();
+         int bottomY = world.getMinY();
          int downState2 = 0;
 
-         for (BlockPos down = pos.down(); downState2 < downState; down = down.down()) {
+         for (BlockPos down = pos.below(); downState2 < downState; down = down.below()) {
             if (down.getY() < bottomY) {
                return downState;
             }
 
             BlockState blockState = world.getBlockState(down);
-            if (!blockState.getCollisionShape(world, down).isEmpty() || blockState.getFluidState().isIn(FluidTags.WATER)) {
+            if (!blockState.getCollisionShape(world, down).isEmpty() || blockState.getFluidState().is(FluidTags.WATER)) {
                break;
             }
 
@@ -83,12 +83,12 @@ public final class BlockHazardFlags {
    private BlockHazardFlags() {
    }
 
-   public static boolean isSafeToStand(World world, BlockPos pos) {
+   public static boolean isSafeToStand(Level world, BlockPos pos) {
       return world != null && pos != null ? StateBlockUtilsCenter.canDown(world, pos) && (getExtendedHazardFlags(world, pos) & 287) == 0 : false;
    }
 
-   private static boolean isOpenDropBelow(World world, BlockPos pos) {
-      int bottomY = world.getBottomY();
+   private static boolean isOpenDropBelow(Level world, BlockPos pos) {
+      int bottomY = world.getMinY();
       BlockPos pos2 = pos;
 
       for (int i = 0; i < 64; i++) {
@@ -101,7 +101,7 @@ public final class BlockHazardFlags {
             return false;
          }
 
-         pos2 = pos2.down();
+         pos2 = pos2.below();
       }
 
       return true;
@@ -109,15 +109,15 @@ public final class BlockHazardFlags {
 
    private static int getBlockHazardBits(BlockState state) {
       int fluidLit = 0;
-      if (state.getFluidState().isIn(FluidTags.LAVA)) {
+      if (state.getFluidState().is(FluidTags.LAVA)) {
          fluidLit |= 1;
       }
 
-      if (state.getFluidState().isIn(FluidTags.WATER)) {
+      if (state.getFluidState().is(FluidTags.WATER)) {
          fluidLit |= 32;
       }
 
-      if (state.isIn(BlockTags.FIRE)) {
+      if (state.is(BlockTags.FIRE)) {
          fluidLit |= 2;
       }
 
@@ -125,58 +125,58 @@ public final class BlockHazardFlags {
          fluidLit |= 2;
       }
 
-      if (state.isOf(Blocks.CACTUS)) {
+      if (state.is(Blocks.CACTUS)) {
          fluidLit |= 4;
       }
 
-      if (state.isOf(Blocks.MAGMA_BLOCK)) {
+      if (state.is(Blocks.MAGMA_BLOCK)) {
          fluidLit |= 8;
       }
 
-      if (state.isOf(Blocks.POWDER_SNOW)) {
+      if (state.is(Blocks.POWDER_SNOW)) {
          fluidLit |= 16;
       }
 
-      if (state.isOf(Blocks.COBWEB)) {
+      if (state.is(Blocks.COBWEB)) {
          fluidLit |= 256;
       }
 
-      if (state.isOf(Blocks.SWEET_BERRY_BUSH)) {
+      if (state.is(Blocks.SWEET_BERRY_BUSH)) {
          fluidLit |= 512;
       }
 
       return fluidLit;
    }
 
-   private static boolean hasNoCollision(World world, BlockPos pos) {
+   private static boolean hasNoCollision(Level world, BlockPos pos) {
       BlockState blockState = world.getBlockState(pos);
       return blockState.getCollisionShape(world, pos).isEmpty();
    }
 
-   private static boolean isAnyOfThreePosEmpty(World world, BlockPos pos, BlockPos pos2, BlockPos pos3) {
+   private static boolean isAnyOfThreePosEmpty(Level world, BlockPos pos, BlockPos pos2, BlockPos pos3) {
       return FloorMathUtilsBlock.canEmpty(world)
          && (FloorMathUtilsBlock.canEmpty(world, pos) || FloorMathUtilsBlock.canEmpty(world, pos2) || FloorMathUtilsBlock.canEmpty(world, pos3));
    }
 
-   public static int getExtendedHazardFlags(World world, BlockPos pos) {
+   public static int getExtendedHazardFlags(Level world, BlockPos pos) {
       if (world != null && pos != null) {
          byte blockValue = 0;
-         BlockPos up = pos.up();
-         BlockPos down = pos.down();
+         BlockPos up = pos.above();
+         BlockPos down = pos.below();
          BlockState blockState = world.getBlockState(pos);
          BlockState blockState2 = world.getBlockState(up);
          BlockState blockState3 = world.getBlockState(down);
          int blockValue2 = blockValue | getBlockHazardBits(blockState);
          int stateBlock = blockValue2 | getBlockHazardBits(blockState2);
-         if (blockState3.getFluidState().isIn(FluidTags.LAVA)) {
+         if (blockState3.getFluidState().is(FluidTags.LAVA)) {
             stateBlock |= 1;
          }
 
-         if (blockState3.isOf(Blocks.MAGMA_BLOCK)) {
+         if (blockState3.is(Blocks.MAGMA_BLOCK)) {
             stateBlock |= 8;
          }
 
-         if (blockState3.isOf(Blocks.CACTUS)) {
+         if (blockState3.is(Blocks.CACTUS)) {
             stateBlock |= 4;
          }
 
@@ -189,7 +189,7 @@ public final class BlockHazardFlags {
          }
 
          for (Direction direction : HORIZONTAL_DIRECTIONS) {
-            if (world.getBlockState(pos.offset(direction)).isOf(Blocks.CACTUS) || world.getBlockState(up.offset(direction)).isOf(Blocks.CACTUS)) {
+            if (world.getBlockState(pos.relative(direction)).is(Blocks.CACTUS) || world.getBlockState(up.relative(direction)).is(Blocks.CACTUS)) {
                stateBlock |= 4;
                break;
             }
@@ -200,8 +200,8 @@ public final class BlockHazardFlags {
          }
 
          for (Direction horizontalDirectionsItem : HORIZONTAL_DIRECTIONS) {
-            BlockPos offset = pos.offset(horizontalDirectionsItem);
-            if (hasNoCollision(world, offset) && hasNoCollision(world, offset.up()) && countOpenBlocksBelow(world, offset, 3) >= 3) {
+            BlockPos offset = pos.relative(horizontalDirectionsItem);
+            if (hasNoCollision(world, offset) && hasNoCollision(world, offset.above()) && countOpenBlocksBelow(world, offset, 3) >= 3) {
                stateBlock |= 128;
                break;
             }

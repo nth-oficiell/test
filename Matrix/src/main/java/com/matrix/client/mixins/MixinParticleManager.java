@@ -1,10 +1,10 @@
 package com.matrix.client.mixins;
 
 import net.minecraft.client.particle.Particle;
-import net.minecraft.client.particle.ParticleManager;
-import net.minecraft.entity.Entity;
-import net.minecraft.particle.ParticleEffect;
-import net.minecraft.particle.ParticleTypes;
+import net.minecraft.client.particle.ParticleEngine;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -17,14 +17,14 @@ import com.matrix.client.categories.visuals.NoFarmLag;
 import com.matrix.client.categories.visuals.Particles;
 import ai.auth.ModuleRegistry;
 
-@Mixin({ParticleManager.class})
+@Mixin({ParticleEngine.class})
 public class MixinParticleManager {
    @Inject(
       method = {"method_3061(Lnet/minecraft/class_1297;Lnet/minecraft/class_2394;)V"},
       at = {@At("HEAD")},
       cancellable = true
    )
-   private void matrix$hideVanillaCrits2(Entity entity, ParticleEffect particleEffect, CallbackInfo callbackInfo) {
+   private void matrix$hideVanillaCrits2(Entity entity, ParticleOptions particleEffect, CallbackInfo callbackInfo) {
       if (matrix$isVanillaCrit(particleEffect)) {
          callbackInfo.cancel();
       }
@@ -35,14 +35,14 @@ public class MixinParticleManager {
       at = {@At("HEAD")},
       cancellable = true
    )
-   private void matrix$hideVanillaCrits3(Entity entity, ParticleEffect particleEffect, int matrixhideVanillaValue, CallbackInfo callbackInfo) {
+   private void matrix$hideVanillaCrits3(Entity entity, ParticleOptions particleEffect, int matrixhideVanillaValue, CallbackInfo callbackInfo) {
       if (matrix$isVanillaCrit(particleEffect)) {
          callbackInfo.cancel();
       }
    }
 
    @Unique
-   private static boolean matrix$isVanillaCrit(ParticleEffect particleEffect) {
+   private static boolean matrix$isVanillaCrit(ParticleOptions particleEffect) {
       if (particleEffect == null) {
          return false;
       } else if (particleEffect.getType() != ParticleTypes.CRIT && particleEffect.getType() != ParticleTypes.ENCHANTED_HIT) {
@@ -59,7 +59,7 @@ public class MixinParticleManager {
       cancellable = true
    )
    private void onAddParticle(
-      ParticleEffect particleEffect, double particleValue, double particleValue2, double particleValue3, double particleValue4, double particleValue5, double particleValue6, CallbackInfoReturnable<Particle> callbackInfoReturnable
+      ParticleOptions particleEffect, double particleValue, double particleValue2, double particleValue3, double particleValue4, double particleValue5, double particleValue6, CallbackInfoReturnable<Particle> callbackInfoReturnable
    ) {
       if (Optimizer.shouldDropParticle()) {
          callbackInfoReturnable.setReturnValue(null);

@@ -4,9 +4,9 @@ import com.matrix.client.MatrixClient;
 import com.matrix.client.render.MatrixfontAbcdefghijklmnopqrstuvwxyzTexture;
 import com.matrix.client.render.MatrixStackUtilsAmount;
 import com.matrix.client.render.VertexTextureFont;
+import com.mojang.blaze3d.vertex.PoseStack;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.awt.Color;
-import net.minecraft.client.util.math.MatrixStack;
 
 public final class HashPopUtils {
    private static float cachedEightWidth = -1.0F;
@@ -95,8 +95,8 @@ public final class HashPopUtils {
          float maxAmounts = getMaxDigitWidth(fontRenderer);
          Color hashOpen = getCachedColor(hashOpenValue);
          Color cachedColor = getCachedColor(hashPopValue4);
-         MatrixStack matrixStack = MatrixClient.fontManager.getMatrixStack();
-         matrixStack.push();
+         PoseStack matrixStack = MatrixClient.fontManager.getMatrixStack();
+         matrixStack.pushPose();
          MatrixfontAbcdefghijklmnopqrstuvwxyzTexture matrixfontAbcdefghijklmnopqrst = null;
 
          float popPush;
@@ -126,7 +126,7 @@ public final class HashPopUtils {
                   matrixfontAbcdefghijklmnopqrst.updateBufferBuilder();
                }
             } finally {
-               matrixStack.pop();
+               matrixStack.popPose();
             }
          }
 

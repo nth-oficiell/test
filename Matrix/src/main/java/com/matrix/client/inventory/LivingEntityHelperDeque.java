@@ -16,23 +16,23 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.DoubleSupplier;
 import java.util.function.Predicate;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.CrossbowItem;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.tag.ItemTags;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.CrossbowItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.ServerPacketEventQueue;
 import com.matrix.client.utils.PendingEntityHitTracker;
 import com.matrix.client.utils.EntityDamageUtils;
@@ -46,7 +46,7 @@ public final class LivingEntityHelperDeque {
    private List<VecBlockingData> unmodifiableList;
    private final ArrayDeque<LivingEntityHelperDeque.CrystalInfo> arrayDeque;
    private final ArrayDeque<LivingEntityHelperDeque.OwnBlast> dequeArrayOwnBlastQueue;
-   private World world;
+   private Level world;
    public static final int[] vecTable = new int[]{2, 4, 6};
    private final Map<Integer, VecBlockingData> entityVecBlockingDataMap;
    private FlagsAmounts worldFlagsAmounts;
@@ -72,38 +72,38 @@ public final class LivingEntityHelperDeque {
    static BowGappleType getBowApple(ItemStack stack) {
       if (stack == null || stack.isEmpty()) {
          return BowGappleType.EMPTY;
-      } else if (stack.isOf(Items.END_CRYSTAL)) {
+      } else if (stack.is(Items.END_CRYSTAL)) {
          return BowGappleType.CRYSTAL;
-      } else if (stack.isOf(Items.OBSIDIAN)) {
+      } else if (stack.is(Items.OBSIDIAN)) {
          return BowGappleType.OBSIDIAN;
-      } else if (stack.isOf(Items.RESPAWN_ANCHOR)) {
+      } else if (stack.is(Items.RESPAWN_ANCHOR)) {
          return BowGappleType.ANCHOR;
-      } else if (stack.isOf(Items.GLOWSTONE)) {
+      } else if (stack.is(Items.GLOWSTONE)) {
          return BowGappleType.GLOWSTONE;
-      } else if (stack.isOf(Items.TOTEM_OF_UNDYING)) {
+      } else if (stack.is(Items.TOTEM_OF_UNDYING)) {
          return BowGappleType.TOTEM;
-      } else if (stack.isOf(Items.ENDER_PEARL)) {
+      } else if (stack.is(Items.ENDER_PEARL)) {
          return BowGappleType.PEARL;
-      } else if (stack.isOf(Items.SHIELD)) {
+      } else if (stack.is(Items.SHIELD)) {
          return BowGappleType.SHIELD;
-      } else if (stack.isOf(Items.GOLDEN_APPLE) || stack.isOf(Items.ENCHANTED_GOLDEN_APPLE)) {
+      } else if (stack.is(Items.GOLDEN_APPLE) || stack.is(Items.ENCHANTED_GOLDEN_APPLE)) {
          return BowGappleType.GAPPLE;
       } else if (InventoryStackUtilsEmpty.canEmpty(stack)) {
          return BowGappleType.MACE;
       } else if (InventoryStackUtilsEmpty.canSwordsEmpty(stack)) {
          return BowGappleType.SWORD;
-      } else if (stack.isIn(ItemTags.AXES)) {
+      } else if (stack.is(ItemTags.AXES)) {
          return BowGappleType.AXE;
-      } else if (stack.isOf(Items.BOW) || stack.getItem() instanceof CrossbowItem) {
+      } else if (stack.is(Items.BOW) || stack.getItem() instanceof CrossbowItem) {
          return BowGappleType.BOW;
       } else {
-         return stack.contains(DataComponentTypes.FOOD) ? BowGappleType.FOOD : BowGappleType.OTHER;
+         return stack.has(DataComponents.FOOD) ? BowGappleType.FOOD : BowGappleType.OTHER;
       }
    }
 
    private void handlePredicateBlocking(ServerPacketEventQueue.Spawn spawn, long predicateBlockingValue) {
-      Vec3d vec3d = new Vec3d(spawn.x(), spawn.y(), spawn.z());
-      BlockPos floored = BlockPos.ofFloored(spawn.x(), spawn.y() - 0.5, spawn.z());
+      Vec3 vec3d = new Vec3(spawn.x(), spawn.y(), spawn.z());
+      BlockPos floored = BlockPos.containing(spawn.x(), spawn.y() - 0.5, spawn.z());
       int predicateBlockingLimit = Integer.MIN_VALUE;
       if (this.predicate != null && this.predicate.test(floored)) {
          predicateBlockingLimit = -2;
@@ -116,7 +116,7 @@ public final class LivingEntityHelperDeque {
                && track2.entityActive
                && track2.vecBlockingData != null
                && (this.predicate != null || track2.vecBlockingData.main() == BowGappleType.CRYSTAL || track2.vecBlockingData.off() == BowGappleType.CRYSTAL)) {
-               double distanceTo = track2.livingEntity.getEyePos().distanceTo(vec3d);
+               double distanceTo = track2.livingEntity.getEyePosition().distanceTo(vec3d);
                if (distanceTo <= distanceTo2) {
                   distanceTo2 = distanceTo;
                   track = track2;
@@ -211,7 +211,7 @@ public final class LivingEntityHelperDeque {
 
    private void handleLivingEntity(long livingEntityValue) {
       for (LivingEntityHelperDeque.Track track : this.dequeArrayTrackMap.values()) {
-         if (track.livingEntity != null && track.entityActive && (track.livingEntity.isDead() || track.livingEntity.getHealth() <= 0.0F)) {
+         if (track.livingEntity != null && track.entityActive && (track.livingEntity.isDeadOrDying() || track.livingEntity.getHealth() <= 0.0F)) {
             track.entityActive = false;
             if (track.livingEntityValue != Long.MIN_VALUE && livingEntityValue - track.livingEntityValue <= 60L) {
                this.livingEntityCount++;
@@ -240,8 +240,8 @@ public final class LivingEntityHelperDeque {
       this.world = null;
    }
 
-   static Vec3d getEntityPos(LivingEntity entity) {
-      return entity.getInterpolator() != null && entity.getInterpolator().isInterpolating() ? entity.getInterpolator().getLerpedPos() : entity.getEntityPos();
+   static Vec3 getEntityPos(LivingEntity entity) {
+      return entity.getInterpolation() != null && entity.getInterpolation().hasActiveInterpolation() ? entity.getInterpolation().position() : entity.position();
    }
 
    private void handleAmountApple(LivingEntityHelperDeque.Track track, long appleValue) {
@@ -257,7 +257,7 @@ public final class LivingEntityHelperDeque {
       if (track.livingEntity == null) {
          return Double.NaN;
       } else {
-         Vec3d source = fresh.source();
+         Vec3 source = fresh.source();
          if (source == null) {
             LivingEntityHelperDeque.CrystalInfo crystalInfo = this.predicateBlockingCrystalInfo.get(fresh.directId());
             if (crystalInfo == null) {
@@ -273,7 +273,7 @@ public final class LivingEntityHelperDeque {
 
          return source == null
             ? Double.NaN
-            : BlockEntityUtils.getCreativeSpectator(track.livingEntity, source, track.livingEntity.getEntityPos(), track.livingEntity.getBoundingBox(), null, null, 6.0F);
+            : BlockEntityUtils.getCreativeSpectator(track.livingEntity, source, track.livingEntity.position(), track.livingEntity.getBoundingBox(), null, null, 6.0F);
       }
    }
 
@@ -281,7 +281,7 @@ public final class LivingEntityHelperDeque {
       return this.worldMinVec != null && livingEntityValue == this.minVecEntityId ? this.worldMinVec.getArmsAmountAmounts() : null;
    }
 
-   public void handleDequeArray(Vec3d vec, long dequeArrayValue) {
+   public void handleDequeArray(Vec3 vec, long dequeArrayValue) {
       if (vec != null) {
          this.dequeArrayOwnBlastQueue.addLast(new LivingEntityHelperDeque.OwnBlast(vec, dequeArrayValue));
 
@@ -316,13 +316,13 @@ public final class LivingEntityHelperDeque {
       return livingEntityBound < livingEntityLimit ? livingEntityLimit : Math.min(livingEntityBound, hashHuntBound);
    }
 
-   private void handleVecFlags(LivingEntityHelperDeque.Track track, long time, Vec3d vec, boolean vecFlag, BlockStateUtilsDirections.Hole hole) {
+   private void handleVecFlags(LivingEntityHelperDeque.Track track, long time, Vec3 vec, boolean vecFlag, BlockStateUtilsDirections.Hole hole) {
       AmountAmounts amountAmounts = this.worldMinVec.getArmsAmountAmounts();
       if (vecFlag) {
          this.worldMinVec.getMaxMin().handleAmount(hole != null && hole.type() != BlockStateUtilsDirections.Type.NONE && hole.openSides() == 0);
       }
 
-      Vec3d vec3d = track.vecOffset.getAmountSmoothedOffsetX();
+      Vec3 vec3d = track.vecOffset.getAmountSmoothedOffsetX();
       if (this.worldFlagsAmounts != null) {
          this.worldFlagsAmounts.handleAmountsFlags(time, vec.x, vec.z, amountAmounts);
          if (vecFlag) {
@@ -352,7 +352,7 @@ public final class LivingEntityHelperDeque {
          }
 
          if (vecFlag2) {
-            Vec3d vec3d2 = track.vecVec3ds[vecValue42];
+            Vec3 vec3d2 = track.vecVec3ds[vecValue42];
             double hypot = Math.hypot(vec.x - vec3d2.x, vec.z - vec3d2.z);
             double vecValue = track.vecTable[vecValue42] * 4.0;
             amountAmounts.handleAmountForDouble(vecValue, hypot);
@@ -362,13 +362,13 @@ public final class LivingEntityHelperDeque {
    }
 
    private VecBlockingData getTimeAmount(
-      LivingEntityHelperDeque.Track track, LivingEntity entity, long time, Vec3d vec, Vec3d vec2, Vec3d vec3, double livingEntityValue, int livingEntityValue2, World world2
+      LivingEntityHelperDeque.Track track, LivingEntity entity, long time, Vec3 vec, Vec3 vec2, Vec3 vec3, double livingEntityValue, int livingEntityValue2, Level world2
    ) {
       track.entityName = entity.getName().getString();
-      Vec3d entityPos = entity.getEntityPos();
-      Vec3d eyePos = entity.getEyePos();
-      boolean onGround = entity.isOnGround();
-      Vec3d vec3d = new Vec3d(vec.x - vec3.x, 0.0, vec.z - vec3.z);
+      Vec3 entityPos = entity.position();
+      Vec3 eyePos = entity.getEyePosition();
+      boolean onGround = entity.onGround();
+      Vec3 vec3d = new Vec3(vec.x - vec3.x, 0.0, vec.z - vec3.z);
       track.vecOffset.handleVecFlag(vec3, onGround, vec3d);
       float health = entity.getHealth();
       float absorptionAmount = entity.getAbsorptionAmount();
@@ -410,8 +410,8 @@ public final class LivingEntityHelperDeque {
       }
 
       boolean usingItem = entity.isUsingItem();
-      ItemStack itemStack = usingItem ? entity.getActiveItem() : ItemStack.EMPTY;
-      boolean livingEntityFlag = usingItem && itemStack.contains(DataComponentTypes.FOOD);
+      ItemStack itemStack = usingItem ? entity.getUseItem() : ItemStack.EMPTY;
+      boolean livingEntityFlag = usingItem && itemStack.has(DataComponents.FOOD);
       if (usingItem) {
          Item item = itemStack.getItem();
          if (track.usingItem && item == track.usedItem) {
@@ -439,7 +439,7 @@ public final class LivingEntityHelperDeque {
       float livingEntityBound = 1.0F;
 
       for (EquipmentSlot equipmentSlot : equipmentSlots) {
-         ItemStack equippedStack = entity.getEquippedStack(equipmentSlot);
+         ItemStack equippedStack = entity.getItemBySlot(equipmentSlot);
          livingEntityBound = Math.min(livingEntityBound, equippedStack.isEmpty() ? 0.0F : (float)StackEnchantmentsUtils.getDamageDamageable(equippedStack));
       }
 
@@ -455,19 +455,19 @@ public final class LivingEntityHelperDeque {
          }
       }
 
-      BowGappleType bowApple = getBowApple(entity.getMainHandStack());
-      BowGappleType bowApple2 = getBowApple(entity.getOffHandStack());
+      BowGappleType bowApple = getBowApple(entity.getMainHandItem());
+      BowGappleType bowApple2 = getBowApple(entity.getOffhandItem());
       if (track.lastSampleTick == Long.MIN_VALUE || time - track.lastSampleTick >= 4L) {
          track.lastSampleTick = time;
          track.subtractRaycast = BlockEntityUtils.canSubtractRaycast(vec2, eyePos);
       }
 
-      BlockStateUtilsDirections.Hole bedrockState = BlockStateUtilsDirections.getBedrockState(world2, BlockPos.ofFloored(vec3));
+      BlockStateUtilsDirections.Hole bedrockState = BlockStateUtilsDirections.getBedrockState(world2, BlockPos.containing(vec3));
       this.handleTimeDeadline(track, time, livingEntityValue);
       boolean livingEntityFlag2 = track.deadlineValue != Long.MIN_VALUE && time < track.deadlineValue;
       int vecOffsetBound = Math.min(8, 2 + livingEntityValue2);
       double livingEntityValue5 = track.vecOffset.getAmount(vecOffsetBound);
-      Vec3d vec3d2 = track.vecOffset.getVec3d(vecOffsetBound);
+      Vec3 vec3d2 = track.vecOffset.getVec3d(vecOffsetBound);
       if (this.canMin(track)) {
          this.handleVecFlags(track, time, vec3, onGround, bedrockState);
       }
@@ -547,10 +547,10 @@ public final class LivingEntityHelperDeque {
       }
    }
 
-   private void handleDequeArray(long dequeArrayValue, AbsorptionPosData absorptionPosData, Vec3d vec, int dequeArrayValue2) {
+   private void handleDequeArray(long dequeArrayValue, AbsorptionPosData absorptionPosData, Vec3 vec, int dequeArrayValue2) {
       while (!this.dequeArrayBoomQueue.isEmpty()) {
          LivingEntityHelperDeque.Boom removeFirst = this.dequeArrayBoomQueue.removeFirst();
-         Vec3d center = removeFirst.center();
+         Vec3 center = removeFirst.center();
          boolean dequeArrayFlag = false;
 
          for (LivingEntityHelperDeque.OwnBlast ownBlast : this.dequeArrayOwnBlastQueue) {
@@ -619,9 +619,9 @@ public final class LivingEntityHelperDeque {
    }
 
    public void handleEntityTime(long time, AbsorptionPosData absorptionPosData, EntityPlayerUtilsLiving.Options options, double entityValue, int entityLimit, double groundY) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      ClientWorld world = instance.world;
-      ClientPlayerEntity player = instance.player;
+      Minecraft instance = Minecraft.getInstance();
+      ClientLevel world = instance.level;
+      LocalPlayer player = instance.player;
       if (world != null && player != null) {
          if (world != this.world) {
             this.updateDequeArray();
@@ -629,8 +629,8 @@ public final class LivingEntityHelperDeque {
          }
 
          EntityPlayerUtilsLiving.Options options3 = options == null ? EntityPlayerUtilsLiving.Options.INSTANCE2 : options;
-         Vec3d vec3d = absorptionPosData != null ? absorptionPosData.pos() : player.getEntityPos();
-         Vec3d vec3d2 = absorptionPosData != null ? absorptionPosData.eye() : player.getEyePos();
+         Vec3 vec3d = absorptionPosData != null ? absorptionPosData.pos() : player.position();
+         Vec3 vec3d2 = absorptionPosData != null ? absorptionPosData.eye() : player.getEyePosition();
          double entityBound = absorptionPosData != null ? absorptionPosData.loopMs() : EntityDamageUtils.getTime();
          int ceil3 = (int)Math.ceil(Math.max(0.0, entityBound) / 50.0);
          this.handleLivingEntity(time);
@@ -638,12 +638,12 @@ public final class LivingEntityHelperDeque {
          ArrayList arrayList = new ArrayList();
          this.entityVecBlockingDataMap.clear();
 
-         for (Entity entity : !options3.mobs() && !options3.animals() ? world.getPlayers() : world.getEntities()) {
+         for (Entity entity : !options3.mobs() && !options3.animals() ? world.players() : world.entitiesForRendering()) {
             if (entity instanceof LivingEntity livingEntity
                && entity != player
                && EntityPlayerUtilsLiving.canSpectatorDead(entity, options3)
-               && !(entity instanceof PlayerEntity playerEntity && (playerEntity.isCreative() || playerEntity.isSpectator()))) {
-               Vec3d entityPos = getEntityPos(livingEntity);
+               && !(entity instanceof Player playerEntity && (playerEntity.isCreative() || playerEntity.isSpectator()))) {
+               Vec3 entityPos = getEntityPos(livingEntity);
                double distanceTo = vec3d.distanceTo(entityPos);
                min = Math.min(min, distanceTo);
                int id = livingEntity.getId();
@@ -740,7 +740,7 @@ public final class LivingEntityHelperDeque {
       }
    }
 
-   private LivingEntityHelperDeque.CrystalInfo getNext(Vec3d vec) {
+   private LivingEntityHelperDeque.CrystalInfo getNext(Vec3 vec) {
       LivingEntityHelperDeque.CrystalInfo next = null;
       double livingEntityLimit = 0.5;
 
@@ -795,7 +795,7 @@ public final class LivingEntityHelperDeque {
       }
    }
 
-   private boolean canBlockingVec(Vec3d vec, long blockingVecValue) {
+   private boolean canBlockingVec(Vec3 vec, long blockingVecValue) {
       for (LivingEntityHelperDeque.Track track : this.dequeArrayTrackMap.values()) {
          if (track.blockingVecValue != Long.MIN_VALUE
             && blockingVecValue - track.blockingVecValue <= 3L
@@ -930,19 +930,19 @@ public final class LivingEntityHelperDeque {
       return track != null ? track.vecOffset : new VecOffset();
    }
 
-   private record Boom(Vec3d center, float radius) {
+   private record Boom(Vec3 center, float radius) {
    }
 
-   private record Candidate(LivingEntity entity, Vec3d serverPos, double dist, boolean keep) {
+   private record Candidate(LivingEntity entity, Vec3 serverPos, double dist, boolean keep) {
    }
 
-   private record CrystalInfo(int id, Vec3d pos, int owner, long tick) {
+   private record CrystalInfo(int id, Vec3 pos, int owner, long tick) {
    }
 
    private record Fire(long tick, float scaled, float damage, float ehpAtFire, long deadline) {
    }
 
-   private record OwnBlast(Vec3d center, long tick) {
+   private record OwnBlast(Vec3 center, long tick) {
    }
 
    private static final class Track {
@@ -976,7 +976,7 @@ public final class LivingEntityHelperDeque {
       Item usedItem;
       VecBlockingData vecBlockingData;
       final double[] vecTable;
-      final Vec3d[] vecVec3ds;
+      final Vec3[] vecVec3ds;
       float appleAmount;
       boolean dequeUpdated;
       float dequeArrayAmount;
@@ -1014,7 +1014,7 @@ public final class LivingEntityHelperDeque {
          this.entityValue = Long.MIN_VALUE;
          this.blockingVecValue = Long.MIN_VALUE;
          this.entityActive = true;
-         this.vecVec3ds = new Vec3d[5];
+         this.vecVec3ds = new Vec3[5];
          this.vecTable = new double[5];
          this.vecFlags = new boolean[5];
          this.lastVecSampleTick = Long.MIN_VALUE;

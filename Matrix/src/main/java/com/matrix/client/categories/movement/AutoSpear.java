@@ -3,12 +3,12 @@ package com.matrix.client.categories.movement;
 import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.BooleanSetting;
 import com.matrix.client.config.IntegerSetting;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.PiercingWeaponComponent;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.Hand;
 import ai.auth.Module;
 import com.matrix.client.utils.IconsPngType;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.PiercingWeapon;
 
 public class AutoSpear extends Module {
    private final BooleanSetting booleanBase;
@@ -18,11 +18,11 @@ public class AutoSpear extends Module {
    private final IntegerSetting integerHelper = new IntegerSetting("Spear Slot", "Hotbar slot (1-9) that holds the spear", 1, 1, 9);
 
    private void updatePiercingHand() {
-      ItemStack mainHandStack = mc.player.getMainHandStack();
-      PiercingWeaponComponent piercingWeaponComponent = mainHandStack.get(DataComponentTypes.PIERCING_WEAPON);
+      ItemStack mainHandStack = mc.player.getMainHandItem();
+      PiercingWeapon piercingWeaponComponent = mainHandStack.get(DataComponents.PIERCING_WEAPON);
       if (piercingWeaponComponent != null) {
-         mc.interactionManager.attackWithPiercingWeapon(piercingWeaponComponent);
-         mc.player.swingHand(Hand.MAIN_HAND);
+         mc.gameMode.piercingAttack(piercingWeaponComponent);
+         mc.player.swing(InteractionHand.MAIN_HAND);
       }
    }
 
@@ -35,18 +35,18 @@ public class AutoSpear extends Module {
    @Override
    public void onReset() {
       if (mc.player != null
-         && mc.interactionManager != null
-         && mc.world != null
-         && mc.player.networkHandler != null) {
-         if (mc.currentScreen != null) {
+         && mc.gameMode != null
+         && mc.level != null
+         && mc.player.connection != null) {
+         if (mc.screen != null) {
             this.setEnabled(false);
          } else {
             switch (this.spearPhase) {
                case 0:
                   int iIiValue = this.integerHelper.getValue() - 1;
                   this.selectedSlot = mc.player.getInventory().getSelectedSlot();
-                  if (this.jumpIIi.isEnabled() && mc.player.isOnGround()) {
-                     mc.options.jumpKey.setPressed(true);
+                  if (this.jumpIIi.isEnabled() && mc.player.onGround()) {
+                     mc.options.keyJump.setDown(true);
                   }
 
                   if (this.selectedSlot != iIiValue) {
@@ -57,7 +57,7 @@ public class AutoSpear extends Module {
                   this.spearPhase = 1;
                   return;
                default:
-                  mc.options.jumpKey.setPressed(false);
+                  mc.options.keyJump.setDown(false);
                   if (this.booleanBase.isEnabled() && this.selectedSlot != -1) {
                      this.handleSelectedSlot(this.selectedSlot);
                   }
@@ -72,10 +72,10 @@ public class AutoSpear extends Module {
    @Override
    protected void onDisable() {
       if (mc.options != null) {
-         mc.options.jumpKey.setPressed(false);
+         mc.options.keyJump.setDown(false);
       }
 
-      if (this.booleanBase.isEnabled() && this.selectedSlot != -1 && mc.player != null && mc.player.networkHandler != null) {
+      if (this.booleanBase.isEnabled() && this.selectedSlot != -1 && mc.player != null && mc.player.connection != null) {
          this.handleSelectedSlot(this.selectedSlot);
       }
 

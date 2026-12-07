@@ -4,14 +4,14 @@ import com.matrix.client.gui.DisabledEnabled;
 import com.matrix.client.gui.MatrixMatricesScreen;
 import com.matrix.client.gui.MatrixPeekUtilsRender;
 import com.matrix.client.gui.VertexGuiUtils;
-import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
 import java.time.LocalDate;
 import java.util.Random;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.VertexConsumer;
+import net.minecraft.client.Minecraft;
 import org.joml.Matrix4f;
 import com.matrix.client.categories.theme.ThemeCustomizer;
 import com.matrix.client.utils.HalloweenChristmasType;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat.Mode;
 
 public final class SnowVertexUtils {
    public static final String SNOW_WARM_LIGHTS = "Snow, warm lights and frost, ends 2 January";
@@ -94,9 +94,9 @@ public final class SnowVertexUtils {
    private static final float[] FLAKE_WIND_Y = new float[48];
 
    private static void handleVertexColor(VertexConsumer vertices, float vertexColorValue, float vertexColorValue2, int vertexColorValue3, float vertexColorValue4, float deltaVar, int vertexColorValue6, float snowVertexLimit, float vertexColorValue8, int panelOverlay) {
-      vertices.vertex(positionMatrix, vertexColorValue, vertexColorValue2, 0.0F).color(vertexColorValue3);
-      vertices.vertex(positionMatrix, vertexColorValue4, deltaVar, 0.0F).color(vertexColorValue6);
-      vertices.vertex(positionMatrix, snowVertexLimit, vertexColorValue8, 0.0F).color(panelOverlay);
+      vertices.addVertex(positionMatrix, vertexColorValue, vertexColorValue2, 0.0F).setColor(vertexColorValue3);
+      vertices.addVertex(positionMatrix, vertexColorValue4, deltaVar, 0.0F).setColor(vertexColorValue6);
+      vertices.addVertex(positionMatrix, snowVertexLimit, vertexColorValue8, 0.0F).setColor(panelOverlay);
    }
 
    private static float getAmount(float snowVertexFactor) {
@@ -110,7 +110,7 @@ public final class SnowVertexUtils {
 
          try {
             updatePositionMatrix();
-            VertexConsumer beginBuffer = VertexGuiUtils.getBeginBuffer(DrawMode.TRIANGLES);
+            VertexConsumer beginBuffer = VertexGuiUtils.getBeginBuffer(Mode.TRIANGLES);
             handleAmountsMin(beginBuffer, trianglesValue, randomValue, matrixMatricesValue, heightValue);
             VertexGuiUtils.updateBufferClose();
          } finally {
@@ -199,7 +199,7 @@ public final class SnowVertexUtils {
       if (canMinMax(trianglesValue, trianglesValue2, snowVertexFactor, trianglesValue4, randomValue, randomFactor, matrixMatricesValue, heightValue)) {
          trianglesRendered = true;
          updatePositionMatrix();
-         VertexConsumer beginBuffer = VertexGuiUtils.getBeginBuffer(DrawMode.TRIANGLES);
+         VertexConsumer beginBuffer = VertexGuiUtils.getBeginBuffer(Mode.TRIANGLES);
          handleAmountsMax(beginBuffer, trianglesValue, trianglesValue2, snowVertexFactor, trianglesValue4, trianglesValue5);
          VertexGuiUtils.updateBufferClose();
       }
@@ -303,7 +303,7 @@ public final class SnowVertexUtils {
                brushSnowAmount = 0.0;
             }
 
-            matrixUnscaled = Math.abs(MatrixPeekUtilsRender.getMatrixStack().peek().getPositionMatrix().m00() - 1.0F) < 0.001F && !MatrixMatricesScreen.isMatrixMatricesActive();
+            matrixUnscaled = Math.abs(MatrixPeekUtilsRender.getMatrixStack().last().pose().m00() - 1.0F) < 0.001F && !MatrixMatricesScreen.isMatrixMatricesActive();
             handleAmounts(randomValue, randomFactor);
             if (baseInstance) {
                trianglesAmount = trianglesAmount + (1.0F - trianglesAmount) * (1.0F - (float)Math.exp(-5.0F * frameDeltaSeconds));
@@ -496,7 +496,7 @@ public final class SnowVertexUtils {
    private static void updateBrushSnow() {
       if (!brushSnowActive && !(brushSnowAmount < 2.2) && !(trianglesAmount < 0.99F) && !(MatrixRoundedUtils.getPanelOverlay() < 0.99F) && isBaseInstance()) {
          ThemeCustomizer singleton = ThemeCustomizer.singleton;
-         if (MinecraftClient.getInstance().currentScreen instanceof MatrixMatricesScreen) {
+         if (Minecraft.getInstance().screen instanceof MatrixMatricesScreen) {
             brushSnowActive = true;
             LocalDate now = LocalDate.now();
             boolean brushSnowFlag = HalloweenChristmasType.getHalloweenChristmas(now) != HalloweenChristmasType.CHRISTMAS;
@@ -1012,7 +1012,7 @@ public final class SnowVertexUtils {
       trianglesRendered = false;
       if (trianglesFlag) {
          updatePositionMatrix();
-         VertexConsumer beginBuffer = VertexGuiUtils.getBeginBuffer(DrawMode.TRIANGLES);
+         VertexConsumer beginBuffer = VertexGuiUtils.getBeginBuffer(Mode.TRIANGLES);
          handleAmountsMaxForVertexConsumer(beginBuffer);
          handleMax(beginBuffer, trianglesValue, trianglesValue2, snowVertexFactor);
          handleAmountsMax(beginBuffer, trianglesValue, trianglesValue2, snowVertexFactor);
@@ -1024,7 +1024,7 @@ public final class SnowVertexUtils {
 
    private static void updatePositionMatrix() {
       MatrixRoundedUtils.updateSamplerView();
-      positionMatrix = MatrixPeekUtilsRender.getMatrixStack().peek().getPositionMatrix();
+      positionMatrix = MatrixPeekUtilsRender.getMatrixStack().last().pose();
       snowHeightScale = Math.max(0.35F, MatrixRoundedUtils.getFramebufferHeight() * 1.2F);
    }
 

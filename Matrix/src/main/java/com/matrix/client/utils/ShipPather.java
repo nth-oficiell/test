@@ -8,7 +8,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.function.Predicate;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class ShipPather {
    private static final int[] shipPatherTable = new int[]{0, 1, 0, -1};
@@ -335,7 +335,7 @@ public final class ShipPather {
                BlockPos[] blockPos = new BlockPos[shipPatherValues.length];
 
                for (int j = 0; j < shipPatherValues.length; j++) {
-                  blockPos[j] = BlockPos.fromLong(shipPatherValues[j]);
+                  blockPos[j] = BlockPos.of(shipPatherValues[j]);
                }
 
                list = List.of(blockPos);

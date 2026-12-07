@@ -6,15 +6,15 @@ import com.matrix.client.config.IntegerSetting;
 import com.matrix.client.gui.ButtonBase;
 import com.matrix.client.utils.HotbarSlotUtils;
 import com.matrix.client.utils.IconsPngType;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import ai.auth.Module;
-import net.minecraft.client.gui.screen.ingame.InventoryScreen;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.Registries;
-import net.minecraft.screen.slot.SlotActionType;
 
 /**
  * Rearranges your inventory into a fixed fighting layout while the player inventory is open:
@@ -47,18 +47,18 @@ public class KitCompiler extends Module {
 
    @Override
    protected void onReset() {
-      ClientPlayerEntity player = mc.player;
-      if (player == null || mc.interactionManager == null || mc.world == null) {
+      LocalPlayer player = mc.player;
+      if (player == null || mc.gameMode == null || mc.level == null) {
          return;
       }
 
-      if (this.world != mc.world) {
-         this.world = mc.world;
+      if (this.world != mc.level) {
+         this.world = mc.level;
          this.clicks = 0;
          this.armed = false;
       }
 
-      if (!(mc.currentScreen instanceof InventoryScreen)) {
+      if (!(mc.screen instanceof InventoryScreen)) {
          this.autoDone = false;
          this.clicks = 0;
          this.delay = 0;
@@ -70,11 +70,11 @@ public class KitCompiler extends Module {
          this.autoDone = true;
       }
 
-      if (!this.armed || player.currentScreenHandler != player.playerScreenHandler) {
+      if (!this.armed || player.containerMenu != player.inventoryMenu) {
          return;
       }
 
-      if (!player.playerScreenHandler.getCursorStack().isEmpty() || player.isUsingItem()) {
+      if (!player.inventoryMenu.getCarried().isEmpty() || player.isUsingItem()) {
          return;
       }
 
@@ -96,24 +96,24 @@ public class KitCompiler extends Module {
 
       int target = plan[0];
       int source = plan[1];
-      mc.interactionManager
-         .clickSlot(player.playerScreenHandler.syncId, HotbarSlotUtils.toScreenSlot(source), target, SlotActionType.SWAP, player);
+      mc.gameMode
+         .handleInventoryMouseClick(player.inventoryMenu.containerId, HotbarSlotUtils.toScreenSlot(source), target, ClickType.SWAP, player);
       this.clicks++;
       this.delay = 2;
    }
 
    /** @return {hotbar index to fill, inventory index to take} or null when the layout is done. */
-   private int[] plan(ClientPlayerEntity player) {
-      PlayerInventory inventory = player.getInventory();
+   private int[] plan(LocalPlayer player) {
+      Inventory inventory = player.getInventory();
 
       for (int target : TARGETS) {
-         ItemStack current = inventory.getStack(target);
+         ItemStack current = inventory.getItem(target);
          int currentScore = this.score(target, current);
          int bestSource = -1;
          int bestScore = currentScore;
 
          for (int source = 9; source <= 35; source++) {
-            ItemStack candidate = inventory.getStack(source);
+            ItemStack candidate = inventory.getItem(source);
             if (candidate.isEmpty()) {
                continue;
             }
@@ -138,15 +138,15 @@ public class KitCompiler extends Module {
          return 0;
       }
 
-      String path = Registries.ITEM.getId(stack.getItem()).getPath();
+      String path = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
       return switch (target) {
          case 0 -> weaponScore(stack, path);
-         case 1 -> path.endsWith("_pickaxe") ? 20 + (stack.hasEnchantments() ? 6 : 0) : 0;
-         case 2 -> stack.getItem() instanceof BlockItem ? (stack.isOf(Items.OBSIDIAN) ? 30 : 10) : 0;
-         case 4 -> stack.isOf(Items.ENCHANTED_GOLDEN_APPLE) ? 50 : 0;
-         case 5 -> stack.isOf(Items.TOTEM_OF_UNDYING) ? 50 : 0;
-         case 7 -> stack.isOf(Items.ENDER_PEARL) ? 50 : 0;
-         case 8 -> stack.isOf(Items.WATER_BUCKET) ? 50 : 0;
+         case 1 -> path.endsWith("_pickaxe") ? 20 + (stack.isEnchanted() ? 6 : 0) : 0;
+         case 2 -> stack.getItem() instanceof BlockItem ? (stack.is(Items.OBSIDIAN) ? 30 : 10) : 0;
+         case 4 -> stack.is(Items.ENCHANTED_GOLDEN_APPLE) ? 50 : 0;
+         case 5 -> stack.is(Items.TOTEM_OF_UNDYING) ? 50 : 0;
+         case 7 -> stack.is(Items.ENDER_PEARL) ? 50 : 0;
+         case 8 -> stack.is(Items.WATER_BUCKET) ? 50 : 0;
          default -> 0;
       };
    }
@@ -161,7 +161,7 @@ public class KitCompiler extends Module {
          return 0;
       }
 
-      return base + (stack.hasEnchantments() ? 8 : 0);
+      return base + (stack.isEnchanted() ? 8 : 0);
    }
 
    private static int materialScore(String path) {

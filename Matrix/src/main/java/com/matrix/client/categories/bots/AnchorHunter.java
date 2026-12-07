@@ -42,43 +42,42 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicInteger;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.DeathScreen;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.client.network.ClientPlayNetworkHandler;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.network.PlayerListEntry;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.entity.SpawnGroup;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.network.ClientConnection;
-import net.minecraft.network.packet.BundlePacket;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.s2c.play.EntityDamageS2CPacket;
-import net.minecraft.network.packet.s2c.play.GameMessageS2CPacket;
-import net.minecraft.network.packet.s2c.play.OverlayMessageS2CPacket;
-import net.minecraft.network.packet.s2c.play.SubtitleS2CPacket;
-import net.minecraft.network.packet.s2c.play.TitleS2CPacket;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.text.Text;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.ActionResult.Success;
-import net.minecraft.util.ActionResult.SwingSource;
-import net.minecraft.util.Hand;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.DeathScreen;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.Connection;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.BundlePacket;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundDamageEventPacket;
+import net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionResult.Success;
+import net.minecraft.world.InteractionResult.SwingSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.categories.bots.AutoElytraPilot;
 import com.matrix.client.categories.bots.CrystalPvpBot;
 import com.matrix.client.utils.BotRunSupervisor;
@@ -145,7 +144,7 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
    private long entityPosIgnoreUntilMs;
    private final BooleanSetting enderChestStash;
    private final BooleanSetting ignoreFriends;
-   private ClientConnection sessionConnection;
+   private Connection sessionConnection;
    private final EnumSetting notificationMode;
    private final BooleanSetting digToHiddenAnchors;
    private boolean protectedAreaDetected;
@@ -160,7 +159,7 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
    private String nearbyPlayerLabel;
    private final IntegerSetting playerRange;
    private String statusDetail;
-   private World rtpWorld;
+   private net.minecraft.world.level.Level rtpWorld;
    public static final List<Class<? extends Module>> BLOCKING_MODULES = List.of(
       CrystalPvpBot.class,
       AutoBuilder.class,
@@ -203,7 +202,7 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
    private String pendingStopReason;
    private long stateStartMs;
    private volatile Snapshot statusSnapshot;
-   private Vec3d lastPlayerPos;
+   private Vec3 lastPlayerPos;
    private final List<AnchorTarget> safeAnchorTargets;
    private HunterState resumeState;
    private final UserOverrideTracker playerInputTracker;
@@ -213,7 +212,7 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
    private final PlayerWatch playerWatch;
    private long targetSelectedMs;
    private final List<Threat> nearbyThreats;
-   private Vec3d posAtRtpSend;
+   private Vec3 posAtRtpSend;
    private long anchorBrokenTick;
    private boolean targetHasCharges;
    private boolean breakingAnchor;
@@ -247,7 +246,7 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
    private long lastSurfacePathTick;
 
    private String formatTargetInfo() {
-      double sqrt = Math.sqrt(mc.player.squaredDistanceTo(Vec3d.ofCenter(this.targetAnchorPos)));
+      double sqrt = Math.sqrt(mc.player.distanceToSqr(Vec3.atCenterOf(this.targetAnchorPos)));
       int appendLimit = this.anchorTarget == null ? 0 : this.anchorTarget.charges();
       return Math.round(sqrt) + " m" + (appendLimit > 0 ? "  " + appendLimit + (appendLimit == 1 ? " charge" : " charges") : "");
    }
@@ -286,7 +285,7 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
          if (!(autoVanish.packet instanceof BundlePacket bundlePacket)) {
             this.collectPacketText(autoVanish.packet);
          } else {
-            for (Packet packet : (Iterable<net.minecraft.network.packet.Packet>) (bundlePacket.getPackets())) {
+            for (Packet packet : (Iterable<net.minecraft.network.protocol.Packet>) (bundlePacket.subPackets())) {
                this.collectPacketText(packet);
             }
          }
@@ -299,24 +298,24 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
          this.tickRtpSend(rtpReadyValue, rtpReadyFlag);
       } else {
          if (this.huntTick % 60L == 0L) {
-            ClientPlayerEntity player = mc.player;
+            LocalPlayer player = mc.player;
             this.hunterBody
-               .rotateTowardYaw(player.getYaw() + (float)(Math.sin(this.huntTick * 0.013) * 6.0), Math.max(-10.0F, Math.min(20.0F, player.getPitch())), 0);
+               .rotateTowardYaw(player.getYRot() + (float)(Math.sin(this.huntTick * 0.013) * 6.0), Math.max(-10.0F, Math.min(20.0F, player.getXRot())), 0);
          }
       }
    }
 
    private boolean tryFleeFromMobs(long rtpHunterValue) {
-      ClientPlayerEntity player = mc.player;
+      LocalPlayer player = mc.player;
       float health = player.getHealth();
       if (health > 6.0F) {
          return false;
       } else {
          var arrayList = new ArrayList();
-         Box expand = player.getBoundingBox().expand(8.0);
+         AABB expand = player.getBoundingBox().inflate(8.0);
 
-         for (Entity entity : mc.world.getOtherEntities(player, expand, entity2 -> entity2.isAlive() && entity2.getType().getSpawnGroup() == SpawnGroup.MONSTER)) {
-            if (entity.squaredDistanceTo(player) <= 64.0) {
+         for (Entity entity : mc.level.getEntities(player, expand, entity2 -> entity2.isAlive() && entity2.getType().getCategory() == MobCategory.MONSTER)) {
+            if (entity.distanceToSqr(player) <= 64.0) {
                arrayList.add(new Threat(entity.getX(), entity.getZ()));
             }
          }
@@ -385,8 +384,8 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
    }
 
    private void tickSettle(long overworldSentTime) {
-      ClientPlayerEntity player = mc.player;
-      boolean overworldSentFlag = mc.world.getRegistryKey() == World.OVERWORLD;
+      LocalPlayer player = mc.player;
+      boolean overworldSentFlag = mc.level.dimension() == net.minecraft.world.level.Level.OVERWORLD;
       if (!overworldSentFlag) {
          if (this.leftOverworldSinceMs < 0L) {
             this.leftOverworldSinceMs = overworldSentTime;
@@ -397,7 +396,7 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
          }
       } else {
          this.leftOverworldSinceMs = -1L;
-         boolean approachPlanFlag = player.isOnGround() || player.isTouchingWater();
+         boolean approachPlanFlag = player.onGround() || player.isInWater();
          double throwAnchor = this.getScanCoverage();
          if (ApproachPlan.shouldAbortApproach(approachPlanFlag, overworldSentTime, this.anchorScanner.getLastChunkPacketTick(), this.lastTeleportMs, throwAnchor, overworldSentTime - this.stateStartMs)) {
             this.transitionTo(HunterState.SCAN, "landed cov=" + Math.round(throwAnchor * 100.0));
@@ -407,12 +406,12 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
 
    private void swapFoodIntoHotbar() {
       if (!ExtUtils.isAction()) {
-         ClientPlayerEntity player = mc.player;
-         if (player.currentScreenHandler == player.playerScreenHandler) {
-            PlayerInventory inventory = player.getInventory();
+         LocalPlayer player = mc.player;
+         if (player.containerMenu == player.inventoryMenu) {
+            Inventory inventory = player.getInventory();
 
             for (int i = 9; i <= 35; i++) {
-               if (isSafeFood(inventory.getStack(i))) {
+               if (isSafeFood(inventory.getItem(i))) {
                   if (!InventoryStackUtilsHandle.canFlagForObject(this)) {
                      return;
                   }
@@ -421,7 +420,7 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
                   int stackValue2 = -1;
 
                   for (int j = 0; j <= 8; j++) {
-                     if (inventory.getStack(j).isEmpty()) {
+                     if (inventory.getItem(j).isEmpty()) {
                         stackValue2 = j;
                         break;
                      }
@@ -434,16 +433,16 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
                   int elytraAnchorValue = stackValue2;
                   ExtUtils.handleExt(
                      () -> {
-                        ClientPlayerEntity var2x = mc.player;
-                        if (var2x != null && mc.interactionManager != null && var2x.currentScreenHandler == var2x.playerScreenHandler) {
-                           if (isSafeFood(var2x.getInventory().getStack(stackValue))) {
-                              if (!AnchorBreaker.isUsableMiningPickaxe(var2x.getInventory().getStack(elytraAnchorValue))) {
-                                 mc.interactionManager
-                                    .clickSlot(
-                                       var2x.playerScreenHandler.syncId,
+                        LocalPlayer var2x = mc.player;
+                        if (var2x != null && mc.gameMode != null && var2x.containerMenu == var2x.inventoryMenu) {
+                           if (isSafeFood(var2x.getInventory().getItem(stackValue))) {
+                              if (!AnchorBreaker.isUsableMiningPickaxe(var2x.getInventory().getItem(elytraAnchorValue))) {
+                                 mc.gameMode
+                                    .handleInventoryMouseClick(
+                                       var2x.inventoryMenu.containerId,
                                        HotbarSlotUtils.toScreenSlot(stackValue),
                                        HotbarSlotUtils.requireHotbarSlot(elytraAnchorValue),
-                                       SlotActionType.SWAP,
+                                       ClickType.SWAP,
                                        var2x
                                     );
                               }
@@ -460,14 +459,14 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
    }
 
    private boolean tryThrowPearl() {
-      ClientPlayerEntity player = mc.player;
-      if (player != null && mc.interactionManager != null && player.getMainHandStack().isOf(Items.ENDER_PEARL)) {
-         ActionResult interactItem = mc.interactionManager.interactItem(player, Hand.MAIN_HAND);
+      LocalPlayer player = mc.player;
+      if (player != null && mc.gameMode != null && player.getMainHandItem().is(Items.ENDER_PEARL)) {
+         InteractionResult interactItem = mc.gameMode.useItem(player, InteractionHand.MAIN_HAND);
          if (interactItem instanceof Success success && success.swingSource() == SwingSource.CLIENT) {
-            player.swingHand(Hand.MAIN_HAND);
+            player.swing(InteractionHand.MAIN_HAND);
          }
 
-         return interactItem.isAccepted();
+         return interactItem.consumesAction();
       } else {
          return false;
       }
@@ -488,7 +487,7 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
       }
    }
 
-   private void swimTowardSurface(ClientPlayerEntity player) {
+   private void swimTowardSurface(LocalPlayer player) {
       BlockPos blockPos = this.digMover.getCurrentFeetBlock(player);
       int swimmingAirLimit = this.surfacePath == null ? -1 : this.surfacePath.indexOf(blockPos);
       if (this.huntTick - this.lastSurfacePathTick >= 4L || this.surfacePath != null && swimmingAirLimit < 0) {
@@ -500,11 +499,11 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
       if (this.surfacePath != null && swimmingAirLimit >= 0) {
          BlockPos swimmingairitem = this.surfacePath.get(Math.min(swimmingAirLimit + 1, this.surfacePath.size() - 1));
          if (swimmingairitem.getX() == blockPos.getX() && swimmingairitem.getZ() == blockPos.getZ()) {
-            this.hunterBody.rotateTowardYaw(player.getYaw(), swimmingairitem.getY() < blockPos.getY() ? 20.0F : -30.0F, 2);
+            this.hunterBody.rotateTowardYaw(player.getYRot(), swimmingairitem.getY() < blockPos.getY() ? 20.0F : -30.0F, 2);
          } else {
-            float degrees = this.hunterBody.getYawToward(Vec3d.ofBottomCenter(swimmingairitem));
+            float degrees = this.hunterBody.getYawToward(Vec3.atBottomCenterOf(swimmingairitem));
             this.hunterBody.rotateTowardYaw(degrees, swimmingairitem.getY() >= blockPos.getY() ? -15.0F : 20.0F, 2);
-            if (Math.abs(MathHelper.wrapDegrees(degrees - player.getYaw())) < 50.0F) {
+            if (Math.abs(Mth.wrapDegrees(degrees - player.getYRot())) < 50.0F) {
                this.hunterBody.pressKeys(1);
             }
          }
@@ -516,7 +515,7 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
          }
       } else {
          this.hunterBody.pressKeys(16);
-         this.hunterBody.rotateTowardYaw(player.getYaw(), -30.0F, 2);
+         this.hunterBody.rotateTowardYaw(player.getYRot(), -30.0F, 2);
       }
    }
 
@@ -543,10 +542,10 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
    }
 
    private void runHuntTick(long hunterBodyValue) {
-      ClientPlayerEntity player = mc.player;
-      ClientWorld world = mc.world;
+      LocalPlayer player = mc.player;
+      ClientLevel world = mc.level;
       this.huntTick++;
-      ClientConnection connection = mc.getNetworkHandler().getConnection();
+      Connection connection = mc.getConnection().getConnection();
       if (this.sessionConnection == null) {
          this.sessionConnection = connection;
          this.networkHandler.beginSession(connection, hunterBodyValue);
@@ -566,7 +565,7 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
          this.breakingAnchor = false;
 
          try {
-            if (!player.isAlive() || player.isDead() || mc.currentScreen instanceof DeathScreen) {
+            if (!player.isAlive() || player.isDeadOrDying() || mc.screen instanceof DeathScreen) {
                this.stopHunt("You died - Anchor Hunter stopped.");
                return;
             }
@@ -680,7 +679,7 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
    }
 
    private void sendRtpCommand(long rtpCombatTime) {
-      ClientPlayNetworkHandler networkHandler = mc.getNetworkHandler();
+      ClientPacketListener networkHandler = mc.getConnection();
       if (networkHandler != null && mc.player != null) {
          this.anchorBreaker.cancelBreaking();
          String east = this.rtpRegions.pickRegion(this.region.getCurrentOption());
@@ -689,11 +688,11 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
          }
 
          this.east = east;
-         networkHandler.sendChatCommand("rtp " + east);
+         networkHandler.sendCommand("rtp " + east);
          this.rtpClock.onRequestSent(rtpCombatTime);
          this.networkHandler.setExpectedPearlTeleportMs(rtpCombatTime);
-         this.posAtRtpSend = mc.player.getEntityPos();
-         this.rtpWorld = mc.world;
+         this.posAtRtpSend = mc.player.position();
+         this.rtpWorld = mc.level;
          this.lastRtpSentMs = rtpCombatTime;
          this.entityPosIgnoreUntilMs = rtpCombatTime + 30000L;
          this.rtpWarmupActive = false;
@@ -722,12 +721,12 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
    }
 
    private void tickPreflight(long startedTeleportedTime) {
-      ClientPlayerEntity player = mc.player;
-      if (mc.world.getRegistryKey() != World.OVERWORLD) {
+      LocalPlayer player = mc.player;
+      if (mc.level.dimension() != net.minecraft.world.level.Level.OVERWORLD) {
          this.stopHunt("Go to the overworld first - Anchor Hunter only works there.");
       } else if (AnchorBreaker.countUsablePickaxes(player.getInventory()) == 0) {
          this.stopHunt("Anchor Hunter needs a diamond or netherite pickaxe with durability left.");
-      } else if (this.findFoodSlot() < 0 && player.getHungerManager().getFoodLevel() < 10) {
+      } else if (this.findFoodSlot() < 0 && player.getFoodData().getFoodLevel() < 10) {
          this.stopHunt("Bring some food - you are hungry and have nothing to eat.");
       } else if (EnderStash.countEmptySlots(player) != 0
          || EnderStash.hasRoomForAnchor(player)
@@ -749,20 +748,20 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
       com.matrix.client.utils.AnchorSafety.Verdict lavaUnreachable = AnchorSafety.evaluateAnchorSafety(
          this.mcCells, pos.getX(), pos.getY(), pos.getZ(), cellsValue, sees, this.digToHiddenAnchors.isEnabled(), this.protectedAreaDetected
       );
-      Vec3d eyePos = mc.player.getEyePos();
+      Vec3 eyePos = mc.player.getEyePosition();
       return AnchorTarget.create(
          pos.getX(), pos.getY(), pos.getZ(), AnchorScanner.getCharges(state), eyePos.x, eyePos.y, eyePos.z, cellsValue, sees, lavaUnreachable, this.digToHiddenAnchors.isEnabled()
       );
    }
 
    private void tickMine(long sightCancelledTime, boolean anchorBrokenFlag) {
-      ClientPlayerEntity player = mc.player;
+      LocalPlayer player = mc.player;
       if (this.targetAnchorPos == null) {
          this.transitionTo(HunterState.PICK, "no target");
       } else {
-         ClientWorld world = mc.world;
+         ClientLevel world = mc.level;
          BlockState blockState = world.getBlockState(this.targetAnchorPos);
-         if (!blockState.isOf(Blocks.RESPAWN_ANCHOR)) {
+         if (!blockState.is(Blocks.RESPAWN_ANCHOR)) {
             this.anchorBreaker.cancelBreaking();
             if (!this.anchorMissing) {
                this.anchorMissing = true;
@@ -792,7 +791,7 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
                this.handleInventoryFull(sightCancelledTime);
             } else if (this.huntTick - this.mineStartTick > 900L) {
                this.abandonTarget(sightCancelledTime, "mine timeout");
-            } else if (player.getEyePos().distanceTo(Vec3d.ofCenter(this.targetAnchorPos)) > 4.5) {
+            } else if (player.getEyePosition().distanceTo(Vec3.atCenterOf(this.targetAnchorPos)) > 4.5) {
                this.transitionTo(HunterState.APPROACH, "out of reach");
             } else {
                BreakStatus hunterBody = this.anchorBreaker.tickBreakTarget(this.targetAnchorPos, false);
@@ -829,13 +828,13 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
    }
 
    private void processDamageEvents(long mobsHunterTime) {
-      ClientPlayerEntity player = mc.player;
+      LocalPlayer player = mc.player;
 
       int[] mobsConcurrentValues;
       while ((mobsConcurrentValues = this.damageEventQueue.poll()) != null) {
          if (mobsConcurrentValues[0] == player.getId()) {
-            Entity entity = mobsConcurrentValues[1] > 0 ? mc.world.getEntityById(mobsConcurrentValues[1]) : null;
-            if (entity instanceof PlayerEntity && entity != player) {
+            Entity entity = mobsConcurrentValues[1] > 0 ? mc.level.getEntity(mobsConcurrentValues[1]) : null;
+            if (entity instanceof Player && entity != player) {
                this.lastPlayerCombatMs = mobsHunterTime;
             }
          }
@@ -894,22 +893,22 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
 
    @Override
    protected void onPlayerScaffold(PlayerScaffold playerScaffold) {
-      if (playerScaffold != null && mc != null && mc.currentScreen == null && mc.mouse != null) {
-         if (mc.mouse.isCursorLocked() && mc.isWindowFocused() && !Freelook.isFlag() && !Freecam.isInstanceFlag()) {
+      if (playerScaffold != null && mc != null && mc.screen == null && mc.mouseHandler != null) {
+         if (mc.mouseHandler.isMouseGrabbed() && mc.isWindowActive() && !Freelook.isFlag() && !Freecam.isInstanceFlag()) {
             this.playerInputTracker.addMouseMovement(playerScaffold.getAmount(), playerScaffold.getPlayerScaffoldAmount());
          }
       }
    }
 
    private boolean isUserHoldingControls() {
-      if (mc.currentScreen == null && mc.options != null) {
-         for (KeyBinding keyBinding : HunterBody.getControlKeys(mc.options)) {
+      if (mc.screen == null && mc.options != null) {
+         for (KeyMapping keyBinding : HunterBody.getControlKeys(mc.options)) {
             if (CodeCategoryUtils.isKeyPressed(keyBinding)) {
                return true;
             }
          }
 
-         for (KeyBinding keyBinding2 : mc.options.hotbarKeys) {
+         for (KeyMapping keyBinding2 : mc.options.keyHotbarSlots) {
             if (CodeCategoryUtils.isKeyPressed(keyBinding2)) {
                return true;
             }
@@ -950,10 +949,10 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
    }
 
    private int findFoodSlot() {
-      PlayerInventory inventory = mc.player.getInventory();
+      Inventory inventory = mc.player.getInventory();
 
       for (int i = 0; i <= 35; i++) {
-         if (isSafeFood(inventory.getStack(i))) {
+         if (isSafeFood(inventory.getItem(i))) {
             return i;
          }
       }
@@ -985,7 +984,7 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
 
    @Override
    protected void onRender2D(TickProgress tickProgress) {
-      if (tickProgress != null && mc.currentScreen == null && !mc.options.hudHidden && mc.player != null) {
+      if (tickProgress != null && mc.screen == null && !mc.options.hideGui && mc.player != null) {
          if (this.hunterMarks != null && this.showPath.isEnabled() && this.targetAnchorPos != null) {
             this.hunterMarks.renderTargetLabel(tickProgress.drawContext, this.targetAnchorPos, "Anchor", this.formatTargetInfo());
          }
@@ -1047,7 +1046,7 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
       this.lastTickMs = -1L;
       this.consecutiveErrorCount = 0;
       this.lastNotificationText = "";
-      this.pendingStopReason = mc != null && mc.player != null && mc.world != null ? null : "Join a world first.";
+      this.pendingStopReason = mc != null && mc.player != null && mc.level != null ? null : "Join a world first.";
       if (mc != null) {
          this.createComponentsIfNeeded();
          this.hunterStatusCard.resetAnimation();
@@ -1171,7 +1170,7 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
       );
    }
 
-   public void renderStatusCard(DrawContext context) {
+   public void renderStatusCard(GuiGraphics context) {
       if (context != null && this.hunterStatusCard != null && this.showStatusCard.isEnabled() && mc.player != null) {
          long leavingHunterValue = ConnectionTimeUtils.getTimeTimeMillis();
          String leavingHunterText = this.rtpClock.isRequestPending() ? "..." : (this.rtpClock.canSendAt(leavingHunterValue) ? "ready" : (this.rtpClock.getWaitRemainingMs(leavingHunterValue) + 999L) / 1000L + "s");
@@ -1216,7 +1215,7 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
                   int cellsHunterValue = blockPos.getX() + i;
                   int z2 = blockPos.getZ() + j;
                   if (ApproachPlan.isWithinHorizontalRange(cellsHunterValue, z2, blockPos.getX(), blockPos.getZ())) {
-                     BlockPos chunkTop = McViews.getSurfaceStandPos(this.mcCells, mc.world, cellsHunterValue, z2);
+                     BlockPos chunkTop = McViews.getSurfaceStandPos(this.mcCells, mc.level, cellsHunterValue, z2);
                      if (chunkTop != null) {
                         arrayList2.add(chunkTop);
                      }
@@ -1224,7 +1223,7 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
                }
             }
 
-            arrayList2.sort((obj, obj2) -> Double.compare(((net.minecraft.util.math.BlockPos) obj).getSquaredDistance(blockPos), ((net.minecraft.util.math.BlockPos) obj2).getSquaredDistance(blockPos)));
+            arrayList2.sort((obj, obj2) -> Double.compare(((net.minecraft.core.BlockPos) obj).distSqr(blockPos), ((net.minecraft.core.BlockPos) obj2).distSqr(blockPos)));
 
             for (int k = 0; k < arrayList2.size() && arrayList.size() < 3; k++) {
                arrayList.add((BlockPos)arrayList2.get(k));
@@ -1236,14 +1235,14 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
    }
 
    private Probe buildSafetyProbe(long vehicleCreativeValue) {
-      ClientPlayerEntity player = mc.player;
-      boolean vehicleCreativeFlag = player.isAlive() && !player.isDead() && !(mc.currentScreen instanceof DeathScreen);
-      boolean vehicleCreativeFlag2 = mc.currentScreen != null && !this.enderStash.shouldCloseChestScreen();
+      LocalPlayer player = mc.player;
+      boolean vehicleCreativeFlag = player.isAlive() && !player.isDeadOrDying() && !(mc.screen instanceof DeathScreen);
+      boolean vehicleCreativeFlag2 = mc.screen != null && !this.enderStash.shouldCloseChestScreen();
       return new Probe(
          vehicleCreativeValue,
          this.huntTick,
          this.sessionConnection,
-         mc.world,
+         mc.level,
          player,
          vehicleCreativeFlag,
          vehicleCreativeFlag2,
@@ -1259,7 +1258,7 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
          null,
          player.isCreative(),
          player.isSpectator(),
-         player.hasVehicle(),
+         player.isPassenger(),
          0
       );
    }
@@ -1267,9 +1266,9 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
    @Override
    protected void onReset() {
       if (mc.player != null
-         && mc.world != null
-         && mc.interactionManager != null
-         && mc.getNetworkHandler() != null) {
+         && mc.level != null
+         && mc.gameMode != null
+         && mc.getConnection() != null) {
          this.createComponentsIfNeeded();
          long iIiValue = ConnectionTimeUtils.getTimeTimeMillis();
 
@@ -1289,10 +1288,10 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
       }
    }
 
-   private List<Seen> collectOtherPlayers(ClientPlayerEntity player) {
+   private List<Seen> collectOtherPlayers(LocalPlayer player) {
       var arrayList = new ArrayList(4);
 
-      for (AbstractClientPlayerEntity abstractClientPlayerEntity : FrameSnapshot.players()) {
+      for (AbstractClientPlayer abstractClientPlayerEntity : FrameSnapshot.players()) {
          if (abstractClientPlayerEntity != player) {
             String profileGameText = abstractClientPlayerEntity.getGameProfile() == null ? abstractClientPlayerEntity.getName().getString() : abstractClientPlayerEntity.getGameProfile().name();
             arrayList.add(new Seen(profileGameText, abstractClientPlayerEntity.getX(), abstractClientPlayerEntity.getY(), abstractClientPlayerEntity.getZ(), FriendNameStore.canFlag(abstractClientPlayerEntity), abstractClientPlayerEntity.isSpectator()));
@@ -1303,15 +1302,15 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
    }
 
    private void stopAndDisconnect(String disconnectLiteralText) {
-      ClientPlayNetworkHandler networkHandler = mc.getNetworkHandler();
+      ClientPacketListener networkHandler = mc.getConnection();
       this.stopHunt(disconnectLiteralText);
       if (networkHandler != null) {
-         networkHandler.getConnection().disconnect(Text.literal(disconnectLiteralText));
+         networkHandler.getConnection().disconnect(Component.literal(disconnectLiteralText));
       }
    }
 
    private void fleeFromThreats(List<Threat> list) {
-      ClientPlayerEntity player = mc.player;
+      LocalPlayer player = mc.player;
       if (list != null && !list.isEmpty()) {
          if (!this.fleeStartRecorded) {
             this.fleeStartRecorded = true;
@@ -1326,7 +1325,7 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
          }
 
          if (this.fleeWaypoint != null) {
-            this.surfaceWalker.walkToward(this.huntTick, new Vec3d(this.fleeWaypoint.x(), this.fleeWaypoint.y(), this.fleeWaypoint.z()), true);
+            this.surfaceWalker.walkToward(this.huntTick, new Vec3(this.fleeWaypoint.x(), this.fleeWaypoint.y(), this.fleeWaypoint.z()), true);
          }
       }
    }
@@ -1343,7 +1342,7 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
    }
 
    private void tickCollect(long anchorHunterValue) {
-      ClientPlayerEntity player = mc.player;
+      LocalPlayer player = mc.player;
       int stackHand = EnderStash.countItem(player, Items.RESPAWN_ANCHOR);
       if (stackHand > this.anchorCountBeforeMining) {
          int rtpsChargedLimit = stackHand - this.anchorCountBeforeMining;
@@ -1365,10 +1364,10 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
                this.safeAnchorScanStarted = false;
                this.transitionTo(HunterState.PICK, "drop lost");
             } else {
-               ItemEntity entityEntities = EnderStash.findNearestItemEntity(player, 6.0, itemEntity -> itemEntity.getStack().isOf(Items.RESPAWN_ANCHOR));
+               ItemEntity entityEntities = EnderStash.findNearestItemEntity(player, 6.0, itemEntity -> itemEntity.getItem().is(Items.RESPAWN_ANCHOR));
                if (entityEntities != null) {
-                  BlockPos blockPos = entityEntities.getBlockPos();
-                  Vec3d entityPos = entityEntities.getEntityPos();
+                  BlockPos blockPos = entityEntities.blockPosition();
+                  Vec3 entityPos = entityEntities.position();
                   DigMover.PathMoveResult pathStep = this.digMover.moveAlongPath(this.huntTick, "drop" + entityEntities.getId(), pos -> isStandingAt(pos, entityPos), blockPos, blockPos, false);
                   if (pathStep == DigMover.PathMoveResult.ARRIVED) {
                      this.hunterBody.moveTowardPoint(entityPos, false);
@@ -1386,7 +1385,7 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
       }
    }
 
-   public static boolean isStandingAt(BlockPos pos, Vec3d vec) {
+   public static boolean isStandingAt(BlockPos pos, Vec3 vec) {
       return Math.abs(vec.x - (pos.getX() + 0.5)) <= 1.1
          && Math.abs(vec.z - (pos.getZ() + 0.5)) <= 1.1
          && vec.y >= pos.getY() - 0.6
@@ -1448,11 +1447,11 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
 
    private Set<String> getOnlinePlayerNames() {
       var hashSet = new HashSet();
-      ClientPlayNetworkHandler networkHandler = mc.getNetworkHandler();
+      ClientPacketListener networkHandler = mc.getConnection();
       if (networkHandler == null) {
          return hashSet;
       } else {
-         for (PlayerListEntry playerListEntry : networkHandler.getPlayerList()) {
+         for (PlayerInfo playerListEntry : networkHandler.getOnlinePlayers()) {
             if (playerListEntry != null && playerListEntry.getProfile() != null && playerListEntry.getProfile().name() != null) {
                hashSet.add(playerListEntry.getProfile().name().toLowerCase(Locale.ROOT));
             }
@@ -1463,8 +1462,8 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
    }
 
    private boolean tryEatFood(boolean hunterBodyFlag) {
-      ClientPlayerEntity player = mc.player;
-      int foodLevel = player.getHungerManager().getFoodLevel();
+      LocalPlayer player = mc.player;
+      int foodLevel = player.getFoodData().getFoodLevel();
       if (this.air) {
          if (player.isUsingItem()) {
             this.hunterBody.pressKeys(128);
@@ -1503,8 +1502,8 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
                if (!this.hunterBody.isSlotSelectedAndSettled(inventoryStack)) {
                   this.hunterBody.selectHotbarSlot(inventoryStack);
                   return true;
-               } else if (!player.isUsingItem() && mc.interactionManager != null) {
-                  mc.interactionManager.interactItem(player, Hand.MAIN_HAND);
+               } else if (!player.isUsingItem() && mc.gameMode != null) {
+                  mc.gameMode.useItem(player, InteractionHand.MAIN_HAND);
                   if (player.isUsingItem()) {
                      this.air = true;
                      this.hunterBody.pressKeys(128);
@@ -1552,8 +1551,8 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
    }
 
    private boolean manageAirSupply(long swimmingAirValue) {
-      ClientPlayerEntity player = mc.player;
-      boolean submergedInWater = player.isSubmergedInWater();
+      LocalPlayer player = mc.player;
+      boolean submergedInWater = player.isUnderWater();
       int[] effectStatus = DigMover.getAirStatus(player);
       boolean swimmingAirFlag = effectStatus[1] >= 1000000;
       if (this.swimmingToSurface) {
@@ -1567,7 +1566,7 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
 
          if (submergedInWater
             && !this.airPanic
-            && AirPlan.decideAirAction(effectStatus[0], true, false, AirPlan.getPathMoveCost(this.surfacePath), player.getAir() <= 0) == AirAction.PANIC) {
+            && AirPlan.decideAirAction(effectStatus[0], true, false, AirPlan.getPathMoveCost(this.surfacePath), player.getAirSupply() <= 0) == AirAction.PANIC) {
             this.airPanic = true;
             this.sendNotification(AnchorHunter.Kind.WARN, "Low on air - swimming up.");
          }
@@ -1583,7 +1582,7 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
          }
 
          int pathMoveCost = AirPlan.getPathMoveCost(this.surfacePath);
-         AirAction panicSurface = AirPlan.decideAirAction(effectStatus[0], true, false, pathMoveCost, player.getAir() <= 0);
+         AirAction panicSurface = AirPlan.decideAirAction(effectStatus[0], true, false, pathMoveCost, player.getAirSupply() <= 0);
          if (panicSurface == AirAction.OK) {
             if (!this.digMover.wasUpdatedRecently(this.huntTick) && this.currentState != HunterState.STASH) {
                this.hunterBody.pressKeys(16);
@@ -1723,7 +1722,7 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
 
    private void handleInventoryFull(long stashHunterValue) {
       this.anchorBreaker.cancelBreaking();
-      ClientPlayerEntity player = mc.player;
+      LocalPlayer player = mc.player;
       if (!this.enderStash.tryDropFillerBlock()) {
          if (!EnderStash.hasRoomForAnchor(player)) {
             if (this.enderChestStash.isEnabled() && EnderStash.hasChestAndSilkPickaxe(player, this.anchorBreaker)) {
@@ -1738,23 +1737,23 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
    }
 
    private void collectPacketText(Packet<?> packet) {
-      if (packet instanceof GameMessageS2CPacket gameMessageS2CPacket) {
+      if (packet instanceof ClientboundSystemChatPacket gameMessageS2CPacket) {
          if (gameMessageS2CPacket.content() != null) {
             this.queueChatMessage(gameMessageS2CPacket.content().getString());
          }
-      } else if (packet instanceof OverlayMessageS2CPacket overlayMessageS2CPacket) {
+      } else if (packet instanceof ClientboundSetActionBarTextPacket overlayMessageS2CPacket) {
          if (overlayMessageS2CPacket.text() != null) {
             this.queueChatMessage(overlayMessageS2CPacket.text().getString());
          }
-      } else if (packet instanceof TitleS2CPacket titleS2CPacket) {
+      } else if (packet instanceof ClientboundSetTitleTextPacket titleS2CPacket) {
          if (titleS2CPacket.text() != null) {
             this.queueChatMessage(titleS2CPacket.text().getString());
          }
-      } else if (packet instanceof SubtitleS2CPacket subtitleS2CPacket) {
+      } else if (packet instanceof ClientboundSetSubtitleTextPacket subtitleS2CPacket) {
          if (subtitleS2CPacket.text() != null) {
             this.queueChatMessage(subtitleS2CPacket.text().getString());
          }
-      } else if (packet instanceof EntityDamageS2CPacket entityDamageS2CPacket) {
+      } else if (packet instanceof ClientboundDamageEventPacket entityDamageS2CPacket) {
          if (this.damageEventQueue.size() < 64) {
             this.damageEventQueue.offer(new int[]{entityDamageS2CPacket.entityId(), entityDamageS2CPacket.sourceCauseId()});
          }
@@ -1771,19 +1770,19 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
    private static boolean isSafeFood(ItemStack stack) {
       return stack != null
          && !stack.isEmpty()
-         && stack.get(DataComponentTypes.FOOD) != null
-         && !stack.isOf(Items.CHORUS_FRUIT)
-         && !stack.isOf(Items.ROTTEN_FLESH)
-         && !stack.isOf(Items.SPIDER_EYE)
-         && !stack.isOf(Items.POISONOUS_POTATO)
-         && !stack.isOf(Items.PUFFERFISH)
-         && !stack.isOf(Items.SUSPICIOUS_STEW)
-         && !stack.isOf(Items.GOLDEN_APPLE)
-         && !stack.isOf(Items.ENCHANTED_GOLDEN_APPLE);
+         && stack.get(DataComponents.FOOD) != null
+         && !stack.is(Items.CHORUS_FRUIT)
+         && !stack.is(Items.ROTTEN_FLESH)
+         && !stack.is(Items.SPIDER_EYE)
+         && !stack.is(Items.POISONOUS_POTATO)
+         && !stack.is(Items.PUFFERFISH)
+         && !stack.is(Items.SUSPICIOUS_STEW)
+         && !stack.is(Items.GOLDEN_APPLE)
+         && !stack.is(Items.ENCHANTED_GOLDEN_APPLE);
    }
 
    private void tickPick(long anchorsSafeValue) {
-      ClientPlayerEntity player = mc.player;
+      LocalPlayer player = mc.player;
       if (!this.safeAnchorScanStarted) {
          this.safeAnchorScanStarted = true;
          this.safeAnchorTargets.clear();
@@ -1794,12 +1793,12 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
          while (iterator.hasNext()) {
             Entry entry = (Entry)iterator.next();
             if (!this.skippedAnchorKeys.contains(entry.getLongKey())) {
-               arrayList.add(BlockPos.fromLong(entry.getLongKey()));
+               arrayList.add(BlockPos.of(entry.getLongKey()));
             }
          }
 
-         Vec3d eyePos = player.getEyePos();
-         arrayList.sort((pos, pos2) -> Double.compare(eyePos.squaredDistanceTo(Vec3d.ofCenter(pos)), eyePos.squaredDistanceTo(Vec3d.ofCenter(pos2))));
+         Vec3 eyePos = player.getEyePosition();
+         arrayList.sort((pos, pos2) -> Double.compare(eyePos.distanceToSqr(Vec3.atCenterOf(pos)), eyePos.distanceToSqr(Vec3.atCenterOf(pos2))));
 
          for (int i = 0; i < arrayList.size() && i < 48; i++) {
             this.pendingAnchorPositions.add((BlockPos)arrayList.get(i));
@@ -1812,8 +1811,8 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
 
       while (!this.pendingAnchorPositions.isEmpty() && System.nanoTime() - nanoTime < 2000000L) {
          BlockPos anchorssafeitem = this.pendingAnchorPositions.remove(0);
-         BlockState blockState = mc.world.getBlockState(anchorssafeitem);
-         if (!blockState.isOf(Blocks.RESPAWN_ANCHOR)) {
+         BlockState blockState = mc.level.getBlockState(anchorssafeitem);
+         if (!blockState.is(Blocks.RESPAWN_ANCHOR)) {
             this.anchorScanner.removeAnchorAt(anchorssafeitem);
          } else {
             AnchorTarget cellsBase = this.evaluateAnchorTarget(anchorssafeitem, blockState, sight, y);
@@ -1839,7 +1838,7 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
    private double getScanCoverage() {
       if (this.huntTick - this.lastCoverageTick >= 5L) {
          this.lastCoverageTick = this.huntTick;
-         this.scanCoverage = this.anchorScanner.getScannedChunkRatio(mc.world, mc.player.getBlockX() >> 4, mc.player.getBlockZ() >> 4);
+         this.scanCoverage = this.anchorScanner.getScannedChunkRatio(mc.level, mc.player.getBlockX() >> 4, mc.player.getBlockZ() >> 4);
       }
 
       return this.scanCoverage;
@@ -1856,7 +1855,7 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
                   DisabledEnabled.getInstance().handleDisabledEnabled("Anchor Hunter", joinWorldText, kind == AnchorHunter.Kind.GOOD);
                } else {
                   if (mc.player != null) {
-                     mc.player.sendMessage(Text.literal("\u00a77[Anchor Hunter]\u00a7r " + joinWorldText), false);
+                     mc.player.displayClientMessage(Component.literal("\u00a77[Anchor Hunter]\u00a7r " + joinWorldText), false);
                   }
                }
             }
@@ -1876,12 +1875,12 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
    }
 
    private void detectTeleport(long entityPosValue) {
-      ClientPlayerEntity player = mc.player;
-      Vec3d entityPos = player.getEntityPos();
-      Vec3d lastPlayerPos2 = this.lastPlayerPos;
+      LocalPlayer player = mc.player;
+      Vec3 entityPos = player.position();
+      Vec3 lastPlayerPos2 = this.lastPlayerPos;
       this.lastPlayerPos = entityPos;
       if (this.posAtRtpSend != null && entityPosValue <= this.entityPosIgnoreUntilMs) {
-         boolean entityPosFlag = mc.world != this.rtpWorld;
+         boolean entityPosFlag = mc.level != this.rtpWorld;
          double entityPosLimit = entityPosFlag ? Double.POSITIVE_INFINITY : (lastPlayerPos2 == null ? 0.0 : entityPos.distanceTo(lastPlayerPos2));
          boolean entityPosFlag2 = ConnectionTimeUtils.getTime() >= this.lastRtpSentMs;
          if (entityPosFlag || entityPosLimit > 64.0 && entityPosFlag2) {
@@ -1949,7 +1948,7 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
    }
 
    private void escapeFromPlayer(long hunterRtpValue) {
-      ClientPlayerEntity player = mc.player;
+      LocalPlayer player = mc.player;
       this.anchorBreaker.cancelBreaking();
       if (this.enderStash.shouldCloseChestScreen()) {
          this.enderStash.cleanup();
@@ -2004,7 +2003,7 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
             this.stopAndDisconnect("Anchor Hunter - player nearby");
             break;
          case HOLD_STILL:
-            this.hunterBody.rotateTowardYaw(player.getYaw(), player.getPitch(), 0);
+            this.hunterBody.rotateTowardYaw(player.getYRot(), player.getXRot(), 0);
             break;
          case FLEE:
             if (this.resumed.moveAllowed()) {
@@ -2070,15 +2069,15 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
 
       String hunterDivingText = null;
       if (this.targetAnchorPos != null && mc.player != null) {
-         hunterDivingText = (int)Math.round(Math.sqrt(mc.player.squaredDistanceTo(Vec3d.ofCenter(this.targetAnchorPos)))) + " b away";
+         hunterDivingText = (int)Math.round(Math.sqrt(mc.player.distanceToSqr(Vec3.atCenterOf(this.targetAnchorPos)))) + " b away";
       }
 
       this.statusSnapshot = new Snapshot(tone, divingBreathText, hunterDivingText, this.hunterStats.anchorsMinedCount, 0, this.hunterStats.getSummaryText());
    }
 
    private boolean refreshStandPositions() {
-      BlockState blockState = mc.world.getBlockState(this.targetAnchorPos);
-      if (!blockState.isOf(Blocks.RESPAWN_ANCHOR)) {
+      BlockState blockState = mc.level.getBlockState(this.targetAnchorPos);
+      if (!blockState.is(Blocks.RESPAWN_ANCHOR)) {
          return false;
       } else {
          Result sees = StandFinder.scanStands(this.mcCells, this.targetAnchorPos.getX(), this.targetAnchorPos.getY(), this.targetAnchorPos.getZ(), McViews.getSight(this.hunterBody));
@@ -2111,10 +2110,10 @@ public class AnchorHunter extends Module implements ScissorTgtHandler {
    }
 
    private void tickApproach(long unreachableAnchorValue, boolean unreachableAnchorFlag) {
-      ClientPlayerEntity player = mc.player;
+      LocalPlayer player = mc.player;
       if (this.targetAnchorPos == null) {
          this.transitionTo(HunterState.PICK, "no target");
-      } else if (!mc.world.getBlockState(this.targetAnchorPos).isOf(Blocks.RESPAWN_ANCHOR)) {
+      } else if (!mc.level.getBlockState(this.targetAnchorPos).is(Blocks.RESPAWN_ANCHOR)) {
          this.anchorScanner.removeAnchorAt(this.targetAnchorPos);
          this.clearTarget();
          this.safeAnchorScanStarted = false;

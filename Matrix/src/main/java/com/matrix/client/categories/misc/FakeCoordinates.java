@@ -11,13 +11,13 @@ import java.util.Optional;
 import java.util.Random;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import net.minecraft.client.network.ClientPlayNetworkHandler;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.text.HoverEvent.ShowText;
-import net.minecraft.text.MutableText;
-import net.minecraft.text.Style;
-import net.minecraft.text.Text;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent.ShowText;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
 import ai.auth.Module;
 import com.matrix.client.utils.IconsPngType;
 
@@ -36,7 +36,7 @@ public class FakeCoordinates extends Module {
       "(?:(?<=\u00a7[0-9a-fk-orA-FK-OR])|(?<![\\p{L}\\p{N}\\p{Sc}_.,:\\-]))(?<!\\d,\\s{1,3})(-?\\d{1,8}),\\s+(-?\\d{1,8})(?![\\p{L}\\p{N}\\p{Sc}_%:]|\\.\\d|,\\s*-?\\d)"
    );
    private double z;
-   private ClientPlayNetworkHandler networkHandler;
+   private ClientPacketListener networkHandler;
    private int networkValue;
    private double x;
    private static FakeCoordinates singleton;
@@ -77,7 +77,7 @@ public class FakeCoordinates extends Module {
    }
 
    public static BlockPos getAdd(BlockPos pos) {
-      return pos != null && isInstance() ? pos.add(singleton.networkValue, 0, singleton.offsetZ) : pos;
+      return pos != null && isInstance() ? pos.offset(singleton.networkValue, 0, singleton.offsetZ) : pos;
    }
 
    public static String formatInstance(String fakeCoordinatesText) {
@@ -86,7 +86,7 @@ public class FakeCoordinates extends Module {
 
    private static Style getHoverEvent(Style hoverEvent, int hoverEventValue, int fakeCoordinatesValue) {
       if (hoverEvent.getHoverEvent() instanceof ShowText showText && showText.value() != null) {
-         Text visitEmpty = getVisitEmpty(showText.value(), hoverEventValue, fakeCoordinatesValue);
+         Component visitEmpty = getVisitEmpty(showText.value(), hoverEventValue, fakeCoordinatesValue);
          return visitEmpty == showText.value() ? hoverEvent : hoverEvent.withHoverEvent(new ShowText(visitEmpty));
       } else {
          return hoverEvent;
@@ -164,7 +164,7 @@ public class FakeCoordinates extends Module {
       return singleton2 != null && singleton2.isEnabled() && singleton2.isNetworkHandler();
    }
 
-   public static Text getLiteral(Text text) {
+   public static Component getLiteral(Component text) {
       return text != null && isInstance() ? getVisitEmpty(text, singleton.networkValue, singleton.offsetZ) : text;
    }
 
@@ -243,7 +243,7 @@ public class FakeCoordinates extends Module {
       return isInstance() ? fakeCoordinatesValue + singleton.networkValue : fakeCoordinatesValue;
    }
 
-   static Text getVisitEmpty(Text visitEmpty, int visitEmptyValue, int fakeCoordinatesValue) {
+   static Component getVisitEmpty(Component visitEmpty, int visitEmptyValue, int fakeCoordinatesValue) {
       String visitEmptyText = visitEmpty.getString();
       var arrayList = new ArrayList();
       var arrayList2 = new ArrayList();
@@ -263,7 +263,7 @@ public class FakeCoordinates extends Module {
       if (arrayList.isEmpty() && !booleans[0]) {
          return visitEmpty;
       } else {
-         MutableText empty = Text.empty();
+         MutableComponent empty = Component.empty();
          int visitEmptyLimit3 = 0;
          int visitEmptyCounter = 0;
          boolean visitEmptyFlag = false;
@@ -298,20 +298,20 @@ public class FakeCoordinates extends Module {
                visitEmptyFlag = true;
             }
 
-            empty.append(Text.literal(visitEmptyText2).setStyle(style2));
+            empty.append(Component.literal(visitEmptyText2).setStyle(style2));
             visitEmptyLimit3 = visitEmptyLimit;
          }
 
-         return (Text)(visitEmptyFlag ? empty : visitEmpty);
+         return (Component)(visitEmptyFlag ? empty : visitEmpty);
       }
    }
 
    private boolean isNetworkHandler() {
-      ClientPlayNetworkHandler networkHandler = mc.getNetworkHandler();
+      ClientPacketListener networkHandler = mc.getConnection();
       if (networkHandler == null) {
          return false;
       } else {
-         ClientPlayerEntity player = mc.player;
+         LocalPlayer player = mc.player;
          if (player == null) {
             return networkHandler == this.networkHandler;
          } else {

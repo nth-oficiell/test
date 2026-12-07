@@ -8,20 +8,20 @@ import com.matrix.client.entity.EntityPlayerUtilsLiving;
 import com.matrix.client.entity.EntityPlayerUtilsLiving.Options;
 import com.matrix.client.mixins.AccessorKeyBinding;
 import java.util.concurrent.ThreadLocalRandom;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.client.util.InputUtil.Key;
-import net.minecraft.client.util.InputUtil.Type;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.network.packet.c2s.play.PlayerInteractEntityC2SPacket;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import org.lwjgl.glfw.GLFW;
 import com.matrix.client.utils.EntityDamageUtils;
 import com.matrix.client.utils.InventoryPlayer;
 import com.matrix.client.utils.PlayerCrystalUtils;
 import ai.auth.Module;
 import com.matrix.client.utils.WTapCycle;
+import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.platform.InputConstants.Key;
+import com.mojang.blaze3d.platform.InputConstants.Type;
 import com.matrix.client.utils.KnockbackMath;
 import com.matrix.client.utils.ElytraAutoUtils;
 import com.matrix.client.utils.IconsPngType;
@@ -32,18 +32,18 @@ public class WTap extends Module {
    private final BooleanSetting selectHitsSetting;
    private static final Options PLAYER_TARGET_FILTER = Options.INSTANCE2.getAnimalsTeammates(true).getInvisiblesAnimalsOptions(true);
    private final RangeSetting holdLength;
-   private ClientPlayerEntity activePlayer;
+   private LocalPlayer activePlayer;
    private final IntegerSetting releaseDelaySetting;
    private final IntegerSetting chance = new IntegerSetting("Chance", "How often to tap W when you hit a player", 90, 0, 100);
 
-   private static boolean isKeyHeld(KeyBinding keyBinding) {
-      if (mc.getWindow() != null && mc.isWindowFocused()) {
+   private static boolean isKeyHeld(KeyMapping keyBinding) {
+      if (mc.getWindow() != null && mc.isWindowActive()) {
          Key boundKey = ((AccessorKeyBinding)keyBinding).getBoundKey();
-         long handle = mc.getWindow().getHandle();
-         if (boundKey.getCategory() != Type.KEYSYM) {
-            return boundKey.getCategory() == Type.MOUSE ? GLFW.glfwGetMouseButton(handle, boundKey.getCode()) == 1 : false;
+         long handle = mc.getWindow().handle();
+         if (boundKey.getType() != Type.KEYSYM) {
+            return boundKey.getType() == Type.MOUSE ? GLFW.glfwGetMouseButton(handle, boundKey.getValue()) == 1 : false;
          } else {
-            return boundKey.getCode() != InputUtil.UNKNOWN_KEY.getCode() && GLFW.glfwGetKey(handle, boundKey.getCode()) == 1;
+            return boundKey.getValue() != InputConstants.UNKNOWN.getValue() && GLFW.glfwGetKey(handle, boundKey.getValue()) == 1;
          }
       } else {
          return false;
@@ -52,18 +52,18 @@ public class WTap extends Module {
 
    @Override
    protected void onPacketSend(InventoryPlayer inventoryPlayer) {
-      if (inventoryPlayer.packet instanceof PlayerInteractEntityC2SPacket playerInteractEntityC2SPacke) {
-         ClientPlayerEntity player = mc.player;
-         if (player != null && mc.world != null && mc.options != null && mc.isOnThread()) {
-            if (mc.currentScreen == null && PlayerCrystalUtils.canHandleFlag(playerInteractEntityC2SPacke)) {
+      if (inventoryPlayer.packet instanceof ServerboundInteractPacket playerInteractEntityC2SPacke) {
+         LocalPlayer player = mc.player;
+         if (player != null && mc.level != null && mc.options != null && mc.isSameThread()) {
+            if (mc.screen == null && PlayerCrystalUtils.canHandleFlag(playerInteractEntityC2SPacke)) {
                int entityId = PlayerCrystalUtils.getEntityId(playerInteractEntityC2SPacke);
                if (!inventoryPlayer.isOpenedByClient() && this.wTapCycle.confirmPendingTap(entityId, this.tickCounter)) {
                   this.activePlayer = player;
                } else if (this.wTapCycle.isIdle()) {
-                  Entity entityById = mc.world.getEntityById(entityId);
+                  Entity entityById = mc.level.getEntity(entityId);
                   if (EntityPlayerUtilsLiving.canSpectatorDead(entityById, PLAYER_TARGET_FILTER)) {
-                     if (KnockbackMath.isSprintHitReady(player.isSprinting(), player.getAttackCooldownProgress(0.5F))) {
-                        if (mc.options.forwardKey.isPressed() && isKeyHeld(mc.options.forwardKey)) {
+                     if (KnockbackMath.isSprintHitReady(player.isSprinting(), player.getAttackStrengthScale(0.5F))) {
+                        if (mc.options.keyUp.isDown() && isKeyHeld(mc.options.keyUp)) {
                            if (!this.selectHitsSetting.isEnabled()
                               || KnockbackMath.isAtMostBound(EntityDamageUtils.getMax((LivingEntity)entityById), EntityDamageUtils.getValueInt())) {
                               ThreadLocalRandom current = ThreadLocalRandom.current();
@@ -103,10 +103,10 @@ public class WTap extends Module {
          if (mc.player == null || mc.player != this.activePlayer || mc.options == null) {
             this.restoreForwardKey();
             this.wTapCycle.reset();
-         } else if (mc.currentScreen != null) {
+         } else if (mc.screen != null) {
             this.wTapCycle.reset();
          } else {
-            KeyBinding forwardKey = mc.options.forwardKey;
+            KeyMapping forwardKey = mc.options.keyUp;
             switch (this.wTapCycle.advanceTap(this.tickCounter, isKeyHeld(forwardKey))) {
                case RELEASE:
                case HOLD:
@@ -128,7 +128,7 @@ public class WTap extends Module {
    private void restoreForwardKey() {
       if (this.wTapCycle.isReleased() && mc.options != null) {
          ElytraAutoUtils.handleRawPressed(
-            mc.options.forwardKey, mc.currentScreen == null && isKeyHeld(mc.options.forwardKey)
+            mc.options.keyUp, mc.screen == null && isKeyHeld(mc.options.keyUp)
          );
       }
    }

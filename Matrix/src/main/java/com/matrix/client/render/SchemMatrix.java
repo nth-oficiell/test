@@ -1,8 +1,8 @@
 package com.matrix.client.render;
 
-import net.minecraft.client.render.BlockRenderLayer;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
+import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.AABB;
 
 final class SchemMatrix implements AutoCloseable {
    BufferGpu matrixSchemOverlay;
@@ -26,7 +26,7 @@ final class SchemMatrix implements AutoCloseable {
    int fmsRebuildCount;
    boolean chunkArrayActive;
    boolean hashOpenActive;
-   final Box box;
+   final AABB box;
    final BufferGpu[] transformsDynamicBufferGpus;
    int schemMatrixCount;
    static final long[] chunkArrayTable = new long[0];
@@ -81,11 +81,11 @@ final class SchemMatrix implements AutoCloseable {
       return this.matrixSchemGhostChest;
    }
 
-   BufferGpu getGpusTransforms(BlockRenderLayer blockRenderLayer) {
+   BufferGpu getGpusTransforms(ChunkSectionLayer blockRenderLayer) {
       int ordinal = blockRenderLayer.ordinal();
       BufferGpu gpusTransforms = this.transformsDynamicBufferGpus[ordinal];
       if (gpusTransforms == null) {
-         gpusTransforms = new BufferGpu("matrix_schem_ghost_" + blockRenderLayer.getName());
+         gpusTransforms = new BufferGpu("matrix_schem_ghost_" + blockRenderLayer.label());
          this.transformsDynamicBufferGpus[ordinal] = gpusTransforms;
       }
 
@@ -98,12 +98,12 @@ final class SchemMatrix implements AutoCloseable {
       this.intArray = schemMatrixTable;
       this.longArray = chunkArrayTable;
       this.hashOpenActive = true;
-      this.transformsDynamicBufferGpus = new BufferGpu[BlockRenderLayer.values().length];
+      this.transformsDynamicBufferGpus = new BufferGpu[ChunkSectionLayer.values().length];
       this.longValue = longValue;
       this.schemMatrixValue = value;
       this.matrixStackValue = value2;
       this.arrayHashValue = value3;
-      this.box = new Box(value, value2, value3, value + 16, value2 + 16, value3 + 16);
+      this.box = new AABB(value, value2, value3, value + 16, value2 + 16, value3 + 16);
    }
 
    static long getTime(int schemMatrixValue, int schemMatrixValue2, int schemMatrixValue3) {

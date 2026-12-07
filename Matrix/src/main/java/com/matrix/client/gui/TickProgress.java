@@ -1,12 +1,12 @@
 package com.matrix.client.gui;
 
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.GuiGraphics;
 
 public class TickProgress {
-   public final DrawContext drawContext;
+   public final GuiGraphics drawContext;
    public final float tickProgress;
 
-   public TickProgress(DrawContext drawContext2, float tickProgress) {
+   public TickProgress(GuiGraphics drawContext2, float tickProgress) {
       this.drawContext = drawContext2;
       this.tickProgress = tickProgress;
    }

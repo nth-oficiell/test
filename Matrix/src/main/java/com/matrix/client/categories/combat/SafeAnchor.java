@@ -11,48 +11,47 @@ import com.matrix.client.gui.DisabledEnabled;
 import com.matrix.client.inventory.BlockPosUtilsRespawn;
 import com.matrix.client.inventory.InventorySelectedUtils;
 import com.matrix.client.world.MathClampUtils;
+import com.mojang.blaze3d.platform.InputConstants;
 import java.util.Random;
 import java.util.function.Predicate;
-import net.minecraft.block.AbstractRedstoneGateBlock;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.ButtonBlock;
-import net.minecraft.block.CakeBlock;
-import net.minecraft.block.CandleCakeBlock;
-import net.minecraft.block.ComposterBlock;
-import net.minecraft.block.DoorBlock;
-import net.minecraft.block.DragonEggBlock;
-import net.minecraft.block.FenceGateBlock;
-import net.minecraft.block.FlowerPotBlock;
-import net.minecraft.block.LeverBlock;
-import net.minecraft.block.NoteBlock;
-import net.minecraft.block.RedstoneWireBlock;
-import net.minecraft.block.RespawnAnchorBlock;
-import net.minecraft.block.TrapdoorBlock;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.item.ShieldItem;
-import net.minecraft.network.packet.c2s.play.PlayerInteractBlockC2SPacket;
-import net.minecraft.text.Text;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.hit.HitResult.Type;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Direction.Axis;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.shape.VoxelShape;
-import net.minecraft.world.RaycastContext;
-import net.minecraft.world.RaycastContext.FluidHandling;
-import net.minecraft.world.RaycastContext.ShapeType;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Direction.Axis;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.ShieldItem;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.ClipContext.Block;
+import net.minecraft.world.level.ClipContext.Fluid;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ButtonBlock;
+import net.minecraft.world.level.block.CakeBlock;
+import net.minecraft.world.level.block.CandleCakeBlock;
+import net.minecraft.world.level.block.ComposterBlock;
+import net.minecraft.world.level.block.DiodeBlock;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.DragonEggBlock;
+import net.minecraft.world.level.block.FenceGateBlock;
+import net.minecraft.world.level.block.FlowerPotBlock;
+import net.minecraft.world.level.block.LeverBlock;
+import net.minecraft.world.level.block.NoteBlock;
+import net.minecraft.world.level.block.RedStoneWireBlock;
+import net.minecraft.world.level.block.RespawnAnchorBlock;
+import net.minecraft.world.level.block.TrapDoorBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.HitResult.Type;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.lwjgl.glfw.GLFW;
 import com.matrix.client.utils.AutoVanish;
 import com.matrix.client.utils.InventoryPlayer;
@@ -127,9 +126,9 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
    private int originalSlot;
    private int stepWaitTicks;
 
-   private Box getOutlineBox(BlockPos pos) {
-      VoxelShape outlineShape = mc.world.getBlockState(pos).getOutlineShape(mc.world, pos);
-      return outlineShape.isEmpty() ? null : outlineShape.getBoundingBox().offset(pos);
+   private AABB getOutlineBox(BlockPos pos) {
+      VoxelShape outlineShape = mc.level.getBlockState(pos).getShape(mc.level, pos);
+      return outlineShape.isEmpty() ? null : outlineShape.bounds().move(pos);
    }
 
    private boolean hasLootNear(BlockPos pos2) {
@@ -137,22 +136,22 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
    }
 
    private BlockHitResult raycastAlongAim() {
-      Vec3d eyePos = mc.player.getEyePos();
-      double minBlockInteractionRange = Math.min(4.5, mc.player.getBlockInteractionRange());
-      Vec3d add = eyePos.add(this.getLookDirection().multiply(minBlockInteractionRange));
-      return mc.world.raycast(new RaycastContext(eyePos, add, ShapeType.OUTLINE, FluidHandling.NONE, mc.player));
+      Vec3 eyePos = mc.player.getEyePosition();
+      double minBlockInteractionRange = Math.min(4.5, mc.player.blockInteractionRange());
+      Vec3 add = eyePos.add(this.getLookDirection().scale(minBlockInteractionRange));
+      return mc.level.clip(new ClipContext(eyePos, add, Block.OUTLINE, Fluid.NONE, mc.player));
    }
 
    private boolean trySelectAnchorTarget() {
-      HitResult crosshairTarget = mc.crosshairTarget;
+      HitResult crosshairTarget = mc.hitResult;
       if (crosshairTarget != null && crosshairTarget.getType() == Type.BLOCK) {
          BlockHitResult blockHitResult = (BlockHitResult)crosshairTarget;
          BlockPos blockPos = blockHitResult.getBlockPos();
-         BlockPos anchor = this.isReplaceableAir(blockPos) ? blockPos : blockPos.offset(blockHitResult.getSide());
-         BlockPos blockPos2 = mc.player.getBlockPos();
-         if (anchor.equals(blockPos2) || anchor.equals(blockPos2.up()) || anchor.equals(blockPos2.down())) {
+         BlockPos anchor = this.isReplaceableAir(blockPos) ? blockPos : blockPos.relative(blockHitResult.getDirection());
+         BlockPos blockPos2 = mc.player.blockPosition();
+         if (anchor.equals(blockPos2) || anchor.equals(blockPos2.above()) || anchor.equals(blockPos2.below())) {
             return false;
-         } else if (!this.isWithinEyeReach(Vec3d.ofCenter(anchor))) {
+         } else if (!this.isWithinEyeReach(Vec3.atCenterOf(anchor))) {
             return false;
          } else {
             this.anchor = anchor;
@@ -171,7 +170,7 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
          if (posBlock == null) {
             return null;
          } else {
-            return !this.isReplaceableAir(blockHitResult.getBlockPos()) && posBlock.getSide() != blockHitResult.getSide() ? null : posBlock;
+            return !this.isReplaceableAir(blockHitResult.getBlockPos()) && posBlock.getDirection() != blockHitResult.getDirection() ? null : posBlock;
          }
       } else {
          return null;
@@ -179,23 +178,23 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
    }
 
    private boolean isInteractableBlock(BlockState state, BlockPos pos2) {
-      Block block = state.getBlock();
+      net.minecraft.world.level.block.Block block = state.getBlock();
       return state.hasBlockEntity()
          || block instanceof RespawnAnchorBlock
          || block instanceof DoorBlock
-         || block instanceof TrapdoorBlock
+         || block instanceof TrapDoorBlock
          || block instanceof FenceGateBlock
          || block instanceof ButtonBlock
          || block instanceof LeverBlock
          || block instanceof NoteBlock
-         || block instanceof AbstractRedstoneGateBlock
+         || block instanceof DiodeBlock
          || block instanceof CakeBlock
          || block instanceof CandleCakeBlock
          || block instanceof DragonEggBlock
-         || block instanceof RedstoneWireBlock
+         || block instanceof RedStoneWireBlock
          || block instanceof ComposterBlock
          || block instanceof FlowerPotBlock
-         || state.createScreenHandlerFactory(mc.world, pos2) != null;
+         || state.getMenuProvider(mc.level, pos2) != null;
    }
 
    private void resyncAnchorMacroSlot() {
@@ -205,43 +204,43 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
    }
 
    private boolean isDetonateClickBlocked(BlockPos pos, boolean handStackFlag) {
-      boolean handStackFlag2 = !mc.player.getMainHandStack().isEmpty() || !mc.player.getOffHandStack().isEmpty();
-      if (mc.player.shouldCancelInteraction() && handStackFlag2) {
+      boolean handStackFlag2 = !mc.player.getMainHandItem().isEmpty() || !mc.player.getOffhandItem().isEmpty();
+      if (mc.player.isSecondaryUseActive() && handStackFlag2) {
          return true;
       } else if (!handStackFlag) {
          return false;
       } else {
-         BlockState blockState = mc.world.getBlockState(pos);
-         return (mc.player.getOffHandStack().isOf(Items.GLOWSTONE) || mc.player.getMainHandStack().isOf(Items.GLOWSTONE))
-            && blockState.isOf(Blocks.RESPAWN_ANCHOR)
-            && blockState.get(RespawnAnchorBlock.CHARGES) < 4;
+         BlockState blockState = mc.level.getBlockState(pos);
+         return (mc.player.getOffhandItem().is(Items.GLOWSTONE) || mc.player.getMainHandItem().is(Items.GLOWSTONE))
+            && blockState.is(Blocks.RESPAWN_ANCHOR)
+            && blockState.getValue(RespawnAnchorBlock.CHARGE) < 4;
       }
    }
 
-   private ActionResult interactAndRecordAge(BlockHitResult blockHitResult, String ageInteractText) {
-      this.rotateToward(blockHitResult.getPos());
+   private InteractionResult interactAndRecordAge(BlockHitResult blockHitResult, String ageInteractText) {
+      this.rotateToward(blockHitResult.getLocation());
       this.selfInteracting = true;
 
-      ActionResult ageInteract;
+      InteractionResult ageInteract;
       try {
-         ageInteract = mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, blockHitResult);
+         ageInteract = mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, blockHitResult);
       } finally {
          this.selfInteracting = false;
       }
 
-      this.lastInteractAgeTicks = mc.player.age;
+      this.lastInteractAgeTicks = mc.player.tickCount;
       return ageInteract;
    }
 
    private boolean canPlaceGlowstoneAt(BlockPos pos2) {
-      return BlockPosUtilsRespawn.canAbsentPlace(pos2, Blocks.GLOWSTONE.getDefaultState());
+      return BlockPosUtilsRespawn.canAbsentPlace(pos2, Blocks.GLOWSTONE.defaultBlockState());
    }
 
    private int findHotbarGlowstoneSlot() {
-      PlayerInventory inventory = mc.player.getInventory();
+      Inventory inventory = mc.player.getInventory();
 
       for (int i = 0; i < 9; i++) {
-         if (inventory.getStack(i).isOf(Items.GLOWSTONE)) {
+         if (inventory.getItem(i).is(Items.GLOWSTONE)) {
             return i;
          }
       }
@@ -259,16 +258,16 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
       this.rotationOffNoticeShown = false;
    }
 
-   private Vec3d getInsetHitPos(BlockHitResult blockHitResult) {
+   private Vec3 getInsetHitPos(BlockHitResult blockHitResult) {
       BlockPos blockPos = blockHitResult.getBlockPos();
-      VoxelShape outlineShape = mc.world.getBlockState(blockPos).getOutlineShape(mc.world, blockPos);
-      Box box = outlineShape.isEmpty() ? new Box(blockPos) : outlineShape.getBoundingBox().offset(blockPos);
-      Vec3d pos = blockHitResult.getPos();
-      Axis axis = blockHitResult.getSide().getAxis();
+      VoxelShape outlineShape = mc.level.getBlockState(blockPos).getShape(mc.level, blockPos);
+      AABB box = outlineShape.isEmpty() ? new AABB(blockPos) : outlineShape.bounds().move(blockPos);
+      Vec3 pos = blockHitResult.getLocation();
+      Axis axis = blockHitResult.getDirection().getAxis();
       double x = axis == Axis.X ? pos.x : clampInsideRange(pos.x, box.minX, box.maxX);
       double y = axis == Axis.Y ? pos.y : clampInsideRange(pos.y, box.minY, box.maxY);
       double z = axis == Axis.Z ? pos.z : clampInsideRange(pos.z, box.minZ, box.maxZ);
-      return new Vec3d(x, y, z);
+      return new Vec3(x, y, z);
    }
 
    private BlockHitResult aimUntilReady(BlockHitResult autoAnchor, BlockHitResult coverAuto) {
@@ -303,7 +302,7 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
          case SELECT_GLOWSTONE_SLOT:
             this.selectHotbarSlot(this.shieldGlowstoneSlot, "glowstone");
             if (this.glowstone != null) {
-               this.rotateToward(this.glowstone.getPos());
+               this.rotateToward(this.glowstone.getLocation());
             }
             break;
          case PLACE_GLOWSTONE:
@@ -320,7 +319,7 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
                }
 
                if (this.detonateAimHit != null) {
-                  this.rotateToward(this.detonateAimHit.getPos());
+                  this.rotateToward(this.detonateAimHit.getLocation());
                }
             }
             break;
@@ -337,7 +336,7 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
    public boolean isAgePlayer() {
       if (mc.player == null) {
          return false;
-      } else if (this.autoState == SafeAnchor.AutoState.IDLE && mc.player.age != this.lastInteractAgeTicks) {
+      } else if (this.autoState == SafeAnchor.AutoState.IDLE && mc.player.tickCount != this.lastInteractAgeTicks) {
          GlowstoneTimeout.State protectionDetonateType = this.glowstoneTimeout.getProtectionDetonateType();
          return protectionDetonateType != GlowstoneTimeout.State.IDLE && protectionDetonateType != GlowstoneTimeout.State.DONE && protectionDetonateType != GlowstoneTimeout.State.FAILED;
       } else {
@@ -363,7 +362,7 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
          }
 
          signals.replaceableFaceFlag = this.glowstone != null;
-         boolean of = mc.world.getBlockState(this.shieldBlockPos).isOf(Blocks.GLOWSTONE);
+         boolean of = mc.level.getBlockState(this.shieldBlockPos).is(Blocks.GLOWSTONE);
          boolean instanceWorld = FloorMathUtilsBlock.canInstanceWorld(this.shieldBlockPos);
          signals.glowstoneTimeoutActive = of && !instanceWorld;
          signals.glowstoneRefusedFlag = this.shieldPlaceSent && !instanceWorld && !of;
@@ -378,24 +377,24 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
    }
 
    private boolean isUseButtonHeld() {
-      return GLFW.glfwGetMouseButton(mc.getWindow().getHandle(), 1) == 1;
+      return GLFW.glfwGetMouseButton(mc.getWindow().handle(), 1) == 1;
    }
 
    private BlockHitResult findBestSupportClick(BlockPos pos, BlockPos pos2) {
-      Vec3d eyePos = mc.player.getEyePos();
-      Vec3d vec3d = this.getLookDirection();
+      Vec3 eyePos = mc.player.getEyePosition();
+      Vec3 vec3d = this.getLookDirection();
       BlockHitResult productDot = null;
       double productDotValue = -2.0;
 
       for (Direction direction : Direction.values()) {
-         BlockPos offset = pos.offset(direction);
+         BlockPos offset = pos.relative(direction);
          if (!offset.equals(pos2) && this.isClickableSupportBlock(offset)) {
             Direction opposite = direction.getOpposite();
-            Vec3d minMax = this.getFaceClickPoint(offset, opposite, eyePos);
+            Vec3 minMax = this.getFaceClickPoint(offset, opposite, eyePos);
             if (minMax != null) {
                BlockHitResult blockHitResult = new BlockHitResult(minMax, opposite, offset, false);
                if (this.isFaceFacingEye(blockHitResult) && this.isHitClickable(blockHitResult)) {
-                  double dotProduct = minMax.subtract(eyePos).normalize().dotProduct(vec3d);
+                  double dotProduct = minMax.subtract(eyePos).normalize().dot(vec3d);
                   if (dotProduct > productDotValue) {
                      productDotValue = dotProduct;
                      productDot = blockHitResult;
@@ -412,22 +411,22 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
       if (this.detonate == null) {
          return false;
       } else {
-         BlockState blockState = mc.world.getBlockState(this.detonate);
-         if (!blockState.isOf(Blocks.RESPAWN_ANCHOR)) {
+         BlockState blockState = mc.level.getBlockState(this.detonate);
+         if (!blockState.is(Blocks.RESPAWN_ANCHOR)) {
             return false;
          } else {
-            return blockState.get(RespawnAnchorBlock.CHARGES) == 0 ? false : this.isWithinEyeReach(Vec3d.ofCenter(this.detonate));
+            return blockState.getValue(RespawnAnchorBlock.CHARGE) == 0 ? false : this.isWithinEyeReach(Vec3.atCenterOf(this.detonate));
          }
       }
    }
 
    private GlowstoneTimeout.CoverPlan planGlowstoneCover(BlockPos pos, Predicate<BlockPos> predicate) {
-      return BlockPosUtilsRespawn.getMinMax(pos, mc.player.getBoundingBox(), predicate, Blocks.GLOWSTONE.getDefaultState());
+      return BlockPosUtilsRespawn.getMinMax(pos, mc.player.getBoundingBox(), predicate, Blocks.GLOWSTONE.defaultBlockState());
    }
 
    private void selectHotbarSlot(int selectedSlotLimit, String selectedSlotText) {
       if (selectedSlotLimit >= 0 && selectedSlotLimit <= 8 && mc.player != null) {
-         PlayerInventory inventory = mc.player.getInventory();
+         Inventory inventory = mc.player.getInventory();
          if (inventory.getSelectedSlot() != selectedSlotLimit) {
             InventorySelectedUtils.handleSelectedSlot(selectedSlotLimit);
          }
@@ -435,10 +434,10 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
    }
 
    private BlockHitResult getAimedHitAt(BlockPos pos) {
-      if (pos != null && mc.player != null && mc.world != null) {
+      if (pos != null && mc.player != null && mc.level != null) {
          BlockHitResult raycast = this.raycastAlongAim();
          if (raycast != null && raycast.getType() == Type.BLOCK && raycast.getBlockPos().equals(pos)) {
-            return this.isHitInBlockRange(raycast) && this.getInsetHitPos(raycast).squaredDistanceTo(raycast.getPos()) < 1.0E-8 ? raycast : null;
+            return this.isHitInBlockRange(raycast) && this.getInsetHitPos(raycast).distanceToSqr(raycast.getLocation()) < 1.0E-8 ? raycast : null;
          } else {
             return null;
          }
@@ -447,21 +446,21 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
       }
    }
 
-   private boolean isWithinEyeReach(Vec3d vec) {
-      return mc.player.getEyePos().squaredDistanceTo(vec) <= 25.0;
+   private boolean isWithinEyeReach(Vec3 vec) {
+      return mc.player.getEyePosition().distanceToSqr(vec) <= 25.0;
    }
 
    private boolean isFaceVisibleFromEye(BlockHitResult blockHitResult) {
-      if (blockHitResult != null && mc.player != null && mc.world != null) {
-         Vec3d eyePos = mc.player.getEyePos();
-         Vec3d subtract = blockHitResult.getPos().subtract(eyePos);
+      if (blockHitResult != null && mc.player != null && mc.level != null) {
+         Vec3 eyePos = mc.player.getEyePosition();
+         Vec3 subtract = blockHitResult.getLocation().subtract(eyePos);
          double varLength = subtract.length();
          if (varLength < 1.0E-4) {
             return false;
          } else {
-            Vec3d add = blockHitResult.getPos().add(subtract.multiply(0.05 / varLength));
-            BlockHitResult raycast = mc.world.raycast(new RaycastContext(eyePos, add, ShapeType.OUTLINE, FluidHandling.NONE, mc.player));
-            return raycast != null && raycast.getType() == Type.BLOCK && raycast.getBlockPos().equals(blockHitResult.getBlockPos()) && raycast.getSide() == blockHitResult.getSide();
+            Vec3 add = blockHitResult.getLocation().add(subtract.scale(0.05 / varLength));
+            BlockHitResult raycast = mc.level.clip(new ClipContext(eyePos, add, Block.OUTLINE, Fluid.NONE, mc.player));
+            return raycast != null && raycast.getType() == Type.BLOCK && raycast.getBlockPos().equals(blockHitResult.getBlockPos()) && raycast.getDirection() == blockHitResult.getDirection();
          }
       } else {
          return false;
@@ -473,12 +472,12 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
    }
 
    private int findDetonateItemSlot() {
-      PlayerInventory inventory = mc.player.getInventory();
-      if (this.originalSlot >= 0 && this.originalSlot <= 8 && isDetonateItem(inventory.getStack(this.originalSlot))) {
+      Inventory inventory = mc.player.getInventory();
+      if (this.originalSlot >= 0 && this.originalSlot <= 8 && isDetonateItem(inventory.getItem(this.originalSlot))) {
          return this.originalSlot;
       } else {
          for (int i = 0; i < 9; i++) {
-            if (isDetonateItem(inventory.getStack(i))) {
+            if (isDetonateItem(inventory.getItem(i))) {
                return i;
             }
          }
@@ -487,8 +486,8 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
       }
    }
 
-   private Vec3d getFaceClickPoint(BlockPos pos, Direction direction, Vec3d vec) {
-      Box offset = this.getOutlineBox(pos);
+   private Vec3 getFaceClickPoint(BlockPos pos, Direction direction, Vec3 vec) {
+      AABB offset = this.getOutlineBox(pos);
       if (offset == null) {
          return null;
       } else {
@@ -496,25 +495,25 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
          double y = (offset.minY + offset.maxY) / 2.0;
          double z = (offset.minZ + offset.maxZ) / 2.0;
 
-         Vec3d minMax = switch (direction) {
-            case DOWN -> new Vec3d(x, offset.minY, z);
-            case UP -> new Vec3d(x, offset.maxY, z);
-            case NORTH -> new Vec3d(x, y, offset.minZ);
-            case SOUTH -> new Vec3d(x, y, offset.maxZ);
-            case WEST -> new Vec3d(offset.minX, y, z);
-            case EAST -> new Vec3d(offset.maxX, y, z);
+         Vec3 minMax = switch (direction) {
+            case DOWN -> new Vec3(x, offset.minY, z);
+            case UP -> new Vec3(x, offset.maxY, z);
+            case NORTH -> new Vec3(x, y, offset.minZ);
+            case SOUTH -> new Vec3(x, y, offset.maxZ);
+            case WEST -> new Vec3(offset.minX, y, z);
+            case EAST -> new Vec3(offset.maxX, y, z);
          };
          double rangeInteraction = BlockPosUtilsRespawn.getRangeInteraction();
-         if (vec.squaredDistanceTo(minMax) <= rangeInteraction * rangeInteraction) {
+         if (vec.distanceToSqr(minMax) <= rangeInteraction * rangeInteraction) {
             return minMax;
          } else {
             Axis axis = direction.getAxis();
-            Vec3d vec3d = new Vec3d(
+            Vec3 vec3d = new Vec3(
                axis == Axis.X ? minMax.x : clampInsideFace(vec.x, offset.minX, offset.maxX, x),
                axis == Axis.Y ? minMax.y : clampInsideFace(vec.y, offset.minY, offset.maxY, y),
                axis == Axis.Z ? minMax.z : clampInsideFace(vec.z, offset.minZ, offset.maxZ, z)
             );
-            return vec.squaredDistanceTo(vec3d) <= rangeInteraction * rangeInteraction ? vec3d : null;
+            return vec.distanceToSqr(vec3d) <= rangeInteraction * rangeInteraction ? vec3d : null;
          }
       }
    }
@@ -539,20 +538,20 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
 
    @Override
    protected void onPacketSend(InventoryPlayer inventoryPlayer) {
-      if (mc.player != null && mc.isOnThread()) {
-         if (inventoryPlayer.packet instanceof PlayerInteractBlockC2SPacket && !this.selfInteracting && !inventoryPlayer.isOpenedByClient()) {
-            this.lastPlayerAgeTicks = mc.player.age;
+      if (mc.player != null && mc.isSameThread()) {
+         if (inventoryPlayer.packet instanceof ServerboundUseItemOnPacket && !this.selfInteracting && !inventoryPlayer.isOpenedByClient()) {
+            this.lastPlayerAgeTicks = mc.player.tickCount;
          }
 
-         if (inventoryPlayer.packet instanceof PlayerInteractBlockC2SPacket && !inventoryPlayer.isOpenedByClient()) {
+         if (inventoryPlayer.packet instanceof ServerboundUseItemOnPacket && !inventoryPlayer.isOpenedByClient()) {
             AnchorMacroUtils.recordInteractTime(ClientThreadUtils.getTime());
          }
       }
    }
 
    private BlockHitResult findAnchorClickHit(BlockPos pos) {
-      Vec3d eyePos = mc.player.getEyePos();
-      Vec3d rotationVec = mc.player.getRotationVec(1.0F);
+      Vec3 eyePos = mc.player.getEyePosition();
+      Vec3 rotationVec = mc.player.getViewVector(1.0F);
       BlockHitResult posSide = this.clampHitToInteractionRange(BlockPosUtilsRespawn.getOffsetCenter(pos, eyePos, rotationVec, BlockPosUtilsRespawn.getRangeInteraction(), RANDOM));
       if (!this.isHitReachableFromEye(posSide)) {
          posSide = this.clampHitToInteractionRange(BlockPosUtilsRespawn.getOffsetCenter(pos, eyePos, rotationVec, 5.0, RANDOM));
@@ -563,7 +562,7 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
       }
 
       if (posSide == null
-         && mc.crosshairTarget instanceof BlockHitResult blockHitResult
+         && mc.hitResult instanceof BlockHitResult blockHitResult
          && blockHitResult.getType() == Type.BLOCK
          && blockHitResult.getBlockPos().equals(pos)
          && this.isHitReachableFromEye(blockHitResult)) {
@@ -577,7 +576,7 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
       switch (this.autoState) {
          case PLACE_ANCHOR:
             if (!this.isReplaceableAir(this.anchor)) {
-               if (mc.world.getBlockState(this.anchor).isOf(Blocks.RESPAWN_ANCHOR)) {
+               if (mc.level.getBlockState(this.anchor).is(Blocks.RESPAWN_ANCHOR)) {
                   this.autoState = this.placeCover.isEnabled() ? SafeAnchor.AutoState.SEL_COVER : SafeAnchor.AutoState.SEL_CHARGE;
                   this.stepWaitTicks = 0;
                   this.autoComboHit = null;
@@ -624,7 +623,7 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
             }
 
             this.selectHotbarSlot(inventoryGlowstone, "auto-cover");
-            this.rotateToward(this.autoComboHit.getPos());
+            this.rotateToward(this.autoComboHit.getLocation());
             this.autoState = SafeAnchor.AutoState.PLACE_COVER;
             break;
          case PLACE_COVER:
@@ -658,7 +657,7 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
             }
 
             boolean anchorAutoFlag = !FloorMathUtilsBlock.canInstanceWorld(this.anchor);
-            boolean of = mc.world.getBlockState(this.anchor).isOf(Blocks.RESPAWN_ANCHOR);
+            boolean of = mc.level.getBlockState(this.anchor).is(Blocks.RESPAWN_ANCHOR);
             if (anchorAutoFlag && !of && this.anchorPlaceSent) {
                this.notifyUser("The server refused the anchor \u2014 stopped before it could ghost");
                this.resetAutoCombo();
@@ -684,7 +683,7 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
             }
 
             this.selectHotbarSlot(selectedSlotLimit, "auto-charge");
-            this.rotateToward(this.autoComboHit.getPos());
+            this.rotateToward(this.autoComboHit.getLocation());
             if (anchorAutoFlag) {
                this.autoState = SafeAnchor.AutoState.CHARGE;
             } else if (++this.stepWaitTicks > this.confirmTimeoutSetting.getValue()) {
@@ -726,21 +725,21 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
                return;
             }
 
-            this.rotateToward(this.autoComboHit.getPos());
+            this.rotateToward(this.autoComboHit.getLocation());
             int totemAutoValue = this.findTotemSlot();
             if (totemAutoValue == -1) {
                if (++this.stepWaitTicks <= this.confirmTimeoutSetting.getValue()) {
                   return;
                }
 
-               if (!mc.player.getOffHandStack().isOf(Items.TOTEM_OF_UNDYING) || AutoInventoryTotem.isSlotInPendingSwap(40)) {
+               if (!mc.player.getOffhandItem().is(Items.TOTEM_OF_UNDYING) || AutoInventoryTotem.isSlotInPendingSwap(40)) {
                   this.notifyUser("No totem in hand \u2014 detonation refused");
                   this.resetAutoCombo();
                   return;
                }
 
                totemAutoValue = this.totemSlot.getValue() - 1;
-               if (mc.player.getInventory().getStack(totemAutoValue).isOf(Items.GLOWSTONE)) {
+               if (mc.player.getInventory().getItem(totemAutoValue).is(Items.GLOWSTONE)) {
                   totemAutoValue = this.findDetonateItemSlot();
                }
 
@@ -763,7 +762,7 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
             }
 
             if (this.getAnchorCharges() <= 0) {
-               boolean of2 = mc.world.getBlockState(this.anchor).isOf(Blocks.RESPAWN_ANCHOR);
+               boolean of2 = mc.level.getBlockState(this.anchor).is(Blocks.RESPAWN_ANCHOR);
                if (!this.chargeRetried && of2) {
                   this.chargeRetried = true;
                   this.autoState = SafeAnchor.AutoState.SEL_CHARGE;
@@ -781,7 +780,7 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
             }
 
             this.anchorCharged = true;
-            if (this.coverPlaceSent && !this.coverRetried && !mc.world.getBlockState(this.cover).isOf(Blocks.GLOWSTONE)) {
+            if (this.coverPlaceSent && !this.coverRetried && !mc.level.getBlockState(this.cover).is(Blocks.GLOWSTONE)) {
                this.coverRetried = true;
                this.coverPlaceSent = false;
                this.cover = this.findCoverPos(this.anchor);
@@ -807,8 +806,8 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
                return;
             }
 
-            boolean anchorAutoFlag2 = this.autoTotemSlot >= 0 && mc.player.getInventory().getStack(this.autoTotemSlot).isOf(Items.TOTEM_OF_UNDYING);
-            if (!anchorAutoFlag2 && !mc.player.getOffHandStack().isOf(Items.TOTEM_OF_UNDYING)) {
+            boolean anchorAutoFlag2 = this.autoTotemSlot >= 0 && mc.player.getInventory().getItem(this.autoTotemSlot).is(Items.TOTEM_OF_UNDYING);
+            if (!anchorAutoFlag2 && !mc.player.getOffhandItem().is(Items.TOTEM_OF_UNDYING)) {
                this.autoState = SafeAnchor.AutoState.SEL_TOTEM;
                this.stepWaitTicks = 0;
                return;
@@ -909,13 +908,13 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
       if (posSide == null) {
          return null;
       } else {
-         Vec3d eyePos = mc.player.getEyePos();
+         Vec3 eyePos = mc.player.getEyePosition();
          double rangeInteraction = BlockPosUtilsRespawn.getRangeInteraction();
-         if (eyePos.squaredDistanceTo(posSide.getPos()) <= rangeInteraction * rangeInteraction) {
+         if (eyePos.distanceToSqr(posSide.getLocation()) <= rangeInteraction * rangeInteraction) {
             return posSide;
          } else {
-            Vec3d clampOffset = clampPointOnFace(posSide.getBlockPos(), posSide.getSide(), eyePos);
-            return eyePos.squaredDistanceTo(clampOffset) > rangeInteraction * rangeInteraction ? null : new BlockHitResult(clampOffset, posSide.getSide(), posSide.getBlockPos(), false);
+            Vec3 clampOffset = clampPointOnFace(posSide.getBlockPos(), posSide.getDirection(), eyePos);
+            return eyePos.distanceToSqr(clampOffset) > rangeInteraction * rangeInteraction ? null : new BlockHitResult(clampOffset, posSide.getDirection(), posSide.getBlockPos(), false);
          }
       }
    }
@@ -925,8 +924,8 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
    }
 
    private int getAnchorCharges() {
-      BlockState blockState = mc.world.getBlockState(this.anchor);
-      return blockState.isOf(Blocks.RESPAWN_ANCHOR) ? blockState.get(RespawnAnchorBlock.CHARGES) : 0;
+      BlockState blockState = mc.level.getBlockState(this.anchor);
+      return blockState.is(Blocks.RESPAWN_ANCHOR) ? blockState.getValue(RespawnAnchorBlock.CHARGE) : 0;
    }
 
    private void reportShieldFailure(String glowstoneRefusedText) {
@@ -943,8 +942,8 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
       if (this.isReplaceableAir(pos) && this.hasSolidOutline(pos)) {
          return this.findBestFaceClick(pos);
       } else {
-         Vec3d eyePos = mc.player.getEyePos();
-         Vec3d rotationVec = mc.player.getRotationVec(1.0F);
+         Vec3 eyePos = mc.player.getEyePosition();
+         Vec3 rotationVec = mc.player.getViewVector(1.0F);
          BlockHitResult posSide = this.clampHitToInteractionRange(
             BlockPosUtilsRespawn.getOffsetManhattan(pos, pos2, eyePos, rotationVec, BlockPosUtilsRespawn.getRangeInteraction(), RANDOM)
          );
@@ -961,7 +960,7 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
    }
 
    private static double clampInsideFace(double value, double clampValue, double clampValue2, double clampBound) {
-      return MathHelper.clamp(value, Math.min(clampValue + 0.1, clampBound), Math.max(clampValue2 - 0.1, clampBound));
+      return Mth.clamp(value, Math.min(clampValue + 0.1, clampBound), Math.max(clampValue2 - 0.1, clampBound));
    }
 
    private SafeAnchor.AutoState getChargeOrTotemState() {
@@ -973,7 +972,7 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
    }
 
    private String describeAimFailure(boolean rotationCrouchingFlag) {
-      if (rotationCrouchingFlag && mc.player != null && mc.player.isSneaking()) {
+      if (rotationCrouchingFlag && mc.player != null && mc.player.isShiftKeyDown()) {
          return "Stop crouching \u2014 a crouched click can't charge or detonate an anchor";
       } else {
          return "Off".equals(this.rotationMode.getCurrentOption()) && !this.autoAnchorMode.isEnabled()
@@ -987,16 +986,16 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
    }
 
    private void clickBlockAndMarkAge(BlockHitResult blockHitResult, String ageText) {
-      this.rotateToward(blockHitResult.getPos());
+      this.rotateToward(blockHitResult.getLocation());
       this.selfInteracting = true;
 
       try {
-         mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, blockHitResult);
+         mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, blockHitResult);
       } finally {
          this.selfInteracting = false;
       }
 
-      this.lastInteractAgeTicks = mc.player.age;
+      this.lastInteractAgeTicks = mc.player.tickCount;
       this.clickedThisTick = true;
    }
 
@@ -1027,7 +1026,7 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
          this.previousShieldState = GlowstoneTimeout.State.IDLE;
       }
 
-      if (mc.currentScreen != null) {
+      if (mc.screen != null) {
          this.resetAutoCombo();
       } else {
          this.clickedThisTick = false;
@@ -1048,7 +1047,7 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
                      this.resetAutoCombo();
                   } else {
                      this.selectHotbarSlot(this.findHotbarAnchorSlot(), "auto-anchor");
-                     this.rotateToward(this.autoComboHit.getPos());
+                     this.rotateToward(this.autoComboHit.getLocation());
                      this.autoState = SafeAnchor.AutoState.PLACE_ANCHOR;
                      this.stepWaitTicks = 0;
                      if (this.fastCombo.isEnabled()) {
@@ -1067,13 +1066,13 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
       } else {
          return this.isReplaceableAir(blockHitResult.getBlockPos())
             ? this.hasSolidOutline(blockHitResult.getBlockPos()) && this.isHitReachableFromEye(blockHitResult)
-            : (BlockPosUtilsRespawn.canPosBlock(blockHitResult, mc.player.getEyePos(), 5.0) || this.isFaceFacingEye(blockHitResult))
+            : (BlockPosUtilsRespawn.canPosBlock(blockHitResult, mc.player.getEyePosition(), 5.0) || this.isFaceFacingEye(blockHitResult))
                && this.isClickableSupportBlock(blockHitResult.getBlockPos())
                && this.isHitClickable(blockHitResult);
       }
    }
 
-   private Vec3d getLookDirection() {
+   private Vec3 getLookDirection() {
       return MathClampUtils.getCosSin(MathClampUtils.getYaw(), MathClampUtils.getClamp());
    }
 
@@ -1083,25 +1082,25 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
    }
 
    private boolean isUsingFoodOrShield() {
-      boolean handStackFlag = mc.player.getMainHandStack().getItem().getComponents().contains(DataComponentTypes.FOOD)
-         || mc.player.getOffHandStack().getItem().getComponents().contains(DataComponentTypes.FOOD);
-      boolean handStackFlag2 = mc.player.getMainHandStack().getItem() instanceof ShieldItem
-         || mc.player.getOffHandStack().getItem() instanceof ShieldItem;
+      boolean handStackFlag = mc.player.getMainHandItem().getItem().components().has(DataComponents.FOOD)
+         || mc.player.getOffhandItem().getItem().components().has(DataComponents.FOOD);
+      boolean handStackFlag2 = mc.player.getMainHandItem().getItem() instanceof ShieldItem
+         || mc.player.getOffhandItem().getItem() instanceof ShieldItem;
       return (handStackFlag || handStackFlag2) && this.isUseButtonHeld();
    }
 
    private BlockHitResult findBestFaceClick(BlockPos pos) {
-      Vec3d eyePos = mc.player.getEyePos();
-      Vec3d vec3d = this.getLookDirection();
+      Vec3 eyePos = mc.player.getEyePosition();
+      Vec3 vec3d = this.getLookDirection();
       BlockHitResult productDot = null;
       double productDotValue = -2.0;
 
       for (Direction direction : Direction.values()) {
-         Vec3d minMax = this.getFaceClickPoint(pos, direction, eyePos);
+         Vec3 minMax = this.getFaceClickPoint(pos, direction, eyePos);
          if (minMax != null) {
             BlockHitResult blockHitResult = new BlockHitResult(minMax, direction, pos, false);
             if (this.isFaceFacingEye(blockHitResult) && this.isHitClickable(blockHitResult)) {
-               double dotProduct = minMax.subtract(eyePos).normalize().dotProduct(vec3d);
+               double dotProduct = minMax.subtract(eyePos).normalize().dot(vec3d);
                if (dotProduct > productDotValue) {
                   productDotValue = dotProduct;
                   productDot = blockHitResult;
@@ -1113,9 +1112,9 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
       return productDot;
    }
 
-   private void rotateToward(Vec3d vec) {
+   private void rotateToward(Vec3 vec) {
       if (mc.player != null) {
-         Vec3d subtract = this.compensateForPlayerMotion(vec);
+         Vec3 subtract = this.compensateForPlayerMotion(vec);
          String formatText = this.rotationMode.getCurrentOption();
          boolean booleanValue = this.autoAnchorMode.isEnabled();
          if ("Off".equals(formatText) && booleanValue) {
@@ -1145,10 +1144,10 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
    }
 
    private int findHotbarAnchorSlot() {
-      PlayerInventory inventory = mc.player.getInventory();
+      Inventory inventory = mc.player.getInventory();
 
       for (int i = 0; i < 9; i++) {
-         if (inventory.getStack(i).isOf(Items.RESPAWN_ANCHOR)) {
+         if (inventory.getItem(i).is(Items.RESPAWN_ANCHOR)) {
             return i;
          }
       }
@@ -1157,13 +1156,13 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
    }
 
    private int findTotemSlot() {
-      PlayerInventory inventory = mc.player.getInventory();
+      Inventory inventory = mc.player.getInventory();
       int undyingStack = this.totemSlot.getValue() - 1;
-      if (inventory.getStack(undyingStack).isOf(Items.TOTEM_OF_UNDYING) && !AutoInventoryTotem.isSlotInPendingSwap(undyingStack)) {
+      if (inventory.getItem(undyingStack).is(Items.TOTEM_OF_UNDYING) && !AutoInventoryTotem.isSlotInPendingSwap(undyingStack)) {
          return undyingStack;
       } else {
          for (int i = 0; i < 9; i++) {
-            if (inventory.getStack(i).isOf(Items.TOTEM_OF_UNDYING) && !AutoInventoryTotem.isSlotInPendingSwap(i)) {
+            if (inventory.getItem(i).is(Items.TOTEM_OF_UNDYING) && !AutoInventoryTotem.isSlotInPendingSwap(i)) {
                return i;
             }
          }
@@ -1174,8 +1173,8 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
 
    private boolean isClickableSupportBlock(BlockPos pos2) {
       if (!this.isReplaceableAir(pos2) && !FloorMathUtilsBlock.canInstanceWorld(pos2)) {
-         BlockState blockState = mc.world.getBlockState(pos2);
-         return this.getOutlineBox(pos2) == null ? false : mc.player.isSneaking() || !this.isInteractableBlock(blockState, pos2);
+         BlockState blockState = mc.level.getBlockState(pos2);
+         return this.getOutlineBox(pos2) == null ? false : mc.player.isShiftKeyDown() || !this.isInteractableBlock(blockState, pos2);
       } else {
          return false;
       }
@@ -1187,7 +1186,7 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
    }
 
    private void clickDetonateAnchor() {
-      if (this.detonate != null && mc.interactionManager != null && this.detonateAnchorHit != null) {
+      if (this.detonate != null && mc.gameMode != null && this.detonateAnchorHit != null) {
          this.interactAndRecordAge(this.detonateAnchorHit, "DETONATE");
          this.detonateClicked = true;
       }
@@ -1215,13 +1214,13 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
       this.coverRetried = false;
    }
 
-   private static Vec3d clampPointOnFace(BlockPos pos, Direction direction, Vec3d vec) {
-      Vec3d add = Vec3d.ofCenter(pos).add(direction.getOffsetX() * 0.5, direction.getOffsetY() * 0.5, direction.getOffsetZ() * 0.5);
+   private static Vec3 clampPointOnFace(BlockPos pos, Direction direction, Vec3 vec) {
+      Vec3 add = Vec3.atCenterOf(pos).add(direction.getStepX() * 0.5, direction.getStepY() * 0.5, direction.getStepZ() * 0.5);
       Axis axis = direction.getAxis();
-      return new Vec3d(
-         axis == Axis.X ? add.x : MathHelper.clamp(vec.x, add.x - 0.45, add.x + 0.45),
-         axis == Axis.Y ? add.y : MathHelper.clamp(vec.y, add.y - 0.45, add.y + 0.45),
-         axis == Axis.Z ? add.z : MathHelper.clamp(vec.z, add.z - 0.45, add.z + 0.45)
+      return new Vec3(
+         axis == Axis.X ? add.x : Mth.clamp(vec.x, add.x - 0.45, add.x + 0.45),
+         axis == Axis.Y ? add.y : Mth.clamp(vec.y, add.y - 0.45, add.y + 0.45),
+         axis == Axis.Z ? add.z : Mth.clamp(vec.z, add.z - 0.45, add.z + 0.45)
       );
    }
 
@@ -1253,20 +1252,20 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
    }
 
    private boolean isHitReachableFromEye(BlockHitResult blockHitResult) {
-      return blockHitResult != null && (BlockPosUtilsRespawn.canSidePos(blockHitResult, mc.player.getEyePos(), 5.0) || this.isFaceFacingEye(blockHitResult)) && this.isHitClickable(blockHitResult);
+      return blockHitResult != null && (BlockPosUtilsRespawn.canSidePos(blockHitResult, mc.player.getEyePosition(), 5.0) || this.isFaceFacingEye(blockHitResult)) && this.isHitClickable(blockHitResult);
    }
 
    private boolean isFaceFacingEye(BlockHitResult blockHitResult) {
       if (blockHitResult == null) {
          return false;
       } else {
-         Box offset = this.getOutlineBox(blockHitResult.getBlockPos());
+         AABB offset = this.getOutlineBox(blockHitResult.getBlockPos());
          if (offset == null) {
             return false;
          } else {
-            Vec3d eyePos = mc.player.getEyePos();
+            Vec3 eyePos = mc.player.getEyePosition();
 
-            double posLimit = switch (blockHitResult.getSide()) {
+            double posLimit = switch (blockHitResult.getDirection()) {
                case DOWN -> offset.minY - eyePos.y;
                case UP -> eyePos.y - offset.maxY;
                case NORTH -> offset.minZ - eyePos.z;
@@ -1280,13 +1279,13 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
    }
 
    private boolean hasSolidOutline(BlockPos pos2) {
-      return !mc.world.getBlockState(pos2).isAir() && this.getOutlineBox(pos2) != null;
+      return !mc.level.getBlockState(pos2).isAir() && this.getOutlineBox(pos2) != null;
    }
 
    private boolean canClickThisTick() {
       return mc.player != null
-         && mc.player.age != this.lastPlayerAgeTicks
-         && mc.player.age != this.lastInteractAgeTicks
+         && mc.player.tickCount != this.lastPlayerAgeTicks
+         && mc.player.tickCount != this.lastInteractAgeTicks
          && AnchorMacroUtils.canInteractAt(ClientThreadUtils.getTime());
    }
 
@@ -1300,19 +1299,19 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
    }
 
    private boolean hasUnobstructedFaceTo(BlockPos pos, BlockPos pos2) {
-      Vec3d eyePos = mc.player.getEyePos();
-      Box box = new Box(pos2);
+      Vec3 eyePos = mc.player.getEyePosition();
+      AABB box = new AABB(pos2);
       double rangeInteraction = BlockPosUtilsRespawn.getRangeInteraction();
 
       for (Direction direction : Direction.values()) {
-         if (!pos.offset(direction).equals(pos2)) {
-            Vec3d add = Vec3d.ofCenter(pos).add(direction.getOffsetX() * 0.5, direction.getOffsetY() * 0.5, direction.getOffsetZ() * 0.5);
-            double offsetRaycastValue = (eyePos.x - add.x) * direction.getOffsetX() + (eyePos.y - add.y) * direction.getOffsetY() + (eyePos.z - add.z) * direction.getOffsetZ();
+         if (!pos.relative(direction).equals(pos2)) {
+            Vec3 add = Vec3.atCenterOf(pos).add(direction.getStepX() * 0.5, direction.getStepY() * 0.5, direction.getStepZ() * 0.5);
+            double offsetRaycastValue = (eyePos.x - add.x) * direction.getStepX() + (eyePos.y - add.y) * direction.getStepY() + (eyePos.z - add.z) * direction.getStepZ();
             if (!(offsetRaycastValue < 0.1)) {
-               Vec3d vec3d = eyePos.squaredDistanceTo(add) <= rangeInteraction * rangeInteraction ? add : clampPointOnFace(pos, direction, eyePos);
-               if (!(eyePos.squaredDistanceTo(vec3d) > rangeInteraction * rangeInteraction) && !box.raycast(eyePos, vec3d).isPresent()) {
-                  BlockHitResult raycast = mc.world
-                     .raycast(new RaycastContext(eyePos, vec3d, ShapeType.OUTLINE, FluidHandling.NONE, mc.player));
+               Vec3 vec3d = eyePos.distanceToSqr(add) <= rangeInteraction * rangeInteraction ? add : clampPointOnFace(pos, direction, eyePos);
+               if (!(eyePos.distanceToSqr(vec3d) > rangeInteraction * rangeInteraction) && !box.clip(eyePos, vec3d).isPresent()) {
+                  BlockHitResult raycast = mc.level
+                     .clip(new ClipContext(eyePos, vec3d, Block.OUTLINE, Fluid.NONE, mc.player));
                   if (raycast == null || raycast.getType() == Type.MISS || raycast.getBlockPos().equals(pos)) {
                      return true;
                   }
@@ -1325,12 +1324,12 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
    }
 
    private void selectDetonateTarget() {
-      HitResult crosshairTarget = mc.crosshairTarget;
+      HitResult crosshairTarget = mc.hitResult;
       if (crosshairTarget != null && crosshairTarget.getType() == Type.BLOCK) {
          BlockPos detonate = ((BlockHitResult)crosshairTarget).getBlockPos();
-         BlockState blockState = mc.world.getBlockState(detonate);
-         if (blockState.isOf(Blocks.RESPAWN_ANCHOR)) {
-            if (blockState.get(RespawnAnchorBlock.CHARGES) != 0) {
+         BlockState blockState = mc.level.getBlockState(detonate);
+         if (blockState.is(Blocks.RESPAWN_ANCHOR)) {
+            if (blockState.getValue(RespawnAnchorBlock.CHARGE) != 0) {
                if (!detonate.equals(this.macroFallbackPos)) {
                   if (BlockPosUtilsRespawn.isRegistryWorld()) {
                      this.detonate = detonate;
@@ -1365,8 +1364,8 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
    }
 
    private boolean isHitInBlockRange(BlockHitResult blockHitResult) {
-      double minBlockInteractionRange = Math.min(4.5, mc.player.getBlockInteractionRange());
-      return blockHitResult != null && mc.player.getEyePos().squaredDistanceTo(blockHitResult.getPos()) <= minBlockInteractionRange * minBlockInteractionRange;
+      double minBlockInteractionRange = Math.min(4.5, mc.player.blockInteractionRange());
+      return blockHitResult != null && mc.player.getEyePosition().distanceToSqr(blockHitResult.getLocation()) <= minBlockInteractionRange * minBlockInteractionRange;
    }
 
    private BlockPos findCoverPos(BlockPos pos) {
@@ -1380,8 +1379,8 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
          return false;
       } else {
          return PageRaltUtils.canFlag(pressedValue)
-            ? GLFW.glfwGetMouseButton(mc.getWindow().getHandle(), PageRaltUtils.getValue(pressedValue)) == 1
-            : InputUtil.isKeyPressed(mc.getWindow(), pressedValue);
+            ? GLFW.glfwGetMouseButton(mc.getWindow().handle(), PageRaltUtils.getValue(pressedValue)) == 1
+            : InputConstants.isKeyDown(mc.getWindow(), pressedValue);
       }
    }
 
@@ -1391,8 +1390,8 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
 
    @Override
    public void onReset() {
-      if (mc.player != null && mc.world != null && mc.interactionManager != null) {
-         int age = mc.player.age;
+      if (mc.player != null && mc.level != null && mc.gameMode != null) {
+         int age = mc.player.tickCount;
          if (age != this.lastProcessedAgeTicks) {
             this.lastProcessedAgeTicks = age;
             if (this.autoAnchorMode.isEnabled()) {
@@ -1402,7 +1401,7 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
                   this.resetAutoCombo();
                }
 
-               if (mc.currentScreen == null && !this.isUsingFoodOrShield()) {
+               if (mc.screen == null && !this.isUsingFoodOrShield()) {
                   boolean handleGlfw = this.isUseButtonHeld();
                   if (!handleGlfw) {
                      this.macroFallbackPos = null;
@@ -1413,7 +1412,7 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
                   }
 
                   if (this.detonate != null && handleGlfw) {
-                     mc.options.useKey.setPressed(false);
+                     mc.options.keyUse.setDown(false);
                   }
 
                   this.executeShieldAction(this.glowstoneTimeout.getGlowstoneTimeout(this.buildShieldSignals(handleGlfw)));
@@ -1436,20 +1435,20 @@ public class SafeAnchor extends Module implements WeaknessGodApi {
    private void notifyUser(String safeAnchorText) {
       if (!Notifications.isInstanceBase()) {
          if (mc.player != null) {
-            mc.player.sendMessage(Text.literal("\u00a77[Safe Anchor]\u00a7r " + safeAnchorText), false);
+            mc.player.displayClientMessage(Component.literal("\u00a77[Safe Anchor]\u00a7r " + safeAnchorText), false);
          }
       } else {
          DisabledEnabled.getInstance().handleDisabledEnabled("SafeAnchor", safeAnchorText, false);
       }
    }
 
-   private Vec3d compensateForPlayerMotion(Vec3d vec) {
-      Vec3d vec3d = new Vec3d(
-         mc.player.getX() - mc.player.lastX,
-         mc.player.getY() - mc.player.lastY,
-         mc.player.getZ() - mc.player.lastZ
+   private Vec3 compensateForPlayerMotion(Vec3 vec) {
+      Vec3 vec3d = new Vec3(
+         mc.player.getX() - mc.player.xo,
+         mc.player.getY() - mc.player.yo,
+         mc.player.getZ() - mc.player.zo
       );
-      return vec3d.lengthSquared() > 1.0 ? vec : vec.subtract(vec3d);
+      return vec3d.lengthSqr() > 1.0 ? vec : vec.subtract(vec3d);
    }
 
    private static boolean isDetonateItem(ItemStack itemStack) {

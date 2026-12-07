@@ -4,11 +4,11 @@ import com.matrix.client.categories.misc.Optimizer;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongIterator;
 import java.util.Arrays;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.world.ClientChunkManager;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.world.chunk.WorldChunk;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientChunkCache;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.chunk.LevelChunk;
 
 public final class ChunkScanScheduler {
    private static final int MAX_TRACKED_CHUNKS = 8192;
@@ -27,7 +27,7 @@ public final class ChunkScanScheduler {
 
    public static long getFpsScaledBudgetNanos(int fpsValue) {
       long baseMicrosScaled = fpsValue * 1000L;
-      int currentFps = MinecraftClient.getInstance().getCurrentFps();
+      int currentFps = Minecraft.getInstance().getFps();
       long budget;
       if (currentFps > 0 && currentFps < 25) {
          budget = baseMicrosScaled / 4L;
@@ -99,13 +99,13 @@ public final class ChunkScanScheduler {
 
       while (iterator.hasNext()) {
          long randomLong = iterator.nextLong();
-         if (Math.abs(ChunkPos.getPackedX(randomLong) - packedIteratorValue) > nowMsOffset || Math.abs(ChunkPos.getPackedZ(randomLong) - packedIteratorValue2) > nowMsOffset) {
+         if (Math.abs(ChunkPos.getX(randomLong) - packedIteratorValue) > nowMsOffset || Math.abs(ChunkPos.getZ(randomLong) - packedIteratorValue2) > nowMsOffset) {
             iterator.remove();
          }
       }
    }
 
-   public int scanChunks(ClientWorld clientWorld, int chunkValue, int chunkValue2, int chunkLimit, long time2, long chunkValue3, ChunkScanScheduler.Scanner scanner) {
+   public int scanChunks(ClientLevel clientWorld, int chunkValue, int chunkValue2, int chunkLimit, long time2, long chunkValue3, ChunkScanScheduler.Scanner scanner) {
       if (clientWorld != null && chunkLimit >= 0) {
          this.lastScanTimeMs = time2;
          if (this.scannedAtMs.size() > MAX_TRACKED_CHUNKS) {
@@ -127,7 +127,7 @@ public final class ChunkScanScheduler {
          } else {
             long chunkLimit2 = chunkValue3 - this.overspentNanos;
             this.overspentNanos = 0L;
-            int ticks = MinecraftClient.getInstance().inGameHud.getTicks();
+            int ticks = Minecraft.getInstance().gui.getGuiTicks();
             if (ticks != lastBudgetTick) {
                lastBudgetTick = ticks;
                nanosUsedThisTick = 0L;
@@ -142,7 +142,7 @@ public final class ChunkScanScheduler {
                   chunkLimit2 = chunkValue4;
                }
 
-               ClientChunkManager chunkManager = clientWorld.getChunkManager();
+               ClientChunkCache chunkManager = clientWorld.getChunkSource();
                long currentMillis = System.currentTimeMillis();
                long nanoTime = System.nanoTime();
                int chunkLimit3 = this.spiralOffsets.length >> 1;
@@ -159,9 +159,9 @@ public final class ChunkScanScheduler {
                   chunkCounter++;
                   int chunkValue5 = chunkValue + this.spiralOffsets[index];
                   int chunkValue6 = chunkValue2 + this.spiralOffsets[index + 1];
-                  long long2 = ChunkPos.toLong(chunkValue5, chunkValue6);
+                  long long2 = ChunkPos.asLong(chunkValue5, chunkValue6);
                   if (this.scannedAtMs.get(long2) == Long.MIN_VALUE) {
-                     WorldChunk worldChunk = chunkManager.getWorldChunk(chunkValue5, chunkValue6);
+                     LevelChunk worldChunk = chunkManager.getChunkNow(chunkValue5, chunkValue6);
                      if (worldChunk != null) {
                         this.scannedAtMs.put(long2, currentMillis);
                         scanner.scan(worldChunk, long2);
@@ -186,10 +186,10 @@ public final class ChunkScanScheduler {
                      chunkCounter2++;
                      int chunkValue7 = chunkValue + this.spiralOffsets[index2];
                      int chunkValue8 = chunkValue2 + this.spiralOffsets[index2 + 1];
-                     long long3 = ChunkPos.toLong(chunkValue7, chunkValue8);
+                     long long3 = ChunkPos.asLong(chunkValue7, chunkValue8);
                      long long2longopenhashmap = this.scannedAtMs.get(long3);
                      if (long2longopenhashmap == Long.MIN_VALUE || currentMillis - long2longopenhashmap >= time2) {
-                        WorldChunk worldChunk2 = chunkManager.getWorldChunk(chunkValue7, chunkValue8);
+                        LevelChunk worldChunk2 = chunkManager.getChunkNow(chunkValue7, chunkValue8);
                         if (worldChunk2 != null) {
                            this.scannedAtMs.put(long3, currentMillis);
                            scanner.scan(worldChunk2, long3);
@@ -244,7 +244,7 @@ public final class ChunkScanScheduler {
    }
 
    public void shortenRescanDelay(int hashPutValue, int hashPutValue2, long hashPutValue3) {
-      long long2 = ChunkPos.toLong(hashPutValue, hashPutValue2);
+      long long2 = ChunkPos.asLong(hashPutValue, hashPutValue2);
       long long2longopenhashmap = this.scannedAtMs.get(long2);
       if (long2longopenhashmap != Long.MIN_VALUE) {
          long hashPutValue4 = System.currentTimeMillis() + hashPutValue3 - this.lastScanTimeMs;
@@ -262,11 +262,11 @@ public final class ChunkScanScheduler {
    }
 
    public void forgetChunkAt(int hashChunkValue, int hashChunkValue2) {
-      this.forgetChunk(ChunkPos.toLong(hashChunkValue, hashChunkValue2));
+      this.forgetChunk(ChunkPos.asLong(hashChunkValue, hashChunkValue2));
    }
 
    @FunctionalInterface
    public interface Scanner {
-      void scan(WorldChunk worldChunk, long scannerValue);
+      void scan(LevelChunk worldChunk, long scannerValue);
    }
 }

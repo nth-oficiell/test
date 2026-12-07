@@ -3,10 +3,10 @@ package com.matrix.client.inventory;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Map.Entry;
-import net.minecraft.item.Item;
-import net.minecraft.item.Items;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.Identifier;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 
 public final class IngotBallUtils {
    public static final String BOTTLE = "XP Bottle";
@@ -27,7 +27,7 @@ public final class IngotBallUtils {
             }
          }
 
-         return Registries.ITEM.getId(item2).toString();
+         return BuiltInRegistries.ITEM.getKey(item2).toString();
       }
    }
 
@@ -86,7 +86,7 @@ public final class IngotBallUtils {
                if (tryParse == null) {
                   return null;
                } else {
-                  Item item = Registries.ITEM.get(tryParse);
+                  Item item = BuiltInRegistries.ITEM.getValue(tryParse);
                   return item != null && item != Items.AIR ? item : null;
                }
             } else {
@@ -112,7 +112,7 @@ public final class IngotBallUtils {
             }
          }
 
-         String translationKey = emerald.getTranslationKey();
+         String translationKey = emerald.getDescriptionId();
          int lastIndexOf = translationKey.lastIndexOf(46);
          String ingotBallText = lastIndexOf >= 0 ? translationKey.substring(lastIndexOf + 1) : translationKey;
          String[] split = ingotBallText.replace('_', ' ').split(" ");

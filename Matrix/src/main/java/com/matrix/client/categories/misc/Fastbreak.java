@@ -8,8 +8,8 @@ import com.matrix.client.mixins.AccessorClientPlayerInteractionManager;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
-import net.minecraft.block.BlockState;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.BlockState;
 import ai.auth.Module;
 import com.matrix.client.utils.IconsPngType;
 
@@ -55,12 +55,12 @@ public class Fastbreak extends Module {
    }
 
    private void handlePaceToggle(AccessorClientPlayerInteractionManager accessorClientPlayerInteract) {
-      if (mc.world != null) {
+      if (mc.level != null) {
          var iterator = this.paceItems.iterator();
 
          while (iterator.hasNext()) {
             Fastbreak.Pending pending = (Fastbreak.Pending)iterator.next();
-            BlockState blockState = mc.world.getBlockState(pending.immutable);
+            BlockState blockState = mc.level.getBlockState(pending.immutable);
             int paceToggleLimit = this.togglePaceCount - pending.pendingToggleCount;
             boolean paceToggleFlag = blockState.equals(pending.blockState) || !blockState.isAir() && blockState.getBlock() == pending.blockState.getBlock();
             if (paceToggleFlag) {
@@ -113,9 +113,9 @@ public class Fastbreak extends Module {
 
    @Override
    protected void onReset() {
-      if (mc.interactionManager != null) {
+      if (mc.gameMode != null) {
          this.togglePaceCount++;
-         AccessorClientPlayerInteractionManager interactionManager = (AccessorClientPlayerInteractionManager)mc.interactionManager;
+         AccessorClientPlayerInteractionManager interactionManager = (AccessorClientPlayerInteractionManager)mc.gameMode;
          if (this.booleanBase.isEnabled()) {
             if (this.noBreakDelay.isEnabled() && this.isPaceToggle()) {
                interactionManager.setBlockBreakingCooldown(0);

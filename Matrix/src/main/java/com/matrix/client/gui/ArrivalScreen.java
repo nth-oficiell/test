@@ -10,30 +10,30 @@ import com.matrix.client.render.MatrixPeekUtilsIdentifier;
 import com.matrix.client.render.MatrixStackUtilsAmount;
 import com.matrix.client.render.VertexTextureFont;
 import java.awt.Color;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.DisconnectedScreen;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.TitleScreen;
-import net.minecraft.client.gui.screen.multiplayer.MultiplayerScreen;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.input.KeyInput;
-import net.minecraft.client.network.ClientPlayNetworkHandler;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.sound.PositionedSoundInstance;
-import net.minecraft.client.util.Window;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.sound.SoundEvent;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.DisconnectedScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
 import org.joml.Matrix4f;
 import com.matrix.client.utils.BuyerAppendUtils;
 import com.matrix.client.utils.CardStatusUtilsFlag;
 import com.matrix.client.utils.TripStats;
+import com.mojang.blaze3d.platform.Window;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 
 public final class ArrivalScreen extends Screen implements GuiClickApi, ScreenGuiApi {
    private final int landedValue;
@@ -59,7 +59,7 @@ public final class ArrivalScreen extends Screen implements GuiClickApi, ScreenGu
    private final String landedStoppedText;
    private Color color;
    private static final float[] arrivalScreenTable = new float[12];
-   private ButtonWidget drawableChild;
+   private Button drawableChild;
    private static final float[] flaskCubeTable = new float[49];
    private final int arrivalScreenValue;
    private final Screen currentScreen;
@@ -69,7 +69,7 @@ public final class ArrivalScreen extends Screen implements GuiClickApi, ScreenGu
    private float arrivalScreenAmount;
    private final String loggedSafelyText;
    private final boolean landedStoppedFlag;
-   private static final SoundEvent soundEvent = SoundEvent.of(Identifier.of("matrixclient", "buildfinished"));
+   private static final SoundEvent soundEvent = SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("matrixclient", "buildfinished"));
    private boolean serverTitleFlag;
    private String flaskCubeText;
    private final String arrivalScreenText;
@@ -94,7 +94,7 @@ public final class ArrivalScreen extends Screen implements GuiClickApi, ScreenGu
    private final MatrixStackUtilsAmount.Hits titleServersHits;
    private float landedTotalWidth;
    private final String flownDistanceText;
-   private final MatrixStack matrixStack;
+   private final PoseStack matrixStack;
    private float layoutScale;
    private static final float[] CUBE_SCREEN_X_TABLE = new float[49];
    private int colorValue;
@@ -103,10 +103,10 @@ public final class ArrivalScreen extends Screen implements GuiClickApi, ScreenGu
    private final String landedDetailText;
    private final String[] titleFormattedTexts;
    private float widthHeightAmount;
-   private ButtonWidget addDrawableChildDrawableCent;
+   private Button addDrawableChildDrawableCent;
 
    @Override
-   public void render(DrawContext context, int arrivalScreenValue, int arrivalScreenValue2, float arrivalScreenValue3) {
+   public void render(GuiGraphics context, int arrivalScreenValue, int arrivalScreenValue2, float arrivalScreenValue3) {
       if (!this.pressedActive) {
          try {
             if (!this.canWidthHeight(context, arrivalScreenValue, arrivalScreenValue2)) {
@@ -131,7 +131,7 @@ public final class ArrivalScreen extends Screen implements GuiClickApi, ScreenGu
       super.render(context, arrivalScreenValue, arrivalScreenValue2, arrivalScreenValue3);
    }
 
-   private void renderTextsIdentifiers(DrawContext context, int index, float identifiersValue, float identifiersValue2, float amountFloat) {
+   private void renderTextsIdentifiers(GuiGraphics context, int index, float identifiersValue, float identifiersValue2, float amountFloat) {
       MatrixPeekUtilsRender.render(context, identifiersValue, identifiersValue2, amountFloat, 26.0F, 6.0F, 150994943, 352321535);
       float configsLikeValue = identifiersValue2 + 5.0F;
       MatrixPeekUtilsRender.renderMatrixPeek(context, identifiersValue + 6.0F, configsLikeValue, 16.0F, 16.0F, 5.0F, MatrixStackUtilsAmount.getValue(getReleaseRight(), 0.13F));
@@ -146,7 +146,7 @@ public final class ArrivalScreen extends Screen implements GuiClickApi, ScreenGu
       MatrixStackUtilsAmount.handlePushScale(this.titleFormattedTexts[index], scaleValue, MatrixStackUtilsAmount.getAmount(identifiersValue2 + 12.0F, 12.0F, 0.95F), 0.95F, -920587);
    }
 
-   private void renderAmountsCube(DrawContext context, float cubeValue, float y, float cubeLimit) {
+   private void renderAmountsCube(GuiGraphics context, float cubeValue, float y, float cubeLimit) {
       if (!(cubeLimit <= 0.0F) && !(cubeLimit >= 820.0F)) {
          float cubeFactor = cubeLimit / 820.0F;
          float amountForFloat = MatrixStackUtilsAmount.getAmountForFloat(cubeFactor);
@@ -205,7 +205,7 @@ public final class ArrivalScreen extends Screen implements GuiClickApi, ScreenGu
    }
 
    @Override
-   public boolean keyPressed(KeyInput keyInput) {
+   public boolean keyPressed(KeyEvent keyInput) {
       int pressedValue = keyInput.key();
       if (pressedValue == 256) {
          this.handleTimeFlag(0);
@@ -218,7 +218,7 @@ public final class ArrivalScreen extends Screen implements GuiClickApi, ScreenGu
       }
    }
 
-   private void renderTextAmount(DrawContext context, int arrivalScreenValue, int matrixStackValue, int matrixStackLimit, int scaledY) {
+   private void renderTextAmount(GuiGraphics context, int arrivalScreenValue, int matrixStackValue, int matrixStackLimit, int scaledY) {
       float arrivalScreenValue5 = arrivalScreenValue + 160.0F;
       float matrixPeekValue = arrivalScreenValue + 18;
       float releaseRightBound = 284.0F;
@@ -278,7 +278,7 @@ public final class ArrivalScreen extends Screen implements GuiClickApi, ScreenGu
       }
    }
 
-   private void renderAmountLanded(DrawContext context, float landedValue, float y) {
+   private void renderAmountLanded(GuiGraphics context, float landedValue, float y) {
       float matrixLicenseLimit = 22.0F * MatrixStackUtilsAmount.getAmount((this.widthHeightAmount - 110.0F) / 380.0F, 1.7F);
       if (!(matrixLicenseLimit <= 0.25F)) {
          this.render(context, landedValue, y, this.widthHeightAmount - 280.0F);
@@ -318,25 +318,25 @@ public final class ArrivalScreen extends Screen implements GuiClickApi, ScreenGu
 
    private void updateSoundPlay() {
       try {
-         MinecraftClient.getInstance()
+         Minecraft.getInstance()
             .getSoundManager()
-            .play(this.landedStoppedFlag ? PositionedSoundInstance.ui(soundEvent, 1.0F, 0.8F) : PositionedSoundInstance.ui(SoundEvents.UI_TOAST_IN, 1.0F, 1.0F));
+            .play(this.landedStoppedFlag ? SimpleSoundInstance.forUI(soundEvent, 1.0F, 0.8F) : SimpleSoundInstance.forUI(SoundEvents.UI_TOAST_IN, 1.0F, 1.0F));
       } catch (Throwable e) {
       }
    }
 
    public static void handleSendInstance(TripStats tripStats) {
       TripStats tripStats2 = getTripStats(tripStats);
-      MinecraftClient instance = MinecraftClient.getInstance();
+      Minecraft instance = Minecraft.getInstance();
       if (instance != null) {
-         instance.send(() -> {
-            if (instance.world != null) {
+         instance.schedule(() -> {
+            if (instance.level != null) {
                try {
-                  instance.disconnect(ClientWorld.QUITTING_MULTIPLAYER_TEXT);
+                  instance.disconnectFromWorld(ClientLevel.DEFAULT_QUIT_MESSAGE);
                } catch (Throwable e) {
                }
 
-               if (instance.world != null) {
+               if (instance.level != null) {
                   handleDisconnectLiteral(instance, tripStats2);
                } else {
                   handleLiteralScreen(instance, tripStats2);
@@ -366,23 +366,23 @@ public final class ArrivalScreen extends Screen implements GuiClickApi, ScreenGu
       int vertexColorValue9 = vertexColorValue6 & 16777215;
       float vertexColorFactor6 = vertexColorFactor5 + vertexColorValue7;
       if (vertexColorFactor5 > 0.0F) {
-         vertices.vertex(matrix, vertexColorValue + vertexColorFactor * vertexColorFactor5, vertexColorValue2 + vertexColorFactor2 * vertexColorFactor5, 0.0F).color(vertexColorValue3);
-         vertices.vertex(matrix, vertexColorValue - vertexColorFactor * vertexColorFactor5, vertexColorValue2 - vertexColorFactor2 * vertexColorFactor5, 0.0F).color(vertexColorValue3);
-         vertices.vertex(matrix, vertexColorValue4 - vertexColorFactor3 * vertexColorFactor5, vertexColorValue5 - vertexColorFactor4 * vertexColorFactor5, 0.0F).color(vertexColorValue6);
-         vertices.vertex(matrix, vertexColorValue4 + vertexColorFactor3 * vertexColorFactor5, vertexColorValue5 + vertexColorFactor4 * vertexColorFactor5, 0.0F).color(vertexColorValue6);
+         vertices.addVertex(matrix, vertexColorValue + vertexColorFactor * vertexColorFactor5, vertexColorValue2 + vertexColorFactor2 * vertexColorFactor5, 0.0F).setColor(vertexColorValue3);
+         vertices.addVertex(matrix, vertexColorValue - vertexColorFactor * vertexColorFactor5, vertexColorValue2 - vertexColorFactor2 * vertexColorFactor5, 0.0F).setColor(vertexColorValue3);
+         vertices.addVertex(matrix, vertexColorValue4 - vertexColorFactor3 * vertexColorFactor5, vertexColorValue5 - vertexColorFactor4 * vertexColorFactor5, 0.0F).setColor(vertexColorValue6);
+         vertices.addVertex(matrix, vertexColorValue4 + vertexColorFactor3 * vertexColorFactor5, vertexColorValue5 + vertexColorFactor4 * vertexColorFactor5, 0.0F).setColor(vertexColorValue6);
       }
 
-      vertices.vertex(matrix, vertexColorValue + vertexColorFactor * vertexColorFactor5, vertexColorValue2 + vertexColorFactor2 * vertexColorFactor5, 0.0F).color(vertexColorValue3);
-      vertices.vertex(matrix, vertexColorValue + vertexColorFactor * vertexColorFactor6, vertexColorValue2 + vertexColorFactor2 * vertexColorFactor6, 0.0F).color(vertexColorValue8);
-      vertices.vertex(matrix, vertexColorValue4 + vertexColorFactor3 * vertexColorFactor6, vertexColorValue5 + vertexColorFactor4 * vertexColorFactor6, 0.0F).color(vertexColorValue9);
-      vertices.vertex(matrix, vertexColorValue4 + vertexColorFactor3 * vertexColorFactor5, vertexColorValue5 + vertexColorFactor4 * vertexColorFactor5, 0.0F).color(vertexColorValue6);
-      vertices.vertex(matrix, vertexColorValue - vertexColorFactor * vertexColorFactor5, vertexColorValue2 - vertexColorFactor2 * vertexColorFactor5, 0.0F).color(vertexColorValue3);
-      vertices.vertex(matrix, vertexColorValue - vertexColorFactor * vertexColorFactor6, vertexColorValue2 - vertexColorFactor2 * vertexColorFactor6, 0.0F).color(vertexColorValue8);
-      vertices.vertex(matrix, vertexColorValue4 - vertexColorFactor3 * vertexColorFactor6, vertexColorValue5 - vertexColorFactor4 * vertexColorFactor6, 0.0F).color(vertexColorValue9);
-      vertices.vertex(matrix, vertexColorValue4 - vertexColorFactor3 * vertexColorFactor5, vertexColorValue5 - vertexColorFactor4 * vertexColorFactor5, 0.0F).color(vertexColorValue6);
+      vertices.addVertex(matrix, vertexColorValue + vertexColorFactor * vertexColorFactor5, vertexColorValue2 + vertexColorFactor2 * vertexColorFactor5, 0.0F).setColor(vertexColorValue3);
+      vertices.addVertex(matrix, vertexColorValue + vertexColorFactor * vertexColorFactor6, vertexColorValue2 + vertexColorFactor2 * vertexColorFactor6, 0.0F).setColor(vertexColorValue8);
+      vertices.addVertex(matrix, vertexColorValue4 + vertexColorFactor3 * vertexColorFactor6, vertexColorValue5 + vertexColorFactor4 * vertexColorFactor6, 0.0F).setColor(vertexColorValue9);
+      vertices.addVertex(matrix, vertexColorValue4 + vertexColorFactor3 * vertexColorFactor5, vertexColorValue5 + vertexColorFactor4 * vertexColorFactor5, 0.0F).setColor(vertexColorValue6);
+      vertices.addVertex(matrix, vertexColorValue - vertexColorFactor * vertexColorFactor5, vertexColorValue2 - vertexColorFactor2 * vertexColorFactor5, 0.0F).setColor(vertexColorValue3);
+      vertices.addVertex(matrix, vertexColorValue - vertexColorFactor * vertexColorFactor6, vertexColorValue2 - vertexColorFactor2 * vertexColorFactor6, 0.0F).setColor(vertexColorValue8);
+      vertices.addVertex(matrix, vertexColorValue4 - vertexColorFactor3 * vertexColorFactor6, vertexColorValue5 - vertexColorFactor4 * vertexColorFactor6, 0.0F).setColor(vertexColorValue9);
+      vertices.addVertex(matrix, vertexColorValue4 - vertexColorFactor3 * vertexColorFactor5, vertexColorValue5 - vertexColorFactor4 * vertexColorFactor5, 0.0F).setColor(vertexColorValue6);
    }
 
-   private boolean canWidthHeight(DrawContext context, int widthHeightValue, int widthHeightValue2) {
+   private boolean canWidthHeight(GuiGraphics context, int widthHeightValue, int widthHeightValue2) {
       MatrixClearUtils.updateTimeAmount();
       MatrixEspUtils.updateFlagTime();
       MatrixClient.fontManager.setMatrixStack(this.matrixStack);
@@ -444,7 +444,7 @@ public final class ArrivalScreen extends Screen implements GuiClickApi, ScreenGu
    }
 
    @Override
-   public void renderBackground(DrawContext context, int backgroundValue, int backgroundValue2, float backgroundValue3) {
+   public void renderBackground(GuiGraphics context, int backgroundValue, int backgroundValue2, float backgroundValue3) {
    }
 
    public TripStats getTripStats() {
@@ -468,8 +468,8 @@ public final class ArrivalScreen extends Screen implements GuiClickApi, ScreenGu
       }
    }
 
-   private static void handleLiteralScreen(MinecraftClient client, TripStats tripStats) {
-      Screen currentScreen = client.currentScreen;
+   private static void handleLiteralScreen(Minecraft client, TripStats tripStats) {
+      Screen currentScreen = client.screen;
 
       try {
          client.setScreen(new ArrivalScreen(currentScreen, tripStats));
@@ -477,7 +477,7 @@ public final class ArrivalScreen extends Screen implements GuiClickApi, ScreenGu
          try {
             client.setScreen(
                new DisconnectedScreen(
-                  (Screen)(currentScreen != null ? currentScreen : new TitleScreen()), Text.literal(tripStats.formatTripDestination()), Text.literal(tripStats.formatTripDestinationSuccess())
+                  (Screen)(currentScreen != null ? currentScreen : new TitleScreen()), Component.literal(tripStats.formatTripDestination()), Component.literal(tripStats.formatTripDestinationSuccess())
                )
             );
          } catch (Throwable e2) {
@@ -486,7 +486,7 @@ public final class ArrivalScreen extends Screen implements GuiClickApi, ScreenGu
    }
 
    @Override
-   public void close() {
+   public void onClose() {
       this.handleScreenInstance(0);
    }
 
@@ -494,38 +494,38 @@ public final class ArrivalScreen extends Screen implements GuiClickApi, ScreenGu
    public void removed() {
       super.removed();
       if (!this.screenActive) {
-         MinecraftClient instance = MinecraftClient.getInstance();
-         instance.send(() -> handleScaleFactor(instance));
+         Minecraft instance = Minecraft.getInstance();
+         instance.schedule(() -> handleScaleFactor(instance));
       }
    }
 
-   private void renderDrawableCentered(DrawContext context) {
+   private void renderDrawableCentered(GuiGraphics context) {
       try {
          int widthScaled = this.width / 2;
          int drawableCenteredValue = Math.max(8, this.height / 2 - 52);
          if (!this.serverTitleFlag) {
             this.serverTitleFlag = true;
-            this.drawableChild = this.addDrawableChild(
-               ButtonWidget.builder(Text.literal("Server List"), buttonWidget -> this.handleScreenInstance(1)).dimensions(widthScaled - 102, drawableCenteredValue + 66, 100, 20).build()
+            this.drawableChild = this.addRenderableWidget(
+               Button.builder(Component.literal("Server List"), buttonWidget -> this.handleScreenInstance(1)).bounds(widthScaled - 102, drawableCenteredValue + 66, 100, 20).build()
             );
-            this.addDrawableChildDrawableCent = this.addDrawableChild(
-               ButtonWidget.builder(Text.literal("Title Screen"), buttonWidget2 -> this.handleScreenInstance(2)).dimensions(widthScaled + 2, drawableCenteredValue + 66, 100, 20).build()
+            this.addDrawableChildDrawableCent = this.addRenderableWidget(
+               Button.builder(Component.literal("Title Screen"), buttonWidget2 -> this.handleScreenInstance(2)).bounds(widthScaled + 2, drawableCenteredValue + 66, 100, 20).build()
             );
          }
 
          this.drawableChild.setPosition(widthScaled - 102, drawableCenteredValue + 66);
          this.addDrawableChildDrawableCent.setPosition(widthScaled + 2, drawableCenteredValue + 66);
          context.fill(0, 0, this.width, this.height, -16052976);
-         TextRenderer textRenderer = this.textRenderer != null ? this.textRenderer : MinecraftClient.getInstance().textRenderer;
-         context.drawCenteredTextWithShadow(textRenderer, this.landedStoppedText, widthScaled, drawableCenteredValue, this.landedStoppedFlag ? -8393375 : -1535700);
-         context.drawCenteredTextWithShadow(textRenderer, this.arrivalScreenText, widthScaled, drawableCenteredValue + 18, -920587);
-         context.drawCenteredTextWithShadow(textRenderer, this.drawableCenteredText, widthScaled, drawableCenteredValue + 30, -4932924);
-         context.drawCenteredTextWithShadow(textRenderer, this.centeredTitleText, widthScaled, drawableCenteredValue + 42, -7630437);
+         Font textRenderer = this.font != null ? this.font : Minecraft.getInstance().font;
+         context.drawCenteredString(textRenderer, this.landedStoppedText, widthScaled, drawableCenteredValue, this.landedStoppedFlag ? -8393375 : -1535700);
+         context.drawCenteredString(textRenderer, this.arrivalScreenText, widthScaled, drawableCenteredValue + 18, -920587);
+         context.drawCenteredString(textRenderer, this.drawableCenteredText, widthScaled, drawableCenteredValue + 30, -4932924);
+         context.drawCenteredString(textRenderer, this.centeredTitleText, widthScaled, drawableCenteredValue + 42, -7630437);
       } catch (Throwable e) {
       }
    }
 
-   private void render(DrawContext context, float arrivalScreenValue, float y, float arrivalScreenLimit) {
+   private void render(GuiGraphics context, float arrivalScreenValue, float y, float arrivalScreenLimit) {
       if (!(arrivalScreenLimit <= 0.0F) && !(arrivalScreenLimit >= 900.0F)) {
          float ctxScaled = arrivalScreenLimit / 900.0F;
          float arrivalScreenFactor = 1.0F - ctxScaled;
@@ -536,12 +536,12 @@ public final class ArrivalScreen extends Screen implements GuiClickApi, ScreenGu
       }
    }
 
-   private static void handleScaleFactor(MinecraftClient client) {
-      if (!(client.currentScreen instanceof ScreenGuiApi)) {
+   private static void handleScaleFactor(Minecraft client) {
+      if (!(client.screen instanceof ScreenGuiApi)) {
          Window window = client.getWindow();
-         int calculateScaleFactor = window.calculateScaleFactor(client.options.getGuiScale().getValue(), client.forcesUnicodeFont());
-         if (calculateScaleFactor != window.getScaleFactor()) {
-            client.onResolutionChanged();
+         int calculateScaleFactor = window.calculateScale(client.options.guiScale().get(), client.isEnforceUnicode());
+         if (calculateScaleFactor != window.getGuiScale()) {
+            client.resizeDisplay();
          }
       }
    }
@@ -583,7 +583,7 @@ public final class ArrivalScreen extends Screen implements GuiClickApi, ScreenGu
       }
    }
 
-   private void renderLandedStopped(DrawContext context, float landedStoppedValue, float landedStoppedValue2, float matrixStackValue) {
+   private void renderLandedStopped(GuiGraphics context, float landedStoppedValue, float landedStoppedValue2, float matrixStackValue) {
       float landedStoppedValue4 = 4.6F * MatrixStackUtilsAmount.getAmount(matrixStackValue, 2.0F);
       if (!(landedStoppedValue4 <= 0.2F)) {
          if (!this.landedStoppedFlag) {
@@ -611,7 +611,7 @@ public final class ArrivalScreen extends Screen implements GuiClickApi, ScreenGu
       }
    }
 
-   private void renderFlaskCube(DrawContext context, int flaskCubeValue, int flaskCubeValue2) {
+   private void renderFlaskCube(GuiGraphics context, int flaskCubeValue, int flaskCubeValue2) {
       float flaskCubeLimit = MatrixStackUtilsAmount.getAmount3((this.widthHeightAmount - 360.0F) / 760.0F);
       int cardMatrixValue = this.landedStoppedFlag ? getReleaseRight() : -7630437;
       if (flaskCubeLimit > 0.0F) {
@@ -654,7 +654,7 @@ public final class ArrivalScreen extends Screen implements GuiClickApi, ScreenGu
    private void handleScreenInstance(int screenValue) {
       if (!this.screenActive) {
          this.screenActive = true;
-         MinecraftClient instance = MinecraftClient.getInstance();
+         Minecraft instance = Minecraft.getInstance();
 
          Object obj;
          try {
@@ -668,7 +668,7 @@ public final class ArrivalScreen extends Screen implements GuiClickApi, ScreenGu
       }
    }
 
-   private void renderWidthHeight(DrawContext context) {
+   private void renderWidthHeight(GuiGraphics context) {
       MatrixPeekUtilsRender.renderMatrixPeek(context, 0.0F, 0.0F, this.width, this.height, -16184562);
       TwoDidUtils.renderMinPeek(context, 0, 0.0F, 0.0F, this.width, this.height, 0.0F, 1.0F);
    }
@@ -683,7 +683,7 @@ public final class ArrivalScreen extends Screen implements GuiClickApi, ScreenGu
       return MatrixRoundedUtils.getPanelOverlay(MatrixStackUtilsAmount.getValue(arrivalScreenValue5, matrixStackFactor));
    }
 
-   private void renderTitleServers(DrawContext context, float titleServersValue, float titleServersValue2, float editCluster, int matrixStackLimit, int scaledY) {
+   private void renderTitleServers(GuiGraphics context, float titleServersValue, float titleServersValue2, float editCluster, int matrixStackLimit, int scaledY) {
       float releaseRightBound = (titleServersValue2 - 6.0F) / 2.0F;
       MatrixStackUtilsAmount.getAmount(
          context, this.titleServersHits, this.titleServersAnims, "title", "Title Screen", titleServersValue + releaseRightBound, editCluster, 22.0F, releaseRightBound, matrixStackLimit, scaledY, false, 0.0F, this.titleServersAction
@@ -697,9 +697,9 @@ public final class ArrivalScreen extends Screen implements GuiClickApi, ScreenGu
       if (screenValue == 2) {
          return new TitleScreen();
       } else if (screenValue == 1) {
-         return (Screen)(this.currentScreen instanceof MultiplayerScreen
+         return (Screen)(this.currentScreen instanceof JoinMultiplayerScreen
             ? this.currentScreen
-            : new MultiplayerScreen((Screen)(this.currentScreen instanceof TitleScreen ? this.currentScreen : new TitleScreen())));
+            : new JoinMultiplayerScreen((Screen)(this.currentScreen instanceof TitleScreen ? this.currentScreen : new TitleScreen())));
       } else {
          return (Screen)(this.currentScreen != null ? this.currentScreen : new TitleScreen());
       }
@@ -716,7 +716,7 @@ public final class ArrivalScreen extends Screen implements GuiClickApi, ScreenGu
 
    private void updatePopAmounts() {
       MatrixRoundedUtils.handlePanelOverlay(this.translatePushTable[--this.translatePushCount]);
-      MatrixPeekUtilsRender.getMatrixStack().pop();
+      MatrixPeekUtilsRender.getMatrixStack().popPose();
    }
 
    private int getMin(double arrivalScreenValue, int arrivalScreenValue2) {
@@ -732,12 +732,12 @@ public final class ArrivalScreen extends Screen implements GuiClickApi, ScreenGu
    }
 
    public ArrivalScreen(Screen currentScreen, TripStats tripStats) {
-      super(Text.literal(CardStatusUtilsFlag.getOrDefault(getTripStats(tripStats).formatTripDestination())));
+      super(Component.literal(CardStatusUtilsFlag.getOrDefault(getTripStats(tripStats).formatTripDestination())));
       this.arrivalScreenTexts = new String[8];
       this.identifiersTexts = new String[8];
       this.titleFormattedTexts = new String[8];
       this.identifiers = new Identifier[8];
-      this.matrixStack = new MatrixStack();
+      this.matrixStack = new PoseStack();
       this.titleServersHits = new MatrixStackUtilsAmount.Hits();
       this.titleServersAnims = new MatrixStackUtilsAmount.Anims();
       this.translatePushTable = new float[4];
@@ -792,7 +792,7 @@ public final class ArrivalScreen extends Screen implements GuiClickApi, ScreenGu
       float flaskCubeValue9 = Math.min(1.0F, flaskCubeBound) * 48.0F;
       int flaskCubeLimit = Math.min(48, (int)flaskCubeValue9);
       float deltaVar = flaskCubeValue9 - flaskCubeLimit;
-      Matrix4f positionMatrix = MatrixPeekUtilsRender.getMatrixStack().peek().getPositionMatrix();
+      Matrix4f positionMatrix = MatrixPeekUtilsRender.getMatrixStack().last().pose();
       VertexConsumer quads = VertexGuiUtils.getQuads();
 
       for (int i = 0; i < 48 && i <= flaskCubeLimit; i++) {
@@ -821,7 +821,7 @@ public final class ArrivalScreen extends Screen implements GuiClickApi, ScreenGu
    }
 
    @Override
-   public boolean mouseClicked(Click click, boolean mouseClickedFlag) {
+   public boolean mouseClicked(MouseButtonEvent click, boolean mouseClickedFlag) {
       if (this.pressedActive) {
          return super.mouseClicked(click, mouseClickedFlag);
       } else if (this.lastNanoTimeWidthHeight != 0L) {
@@ -850,15 +850,15 @@ public final class ArrivalScreen extends Screen implements GuiClickApi, ScreenGu
    }
 
    @Override
-   public boolean shouldPause() {
+   public boolean isPauseScreen() {
       return false;
    }
 
-   private static void handleDisconnectLiteral(MinecraftClient client, TripStats tripStats) {
+   private static void handleDisconnectLiteral(Minecraft client, TripStats tripStats) {
       try {
-         ClientPlayNetworkHandler networkHandler = client.getNetworkHandler();
+         ClientPacketListener networkHandler = client.getConnection();
          if (networkHandler != null) {
-            networkHandler.getConnection().disconnect(Text.literal(tripStats.formatTripDestinationSuccess()));
+            networkHandler.getConnection().disconnect(Component.literal(tripStats.formatTripDestinationSuccess()));
          }
       } catch (Throwable e) {
       }
@@ -870,8 +870,8 @@ public final class ArrivalScreen extends Screen implements GuiClickApi, ScreenGu
 
    private boolean canTranslatePush(float translatePushValue) {
       if (!(translatePushValue <= 0.002F) && this.translatePushCount < this.translatePushTable.length) {
-         MatrixStack matrixStack = MatrixPeekUtilsRender.getMatrixStack();
-         matrixStack.push();
+         PoseStack matrixStack = MatrixPeekUtilsRender.getMatrixStack();
+         matrixStack.pushPose();
          matrixStack.translate(0.0F, (1.0F - translatePushValue) * 4.0F, 0.0F);
          this.translatePushTable[this.translatePushCount++] = MatrixRoundedUtils.getPanelOverlay(translatePushValue);
          return true;
@@ -894,7 +894,7 @@ public final class ArrivalScreen extends Screen implements GuiClickApi, ScreenGu
    protected void init() {
       if (!this.arrivalScreenActive) {
          this.arrivalScreenActive = true;
-         MinecraftClient.getInstance().onResolutionChanged();
+         Minecraft.getInstance().resizeDisplay();
       } else {
          this.serverTitleFlag = false;
          super.init();

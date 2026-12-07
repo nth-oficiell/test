@@ -6,7 +6,7 @@ import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.IntegerSetting;
 import com.matrix.client.config.StringBase;
 import com.matrix.client.utils.IconsPngType;
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
 
 /**
  * Macro - turns a key press into one chat command.
@@ -56,8 +56,8 @@ public class Macro extends Module {
       while (command.startsWith("/")) {
          command = command.substring(1).trim();
       }
-      if (!command.isEmpty() && mc.player != null && mc.player.networkHandler != null) {
-         mc.player.networkHandler.sendChatCommand(command);
+      if (!command.isEmpty() && mc.player != null && mc.player.connection != null) {
+         mc.player.connection.sendCommand(command);
          if (this.notifications.isEnabled()) {
             this.notifyPlayer("ran /" + command);
          }
@@ -67,7 +67,7 @@ public class Macro extends Module {
 
    private void notifyPlayer(String text) {
       if (mc.player != null) {
-         mc.player.sendMessage(Text.literal("\u00a7b[Macro]\u00a7r " + text), false);
+         mc.player.displayClientMessage(Component.literal("\u00a7b[Macro]\u00a7r " + text), false);
       }
    }
 }

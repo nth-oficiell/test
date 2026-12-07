@@ -1,8 +1,8 @@
 package com.matrix.client.world;
 
 import java.util.Objects;
-import net.minecraft.block.BlockState;
-import net.minecraft.state.property.Property;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.Property;
 import com.matrix.client.utils.BottleLevelUtils;
 
 public enum BlockStateType {
@@ -35,11 +35,11 @@ public enum BlockStateType {
    private static boolean canProperties(BlockState state, BlockState blockState) {
       for (Property property : state.getProperties()) {
          if (!BottleLevelUtils.isContains(property.getName())) {
-            if (!blockState.contains(property)) {
+            if (!blockState.hasProperty(property)) {
                return true;
             }
 
-            if (!Objects.equals(state.get(property), blockState.get(property))) {
+            if (!Objects.equals(state.getValue(property), blockState.getValue(property))) {
                return true;
             }
          }
@@ -59,8 +59,8 @@ public enum BlockStateType {
          boolean air = state.isAir();
          boolean air2 = blockState.isAir();
          if (air) {
-            return !air2 && !blockState.isReplaceable() ? EXTRA : CORRECT;
-         } else if (!air2 && !blockState.isReplaceable()) {
+            return !air2 && !blockState.canBeReplaced() ? EXTRA : CORRECT;
+         } else if (!air2 && !blockState.canBeReplaced()) {
             if (state.getBlock() != blockState.getBlock()) {
                return WRONG_BLOCK;
             } else {

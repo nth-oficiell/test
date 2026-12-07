@@ -5,9 +5,9 @@ import com.matrix.client.config.BooleanSetting;
 import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.utils.ElytraAutoUtils;
 import com.matrix.client.utils.IconsPngType;
-import net.minecraft.block.BlockState;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * Sneaks by itself when the block you are about to step onto has nothing under it, so bridging and
@@ -26,25 +26,25 @@ public class SafeWalk extends Module {
 
    @Override
    protected void onReset() {
-      if (mc.player == null || mc.world == null) {
+      if (mc.player == null || mc.level == null) {
          this.releaseSneak();
          return;
       }
 
-      boolean moving = mc.options.forwardKey.isPressed()
-         || mc.options.backKey.isPressed()
-         || mc.options.leftKey.isPressed()
-         || mc.options.rightKey.isPressed();
-      if (!mc.player.isOnGround() || this.onlyWhenMoving.isEnabled() && !moving) {
+      boolean moving = mc.options.keyUp.isDown()
+         || mc.options.keyDown.isDown()
+         || mc.options.keyLeft.isDown()
+         || mc.options.keyRight.isDown();
+      if (!mc.player.onGround() || this.onlyWhenMoving.isEnabled() && !moving) {
          this.releaseSneak();
          return;
       }
 
-      Direction direction = mc.player.getHorizontalFacing();
-      BlockPos next = mc.player.getBlockPos().offset(direction);
-      BlockState support = mc.world.getBlockState(next.down());
-      if (support.isAir() || support.getCollisionShape(mc.world, next.down()).isEmpty()) {
-         ElytraAutoUtils.handleRawPressed(mc.options.sneakKey, true);
+      Direction direction = mc.player.getDirection();
+      BlockPos next = mc.player.blockPosition().relative(direction);
+      BlockState support = mc.level.getBlockState(next.below());
+      if (support.isAir() || support.getCollisionShape(mc.level, next.below()).isEmpty()) {
+         ElytraAutoUtils.handleRawPressed(mc.options.keyShift, true);
          this.forcedSneak = true;
       } else {
          this.releaseSneak();
@@ -53,7 +53,7 @@ public class SafeWalk extends Module {
 
    private void releaseSneak() {
       if (this.forcedSneak) {
-         ElytraAutoUtils.handleRawPressed(mc.options.sneakKey, false);
+         ElytraAutoUtils.handleRawPressed(mc.options.keyShift, false);
          this.forcedSneak = false;
       }
    }

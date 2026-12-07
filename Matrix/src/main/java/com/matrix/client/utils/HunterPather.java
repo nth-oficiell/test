@@ -8,7 +8,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.function.Predicate;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 import com.matrix.client.utils.AirPlan;
 
 public final class HunterPather {
@@ -308,7 +308,7 @@ public final class HunterPather {
                BlockPos[] blockPos = new BlockPos[hunterPatherValues.length];
 
                for (int j = 0; j < hunterPatherValues.length; j++) {
-                  blockPos[j] = BlockPos.fromLong(hunterPatherValues[j]);
+                  blockPos[j] = BlockPos.of(hunterPatherValues[j]);
                }
 
                list = List.of(blockPos);

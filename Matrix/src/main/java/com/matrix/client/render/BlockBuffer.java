@@ -2,70 +2,70 @@ package com.matrix.client.render;
 
 import com.matrix.client.inventory.ConstLitematicaUtils;
 import com.matrix.client.world.BlockStateType;
-import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.MeshData;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat.Mode;
+import com.mojang.math.Axis;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.Arrays;
 import java.util.List;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockRenderType;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.ChestBlock;
-import net.minecraft.block.CopperChestBlock;
-import net.minecraft.block.EnderChestBlock;
-import net.minecraft.block.FluidBlock;
-import net.minecraft.block.TrappedChestBlock;
-import net.minecraft.block.enums.ChestType;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.model.ModelPart;
-import net.minecraft.client.render.BlockRenderLayer;
-import net.minecraft.client.render.BlockRenderLayers;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.BuiltBuffer;
-import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.TexturedRenderLayers;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.render.block.BlockRenderManager;
-import net.minecraft.client.render.block.entity.model.ChestBlockModel;
-import net.minecraft.client.render.block.entity.state.ChestBlockEntityRenderState.Variant;
-import net.minecraft.client.render.model.BakedQuad;
-import net.minecraft.client.render.model.BlockModelPart;
-import net.minecraft.client.texture.Sprite;
-import net.minecraft.client.util.BufferAllocator;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.fluid.FluidState;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.BlockPos.Mutable;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.ColorHelper;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.RotationAxis;
-import net.minecraft.util.math.random.Random;
-import net.minecraft.util.shape.VoxelShape;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.object.chest.ChestModel;
+import net.minecraft.client.renderer.ItemBlockRenderTypes;
+import net.minecraft.client.renderer.Sheets;
+import net.minecraft.client.renderer.block.BlockRenderDispatcher;
+import net.minecraft.client.renderer.block.model.BakedQuad;
+import net.minecraft.client.renderer.block.model.BlockModelPart;
+import net.minecraft.client.renderer.blockentity.state.ChestRenderState.ChestMaterialType;
+import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.BlockPos.MutableBlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.util.ARGB;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.CopperChestBlock;
+import net.minecraft.world.level.block.EnderChestBlock;
+import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.TrappedChestBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.ChestType;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.joml.Vector3fc;
 
 final class BlockBuffer implements AutoCloseable {
    private BufferBuilder bufferBuilder;
    private static final BlockStateType[] offsetMutableBlockStateTypes = BlockStateType.values();
-   private final MatrixStack matrixStack;
+   private final PoseStack matrixStack;
    private static final Direction[] offsetMutableDirections = Direction.values();
    private ModelPart model;
    private ModelPart modelModelTextured;
-   private final BufferAllocator bufferAllocator;
-   private final BufferAllocator bufferAllocatorBufferAllocat;
-   private static final BlockRenderLayer[] bufferCloseBlockRenderLayers = BlockRenderLayer.values();
+   private final ByteBufferBuilder bufferAllocator;
+   private final ByteBufferBuilder bufferAllocatorBufferAllocat;
+   private static final ChunkSectionLayer[] bufferCloseBlockRenderLayers = ChunkSectionLayer.values();
    private ModelPart modelTexturedModelPart;
-   private final BufferAllocator blockBufferBufferAllocator;
+   private final ByteBufferBuilder blockBufferBufferAllocator;
    private int indexCount;
    private BufferBuilder bufferCloseBufferBuilder;
-   private final Mutable mutable;
+   private final MutableBlockPos mutable;
    private final LongOpenHashSet longOpenHashSet;
    private final BlockBuffer.ShadedVertexConsumer vertexColorConsumer;
-   private final Random random;
+   private final RandomSource random;
    private final int[] offsetMutableTable;
-   private final BufferAllocator[] bufferAllocators = new BufferAllocator[BlockRenderLayer.values().length];
+   private final ByteBufferBuilder[] bufferAllocators = new ByteBufferBuilder[ChunkSectionLayer.values().length];
    private final float[] bufferCloseTable;
    private final IntArrayList intArrayList;
    private BufferBuilder bufferAllocatorBufferBuilder;
@@ -86,7 +86,7 @@ final class BlockBuffer implements AutoCloseable {
       blockBufferValues[11] = dirOffset;
    }
 
-   private boolean canArray(BlockRenderManager blockRenderManager, BlockRenderLayer blockRenderLayer, SchemMatrix schemMatrix, BlockPos pos2, BlockState state, BlockBuffer.Context context, int arrayValue) {
+   private boolean canArray(BlockRenderDispatcher blockRenderManager, ChunkSectionLayer blockRenderLayer, SchemMatrix schemMatrix, BlockPos pos2, BlockState state, BlockBuffer.Context context, int arrayValue) {
       BufferBuilder bufferBuilders = this.getBufferBuilders(blockRenderLayer.ordinal());
       if (this.canMatrixStack(blockRenderManager, bufferBuilders, schemMatrix, pos2, state, context)) {
          return true;
@@ -130,8 +130,8 @@ final class BlockBuffer implements AutoCloseable {
          normalLineValue14 = 0.0F;
       }
 
-      buffer.vertex(normalLineValue, normalLineValue2, normalLineValue3).color(normalLineValue7, normalLineValue8, normalLineValue9, round).normal(normalLineValue12, normalLineValue13, normalLineValue14).lineWidth(wallsThrough);
-      buffer.vertex(normalLineValue4, normalLineValue5, normalLineValue6).color(normalLineValue7, normalLineValue8, normalLineValue9, round).normal(normalLineValue12, normalLineValue13, normalLineValue14).lineWidth(wallsThrough);
+      buffer.addVertex(normalLineValue, normalLineValue2, normalLineValue3).setColor(normalLineValue7, normalLineValue8, normalLineValue9, round).setNormal(normalLineValue12, normalLineValue13, normalLineValue14).setLineWidth(wallsThrough);
+      buffer.addVertex(normalLineValue4, normalLineValue5, normalLineValue6).setColor(normalLineValue7, normalLineValue8, normalLineValue9, round).setNormal(normalLineValue12, normalLineValue13, normalLineValue14).setLineWidth(wallsThrough);
    }
 
    private static void handle(Direction direction, int blockBufferValue, int blockBufferValue2, int blockBufferValue3, int[] blockBufferValues) {
@@ -161,7 +161,7 @@ final class BlockBuffer implements AutoCloseable {
 
    @Override
    public void close() {
-      for (BufferAllocator bufferAllocator : this.bufferAllocators) {
+      for (ByteBufferBuilder bufferAllocator : this.bufferAllocators) {
          bufferAllocator.close();
       }
 
@@ -171,9 +171,9 @@ final class BlockBuffer implements AutoCloseable {
 
    private BufferBuilder getBufferBuilders(int index) {
       if (this.bufferBuilders[index] == null) {
-         this.bufferAllocators[index].reset();
+         this.bufferAllocators[index].discard();
          this.bufferBuilders[index] = new BufferBuilder(
-            this.bufferAllocators[index], DrawMode.QUADS, VertexFormats.POSITION_COLOR_TEXTURE_LIGHT_NORMAL
+            this.bufferAllocators[index], Mode.QUADS, DefaultVertexFormat.BLOCK
          );
       }
 
@@ -184,19 +184,19 @@ final class BlockBuffer implements AutoCloseable {
       switch (chestType) {
          case LEFT:
             if (this.model == null) {
-               this.model = ChestBlockModel.getDoubleChestLeftTexturedBlockData().createModel();
+               this.model = ChestModel.createDoubleBodyLeftLayer().bakeRoot();
             }
 
             return this.model;
          case RIGHT:
             if (this.modelModelTextured == null) {
-               this.modelModelTextured = ChestBlockModel.getDoubleChestRightTexturedBlockData().createModel();
+               this.modelModelTextured = ChestModel.createDoubleBodyRightLayer().bakeRoot();
             }
 
             return this.modelModelTextured;
          default:
             if (this.modelTexturedModelPart == null) {
-               this.modelTexturedModelPart = ChestBlockModel.getSingleTexturedModelData().createModel();
+               this.modelTexturedModelPart = ChestModel.createSingleBodyLayer().bakeRoot();
             }
 
             return this.modelTexturedModelPart;
@@ -209,14 +209,14 @@ final class BlockBuffer implements AutoCloseable {
    }
 
    private static int getRgbScale(int rgbScaleValue, float rgbScaleValue2) {
-      return ColorHelper.scaleRgb(rgbScaleValue, rgbScaleValue2);
+      return ARGB.scaleRGB(rgbScaleValue, rgbScaleValue2);
    }
 
-   private void handleSeedQuads(BufferBuilder buffer, BlockRenderManager blockRenderManager, SchemMatrix schemMatrix, BlockPos pos2, BlockState state, int seedQuadsValue, float wallsThrough) {
+   private void handleSeedQuads(BufferBuilder buffer, BlockRenderDispatcher blockRenderManager, SchemMatrix schemMatrix, BlockPos pos2, BlockState state, int seedQuadsValue, float wallsThrough) {
       List list;
       try {
-         this.random.setSeed(state.getRenderingSeed(pos2));
-         list = blockRenderManager.getModel(state).getParts(this.random);
+         this.random.setSeed(state.getSeed(pos2));
+         list = blockRenderManager.getBlockModel(state).collectParts(this.random);
       } catch (Throwable e) {
          this.handleForBufferBuilderSchemMatrix(buffer, schemMatrix, pos2.getX(), pos2.getY(), pos2.getZ(), seedQuadsValue, wallsThrough);
          return;
@@ -240,7 +240,7 @@ final class BlockBuffer implements AutoCloseable {
       }
    }
 
-   private void handleUnpackExtra(SchemMatrix schemMatrix, BlockBuffer.Context context, BlockRenderManager blockRenderManager) {
+   private void handleUnpackExtra(SchemMatrix schemMatrix, BlockBuffer.Context context, BlockRenderDispatcher blockRenderManager) {
       OpacityColorData config = context.config;
       float wallsThrough = config.getWallsThrough();
 
@@ -251,17 +251,17 @@ final class BlockBuffer implements AutoCloseable {
             BlockPos position = context.positions.get(index);
             BlockState expected = context.expected.get(index);
             if (expected != null && !expected.isAir() && config.canPlayerForInt(position.getY())) {
-               boolean unpackExtraFlag = expected.getRenderType() != BlockRenderType.INVISIBLE;
+               boolean unpackExtraFlag = expected.getRenderShape() != RenderShape.INVISIBLE;
                boolean ghostDrawn = false;
                if (config.canModeMissing(blockStateType)) {
                   FluidState fluidState = expected.getFluidState();
                   if (!fluidState.isEmpty()) {
-                     this.handleFluidRender(blockRenderManager, this.getBufferBuilders(BlockRenderLayers.getFluidLayer(fluidState).ordinal()), position, expected, context);
+                     this.handleFluidRender(blockRenderManager, this.getBufferBuilders(ItemBlockRenderTypes.getRenderLayer(fluidState).ordinal()), position, expected, context);
                      ghostDrawn = true;
                   }
 
                   if (unpackExtraFlag) {
-                     ghostDrawn |= this.canArray(blockRenderManager, BlockRenderLayers.getBlockLayer(expected), schemMatrix, position, expected, context, index);
+                     ghostDrawn |= this.canArray(blockRenderManager, ItemBlockRenderTypes.getChunkRenderType(expected), schemMatrix, position, expected, context, index);
                   }
                }
 
@@ -290,9 +290,9 @@ final class BlockBuffer implements AutoCloseable {
          float blockBufferBound = config.getCorrectMissing(BlockStateType.EXTRA, false);
 
          for (long unpackExtraValue3 : schemMatrix.longArray) {
-            int unpackLongX = BlockPos.unpackLongX(unpackExtraValue3);
-            int unpackLongY = BlockPos.unpackLongY(unpackExtraValue3);
-            int unpackLongZ = BlockPos.unpackLongZ(unpackExtraValue3);
+            int unpackLongX = BlockPos.getX(unpackExtraValue3);
+            int unpackLongY = BlockPos.getY(unpackExtraValue3);
+            int unpackLongZ = BlockPos.getZ(unpackExtraValue3);
             if (config.canPlayerForInt(unpackLongY)) {
                if (blockBufferBound > 0.002F) {
                   this.handle(this.getBufferAllocatorBufferAllocatorBufferBuilder(), schemMatrix, unpackLongX, unpackLongY, unpackLongZ, valueForBlockStateType, blockBufferBound);
@@ -339,14 +339,14 @@ final class BlockBuffer implements AutoCloseable {
    }
 
    void handleBufferClose(SchemMatrix schemMatrix, BlockBuffer.Context context) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      BlockRenderManager blockRenderManager = instance.getBlockRenderManager();
+      Minecraft instance = Minecraft.getInstance();
+      BlockRenderDispatcher blockRenderManager = instance.getBlockRenderer();
       this.longOpenHashSet.clear();
       this.intArrayList.clear();
       this.indexCount = 0;
 
       for (Direction direction : offsetMutableDirections) {
-         this.bufferCloseTable[direction.ordinal()] = context.view.getBrightness(direction, true);
+         this.bufferCloseTable[direction.ordinal()] = context.view.getShade(direction, true);
       }
 
       Arrays.fill(this.bufferBuilders, null);
@@ -360,7 +360,7 @@ final class BlockBuffer implements AutoCloseable {
       }
 
       for (int i = 0; i < this.bufferBuilders.length; i++) {
-         BuiltBuffer builtBuffer = this.bufferBuilders[i] == null ? null : this.bufferBuilders[i].endNullable();
+         MeshData builtBuffer = this.bufferBuilders[i] == null ? null : this.bufferBuilders[i].build();
          BufferGpu gpusTransforms = schemMatrix.getGpusTransforms(bufferCloseBlockRenderLayers[i]);
 
          try {
@@ -372,7 +372,7 @@ final class BlockBuffer implements AutoCloseable {
          }
       }
 
-      BuiltBuffer builtBuffer2 = this.bufferBuilder == null ? null : this.bufferBuilder.endNullable();
+      MeshData builtBuffer2 = this.bufferBuilder == null ? null : this.bufferBuilder.build();
 
       try {
          schemMatrix.getGhostSchem().handleBufferDevice(builtBuffer2);
@@ -382,7 +382,7 @@ final class BlockBuffer implements AutoCloseable {
          }
       }
 
-      BuiltBuffer builtBuffer3 = this.bufferAllocatorBufferBuilder == null ? null : this.bufferAllocatorBufferBuilder.endNullable();
+      MeshData builtBuffer3 = this.bufferAllocatorBufferBuilder == null ? null : this.bufferAllocatorBufferBuilder.build();
 
       try {
          schemMatrix.getSchemOverlay().handleBufferDevice(builtBuffer3);
@@ -394,7 +394,7 @@ final class BlockBuffer implements AutoCloseable {
 
       schemMatrix.intArray = this.intArrayList.isEmpty() ? new int[0] : this.intArrayList.toIntArray();
       schemMatrix.bufferCloseValue = this.indexCount;
-      BuiltBuffer builtBuffer4 = this.bufferCloseBufferBuilder == null ? null : this.bufferCloseBufferBuilder.endNullable();
+      MeshData builtBuffer4 = this.bufferCloseBufferBuilder == null ? null : this.bufferCloseBufferBuilder.build();
 
       try {
          schemMatrix.getSchemOutline().handleBufferDevice(builtBuffer4);
@@ -406,21 +406,21 @@ final class BlockBuffer implements AutoCloseable {
    }
 
    BlockBuffer() {
-      this.bufferAllocatorBufferAllocat = new BufferAllocator(262144);
-      this.bufferAllocator = new BufferAllocator(262144);
-      this.blockBufferBufferAllocator = new BufferAllocator(131072);
-      this.matrixStack = new MatrixStack();
-      this.random = Random.create();
-      this.mutable = new Mutable();
+      this.bufferAllocatorBufferAllocat = new ByteBufferBuilder(262144);
+      this.bufferAllocator = new ByteBufferBuilder(262144);
+      this.blockBufferBufferAllocator = new ByteBufferBuilder(131072);
+      this.matrixStack = new PoseStack();
+      this.random = RandomSource.create();
+      this.mutable = new MutableBlockPos();
       this.longOpenHashSet = new LongOpenHashSet();
       this.offsetMutableTable = new int[12];
       this.intArrayList = new IntArrayList();
-      this.bufferBuilders = new BufferBuilder[BlockRenderLayer.values().length];
+      this.bufferBuilders = new BufferBuilder[ChunkSectionLayer.values().length];
       this.bufferCloseTable = new float[6];
       this.vertexColorConsumer = new BlockBuffer.ShadedVertexConsumer(this.bufferCloseTable);
 
       for (int i = 0; i < this.bufferAllocators.length; i++) {
-         this.bufferAllocators[i] = new BufferAllocator(bufferCloseBlockRenderLayers[i].getBufferSize());
+         this.bufferAllocators[i] = new ByteBufferBuilder(bufferCloseBlockRenderLayers[i].bufferSize());
       }
    }
 
@@ -429,8 +429,8 @@ final class BlockBuffer implements AutoCloseable {
          BakedQuad bakedQuad = (BakedQuad)list.get(i);
 
          for (int j = 0; j < 4; j++) {
-            Vector3fc position = bakedQuad.getPosition(j);
-            Vector3fc position2 = bakedQuad.getPosition(j + 1 & 3);
+            Vector3fc position = bakedQuad.position(j);
+            Vector3fc position2 = bakedQuad.position(j + 1 & 3);
             handleNormalLine(buffer, positionValue + position.x(), positionValue2 + position.y(), positionValue3 + position.z(), positionValue + position2.x(), positionValue2 + position2.y(), positionValue3 + position2.z(), positionValue4, positionValue5, positionValue6, round, wallsThrough);
          }
       }
@@ -455,39 +455,39 @@ final class BlockBuffer implements AutoCloseable {
       int vertexColorValue15,
       int blockBufferLimit
    ) {
-      buffer.vertex(vertexColorValue, vertexColorValue2, vertexColorValue3).color(vertexColorValue13, vertexColorValue14, vertexColorValue15, blockBufferLimit);
-      buffer.vertex(vertexColorValue4, vertexColorValue5, vertexColorValue6).color(vertexColorValue13, vertexColorValue14, vertexColorValue15, blockBufferLimit);
-      buffer.vertex(vertexColorValue7, vertexColorValue8, vertexColorValue9).color(vertexColorValue13, vertexColorValue14, vertexColorValue15, blockBufferLimit);
-      buffer.vertex(vertexColorValue10, vertexColorValue11, vertexColorValue12).color(vertexColorValue13, vertexColorValue14, vertexColorValue15, blockBufferLimit);
+      buffer.addVertex(vertexColorValue, vertexColorValue2, vertexColorValue3).setColor(vertexColorValue13, vertexColorValue14, vertexColorValue15, blockBufferLimit);
+      buffer.addVertex(vertexColorValue4, vertexColorValue5, vertexColorValue6).setColor(vertexColorValue13, vertexColorValue14, vertexColorValue15, blockBufferLimit);
+      buffer.addVertex(vertexColorValue7, vertexColorValue8, vertexColorValue9).setColor(vertexColorValue13, vertexColorValue14, vertexColorValue15, blockBufferLimit);
+      buffer.addVertex(vertexColorValue10, vertexColorValue11, vertexColorValue12).setColor(vertexColorValue13, vertexColorValue14, vertexColorValue15, blockBufferLimit);
    }
 
    private int getMatrixStack(BufferBuilder buffer, SchemMatrix schemMatrix, BlockPos pos2, BlockState state) {
       try {
-         ChestType chestType = state.contains(ChestBlock.CHEST_TYPE) ? state.get(ChestBlock.CHEST_TYPE) : ChestType.SINGLE;
+         ChestType chestType = state.hasProperty(ChestBlock.TYPE) ? state.getValue(ChestBlock.TYPE) : ChestType.SINGLE;
          ModelPart modelTextured = this.getModelTextured(chestType);
          if (modelTextured == null) {
             return 0;
          } else {
-            Sprite copperChest = getCopperChest(state, chestType);
+            TextureAtlasSprite copperChest = getCopperChest(state, chestType);
             if (copperChest == null) {
                return 0;
             } else {
-               Direction direction = state.contains(ChestBlock.FACING) ? state.get(ChestBlock.FACING) : Direction.NORTH;
-               this.matrixStack.push();
+               Direction direction = state.hasProperty(ChestBlock.FACING) ? state.getValue(ChestBlock.FACING) : Direction.NORTH;
+               this.matrixStack.pushPose();
 
                try {
                   this.matrixStack.translate((float)(pos2.getX() - schemMatrix.schemMatrixValue), (float)(pos2.getY() - schemMatrix.matrixStackValue), (float)(pos2.getZ() - schemMatrix.arrayHashValue));
                   this.matrixStack.translate(0.5F, 0.5F, 0.5F);
-                  this.matrixStack.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-direction.getPositiveHorizontalDegrees()));
+                  this.matrixStack.mulPose(Axis.YP.rotationDegrees(-direction.toYRot()));
                   this.matrixStack.translate(-0.5F, -0.5F, -0.5F);
                   modelTextured.render(
                      this.matrixStack,
-                     this.vertexColorConsumer.getConsumerVertex(copperChest.getTextureSpecificVertexConsumer(buffer)),
+                     this.vertexColorConsumer.getConsumerVertex(copperChest.wrap(buffer)),
                      15728880,
-                     OverlayTexture.DEFAULT_UV
+                     OverlayTexture.NO_OVERLAY
                   );
                } finally {
-                  this.matrixStack.pop();
+                  this.matrixStack.popPose();
                }
 
                return 18;
@@ -498,17 +498,17 @@ final class BlockBuffer implements AutoCloseable {
       }
    }
 
-   private boolean canMinSprite(BlockRenderManager blockRenderManager, BufferBuilder buffer, SchemMatrix schemMatrix, BlockPos pos2, BlockState state, BlockBuffer.Context context) {
-      Sprite sprite = null;
+   private boolean canMinSprite(BlockRenderDispatcher blockRenderManager, BufferBuilder buffer, SchemMatrix schemMatrix, BlockPos pos2, BlockState state, BlockBuffer.Context context) {
+      TextureAtlasSprite sprite = null;
 
       try {
-         sprite = blockRenderManager.getModel(state).particleSprite();
+         sprite = blockRenderManager.getBlockModel(state).particleIcon();
       } catch (Throwable e) {
       }
 
       if (sprite == null) {
          try {
-            sprite = blockRenderManager.getModels().getModelParticleSprite(state);
+            sprite = blockRenderManager.getBlockModelShaper().getParticleIcon(state);
          } catch (Throwable e2) {
          }
       }
@@ -530,9 +530,9 @@ final class BlockBuffer implements AutoCloseable {
          double maxY11;
          double maxZ12;
          try {
-            VoxelShape outlineShape = state.getOutlineShape(context.view, pos2);
+            VoxelShape outlineShape = state.getShape(context.view, pos2);
             if (outlineShape != null && !outlineShape.isEmpty()) {
-               Box boundingBox = outlineShape.getBoundingBox();
+               AABB boundingBox = outlineShape.bounds();
                minX7 = boundingBox.minX;
                minY8 = boundingBox.minY;
                minZ9 = boundingBox.minZ;
@@ -584,10 +584,10 @@ final class BlockBuffer implements AutoCloseable {
          float spriteValue23 = spriteValue17 + (float)maxX10;
          float spriteValue24 = spriteValue18 + (float)maxY11;
          float spriteValue25 = spriteValue19 + (float)maxZ12;
-         float minU = sprite.getMinU();
-         float maxU = sprite.getMaxU();
-         float minV = sprite.getMinV();
-         float maxV = sprite.getMaxV();
+         float minU = sprite.getU0();
+         float maxU = sprite.getU1();
+         float minV = sprite.getV0();
+         float maxV = sprite.getV1();
          this.handleLightNormal(
             buffer, lightNormalValue, spriteValue21, spriteValue22, spriteValue23, spriteValue21, spriteValue22, spriteValue23, spriteValue21, spriteValue25, lightNormalValue, spriteValue21, spriteValue25, minU, minV, maxU, maxV, 0.0F, -1.0F, 0.0F
          );
@@ -632,23 +632,23 @@ final class BlockBuffer implements AutoCloseable {
       float lightNormalValue18,
       float lightNormalValue19
    ) {
-      int rgbScale = getRgbScale(-1, this.bufferCloseTable[Direction.getFacing(lightNormalValue17, lightNormalValue18, lightNormalValue19).ordinal()]);
-      buffer.vertex(lightNormalValue, lightNormalValue2, lightNormalValue3).color(rgbScale).texture(minU, maxV).light(15728880).normal(lightNormalValue17, lightNormalValue18, lightNormalValue19);
-      buffer.vertex(lightNormalValue4, lightNormalValue5, lightNormalValue6).color(rgbScale).texture(maxU, maxV).light(15728880).normal(lightNormalValue17, lightNormalValue18, lightNormalValue19);
-      buffer.vertex(lightNormalValue7, lightNormalValue8, lightNormalValue9).color(rgbScale).texture(maxU, minV).light(15728880).normal(lightNormalValue17, lightNormalValue18, lightNormalValue19);
-      buffer.vertex(lightNormalValue10, lightNormalValue11, lightNormalValue12).color(rgbScale).texture(minU, minV).light(15728880).normal(lightNormalValue17, lightNormalValue18, lightNormalValue19);
+      int rgbScale = getRgbScale(-1, this.bufferCloseTable[Direction.getApproximateNearest(lightNormalValue17, lightNormalValue18, lightNormalValue19).ordinal()]);
+      buffer.addVertex(lightNormalValue, lightNormalValue2, lightNormalValue3).setColor(rgbScale).setUv(minU, maxV).setLight(15728880).setNormal(lightNormalValue17, lightNormalValue18, lightNormalValue19);
+      buffer.addVertex(lightNormalValue4, lightNormalValue5, lightNormalValue6).setColor(rgbScale).setUv(maxU, maxV).setLight(15728880).setNormal(lightNormalValue17, lightNormalValue18, lightNormalValue19);
+      buffer.addVertex(lightNormalValue7, lightNormalValue8, lightNormalValue9).setColor(rgbScale).setUv(maxU, minV).setLight(15728880).setNormal(lightNormalValue17, lightNormalValue18, lightNormalValue19);
+      buffer.addVertex(lightNormalValue10, lightNormalValue11, lightNormalValue12).setColor(rgbScale).setUv(minU, minV).setLight(15728880).setNormal(lightNormalValue17, lightNormalValue18, lightNormalValue19);
    }
 
    private BufferBuilder getBufferAllocator() {
       if (this.bufferBuilder == null) {
-         this.bufferAllocatorBufferAllocat.reset();
-         this.bufferBuilder = new BufferBuilder(this.bufferAllocatorBufferAllocat, DrawMode.QUADS, VertexFormats.POSITION_COLOR_TEXTURE_LIGHT_NORMAL);
+         this.bufferAllocatorBufferAllocat.discard();
+         this.bufferBuilder = new BufferBuilder(this.bufferAllocatorBufferAllocat, Mode.QUADS, DefaultVertexFormat.BLOCK);
       }
 
       return this.bufferBuilder;
    }
 
-   private void handleConfigFluid(SchemMatrix schemMatrix, BlockBuffer.Context context, BlockRenderManager blockRenderManager) {
+   private void handleConfigFluid(SchemMatrix schemMatrix, BlockBuffer.Context context, BlockRenderDispatcher blockRenderManager) {
       for (int i = 0; i < schemMatrix.hashOpenTable.length; i++) {
          BlockStateType blockStateType = offsetMutableBlockStateTypes[schemMatrix.unpackExtraTable[i]];
          int index = schemMatrix.hashOpenTable[i];
@@ -657,8 +657,8 @@ final class BlockBuffer implements AutoCloseable {
          if (context.config.canPlayerForInt(position.getY())) {
             boolean configFluidFlag = false;
             if (context.config.canModeMissing(blockStateType) && expected != null && !expected.isAir()) {
-               boolean configFluidFlag2 = !expected.getFluidState().isEmpty() && expected.getBlock() instanceof FluidBlock;
-               BlockRenderLayer blockRenderLayer = configFluidFlag2 ? BlockRenderLayers.getFluidLayer(expected.getFluidState()) : BlockRenderLayers.getBlockLayer(expected);
+               boolean configFluidFlag2 = !expected.getFluidState().isEmpty() && expected.getBlock() instanceof LiquidBlock;
+               ChunkSectionLayer blockRenderLayer = configFluidFlag2 ? ItemBlockRenderTypes.getRenderLayer(expected.getFluidState()) : ItemBlockRenderTypes.getChunkRenderType(expected);
                if (configFluidFlag2) {
                   this.handleFluidRender(blockRenderManager, this.getBufferBuilders(blockRenderLayer.ordinal()), position, expected, context);
                   configFluidFlag = true;
@@ -726,8 +726,8 @@ final class BlockBuffer implements AutoCloseable {
 
    private BufferBuilder getBufferAllocatorBufferAllocatorBufferBuilder() {
       if (this.bufferAllocatorBufferBuilder == null) {
-         this.bufferAllocator.reset();
-         this.bufferAllocatorBufferBuilder = new BufferBuilder(this.bufferAllocator, DrawMode.QUADS, VertexFormats.POSITION_COLOR);
+         this.bufferAllocator.discard();
+         this.bufferAllocatorBufferBuilder = new BufferBuilder(this.bufferAllocator, Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
       }
 
       return this.bufferAllocatorBufferBuilder;
@@ -746,7 +746,7 @@ final class BlockBuffer implements AutoCloseable {
       int offsetMutableLimit = Math.round(Math.min(1.0F, Math.max(0.0F, offsetMutableBound)) * 255.0F);
       if (offsetMutableLimit > 0) {
          for (Direction direction : offsetMutableDirections) {
-            this.mutable.set(pos2.getX() + direction.getOffsetX(), pos2.getY() + direction.getOffsetY(), pos2.getZ() + direction.getOffsetZ());
+            this.mutable.set(pos2.getX() + direction.getStepX(), pos2.getY() + direction.getStepY(), pos2.getZ() + direction.getStepZ());
             byte orDefault = context.classByCell.getOrDefault(this.mutable.asLong(), (byte)-1);
             if (orDefault < 0 || offsetMutableBlockStateTypes[orDefault] != blockStateType) {
                switch (direction) {
@@ -786,7 +786,7 @@ final class BlockBuffer implements AutoCloseable {
          int round = Math.round(Math.min(1.0F, Math.max(0.0F, offsetMutableBound)) * 255.0F);
 
          for (Direction direction : offsetMutableDirections) {
-            this.mutable.set(pos2.getX() + direction.getOffsetX(), pos2.getY() + direction.getOffsetY(), pos2.getZ() + direction.getOffsetZ());
+            this.mutable.set(pos2.getX() + direction.getStepX(), pos2.getY() + direction.getStepY(), pos2.getZ() + direction.getStepZ());
             byte orDefault = context.classByCell.getOrDefault(this.mutable.asLong(), (byte)-1);
             if (orDefault < 0 || offsetMutableBlockStateTypes[orDefault] != blockStateType) {
                handle(direction, blockBufferValue, offsetMutableValue4, dirOffset, this.offsetMutableTable);
@@ -822,52 +822,52 @@ final class BlockBuffer implements AutoCloseable {
       return blockBufferValue4 << 3 | blockStateType.ordinal();
    }
 
-   private static Sprite getCopperChest(BlockState state, ChestType chestType) {
+   private static TextureAtlasSprite getCopperChest(BlockState state, ChestType chestType) {
       Block block = state.getBlock();
-      Variant variant;
+      ChestMaterialType variant;
       if (block instanceof EnderChestBlock) {
-         variant = Variant.ENDER_CHEST;
+         variant = ChestMaterialType.ENDER_CHEST;
       } else if (block instanceof CopperChestBlock copperChestBlock) {
-         variant = switch (copperChestBlock.getOxidationLevel()) {
-            case EXPOSED -> Variant.COPPER_EXPOSED;
-            case WEATHERED -> Variant.COPPER_WEATHERED;
-            case OXIDIZED -> Variant.COPPER_OXIDIZED;
-            default -> Variant.COPPER_UNAFFECTED;
+         variant = switch (copperChestBlock.getState()) {
+            case EXPOSED -> ChestMaterialType.COPPER_EXPOSED;
+            case WEATHERED -> ChestMaterialType.COPPER_WEATHERED;
+            case OXIDIZED -> ChestMaterialType.COPPER_OXIDIZED;
+            default -> ChestMaterialType.COPPER_UNAFFECTED;
          };
       } else if (block instanceof TrappedChestBlock) {
-         variant = Variant.TRAPPED;
+         variant = ChestMaterialType.TRAPPED;
       } else {
-         variant = Variant.REGULAR;
+         variant = ChestMaterialType.REGULAR;
       }
 
-      if (variant == Variant.ENDER_CHEST) {
+      if (variant == ChestMaterialType.ENDER_CHEST) {
          chestType = ChestType.SINGLE;
       }
 
-      return MinecraftClient.getInstance().getAtlasManager().getSprite(TexturedRenderLayers.getChestTextureId(variant, chestType));
+      return Minecraft.getInstance().getAtlasManager().get(Sheets.chooseMaterial(variant, chestType));
    }
 
-   private void handleFluidRender(BlockRenderManager blockRenderManager, BufferBuilder buffer, BlockPos pos2, BlockState state, BlockBuffer.Context context) {
+   private void handleFluidRender(BlockRenderDispatcher blockRenderManager, BufferBuilder buffer, BlockPos pos2, BlockState state, BlockBuffer.Context context) {
       try {
-         blockRenderManager.renderFluid(pos2, context.view, buffer, state, state.getFluidState());
+         blockRenderManager.renderLiquid(pos2, context.view, buffer, state, state.getFluidState());
       } catch (Throwable e) {
       }
    }
 
    private BufferBuilder getBufferAllocatorBufferCloseBufferBuilder() {
       if (this.bufferCloseBufferBuilder == null) {
-         this.blockBufferBufferAllocator.reset();
-         this.bufferCloseBufferBuilder = new BufferBuilder(this.blockBufferBufferAllocator, DrawMode.LINES, VertexFormats.POSITION_COLOR_NORMAL_LINE_WIDTH);
+         this.blockBufferBufferAllocator.discard();
+         this.bufferCloseBufferBuilder = new BufferBuilder(this.blockBufferBufferAllocator, Mode.LINES, DefaultVertexFormat.POSITION_COLOR_NORMAL_LINE_WIDTH);
       }
 
       return this.bufferCloseBufferBuilder;
    }
 
-   private boolean canMatrixStack(BlockRenderManager blockRenderManager, BufferBuilder buffer, SchemMatrix schemMatrix, BlockPos pos2, BlockState state, BlockBuffer.Context context) {
+   private boolean canMatrixStack(BlockRenderDispatcher blockRenderManager, BufferBuilder buffer, SchemMatrix schemMatrix, BlockPos pos2, BlockState state, BlockBuffer.Context context) {
       List list;
       try {
-         this.random.setSeed(state.getRenderingSeed(pos2));
-         list = blockRenderManager.getModel(state).getParts(this.random);
+         this.random.setSeed(state.getSeed(pos2));
+         list = blockRenderManager.getBlockModel(state).collectParts(this.random);
       } catch (Throwable e) {
          return false;
       }
@@ -882,14 +882,14 @@ final class BlockBuffer implements AutoCloseable {
       if (!matrixStackFlag) {
          return false;
       } else {
-         this.matrixStack.push();
+         this.matrixStack.pushPose();
 
          try {
             this.matrixStack.translate((float)(pos2.getX() - schemMatrix.schemMatrixValue), (float)(pos2.getY() - schemMatrix.matrixStackValue), (float)(pos2.getZ() - schemMatrix.arrayHashValue));
-            blockRenderManager.renderBlock(state, pos2, context.view, this.matrixStack, buffer, true, list);
+            blockRenderManager.renderBatched(state, pos2, context.view, this.matrixStack, buffer, true, list);
          } catch (Throwable e3) {
          } finally {
-            this.matrixStack.pop();
+            this.matrixStack.popPose();
          }
 
          return true;
@@ -916,18 +916,18 @@ final class BlockBuffer implements AutoCloseable {
       private VertexConsumer vertexConsumer;
 
       @Override
-      public VertexConsumer overlay(int overlayValue, int overlayValue2) {
-         return this.vertexConsumer.overlay(overlayValue, overlayValue2);
+      public VertexConsumer setUv1(int overlayValue, int overlayValue2) {
+         return this.vertexConsumer.setUv1(overlayValue, overlayValue2);
       }
 
       @Override
-      public VertexConsumer vertex(float vertexValue, float vertexValue2, float vertexValue3) {
-         return this.vertexConsumer.vertex(vertexValue, vertexValue2, vertexValue3);
+      public VertexConsumer addVertex(float vertexValue, float vertexValue2, float vertexValue3) {
+         return this.vertexConsumer.addVertex(vertexValue, vertexValue2, vertexValue3);
       }
 
       @Override
-      public VertexConsumer light(int lightValue, int lightValue2) {
-         return this.vertexConsumer.light(lightValue, lightValue2);
+      public VertexConsumer setUv2(int lightValue, int lightValue2) {
+         return this.vertexConsumer.setUv2(lightValue, lightValue2);
       }
 
       BlockBuffer.ShadedVertexConsumer getConsumerVertex(VertexConsumer vertexConsumer) {
@@ -936,8 +936,8 @@ final class BlockBuffer implements AutoCloseable {
       }
 
       @Override
-      public VertexConsumer texture(float textureValue, float textureValue2) {
-         return this.vertexConsumer.texture(textureValue, textureValue2);
+      public VertexConsumer setUv(float textureValue, float textureValue2) {
+         return this.vertexConsumer.setUv(textureValue, textureValue2);
       }
 
       ShadedVertexConsumer(float[] amounts) {
@@ -945,29 +945,29 @@ final class BlockBuffer implements AutoCloseable {
       }
 
       @Override
-      public void vertex(float vertexValue, float vertexValue2, float vertexValue3, int rgbScaleValue, float vertexValue5, float vertexValue6, int vertexValue7, int vertexValue8, float vertexValue9, float vertexValue10, float vertexValue11) {
-         float vertexValue12 = this.vertexTable[Direction.getFacing(vertexValue9, vertexValue10, vertexValue11).ordinal()];
-         this.vertexConsumer.vertex(vertexValue, vertexValue2, vertexValue3, BlockBuffer.getRgbScale(rgbScaleValue, vertexValue12), vertexValue5, vertexValue6, vertexValue7, vertexValue8, vertexValue9, vertexValue10, vertexValue11);
+      public void addVertex(float vertexValue, float vertexValue2, float vertexValue3, int rgbScaleValue, float vertexValue5, float vertexValue6, int vertexValue7, int vertexValue8, float vertexValue9, float vertexValue10, float vertexValue11) {
+         float vertexValue12 = this.vertexTable[Direction.getApproximateNearest(vertexValue9, vertexValue10, vertexValue11).ordinal()];
+         this.vertexConsumer.addVertex(vertexValue, vertexValue2, vertexValue3, BlockBuffer.getRgbScale(rgbScaleValue, vertexValue12), vertexValue5, vertexValue6, vertexValue7, vertexValue8, vertexValue9, vertexValue10, vertexValue11);
       }
 
       @Override
-      public VertexConsumer normal(float normalValue, float normalValue2, float normalValue3) {
-         return this.vertexConsumer.normal(normalValue, normalValue2, normalValue3);
+      public VertexConsumer setNormal(float normalValue, float normalValue2, float normalValue3) {
+         return this.vertexConsumer.setNormal(normalValue, normalValue2, normalValue3);
       }
 
       @Override
-      public VertexConsumer color(int colorValue, int colorValue2, int colorValue3, int colorValue4) {
-         return this.vertexConsumer.color(colorValue, colorValue2, colorValue3, colorValue4);
+      public VertexConsumer setColor(int colorValue, int colorValue2, int colorValue3, int colorValue4) {
+         return this.vertexConsumer.setColor(colorValue, colorValue2, colorValue3, colorValue4);
       }
 
       @Override
-      public VertexConsumer color(int colorValue) {
-         return this.vertexConsumer.color(colorValue);
+      public VertexConsumer setColor(int colorValue) {
+         return this.vertexConsumer.setColor(colorValue);
       }
 
       @Override
-      public VertexConsumer lineWidth(float lineWidthValue) {
-         return this.vertexConsumer.lineWidth(lineWidthValue);
+      public VertexConsumer setLineWidth(float lineWidthValue) {
+         return this.vertexConsumer.setLineWidth(lineWidthValue);
       }
    }
 }

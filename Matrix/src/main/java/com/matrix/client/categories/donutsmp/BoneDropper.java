@@ -9,35 +9,35 @@ import com.matrix.client.utils.SpawnerStorageLayout.Kind;
 import com.matrix.client.inventory.InventorySelectedUtils;
 import java.util.ArrayList;
 import java.util.Locale;
-import net.minecraft.block.Blocks;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.LoreComponent;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.ArmorStandItem;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.BoatItem;
-import net.minecraft.item.BucketItem;
-import net.minecraft.item.DecorationItem;
-import net.minecraft.item.EndCrystalItem;
-import net.minecraft.item.FireChargeItem;
-import net.minecraft.item.FlintAndSteelItem;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.item.MinecartItem;
-import net.minecraft.item.SpawnEggItem;
-import net.minecraft.network.packet.c2s.play.CloseHandledScreenC2SPacket;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.text.Text;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult.Type;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ArmorStandItem;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.BoatItem;
+import net.minecraft.world.item.BucketItem;
+import net.minecraft.world.item.EndCrystalItem;
+import net.minecraft.world.item.FireChargeItem;
+import net.minecraft.world.item.FlintAndSteelItem;
+import net.minecraft.world.item.HangingEntityItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.MinecartItem;
+import net.minecraft.world.item.SpawnEggItem;
+import net.minecraft.world.item.component.ItemLore;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult.Type;
 import com.matrix.client.utils.SpawnerStorageLayout;
 import com.matrix.client.utils.InventoryPlayer;
 import ai.auth.Module;
@@ -62,17 +62,17 @@ public class BoneDropper extends Module {
    private int lastBoneInventoryCount;
    private int menuOpenRetryCount;
    private int unresponsiveRetryCount;
-   private ScreenHandler screenHandler;
+   private AbstractContainerMenu screenHandler;
    private long lastClickedSlotSignature;
    private boolean warnedLookAtSpawner;
-   private ClientWorld lastWorld;
+   private ClientLevel lastWorld;
    private int baselineDroppedBoneCount;
    private String activeModeName;
    private boolean laterPagesIdentical;
    private int peakEntityCount;
    private boolean strictPageCheck;
    private boolean staleDropDetected;
-   private ScreenHandler lastClickedScreenHandler;
+   private AbstractContainerMenu lastClickedScreenHandler;
    private int pageAdvanceCount;
    private boolean pageLimitReached;
    private boolean menuClosedByUser;
@@ -95,9 +95,9 @@ public class BoneDropper extends Module {
    }
 
    private void sendCommand(String networkText) {
-      if (mc.player != null && mc.player.networkHandler != null) {
+      if (mc.player != null && mc.player.connection != null) {
          String networkText2 = networkText.startsWith("/") ? networkText.substring(1) : networkText;
-         mc.player.networkHandler.sendChatCommand(networkText2);
+         mc.player.connection.sendCommand(networkText2);
       }
    }
 
@@ -112,12 +112,12 @@ public class BoneDropper extends Module {
    }
 
    private int countNearbyDroppedBones() {
-      if (mc.world != null && mc.player != null) {
+      if (mc.level != null && mc.player != null) {
          int expandEntities = 0;
 
-         for (ItemEntity itemEntity : mc.world
-            .getEntitiesByClass(ItemEntity.class, mc.player.getBoundingBox().expand(12.0), itemEntity2 -> itemEntity2.getStack().isOf(Items.BONE))) {
-            expandEntities += itemEntity.getStack().getCount();
+         for (ItemEntity itemEntity : mc.level
+            .getEntitiesOfClass(ItemEntity.class, mc.player.getBoundingBox().inflate(12.0), itemEntity2 -> itemEntity2.getItem().is(Items.BONE))) {
+            expandEntities += itemEntity.getItem().getCount();
          }
 
          return expandEntities;
@@ -129,7 +129,7 @@ public class BoneDropper extends Module {
    private boolean matchesCategory(ItemStack stack, BoneDropper.Cat cat) {
       if (stack != null && !stack.isEmpty()) {
          Item item = stack.getItem();
-         String lowerCase = stack.getName().getString().toLowerCase(Locale.ROOT);
+         String lowerCase = stack.getHoverName().getString().toLowerCase(Locale.ROOT);
 
          return switch (cat) {
             case BONE -> item == Items.BONE || lowerCase.contains("bone");
@@ -146,12 +146,12 @@ public class BoneDropper extends Module {
       if (mc.player == null) {
          return 0;
       } else {
-         PlayerInventory inventory = mc.player.getInventory();
+         Inventory inventory = mc.player.getInventory();
          int boneInventory = 0;
 
-         for (int i = 0; i < inventory.size(); i++) {
-            ItemStack stack = inventory.getStack(i);
-            if (stack.isOf(Items.BONE)) {
+         for (int i = 0; i < inventory.getContainerSize(); i++) {
+            ItemStack stack = inventory.getItem(i);
+            if (stack.is(Items.BONE)) {
                boneInventory += stack.getCount();
             }
          }
@@ -162,7 +162,7 @@ public class BoneDropper extends Module {
 
    private void sendChatMessage(String messageLiteralText) {
       if (mc.player != null) {
-         mc.player.sendMessage(Text.literal(messageLiteralText), false);
+         mc.player.displayClientMessage(Component.literal(messageLiteralText), false);
       }
    }
 
@@ -172,7 +172,7 @@ public class BoneDropper extends Module {
       this.lastWorld = null;
    }
 
-   private void processScanState(ScreenHandler screenHandler) {
+   private void processScanState(AbstractContainerMenu screenHandler) {
       if (screenHandler == null) {
          this.retryOrReopen();
       } else if (screenHandler == this.screenHandler || this.adoptOrRejectOpenedMenu(screenHandler)) {
@@ -221,25 +221,25 @@ public class BoneDropper extends Module {
       }
    }
 
-   private ScreenHandler getOpenScreenHandler() {
-      return this.hasContainerScreenOpen() ? mc.player.currentScreenHandler : null;
+   private AbstractContainerMenu getOpenScreenHandler() {
+      return this.hasContainerScreenOpen() ? mc.player.containerMenu : null;
    }
 
    private boolean ensureSafeHeldItem() {
-      if (!isUnsafeToRightClickWith(mc.player.getMainHandStack())) {
+      if (!isUnsafeToRightClickWith(mc.player.getMainHandItem())) {
          return true;
       } else {
-         PlayerInventory inventory = mc.player.getInventory();
+         Inventory inventory = mc.player.getInventory();
 
          for (int i = 0; i < 9; i++) {
-            if (inventory.getStack(i).isEmpty()) {
+            if (inventory.getItem(i).isEmpty()) {
                InventorySelectedUtils.handleSelectedSlot(i);
                return true;
             }
          }
 
          for (int j = 0; j < 9; j++) {
-            if (!isUnsafeToRightClickWith(inventory.getStack(j))) {
+            if (!isUnsafeToRightClickWith(inventory.getItem(j))) {
                InventorySelectedUtils.handleSelectedSlot(j);
                return true;
             }
@@ -272,9 +272,9 @@ public class BoneDropper extends Module {
       return Math.max(1500L, 4L * this.delaySetting.getValue());
    }
 
-   private void clickSlotAndTrack(ScreenHandler screenHandler, SpawnerStorageLayout spawnerStorageLayout, int emptiedBeenValue, BoneDropper.St st) {
+   private void clickSlotAndTrack(AbstractContainerMenu screenHandler, SpawnerStorageLayout spawnerStorageLayout, int emptiedBeenValue, BoneDropper.St st) {
       this.lastClickedScreenHandler = screenHandler;
-      this.syncId = screenHandler.syncId;
+      this.syncId = screenHandler.containerId;
       this.lastClickedSlot = emptiedBeenValue;
       this.lastClickedSlotSignature = spawnerStorageLayout.computeSignature(emptiedBeenValue);
       this.clickSlot(screenHandler, emptiedBeenValue);
@@ -282,7 +282,7 @@ public class BoneDropper extends Module {
       this.scheduleNextAction();
    }
 
-   private void processOpenState(ScreenHandler screenHandler) {
+   private void processOpenState(AbstractContainerMenu screenHandler) {
       this.scheduleNextAction();
       BlockHitResult crosshairTarget = this.getTargetedSpawner();
       if (screenHandler != null) {
@@ -303,7 +303,7 @@ public class BoneDropper extends Module {
 
             this.startScanning(false);
          }
-      } else if (mc.currentScreen == null) {
+      } else if (mc.screen == null) {
          if (crosshairTarget == null || this.spawnerPos != null && !crosshairTarget.getBlockPos().equals(this.spawnerPos)) {
             if (this.spawnerPos != null && this.reopenCount > 0 && this.getStateElapsedMs() > 3000L) {
                this.finishRun(this.buildStopReason("look back at the spawner and turn it on again to continue"), true);
@@ -313,7 +313,7 @@ public class BoneDropper extends Module {
                   this.sendPrefixedMessage(this.spawnerPos == null ? "look at a spawner (or open it) to start." : "look back at the spawner to continue.");
                }
             }
-         } else if (mc.player.isSneaking()) {
+         } else if (mc.player.isShiftKeyDown()) {
             if (!this.warnedSneaking) {
                this.warnedSneaking = true;
                this.sendPrefixedMessage("stop sneaking so the spawner menu can open.");
@@ -322,14 +322,14 @@ public class BoneDropper extends Module {
             this.finishRun("hold an empty hand or a tool \u2014 right-clicking the spawner with blocks or spawn eggs isn't safe.", true);
          } else {
             this.spawnerPos = crosshairTarget.getBlockPos();
-            mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, crosshairTarget);
-            mc.player.swingHand(Hand.MAIN_HAND);
+            mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, crosshairTarget);
+            mc.player.swing(InteractionHand.MAIN_HAND);
             this.setState(BoneDropper.St.SP_WAIT);
          }
       }
    }
 
-   private void processDroppedState(ScreenHandler screenHandler) {
+   private void processDroppedState(AbstractContainerMenu screenHandler) {
       boolean disappearedLootFlag = this.peakEntityCount > this.baselineDroppedBoneCount || this.countInventoryBones() > this.lastBoneInventoryCount;
       if (screenHandler == null) {
          if (disappearedLootFlag) {
@@ -343,7 +343,7 @@ public class BoneDropper extends Module {
       } else if (screenHandler == this.screenHandler || this.adoptOrRejectOpenedMenu(screenHandler)) {
          SpawnerStorageLayout codeBone = this.readSpawnerLayout(screenHandler);
          int linesLore = this.readLoreBoneCount(screenHandler);
-         boolean disappearedLootFlag2 = screenHandler == this.lastClickedScreenHandler && screenHandler.syncId == this.syncId;
+         boolean disappearedLootFlag2 = screenHandler == this.lastClickedScreenHandler && screenHandler.containerId == this.syncId;
          if (disappearedLootFlag
             || disappearedLootFlag2 && codeBone.boneCount < this.currentPageBoneCount
             || this.lastLoreBoneCount >= 0 && linesLore >= 0 && linesLore < this.lastLoreBoneCount) {
@@ -419,15 +419,15 @@ public class BoneDropper extends Module {
       this.stateEnteredMillis = System.currentTimeMillis();
    }
 
-   private int readLoreBoneCount(ScreenHandler screenHandler) {
+   private int readLoreBoneCount(AbstractContainerMenu screenHandler) {
       int linesLoreLimit = this.getContainerSlotCount(screenHandler);
 
       for (int i = 0; i < linesLoreLimit; i++) {
-         LoreComponent stack = screenHandler.getSlot(i).getStack().get(DataComponentTypes.LORE);
+         ItemLore stack = screenHandler.getSlot(i).getItem().get(DataComponents.LORE);
          if (stack != null) {
             var arrayList = new ArrayList(stack.lines().size());
 
-            for (Text text : stack.lines()) {
+            for (Component text : stack.lines()) {
                arrayList.add(text.getString());
             }
 
@@ -441,15 +441,15 @@ public class BoneDropper extends Module {
       return -1;
    }
 
-   private void setTrackedScreenHandler(ScreenHandler screenHandler) {
+   private void setTrackedScreenHandler(AbstractContainerMenu screenHandler) {
       this.screenHandler = screenHandler;
    }
 
-   private void processPagedState(ScreenHandler screenHandler) {
+   private void processPagedState(AbstractContainerMenu screenHandler) {
       if (screenHandler == null) {
          this.retryOrReopen();
       } else if (screenHandler == this.screenHandler || this.adoptOrRejectOpenedMenu(screenHandler)) {
-         if (screenHandler != this.lastClickedScreenHandler || screenHandler.syncId != this.syncId || this.readSpawnerLayout(screenHandler).computeSignature(this.lastClickedSlot) != this.lastClickedSlotSignature) {
+         if (screenHandler != this.lastClickedScreenHandler || screenHandler.containerId != this.syncId || this.readSpawnerLayout(screenHandler).computeSignature(this.lastClickedSlot) != this.lastClickedSlotSignature) {
             this.unchangedPollCount = 0;
             this.setState(BoneDropper.St.SP_SCAN);
          } else if (this.getStateElapsedMs() > this.getTimeoutMs()) {
@@ -462,16 +462,16 @@ public class BoneDropper extends Module {
    }
 
    private boolean hasContainerScreenOpen() {
-      return mc.currentScreen instanceof HandledScreen
+      return mc.screen instanceof AbstractContainerScreen
          && mc.player != null
-         && mc.player.currentScreenHandler != null
-         && mc.player.currentScreenHandler != mc.player.playerScreenHandler;
+         && mc.player.containerMenu != null
+         && mc.player.containerMenu != mc.player.inventoryMenu;
    }
 
    @Override
    public void onEnable() {
       this.resetRunState();
-      this.lastWorld = mc.world;
+      this.lastWorld = mc.level;
    }
 
    private void closeAndReopenSpawner() {
@@ -498,7 +498,7 @@ public class BoneDropper extends Module {
 
       try {
          if (mc.player != null) {
-            mc.player.closeHandledScreen();
+            mc.player.closeContainer();
          }
 
          mc.setScreen(null);
@@ -516,18 +516,18 @@ public class BoneDropper extends Module {
    }
 
    private boolean isSpawnerScreenTitle() {
-      return mc.currentScreen != null && SpawnerStorageLayout.normalizeText(mc.currentScreen.getTitle().getString()).contains("spawner");
+      return mc.screen != null && SpawnerStorageLayout.normalizeText(mc.screen.getTitle().getString()).contains("spawner");
    }
 
-   private SpawnerStorageLayout readSpawnerLayout(ScreenHandler screenHandler) {
+   private SpawnerStorageLayout readSpawnerLayout(AbstractContainerMenu screenHandler) {
       int codeBoneLimit = this.getContainerSlotCount(screenHandler);
       var arrayList = new ArrayList(codeBoneLimit);
 
       for (int i = 0; i < codeBoneLimit; i++) {
          Slot slot = screenHandler.getSlot(i);
-         ItemStack stack = slot.getStack();
-         Kind prevDropper = SpawnerStorageLayout.classifyCell(stack.isEmpty(), stack.isOf(Items.BONE), stack.getName().getString());
-         arrayList.add(new Cell(i, slot.x, slot.y, prevDropper, stack.getCount(), ItemStack.hashCode(stack)));
+         ItemStack stack = slot.getItem();
+         Kind prevDropper = SpawnerStorageLayout.classifyCell(stack.isEmpty(), stack.is(Items.BONE), stack.getHoverName().getString());
+         arrayList.add(new Cell(i, slot.x, slot.y, prevDropper, stack.getCount(), ItemStack.hashItemAndComponents(stack)));
       }
 
       return SpawnerStorageLayout.fromCells(arrayList);
@@ -548,7 +548,7 @@ public class BoneDropper extends Module {
       this.setEnabled(false);
    }
 
-   private void processWaitState(ScreenHandler screenHandler) {
+   private void processWaitState(AbstractContainerMenu screenHandler) {
       this.scheduleNextAction();
       if (screenHandler != null) {
          if (this.readSpawnerLayout(screenHandler).dropperSlotId >= 0) {
@@ -568,12 +568,12 @@ public class BoneDropper extends Module {
    }
 
    private BlockHitResult getTargetedSpawner() {
-      if (mc.world == null) {
+      if (mc.level == null) {
          return null;
       } else {
-         return mc.crosshairTarget instanceof BlockHitResult blockHitResult
+         return mc.hitResult instanceof BlockHitResult blockHitResult
                && blockHitResult.getType() == Type.BLOCK
-               && mc.world.getBlockState(blockHitResult.getBlockPos()).isOf(Blocks.SPAWNER)
+               && mc.level.getBlockState(blockHitResult.getBlockPos()).is(Blocks.SPAWNER)
             ? blockHitResult
             : null;
       }
@@ -592,7 +592,7 @@ public class BoneDropper extends Module {
          this.menuClosedByUser = false;
          this.finishRun(this.buildStopReason("stopped because the menu was closed"), false);
       } else {
-         ScreenHandler handlerScreen = this.getOpenScreenHandler();
+         AbstractContainerMenu handlerScreen = this.getOpenScreenHandler();
          switch (this.order) {
             case SP_OPEN:
                this.processOpenState(handlerScreen);
@@ -625,13 +625,13 @@ public class BoneDropper extends Module {
       }
    }
 
-   private int getContainerSlotCount(ScreenHandler screenHandler) {
+   private int getContainerSlotCount(AbstractContainerMenu screenHandler) {
       int slotsSize = screenHandler.slots.size();
       int boneDropperValue = Math.max(0, slotsSize - 36);
       return boneDropperValue == 0 ? slotsSize : boneDropperValue;
    }
 
-   private boolean adoptOrRejectOpenedMenu(ScreenHandler screenHandler) {
+   private boolean adoptOrRejectOpenedMenu(AbstractContainerMenu screenHandler) {
       if (this.readSpawnerLayout(screenHandler).dropperSlotId >= 0) {
          this.setTrackedScreenHandler(screenHandler);
          return true;
@@ -650,12 +650,12 @@ public class BoneDropper extends Module {
       this.sendChatMessage("\u00a7b[BoneDropper]\u00a7r " + boneDropperText);
    }
 
-   private int findSlotForCategory(ScreenHandler screenHandler, BoneDropper.Cat cat, boolean slotStackFlag) {
+   private int findSlotForCategory(AbstractContainerMenu screenHandler, BoneDropper.Cat cat, boolean slotStackFlag) {
       int slotStackLimit = this.getContainerSlotCount(screenHandler);
       int slotStack = -1;
 
       for (int i = 0; i < slotStackLimit; i++) {
-         ItemStack stack = screenHandler.getSlot(i).getStack();
+         ItemStack stack = screenHandler.getSlot(i).getItem();
          if (!stack.isEmpty() && this.matchesCategory(stack, cat)) {
             slotStack = i;
             if (!slotStackFlag) {
@@ -737,19 +737,19 @@ public class BoneDropper extends Module {
 
    @Override
    public void onReset() {
-      if (mc.player != null && mc.world != null && mc.interactionManager != null) {
+      if (mc.player != null && mc.level != null && mc.gameMode != null) {
          if (!this.modeSetting.getCurrentOption().equalsIgnoreCase(this.activeModeName)) {
             this.resetRunState();
          }
 
-         if (mc.world != this.lastWorld) {
+         if (mc.level != this.lastWorld) {
             this.onWorldChanged();
          } else {
             if (this.isSpawnerMode()) {
                this.trackPeakDroppedBones();
             }
 
-            if (mc.currentScreen == null || mc.currentScreen instanceof HandledScreen) {
+            if (mc.screen == null || mc.screen instanceof AbstractContainerScreen) {
                if (System.currentTimeMillis() >= this.nextActionTimeMs) {
                   if (this.isSpawnerMode()) {
                      this.runSpawnerStateMachine();
@@ -763,7 +763,7 @@ public class BoneDropper extends Module {
    }
 
    private void clickOrderCategorySlot(BoneDropper.Cat cat, BoneDropper.St order) {
-      ScreenHandler handlerScreen = this.getOpenScreenHandler();
+      AbstractContainerMenu handlerScreen = this.getOpenScreenHandler();
       if (handlerScreen == null) {
          this.sendCommand("order");
          this.scheduleNextAction();
@@ -779,9 +779,9 @@ public class BoneDropper extends Module {
       }
    }
 
-   private void clickSlot(ScreenHandler screenHandler, int interactionClickValue) {
-      if (mc.interactionManager != null && mc.player != null) {
-         mc.interactionManager.clickSlot(screenHandler.syncId, interactionClickValue, 0, SlotActionType.PICKUP, mc.player);
+   private void clickSlot(AbstractContainerMenu screenHandler, int interactionClickValue) {
+      if (mc.gameMode != null && mc.player != null) {
+         mc.gameMode.handleInventoryMouseClick(screenHandler.containerId, interactionClickValue, 0, ClickType.PICKUP, mc.player);
       }
    }
 
@@ -794,7 +794,7 @@ public class BoneDropper extends Module {
    @Override
    protected void onPacketSend(InventoryPlayer inventoryPlayer) {
       if (!this.closingScreenSelf && this.isSpawnerMode() && this.order != BoneDropper.St.SP_DONE) {
-         if (inventoryPlayer.packet instanceof CloseHandledScreenC2SPacket closeHandledScreenC2SPacket && closeHandledScreenC2SPacket.getSyncId() != 0) {
+         if (inventoryPlayer.packet instanceof ServerboundContainerClosePacket closeHandledScreenC2SPacket && closeHandledScreenC2SPacket.getContainerId() != 0) {
             if (this.screenHandler != null || this.spawnerPos != null || this.order == BoneDropper.St.SP_WAIT) {
                this.menuClosedByUser = true;
             }
@@ -816,7 +816,7 @@ public class BoneDropper extends Module {
             || item instanceof BoatItem
             || item instanceof MinecartItem
             || item instanceof EndCrystalItem
-            || item instanceof DecorationItem;
+            || item instanceof HangingEntityItem;
       }
    }
 

@@ -3,12 +3,12 @@ package com.matrix.client.inventory;
 import com.matrix.client.config.ModulePresetList;
 import com.matrix.client.config.ModulePresetList.Preset;
 import com.matrix.client.gui.CrafterPresets;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.screen.CrafterScreenHandler;
-import net.minecraft.text.Text;
 import com.matrix.client.categories.bots.AutoBuilder;
 import ai.auth.ModuleRegistry;
 import com.matrix.client.utils.DisabledMaskData;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.inventory.CrafterMenu;
 
 public final class CrafterToggledUtils {
    private static AutoBuilder getAutoBuilder() {
@@ -24,32 +24,32 @@ public final class CrafterToggledUtils {
       return autoBuilder == null ? null : autoBuilder.getCrafterPresets();
    }
 
-   public static int getEnabledSlot(CrafterScreenHandler crafterScreenHandler, int enabledSlotValue) {
+   public static int getEnabledSlot(CrafterMenu crafterScreenHandler, int enabledSlotValue) {
       int enabledSlot = 0;
 
       for (int getValuesItem : DisabledMaskData.getValues(getDisabledSlot(crafterScreenHandler), enabledSlotValue)) {
          boolean enabledSlotFlag = !DisabledMaskData.canFlag(enabledSlotValue, getValuesItem);
          AutoBuilder.handleInteractionChanged(crafterScreenHandler, getValuesItem, enabledSlotFlag);
-         crafterScreenHandler.setSlotEnabled(getValuesItem, enabledSlotFlag);
+         crafterScreenHandler.setSlotState(getValuesItem, enabledSlotFlag);
          enabledSlot++;
       }
 
       return enabledSlot;
    }
 
-   public static void handleToggledCrafter(CrafterScreenHandler crafterScreenHandler) {
+   public static void handleToggledCrafter(CrafterMenu crafterScreenHandler) {
       ModulePresetList presetsJson = getPresetsJson();
       if (presetsJson != null) {
          Preset presets = presetsJson.getSelectedPreset();
-         MinecraftClient instance = MinecraftClient.getInstance();
+         Minecraft instance = Minecraft.getInstance();
          if (presets == null) {
-            instance.setScreen(new CrafterPresets(instance.currentScreen, presetsJson, null));
+            instance.setScreen(new CrafterPresets(instance.screen, presetsJson, null));
          } else {
             int enabledSlot = getEnabledSlot(crafterScreenHandler, presets.mask());
             if (instance.player != null) {
                instance.player
-                  .sendMessage(
-                     Text.literal(
+                  .displayClientMessage(
+                     Component.literal(
                         "\u00a7b[CrafterPresets]\u00a7r loaded '"
                            + presets.name()
                            + "' "
@@ -71,15 +71,15 @@ public final class CrafterToggledUtils {
       return getPresetsJson() != null;
    }
 
-   public static void handleScreenInstance(CrafterScreenHandler crafterScreenHandler) {
+   public static void handleScreenInstance(CrafterMenu crafterScreenHandler) {
       ModulePresetList presetsJson = getPresetsJson();
       if (presetsJson != null) {
-         MinecraftClient instance = MinecraftClient.getInstance();
-         instance.setScreen(new CrafterPresets(instance.currentScreen, presetsJson, getDisabledSlot(crafterScreenHandler)));
+         Minecraft instance = Minecraft.getInstance();
+         instance.setScreen(new CrafterPresets(instance.screen, presetsJson, getDisabledSlot(crafterScreenHandler)));
       }
    }
 
-   public static int getDisabledSlot(CrafterScreenHandler crafterScreenHandler) {
+   public static int getDisabledSlot(CrafterMenu crafterScreenHandler) {
       int disabledSlot = 0;
 
       for (int i = 0; i < 9; i++) {

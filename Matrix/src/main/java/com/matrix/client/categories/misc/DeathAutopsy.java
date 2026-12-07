@@ -7,11 +7,11 @@ import com.matrix.client.utils.IconsPngType;
 import ai.auth.Module;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.damage.DamageSource;
-import net.minecraft.item.Items;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.Items;
 
 /**
  * Keeps the last five seconds of your health events and, when you die, shows what actually
@@ -45,14 +45,14 @@ public class DeathAutopsy extends Module {
 
    @Override
    protected void onReset() {
-      if (mc.player == null || mc.world == null) {
+      if (mc.player == null || mc.level == null) {
          return;
       }
 
       long now = System.currentTimeMillis();
       float health = mc.player.getHealth();
-      boolean dead = mc.player.isDead() || health <= 0.0F;
-      boolean totem = mc.player.getOffHandStack().isOf(Items.TOTEM_OF_UNDYING) || mc.player.getMainHandStack().isOf(Items.TOTEM_OF_UNDYING);
+      boolean dead = mc.player.isDeadOrDying() || health <= 0.0F;
+      boolean totem = mc.player.getOffhandItem().is(Items.TOTEM_OF_UNDYING) || mc.player.getMainHandItem().is(Items.TOTEM_OF_UNDYING);
       if (this.lastHealth < 0.0F) {
          // First tick after enable/world change: no previous value, so the full health is not a heal.
          this.lastHealth = health;
@@ -93,12 +93,12 @@ public class DeathAutopsy extends Module {
    }
 
    private String attacker() {
-      DamageSource source = mc.player.getRecentDamageSource();
+      DamageSource source = mc.player.getLastDamageSource();
       if (source == null) {
          return "";
       }
 
-      Entity entity = source.getAttacker();
+      Entity entity = source.getEntity();
       return entity == null ? "" : entity.getName().getString();
    }
 
@@ -138,7 +138,7 @@ public class DeathAutopsy extends Module {
             this.pops,
             last.isEmpty() ? "" : " · §f" + last
          );
-         mc.inGameHud.getChatHud().addMessage(Text.literal("§8[§cAutopsie§8] " + summary));
+         mc.gui.getChat().addMessage(Component.literal("§8[§cAutopsie§8] " + summary));
       }
    }
 
@@ -152,7 +152,7 @@ public class DeathAutopsy extends Module {
          return;
       }
 
-      DrawContext context = tickProgress.drawContext;
+      GuiGraphics context = tickProgress.drawContext;
       int width = 214;
       int rows = Math.min(8, this.frozen.size());
       int height = 30 + rows * 11;
@@ -160,15 +160,15 @@ public class DeathAutopsy extends Module {
       int y = 80;
       context.fill(x, y, x + width, y + height, 0xE6160B0B);
       context.fill(x, y, x + width, y + 1, 0xFFE0574B);
-      context.drawText(mc.textRenderer, "AUTOPSIE", x + 6, y + 5, 0xFFE0574B, false);
+      context.drawString(mc.font, "AUTOPSIE", x + 6, y + 5, 0xFFE0574B, false);
       String summary = String.format("%d coups · %.1f dmg · %d pop", this.hits, this.damage, this.pops);
-      context.drawText(mc.textRenderer, summary, x + width - 6 - mc.textRenderer.getWidth(summary), y + 5, 0xFF9AA3AD, false);
-      context.drawText(mc.textRenderer, "5 dernières secondes", x + 6, y + 17, 0xFF9C8F8F, false);
+      context.drawString(mc.font, summary, x + width - 6 - mc.font.width(summary), y + 5, 0xFF9AA3AD, false);
+      context.drawString(mc.font, "5 dernières secondes", x + 6, y + 17, 0xFF9C8F8F, false);
 
       for (int i = 0; i < rows; i++) {
          Event event = this.frozen.get(this.frozen.size() - rows + i);
          String time = String.format("%.1fs", (event.ms - this.deathAt) / 1000.0);
-         context.drawText(mc.textRenderer, time, x + 6, y + 30 + i * 11, 0xFF9C8F8F, false);
+         context.drawString(mc.font, time, x + 6, y + 30 + i * 11, 0xFF9C8F8F, false);
          String text;
          int color;
          switch (event.type) {
@@ -185,7 +185,7 @@ public class DeathAutopsy extends Module {
                color = 0xFFF2C14E;
          }
 
-         context.drawText(mc.textRenderer, text, x + 48, y + 30 + i * 11, color, false);
+         context.drawString(mc.font, text, x + 48, y + 30 + i * 11, color, false);
       }
    }
 

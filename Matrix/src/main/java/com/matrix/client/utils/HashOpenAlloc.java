@@ -7,8 +7,8 @@ import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.ChunkPos;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.phys.AABB;
 import org.lwjgl.system.MemoryUtil;
 import com.matrix.client.utils.ChunkHash;
 import com.matrix.client.utils.FluidStateHelper;
@@ -37,7 +37,7 @@ final class HashOpenAlloc {
 
             while (iterator.hasNext()) {
                long randomLong = iterator.nextLong();
-               int maxAbs = Math.max(Math.abs(ChunkPos.getPackedX(randomLong) - packedHashValue), Math.abs(ChunkPos.getPackedZ(randomLong) - packedHashValue2));
+               int maxAbs = Math.max(Math.abs(ChunkPos.getX(randomLong) - packedHashValue), Math.abs(ChunkPos.getZ(randomLong) - packedHashValue2));
                if (maxAbs < maxValue) {
                   maxValue = maxAbs;
                   memAllocValue = randomLong;
@@ -82,8 +82,8 @@ final class HashOpenAlloc {
    }
 
    private void handleMemAlloc(Long2ObjectOpenHashMap<ChunkHash.Column> long2ObjectOpenHashMap, long memAllocValue, long time) {
-      int packedX = ChunkPos.getPackedX(memAllocValue);
-      int packedZ = ChunkPos.getPackedZ(memAllocValue);
+      int packedX = ChunkPos.getX(memAllocValue);
+      int packedZ = ChunkPos.getZ(memAllocValue);
       byte memAllocLimit = 4;
       int memAllocTotal = 0;
       int value = 0;
@@ -92,7 +92,7 @@ final class HashOpenAlloc {
 
       for (int i = 0; i < memAllocLimit; i++) {
          for (int j = 0; j < memAllocLimit; j++) {
-            ChunkHash.Column column = (ChunkHash.Column)long2ObjectOpenHashMap.get(ChunkPos.toLong(packedX * memAllocLimit + i, packedZ * memAllocLimit + j));
+            ChunkHash.Column column = (ChunkHash.Column)long2ObjectOpenHashMap.get(ChunkPos.asLong(packedX * memAllocLimit + i, packedZ * memAllocLimit + j));
             if (column != null) {
                for (FluidStateHelper.Result result : column.vertexs) {
                   if (result != null) {
@@ -120,7 +120,7 @@ final class HashOpenAlloc {
 
          for (int k = 0; k < memAllocLimit; k++) {
             for (int m = 0; m < memAllocLimit; m++) {
-               ChunkHash.Column chunkHashColumn = (ChunkHash.Column)long2ObjectOpenHashMap.get(ChunkPos.toLong(packedX * memAllocLimit + k, packedZ * memAllocLimit + m));
+               ChunkHash.Column chunkHashColumn = (ChunkHash.Column)long2ObjectOpenHashMap.get(ChunkPos.asLong(packedX * memAllocLimit + k, packedZ * memAllocLimit + m));
                if (chunkHashColumn != null) {
                   for (FluidStateHelper.Result result2 : chunkHashColumn.vertexs) {
                      if (result2 != null) {
@@ -156,7 +156,7 @@ final class HashOpenAlloc {
          long2objectopenhashmap.vertexCount = value;
          int packed = long2objectopenhashmap.getPacked();
          int packedZ2 = long2objectopenhashmap.getPackedZ();
-         long2objectopenhashmap.box = new Box(packed, memAllocBound - 0.5, packedZ2, packed + 64, pilotStatusBound + 0.5, packedZ2 + 64);
+         long2objectopenhashmap.box = new AABB(packed, memAllocBound - 0.5, packedZ2, packed + 64, pilotStatusBound + 0.5, packedZ2 + 64);
       } else {
          if (long2objectopenhashmap != null) {
             handleBufferClose(long2objectopenhashmap);
@@ -182,14 +182,14 @@ final class HashOpenAlloc {
       long capacityBytes;
       final int packedZ;
       final long nextLong;
-      Box box;
+      AABB box;
       long fadeStartNanos = -1L;
       GpuBuffer buffer;
 
       Region(long nextLong) {
          this.nextLong = nextLong;
-         this.packedX = ChunkPos.getPackedX(nextLong);
-         this.packedZ = ChunkPos.getPackedZ(nextLong);
+         this.packedX = ChunkPos.getX(nextLong);
+         this.packedZ = ChunkPos.getZ(nextLong);
       }
 
       int getPacked() {

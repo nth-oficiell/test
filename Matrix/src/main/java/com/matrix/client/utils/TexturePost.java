@@ -1,12 +1,12 @@
 package com.matrix.client.utils;
 
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.textures.TextureFormat;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.Framebuffer;
+import net.minecraft.client.Minecraft;
 
 public final class TexturePost {
    private GpuTexture gpuTexture;
@@ -20,7 +20,7 @@ public final class TexturePost {
    private GpuTexture deviceRgbaTexturePost;
    private boolean texturePostActive;
    private final GpuTexture[] postMaskGpuTextures;
-   private final MinecraftClient instanceTextureAttachment = MinecraftClient.getInstance();
+   private final Minecraft instanceTextureAttachment = Minecraft.getInstance();
    private GpuTextureView textureViewTexturePost;
    private int textureWidth;
    private GpuTextureView textureGpuGpuTextureView;
@@ -98,13 +98,13 @@ public final class TexturePost {
       if (this.textureAttachmentActive) {
          return true;
       } else {
-         Framebuffer framebuffer = this.instanceTextureAttachment.getFramebuffer();
-         if (framebuffer != null && framebuffer.getColorAttachment() != null) {
-            this.handleTexturePost(framebuffer.textureWidth, framebuffer.textureHeight);
+         RenderTarget framebuffer = this.instanceTextureAttachment.getMainRenderTarget();
+         if (framebuffer != null && framebuffer.getColorTexture() != null) {
+            this.handleTexturePost(framebuffer.width, framebuffer.height);
             CommandEncoder commandEncoder = RenderSystem.getDevice().createCommandEncoder();
-            commandEncoder.copyTextureToTexture(framebuffer.getColorAttachment(), this.deviceRgbaTextureGpu, 0, 0, 0, 0, 0, this.textureWidth, this.textureHeight);
-            if (framebuffer.getDepthAttachment() != null) {
-               commandEncoder.copyTextureToTexture(framebuffer.getDepthAttachment(), this.deviceCreate, 0, 0, 0, 0, 0, this.textureWidth, this.textureHeight);
+            commandEncoder.copyTextureToTexture(framebuffer.getColorTexture(), this.deviceRgbaTextureGpu, 0, 0, 0, 0, 0, this.textureWidth, this.textureHeight);
+            if (framebuffer.getDepthTexture() != null) {
+               commandEncoder.copyTextureToTexture(framebuffer.getDepthTexture(), this.deviceCreate, 0, 0, 0, 0, 0, this.textureWidth, this.textureHeight);
             }
 
             this.textureAttachmentActive = true;
@@ -173,13 +173,13 @@ public final class TexturePost {
       } else if (this.texturePostActive) {
          return true;
       } else {
-         Framebuffer framebuffer = this.instanceTextureAttachment.getFramebuffer();
-         if (framebuffer != null && framebuffer.getColorAttachment() != null) {
-            this.handleTexturePost(framebuffer.textureWidth, framebuffer.textureHeight);
+         RenderTarget framebuffer = this.instanceTextureAttachment.getMainRenderTarget();
+         if (framebuffer != null && framebuffer.getColorTexture() != null) {
+            this.handleTexturePost(framebuffer.width, framebuffer.height);
             CommandEncoder commandEncoder = RenderSystem.getDevice().createCommandEncoder();
-            commandEncoder.copyTextureToTexture(framebuffer.getColorAttachment(), this.deviceRgba, 0, 0, 0, 0, 0, this.textureWidth, this.textureHeight);
-            if (framebuffer.getDepthAttachment() != null) {
-               commandEncoder.copyTextureToTexture(framebuffer.getDepthAttachment(), this.gpuTexture, 0, 0, 0, 0, 0, this.textureWidth, this.textureHeight);
+            commandEncoder.copyTextureToTexture(framebuffer.getColorTexture(), this.deviceRgba, 0, 0, 0, 0, 0, this.textureWidth, this.textureHeight);
+            if (framebuffer.getDepthTexture() != null) {
+               commandEncoder.copyTextureToTexture(framebuffer.getDepthTexture(), this.gpuTexture, 0, 0, 0, 0, 0, this.textureWidth, this.textureHeight);
             }
 
             this.texturePostActive = true;

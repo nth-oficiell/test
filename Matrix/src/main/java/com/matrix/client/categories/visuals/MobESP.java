@@ -7,16 +7,16 @@ import com.matrix.client.render.MatrixEspUtils;
 import com.matrix.client.render.QueueCommand;
 import com.matrix.client.render.VertexBuilderUtils;
 import com.matrix.client.render.VertexConsumerUtilsVector;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.SpawnGroup;
-import net.minecraft.entity.mob.MobEntity;
-import net.minecraft.entity.mob.Monster;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix4f;
 import ai.auth.Module;
 import com.matrix.client.utils.IconsPngType;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 public class MobESP extends Module {
    private final EnumSetting enumHelper;
@@ -31,8 +31,8 @@ public class MobESP extends Module {
    }
 
    static int getGroupSpawn(Entity entity) {
-      if (entity instanceof MobEntity && entity.isAlive()) {
-         return !(entity instanceof Monster) && entity.getType().getSpawnGroup() != SpawnGroup.MONSTER ? 2 : 1;
+      if (entity instanceof Mob && entity.isAlive()) {
+         return !(entity instanceof Enemy) && entity.getType().getCategory() != MobCategory.MONSTER ? 2 : 1;
       } else {
          return 0;
       }
@@ -40,15 +40,15 @@ public class MobESP extends Module {
 
    @Override
    protected void onRender3D(QueueCommand queueCommand) {
-      if (mc.world != null && mc.player != null) {
+      if (mc.level != null && mc.player != null) {
          int indexOf = this.enumHelper.getCurrentIndex();
          if (indexOf != 0) {
             this.updateCornersOutline();
-            Vec3d cameraPos = VertexConsumerUtilsVector.getCameraPos();
+            Vec3 cameraPos = VertexConsumerUtilsVector.getCameraPos();
             double x = cameraPos.x;
             double y = cameraPos.y;
             double z = cameraPos.z;
-            Matrix4f positionMatrix = queueCommand.matrices.peek().getPositionMatrix();
+            Matrix4f positionMatrix = queueCommand.matrices.last().pose();
             float tickProgress = queueCommand.tickProgress;
             int currentIndex = this.mobsCornersOutline.getCurrentIndex();
             int mobEspCounter = 0;
@@ -56,10 +56,10 @@ public class MobESP extends Module {
             for (Entity entity : FrameSnapshot.entities()) {
                int groupSpawn = getGroupSpawn(entity);
                if (groupSpawn != 0 && canFlag(currentIndex, groupSpawn)) {
-                  double mobEspValue = MathHelper.lerp((double)tickProgress, entity.lastX, entity.getX()) - entity.getX();
-                  double mobEspValue2 = MathHelper.lerp((double)tickProgress, entity.lastY, entity.getY()) - entity.getY();
-                  double mobEspValue3 = MathHelper.lerp((double)tickProgress, entity.lastZ, entity.getZ()) - entity.getZ();
-                  Box boundingBox = entity.getBoundingBox();
+                  double mobEspValue = Mth.lerp((double)tickProgress, entity.xo, entity.getX()) - entity.getX();
+                  double mobEspValue2 = Mth.lerp((double)tickProgress, entity.yo, entity.getY()) - entity.getY();
+                  double mobEspValue3 = Mth.lerp((double)tickProgress, entity.zo, entity.getZ()) - entity.getZ();
+                  AABB boundingBox = entity.getBoundingBox();
                   double vectorValue = (boundingBox.minX + boundingBox.maxX) * 0.5 + mobEspValue;
                   double destinationAmount = (boundingBox.minY + boundingBox.maxY) * 0.5 + mobEspValue2;
                   double destinationZ = (boundingBox.minZ + boundingBox.maxZ) * 0.5 + mobEspValue3;
@@ -149,7 +149,7 @@ public class MobESP extends Module {
       MobESP singleton2 = singleton;
       if (singleton2 != null && singleton2.isEnabled() && singleton2.enumHelper.getCurrentIndex() == 0) {
          int groupSpawn = getGroupSpawn(entity);
-         if (groupSpawn != 0 && canFlag(singleton2.mobsCornersOutline.getCurrentIndex(), groupSpawn) && entity.getEntityWorld().isClient()) {
+         if (groupSpawn != 0 && canFlag(singleton2.mobsCornersOutline.getCurrentIndex(), groupSpawn) && entity.level().isClientSide()) {
             singleton2.updateCornersOutline();
             return 0xFF000000 | (groupSpawn == 1 ? singleton2.mobEspValue : singleton2.cornersOutlineValue);
          } else {

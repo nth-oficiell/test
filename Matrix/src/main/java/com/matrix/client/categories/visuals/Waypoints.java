@@ -23,21 +23,21 @@ import com.google.gson.JsonObject;
 import java.awt.Color;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.VertexConsumerProvider.Immediate;
-import net.minecraft.client.util.BufferAllocator;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Camera;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.MultiBufferSource.BufferSource;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import ai.auth.Module;
 import com.matrix.client.utils.FovOptionsUtils;
 import com.matrix.client.utils.IconsPngType;
 import com.matrix.client.utils.SwordBot;
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 
 public class Waypoints extends Module {
    private final KeybindSetting keybindBase;
@@ -45,15 +45,15 @@ public class Waypoints extends Module {
    private final ButtonBase buttonBase;
    private final BooleanSetting booleanBase;
    private final BooleanSetting waypointsBooleanBase;
-   private static final Identifier identifier = Identifier.of("matrixclient", "textures/world/wp/waypoint.png");
+   private static final Identifier identifier = Identifier.fromNamespaceAndPath("matrixclient", "textures/world/wp/waypoint.png");
    private final BooleanSetting labelSetting;
    private final List<Waypoints.Waypoint> waypointsClearedItems;
    private static final Color OFF_WHITE = new Color(240, 243, 248, 255);
    private final DoubleSetting doubleHelper;
    private final DoubleSetting beamHeight;
    private final BooleanSetting edgeIndicator;
-   private Immediate immediate;
-   private BufferAllocator bufferAllocator;
+   private BufferSource immediate;
+   private ByteBufferBuilder bufferAllocator;
    private static final Color DISTANCE_LABEL_COLOR = new Color(160, 166, 178, 235);
    private final ButtonBase waypointsButtonBase;
    private final ButtonBase addHere = new ButtonBase("Add Here", "Drop a waypoint at your current position", "Add", this::updateWaypointsClearedWaypointsClearedItems);
@@ -62,7 +62,7 @@ public class Waypoints extends Module {
    @Override
    protected void onSwordBot(SwordBot swordBot) {
       if (this.isEnabled() && swordBot.getValue() == 1) {
-         if (mc.player != null && mc.currentScreen == null) {
+         if (mc.player != null && mc.screen == null) {
             if (this.keybindBase.isBoundTo(swordBot.getKey())) {
                this.updateWaypointsClearedWaypointsClearedItems();
             }
@@ -123,12 +123,12 @@ public class Waypoints extends Module {
 
    @Override
    public void onRender3D(QueueCommand queueCommand) {
-      if (this.isEnabled() && mc.player != null && mc.world != null && !this.waypointsClearedItems.isEmpty()) {
-         Camera camera = mc.gameRenderer.getCamera();
-         Vec3d cameraPos = camera.getCameraPos();
+      if (this.isEnabled() && mc.player != null && mc.level != null && !this.waypointsClearedItems.isEmpty()) {
+         Camera camera = mc.gameRenderer.getMainCamera();
+         Vec3 cameraPos = camera.position();
          long currentMillis = System.currentTimeMillis();
          float waypointsFactor = 0.85F + 0.15F * (float)Math.sin((float)(currentMillis % 10000L) / 1000.0F * 3.0F);
-         Matrix4f positionMatrix = queueCommand.matrices.peek().getPositionMatrix();
+         Matrix4f positionMatrix = queueCommand.matrices.last().pose();
          if (this.waypointsBooleanBase.isEnabled()) {
             float waypointsValue = (float)this.beamHeight.getValue();
             VertexConsumer buffer = VertexBuilderUtils.getBufferIMMEDIATE();
@@ -168,33 +168,33 @@ public class Waypoints extends Module {
 
          if (this.booleanBase.isEnabled()) {
             if (this.bufferAllocator == null) {
-               this.bufferAllocator = new BufferAllocator(524288);
-               this.immediate = VertexConsumerProvider.immediate(this.bufferAllocator);
+               this.bufferAllocator = new ByteBufferBuilder(524288);
+               this.immediate = MultiBufferSource.immediate(this.bufferAllocator);
             }
 
-            RenderLayer apply = TexBuilderUtils.texBuilderFunction.apply(identifier);
+            RenderType apply = TexBuilderUtils.texBuilderFunction.apply(identifier);
             VertexConsumer buffer2 = this.immediate.getBuffer(apply);
             float x = (float)this.doubleHelper.getValue() * waypointsFactor;
-            MatrixStack matrices = queueCommand.matrices;
+            PoseStack matrices = queueCommand.matrices;
 
             for (Waypoints.Waypoint waypoint2 : this.waypointsClearedItems) {
                int waypointsValue4 = waypoint2.color >> 16 & 0xFF;
                int waypointsValue5 = waypoint2.color >> 8 & 0xFF;
                int waypointsValue6 = waypoint2.color & 0xFF;
                int waypointsValue7 = (int)(255.0F * waypointsFactor);
-               matrices.push();
+               matrices.pushPose();
                matrices.translate(waypoint2.x - cameraPos.x, waypoint2.y - cameraPos.y + 1.2, waypoint2.z - cameraPos.z);
-               matrices.multiply(camera.getRotation());
+               matrices.mulPose(camera.rotation());
                matrices.scale(x, x, 1.0F);
-               Matrix4f positionMatrix2 = matrices.peek().getPositionMatrix();
-               buffer2.vertex(positionMatrix2, -1.0F, -1.0F, 0.0F).texture(0.0F, 1.0F).color(waypointsValue4, waypointsValue5, waypointsValue6, waypointsValue7);
-               buffer2.vertex(positionMatrix2, 1.0F, -1.0F, 0.0F).texture(1.0F, 1.0F).color(waypointsValue4, waypointsValue5, waypointsValue6, waypointsValue7);
-               buffer2.vertex(positionMatrix2, 1.0F, 1.0F, 0.0F).texture(1.0F, 0.0F).color(waypointsValue4, waypointsValue5, waypointsValue6, waypointsValue7);
-               buffer2.vertex(positionMatrix2, -1.0F, 1.0F, 0.0F).texture(0.0F, 0.0F).color(waypointsValue4, waypointsValue5, waypointsValue6, waypointsValue7);
-               matrices.pop();
+               Matrix4f positionMatrix2 = matrices.last().pose();
+               buffer2.addVertex(positionMatrix2, -1.0F, -1.0F, 0.0F).setUv(0.0F, 1.0F).setColor(waypointsValue4, waypointsValue5, waypointsValue6, waypointsValue7);
+               buffer2.addVertex(positionMatrix2, 1.0F, -1.0F, 0.0F).setUv(1.0F, 1.0F).setColor(waypointsValue4, waypointsValue5, waypointsValue6, waypointsValue7);
+               buffer2.addVertex(positionMatrix2, 1.0F, 1.0F, 0.0F).setUv(1.0F, 0.0F).setColor(waypointsValue4, waypointsValue5, waypointsValue6, waypointsValue7);
+               buffer2.addVertex(positionMatrix2, -1.0F, 1.0F, 0.0F).setUv(0.0F, 0.0F).setColor(waypointsValue4, waypointsValue5, waypointsValue6, waypointsValue7);
+               matrices.popPose();
             }
 
-            this.immediate.draw();
+            this.immediate.endBatch();
          }
       }
    }
@@ -219,7 +219,7 @@ public class Waypoints extends Module {
          if (this.waypointsClearedItems.size() >= 64) {
             DisabledEnabled.getInstance().handleDisabledEnabled("Waypoints", "Limit of 64 reached", false);
          } else {
-            Vec3d entityPos = mc.player.getEntityPos();
+            Vec3 entityPos = mc.player.position();
             String waypointsClearedText = this.stringBase.getCurrentText() != null && !this.stringBase.getCurrentText().isBlank()
                ? this.stringBase.getCurrentText().trim()
                : "wp" + (this.waypointsClearedItems.size() + 1);
@@ -233,12 +233,12 @@ public class Waypoints extends Module {
 
    private void updateWaypointsCleared3() {
       if (mc.player != null && !this.waypointsClearedItems.isEmpty()) {
-         Vec3d entityPos = mc.player.getEntityPos();
+         Vec3 entityPos = mc.player.position();
          int waypointsClearedLimit = -1;
          double maxValue = Double.MAX_VALUE;
 
          for (int i = 0; i < this.waypointsClearedItems.size(); i++) {
-            double squaredDistanceTo = entityPos.squaredDistanceTo(this.waypointsClearedItems.get(i).getVec3d());
+            double squaredDistanceTo = entityPos.distanceToSqr(this.waypointsClearedItems.get(i).getVec3d());
             if (squaredDistanceTo < maxValue) {
                maxValue = squaredDistanceTo;
                waypointsClearedLimit = i;
@@ -308,19 +308,19 @@ public class Waypoints extends Module {
 
    @Override
    public void onRender2D(TickProgress tickProgress) {
-      if (this.isEnabled() && mc.player != null && mc.world != null && !this.waypointsClearedItems.isEmpty()) {
-         if (this.labelSetting.isEnabled() && mc.currentScreen == null) {
-            Vec3d cameraPos = mc.gameRenderer.getCamera().getCameraPos();
-            int scaledWidth = mc.getWindow().getScaledWidth();
-            int scaledHeight = mc.getWindow().getScaledHeight();
-            float radians = (float)Math.toRadians(mc.gameRenderer.getCamera().getYaw());
-            float radians2 = (float)Math.toRadians(mc.gameRenderer.getCamera().getPitch());
+      if (this.isEnabled() && mc.player != null && mc.level != null && !this.waypointsClearedItems.isEmpty()) {
+         if (this.labelSetting.isEnabled() && mc.screen == null) {
+            Vec3 cameraPos = mc.gameRenderer.getMainCamera().position();
+            int scaledWidth = mc.getWindow().getGuiScaledWidth();
+            int scaledHeight = mc.getWindow().getGuiScaledHeight();
+            float radians = (float)Math.toRadians(mc.gameRenderer.getMainCamera().yRot());
+            float radians2 = (float)Math.toRadians(mc.gameRenderer.getMainCamera().xRot());
             float radians3 = (float)Math.toRadians(FovOptionsUtils.getValue());
             float waypointsValue = radians3 * ((float)scaledWidth / scaledHeight);
             float waypointsValue2 = 18.0F;
             float waypointsFactor = scaledWidth / 2.0F - waypointsValue2;
             float waypointsFactor2 = scaledHeight / 2.0F - waypointsValue2;
-            MatrixStack matrixStack = new MatrixStack();
+            PoseStack matrixStack = new PoseStack();
             MatrixClient.fontManager.setMatrixStack(matrixStack);
             MatrixPeekUtilsRender.handleMatrixStack(matrixStack);
             VertexTextureFont vertexTexture = MatrixClient.fontManager.getLargeFont();
@@ -328,8 +328,8 @@ public class Waypoints extends Module {
 
             for (Waypoints.Waypoint waypoint : this.waypointsClearedItems) {
                double distanceTo = cameraPos.distanceTo(waypoint.getVec3d());
-               Vec3d vec3d = new Vec3d(waypoint.x, waypoint.y + 1.2, waypoint.z);
-               Vec3d windowFramebuffer = VertexConsumerUtilsVector.getWindowFramebuffer(vec3d);
+               Vec3 vec3d = new Vec3(waypoint.x, waypoint.y + 1.2, waypoint.z);
+               Vec3 windowFramebuffer = VertexConsumerUtilsVector.getWindowFramebuffer(vec3d);
                boolean waypointsFlag = windowFramebuffer != null && windowFramebuffer.z > 0.0 && windowFramebuffer.z < 1.0;
                float waypointsValue4;
                float waypointsValue5;
@@ -351,7 +351,7 @@ public class Waypoints extends Module {
                      double deltaY = vec3d.y - cameraPos.y;
                      double deltaZ = vec3d.z - cameraPos.z;
                      double distance = Math.sqrt(deltaX * deltaX + deltaZ * deltaZ);
-                     double waypointsLimit = MathHelper.wrapDegrees(Math.toDegrees(Math.atan2(-deltaX, deltaZ)) - Math.toDegrees(radians)) * Math.PI / 180.0;
+                     double waypointsLimit = Mth.wrapDegrees(Math.toDegrees(Math.atan2(-deltaX, deltaZ)) - Math.toDegrees(radians)) * Math.PI / 180.0;
                      double waypointsValue8 = -Math.atan2(deltaY, distance) - radians2;
                      boolean waypointsFlag2 = Math.abs(waypointsLimit) < Math.PI / 2;
                      spotValue = (waypointsFlag2 ? waypointsLimit / (waypointsValue / 2.0) : (waypointsLimit >= 0.0 ? 1.0 : -1.0)) * waypointsFactor;
@@ -394,8 +394,8 @@ public class Waypoints extends Module {
    }
 
    public record Waypoint(double x, double y, double z, String name, int color) {
-      Vec3d getVec3d() {
-         return new Vec3d(this.x, this.y, this.z);
+      Vec3 getVec3d() {
+         return new Vec3(this.x, this.y, this.z);
       }
    }
 }

@@ -11,35 +11,35 @@ import com.matrix.client.render.QueueCommand;
 import com.matrix.client.render.VertexBuilderUtils;
 import com.matrix.client.world.MathClampUtils;
 import java.util.ArrayDeque;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.projectile.ProjectileUtil;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.c2s.play.BookUpdateC2SPacket;
-import net.minecraft.network.packet.c2s.play.ButtonClickC2SPacket;
-import net.minecraft.network.packet.c2s.play.ChatCommandSignedC2SPacket;
-import net.minecraft.network.packet.c2s.play.ChatMessageC2SPacket;
-import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
-import net.minecraft.network.packet.c2s.play.CommandExecutionC2SPacket;
-import net.minecraft.network.packet.c2s.play.CraftRequestC2SPacket;
-import net.minecraft.network.packet.c2s.play.CreativeInventoryActionC2SPacket;
-import net.minecraft.network.packet.c2s.play.PickItemFromBlockC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket.Action;
-import net.minecraft.network.packet.c2s.play.PlayerInteractBlockC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerInteractEntityC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerInteractItemC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
-import net.minecraft.network.packet.c2s.play.RequestCommandCompletionsC2SPacket;
-import net.minecraft.network.packet.c2s.play.SelectMerchantTradeC2SPacket;
-import net.minecraft.network.packet.c2s.play.UpdateSignC2SPacket;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.EntityHitResult;
-import net.minecraft.util.hit.HitResult.Type;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.RaycastContext;
-import net.minecraft.world.RaycastContext.FluidHandling;
-import net.minecraft.world.RaycastContext.ShapeType;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ServerboundChatCommandPacket;
+import net.minecraft.network.protocol.game.ServerboundChatCommandSignedPacket;
+import net.minecraft.network.protocol.game.ServerboundChatPacket;
+import net.minecraft.network.protocol.game.ServerboundCommandSuggestionPacket;
+import net.minecraft.network.protocol.game.ServerboundContainerButtonClickPacket;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.network.protocol.game.ServerboundEditBookPacket;
+import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.network.protocol.game.ServerboundPickItemFromBlockPacket;
+import net.minecraft.network.protocol.game.ServerboundPlaceRecipePacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action;
+import net.minecraft.network.protocol.game.ServerboundSelectTradePacket;
+import net.minecraft.network.protocol.game.ServerboundSetCreativeModeSlotPacket;
+import net.minecraft.network.protocol.game.ServerboundSignUpdatePacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.ClipContext.Block;
+import net.minecraft.world.level.ClipContext.Fluid;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult.Type;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import com.matrix.client.categories.combat.SilentAim;
 import ai.auth.Module;
@@ -53,7 +53,7 @@ import com.matrix.client.utils.IconsPngType;
 
 public class FakeLag extends Module {
    private int packetsHeldValue;
-   private Vec3d heldPos;
+   private Vec3 heldPos;
    private long lagTimeMs;
    private final EnumSetting enumHelper = new EnumSetting(
       "Mode", "Latency: always lag by Delay. Dynamic: only lag while you walk toward the player or mob you aim at.", "Dynamic", "Latency", "Dynamic"
@@ -63,14 +63,14 @@ public class FakeLag extends Module {
    private final ArrayDeque<FakeLag.Mark> arrayDeque;
    private long seesPacketsTimeIIi;
    private final BooleanSetting booleanBase;
-   private Vec3d entityPos;
+   private Vec3 entityPos;
    private final IntegerSetting integerHelper = new IntegerSetting(
       "Delay", "How long your packets are held, in milliseconds. Higher = more lag.", 100, 10, 1000, 10
    );
    private long packetsValue;
    private static final Options ANIMALS_TEAMMATES = Options.INSTANCE.getAnimalsTeammates(true);
 
-   private void handleDequeArray(InventoryPlayer inventoryPlayer, Vec3d entityPos) {
+   private void handleDequeArray(InventoryPlayer inventoryPlayer, Vec3 entityPos) {
       if (entityPos != null && !inventoryPlayer.isInventoryPlayerActive()) {
          if (this.arrayDeque.isEmpty()) {
             this.entityPos = entityPos;
@@ -91,32 +91,32 @@ public class FakeLag extends Module {
    }
 
    private static boolean canFlag(Packet<?> packet) {
-      return packet instanceof PlayerInteractEntityC2SPacket
-         || packet instanceof PlayerInteractBlockC2SPacket
-         || packet instanceof PlayerInteractItemC2SPacket
-         || packet instanceof PlayerActionC2SPacket
-         || packet instanceof ChatMessageC2SPacket
-         || packet instanceof CommandExecutionC2SPacket
-         || packet instanceof ChatCommandSignedC2SPacket
-         || packet instanceof RequestCommandCompletionsC2SPacket
-         || packet instanceof CreativeInventoryActionC2SPacket
-         || packet instanceof ButtonClickC2SPacket
-         || packet instanceof SelectMerchantTradeC2SPacket
-         || packet instanceof CraftRequestC2SPacket
-         || packet instanceof UpdateSignC2SPacket
-         || packet instanceof BookUpdateC2SPacket
-         || packet instanceof PickItemFromBlockC2SPacket;
+      return packet instanceof ServerboundInteractPacket
+         || packet instanceof ServerboundUseItemOnPacket
+         || packet instanceof ServerboundUseItemPacket
+         || packet instanceof ServerboundPlayerActionPacket
+         || packet instanceof ServerboundChatPacket
+         || packet instanceof ServerboundChatCommandPacket
+         || packet instanceof ServerboundChatCommandSignedPacket
+         || packet instanceof ServerboundCommandSuggestionPacket
+         || packet instanceof ServerboundSetCreativeModeSlotPacket
+         || packet instanceof ServerboundContainerButtonClickPacket
+         || packet instanceof ServerboundSelectTradePacket
+         || packet instanceof ServerboundPlaceRecipePacket
+         || packet instanceof ServerboundSignUpdatePacket
+         || packet instanceof ServerboundEditBookPacket
+         || packet instanceof ServerboundPickItemFromBlockPacket;
    }
 
    @Override
    protected void onRender3D(QueueCommand queueCommand) {
       if (this.booleanBase.isEnabled() && mc.player != null) {
          this.handleDequeArray(ConnectionTimeUtils.getTimeTimeMillis());
-         Vec3d entityPos = this.entityPos;
+         Vec3 entityPos = this.entityPos;
          if (entityPos != null && ConnectionTimeUtils.Outbound.canFlag(this)) {
-            if (!(entityPos.squaredDistanceTo(mc.player.getEntityPos()) < 0.0025)) {
-               float widthScaled = mc.player.getWidth() / 2.0F;
-               float height = mc.player.getHeight();
+            if (!(entityPos.distanceToSqr(mc.player.position()) < 0.0025)) {
+               float widthScaled = mc.player.getBbWidth() / 2.0F;
+               float height = mc.player.getBbHeight();
                if (!VertexBuilderUtils.canVector(entityPos.x, entityPos.y + height / 2.0, entityPos.z, height)) {
                   Matrix4f matrix = VertexBuilderUtils.getMatrix();
                   float fakeLagValue = VertexBuilderUtils.getAmountX(entityPos.x - widthScaled);
@@ -136,9 +136,9 @@ public class FakeLag extends Module {
    @Override
    protected void onEnable() {
       this.updatePacketsTime();
-      this.iIiWeakReferenceHelper.handleWeakReference(mc.world);
+      this.iIiWeakReferenceHelper.handleWeakReference(mc.level);
       this.seesPacketsTimeIIi = ConnectionTimeUtils.getTime();
-      this.entityPos = mc.player != null ? mc.player.getEntityPos() : null;
+      this.entityPos = mc.player != null ? mc.player.position() : null;
    }
 
    private void updateTime() {
@@ -160,10 +160,10 @@ public class FakeLag extends Module {
    }
 
    private static boolean canOffhandAction(Packet<?> packet) {
-      if (packet instanceof PlayerInteractEntityC2SPacket playerInteractEntityC2SPacke) {
+      if (packet instanceof ServerboundInteractPacket playerInteractEntityC2SPacke) {
          return PlayerCrystalUtils.canHandleFlag(playerInteractEntityC2SPacke);
       } else {
-         return packet instanceof ClickSlotC2SPacket ? true : packet instanceof PlayerActionC2SPacket playerActionC2SPacket && playerActionC2SPacket.getAction() == Action.SWAP_ITEM_WITH_OFFHAND;
+         return packet instanceof ServerboundContainerClickPacket ? true : packet instanceof ServerboundPlayerActionPacket playerActionC2SPacket && playerActionC2SPacket.getAction() == Action.SWAP_ITEM_WITH_OFFHAND;
       }
    }
 
@@ -171,23 +171,23 @@ public class FakeLag extends Module {
       return "Dynamic".equals(this.enumHelper.getCurrentOption());
    }
 
-   private boolean canPlayerPackets(long playerPacketsValue, Vec3d vec, Vec3d vec2) {
+   private boolean canPlayerPackets(long playerPacketsValue, Vec3 vec, Vec3 vec2) {
       if (playerPacketsValue < this.packetsValue) {
          return false;
       } else if (mc.player.isUsingItem() && !mc.player.isBlocking()) {
          return false;
-      } else if (!mc.player.isOnGround() && mc.player.fallDistance > 3.0) {
+      } else if (!mc.player.onGround() && mc.player.fallDistance > 3.0) {
          return false;
       } else if (!(
-         (this.packetsHeldValue == -1 ? null : mc.world.getEntityById(this.packetsHeldValue)) instanceof LivingEntity livingEntity
+         (this.packetsHeldValue == -1 ? null : mc.level.getEntity(this.packetsHeldValue)) instanceof LivingEntity livingEntity
             && !livingEntity.isRemoved()
             && livingEntity.isAlive()
       )) {
          return false;
       } else if (vec2 != null && vec != null) {
          double playerPacketsValue2 = mc.player.getEyeY() - mc.player.getY();
-         double widthScaled = livingEntity.getWidth() / 2.0;
-         double height = livingEntity.getHeight();
+         double widthScaled = livingEntity.getBbWidth() / 2.0;
+         double height = livingEntity.getBbHeight();
          double currentValue = LagFakeUtilsAmount.getAmount(vec.x, vec.y + playerPacketsValue2, vec.z, livingEntity.getX(), livingEntity.getY(), livingEntity.getZ(), widthScaled, height);
          double thresholdValue = LagFakeUtilsAmount.getAmount(vec2.x, vec2.y + playerPacketsValue2, vec2.z, livingEntity.getX(), livingEntity.getY(), livingEntity.getZ(), widthScaled, height);
          return !LagFakeUtilsConst.canFlag(currentValue, thresholdValue);
@@ -221,12 +221,12 @@ public class FakeLag extends Module {
 
    @Override
    protected void onReset() {
-      if (mc.player != null && mc.world != null) {
-         if (!this.iIiWeakReferenceHelper.canWeakReference(mc.world)) {
+      if (mc.player != null && mc.level != null) {
+         if (!this.iIiWeakReferenceHelper.canWeakReference(mc.level)) {
             ConnectionTimeUtils.Outbound.handle(this);
             this.updatePacketsTime();
-            this.iIiWeakReferenceHelper.handleWeakReference(mc.world);
-            this.entityPos = mc.player.getEntityPos();
+            this.iIiWeakReferenceHelper.handleWeakReference(mc.level);
+            this.entityPos = mc.player.position();
          }
 
          long seesPacketsTime = ConnectionTimeUtils.getTime();
@@ -235,7 +235,7 @@ public class FakeLag extends Module {
             this.heldPos = null;
             this.lagTimeMs = 0L;
             this.arrayDeque.clear();
-            this.entityPos = mc.player.getEntityPos();
+            this.entityPos = mc.player.position();
          }
 
          boolean equals = this.isEquals();
@@ -250,13 +250,13 @@ public class FakeLag extends Module {
 
    @Override
    protected void onPacketSend(InventoryPlayer inventoryPlayer) {
-      if (mc.isOnThread() && mc.player != null && this.iIiWeakReferenceHelper.canWeakReference(mc.world)) {
+      if (mc.isSameThread() && mc.player != null && this.iIiWeakReferenceHelper.canWeakReference(mc.level)) {
          if (!inventoryPlayer.isOpenedByClient()) {
             var packet = inventoryPlayer.packet;
             long llIValue = ConnectionTimeUtils.getTimeTimeMillis();
             long seesPacketsTime = ClientThreadUtils.getTime();
-            Vec3d vec3d = this.heldPos;
-            Vec3d vec3d2 = packet instanceof PlayerMoveC2SPacket playerMoveC2SPacket && playerMoveC2SPacket.changesPosition() ? new Vec3d(playerMoveC2SPacket.getX(0.0), playerMoveC2SPacket.getY(0.0), playerMoveC2SPacket.getZ(0.0)) : null;
+            Vec3 vec3d = this.heldPos;
+            Vec3 vec3d2 = packet instanceof ServerboundMovePlayerPacket playerMoveC2SPacket && playerMoveC2SPacket.hasPosition() ? new Vec3(playerMoveC2SPacket.getX(0.0), playerMoveC2SPacket.getY(0.0), playerMoveC2SPacket.getZ(0.0)) : null;
             if (vec3d2 != null) {
                this.heldPos = vec3d2;
             }
@@ -265,13 +265,13 @@ public class FakeLag extends Module {
                this.updateTime();
                this.seesPacketsTime = seesPacketsTime;
                this.handleDequeArray(inventoryPlayer, vec3d2);
-            } else if (this.seesPacketsTime != seesPacketsTime && !mc.player.isDead()) {
+            } else if (this.seesPacketsTime != seesPacketsTime && !mc.player.isDeadOrDying()) {
                long time;
                if (this.isEquals()) {
                   if (canFlag(packet)) {
                      this.updateTime();
                      this.seesPacketsTime = seesPacketsTime;
-                     if (packet instanceof PlayerInteractBlockC2SPacket) {
+                     if (packet instanceof ServerboundUseItemOnPacket) {
                         this.packetsValue = llIValue + 500L;
                      }
 
@@ -306,22 +306,22 @@ public class FakeLag extends Module {
    }
 
    private int getRaycastPlayer() {
-      Vec3d eyePos = mc.player.getEyePos();
-      Vec3d cosSin = MathClampUtils.getCosSin(SilentAim.getYawSilent(), SilentAim.getSilentPitch());
-      Vec3d add = eyePos.add(cosSin.multiply(10.0));
-      BlockHitResult raycast = mc.world.raycast(new RaycastContext(eyePos, add, ShapeType.COLLIDER, FluidHandling.NONE, mc.player));
+      Vec3 eyePos = mc.player.getEyePosition();
+      Vec3 cosSin = MathClampUtils.getCosSin(SilentAim.getYawSilent(), SilentAim.getSilentPitch());
+      Vec3 add = eyePos.add(cosSin.scale(10.0));
+      BlockHitResult raycast = mc.level.clip(new ClipContext(eyePos, add, Block.COLLIDER, Fluid.NONE, mc.player));
       if (raycast != null && raycast.getType() != Type.MISS) {
-         add = raycast.getPos();
+         add = raycast.getLocation();
       }
 
-      Box expand = mc.player.getBoundingBox().stretch(add.subtract(eyePos)).expand(1.0);
-      EntityHitResult raycast2 = ProjectileUtil.raycast(
+      AABB expand = mc.player.getBoundingBox().expandTowards(add.subtract(eyePos)).inflate(1.0);
+      EntityHitResult raycast2 = ProjectileUtil.getEntityHitResult(
          mc.player,
          eyePos,
          add,
          expand,
-         entity -> entity != mc.player && !entity.isSpectator() && entity.canHit() && EntityPlayerUtilsLiving.canSpectatorDead(entity, ANIMALS_TEAMMATES),
-         eyePos.squaredDistanceTo(add)
+         entity -> entity != mc.player && !entity.isSpectator() && entity.isPickable() && EntityPlayerUtilsLiving.canSpectatorDead(entity, ANIMALS_TEAMMATES),
+         eyePos.distanceToSqr(add)
       );
       return raycast2 != null && raycast2.getEntity() instanceof LivingEntity livingEntity ? livingEntity.getId() : -1;
    }
@@ -333,6 +333,6 @@ public class FakeLag extends Module {
       this.iIiWeakReferenceHelper.updateWeakReference();
    }
 
-   private record Mark(Vec3d pos, long until) {
+   private record Mark(Vec3 pos, long until) {
    }
 }

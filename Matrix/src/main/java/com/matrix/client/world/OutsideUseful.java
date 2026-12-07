@@ -1,8 +1,8 @@
 package com.matrix.client.world;
 
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Direction.Axis;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Direction.Axis;
 
 public final class OutsideUseful {
    public final BlockPos[] blockPoss;

@@ -6,16 +6,16 @@ import com.matrix.client.world.ChargeAmountApi;
 import com.matrix.client.world.ClampMath;
 import com.matrix.client.world.MathClampUtils;
 import java.util.function.Predicate;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.ShapeContext;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.item.BlockItem;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 import com.matrix.client.utils.HumanAimRotator;
 import com.matrix.client.utils.BlockHitResolver;
 import com.matrix.client.utils.HandleTime;
@@ -88,10 +88,10 @@ public final class BlockPosHelperBlocked {
          this.updateConfirmUnconfirmed();
          this.immutableText = null;
          this.blockedWorldFlag = false;
-         this.immutable = pos.toImmutable();
+         this.immutable = pos.immutable();
          this.blockSlot = value;
          this.defaultState = defaultState;
-         this.confirmUnconfirmedBlockPos = pos2 == null ? null : pos2.toImmutable();
+         this.confirmUnconfirmedBlockPos = pos2 == null ? null : pos2.immutable();
          this.maxConfirmTicks = Math.max(1, immutableBound);
          this.immutableActive = true;
          return true;
@@ -116,12 +116,12 @@ public final class BlockPosHelperBlocked {
       if (!this.immutableActive) {
          return BlockPosHelperBlocked.Result.IDLE;
       } else {
-         MinecraftClient instance = MinecraftClient.getInstance();
-         ClientPlayerEntity player = instance.player;
-         ClientWorld world = instance.world;
+         Minecraft instance = Minecraft.getInstance();
+         LocalPlayer player = instance.player;
+         ClientLevel world = instance.level;
          if (player != null && world != null) {
             BlockState blockState = world.getBlockState(this.immutable);
-            if (this.blockedWorldFlag ? !this.predicate.test(blockState) : !blockState.isOf(this.defaultState.getBlock())) {
+            if (this.blockedWorldFlag ? !this.predicate.test(blockState) : !blockState.is(this.defaultState.getBlock())) {
                if (!this.blockedWorldFlag && !BlockPosUtilsRespawn.canReplaceableAir(this.immutable)) {
                   return this.getText("blocked");
                } else {
@@ -144,7 +144,7 @@ public final class BlockPosHelperBlocked {
                   }
 
                   double amountDouble = this.blocked.getAmountDouble();
-                  Vec3d eyePos = player.getEyePos();
+                  Vec3 eyePos = player.getEyePosition();
                   if (this.blockHitResult == null || !this.canImmutableBlocked(this.blockHitResult, eyePos, amountDouble)) {
                      this.blockHitResult = this.getImmutableSide(eyePos, amountDouble, blockedHitValue, amountFloat);
                      if (this.blockHitResult == null) {
@@ -152,7 +152,7 @@ public final class BlockPosHelperBlocked {
                            return this.getText("no line of sight");
                         }
 
-                        this.blocked.handleEyeAction(Vec3d.ofCenter(this.immutable), false);
+                        this.blocked.handleEyeAction(Vec3.atCenterOf(this.immutable), false);
                         return BlockPosHelperBlocked.Result.AIMING;
                      }
                   }
@@ -167,14 +167,14 @@ public final class BlockPosHelperBlocked {
 
                   if (!this.blockedWorldFlag && FloorMathUtilsBlock.canCenterBlast(this.blockHitResult.getBlockPos())) {
                      FloorMathUtilsBlock.handle(true);
-                     this.blocked.handleEyeAction(this.blockHitResult.getPos(), false);
+                     this.blocked.handleEyeAction(this.blockHitResult.getLocation(), false);
                      return BlockPosHelperBlocked.Result.WAITING;
                   } else if (this.canBlockHit(player)) {
                      if (++this.unconfirmedValue > 40) {
                         return this.getText("unconfirmed");
                      } else {
                         FloorMathUtilsBlock.handle(false);
-                        this.blocked.handleEyeAction(this.blockHitResult.getPos(), false);
+                        this.blocked.handleEyeAction(this.blockHitResult.getLocation(), false);
                         return BlockPosHelperBlocked.Result.WAITING;
                      }
                   } else if (!this.blockedWorldFlag && FloorMathUtilsBlock.canInterpolatorLerped(this.immutable, FloorMathUtilsBlock.getValueInt())) {
@@ -183,19 +183,19 @@ public final class BlockPosHelperBlocked {
                      } else {
                         this.entityTime = entityTime;
                         FloorMathUtilsBlock.handle(true);
-                        this.blocked.handleEyeAction(this.blockHitResult.getPos(), false);
+                        this.blocked.handleEyeAction(this.blockHitResult.getLocation(), false);
                         return BlockPosHelperBlocked.Result.WAITING;
                      }
                   } else if (this.blocked.isFlag2()) {
                      return this.getBlockedHit(player, world, amountDouble, blockedHitValue, amountFloat, entityTime);
                   } else if (!this.blocked.canSelectedInventoryForInt(this.blockSlot)) {
-                     this.blocked.handleEyeAction(this.blockHitResult.getPos(), false);
+                     this.blocked.handleEyeAction(this.blockHitResult.getLocation(), false);
                      return BlockPosHelperBlocked.Result.WAITING;
                   } else {
-                     Direction direction = this.blockedWorldFlag ? null : this.blockHitResult.getSide();
+                     Direction direction = this.blockedWorldFlag ? null : this.blockHitResult.getDirection();
                      BlockHitResult eyeInstance = BlockHitResolver.findBlockHitOnFace(this.blockHitResult.getBlockPos(), direction, amountDouble, blockedHitValue, amountFloat);
                      if (eyeInstance == null) {
-                        this.blocked.handleEyeAction(this.blockHitResult.getPos(), false);
+                        this.blocked.handleEyeAction(this.blockHitResult.getLocation(), false);
                         return BlockPosHelperBlocked.Result.AIMING;
                      } else if (this.blocked.getAmount4() > 1.9) {
                         float[] blockedHitValues = BlockEntityUtils.getAmounts(eyePos, blockedHitValue, amountFloat, eyeInstance.getBlockPos(), direction, ClampMath.getSensitivityMouse());
@@ -212,8 +212,8 @@ public final class BlockPosHelperBlocked {
                         if (this.blocked.isFlag()
                            && this.blocked.isLedgerHandswap()
                            && (supplier == null || supplier.canTimeFlag(entityTime) && !supplier.canAmountTime(blockedHitValue, amountFloat, timeLong))
-                           && (this.blockedWorldFlag || world.canPlace(this.defaultState, this.immutable, ShapeContext.absent()))
-                           && (!this.blockedWorldFlag || !this.blocked.isSprintSneak() && !player.shouldCancelInteraction())) {
+                           && (this.blockedWorldFlag || world.isUnobstructed(this.defaultState, this.immutable, CollisionContext.empty()))
+                           && (!this.blockedWorldFlag || !this.blocked.isSprintSneak() && !player.isSecondaryUseActive())) {
                            BlockHitResolver.interactWithBlock(eyeInstance);
                            if (supplier != null) {
                               supplier.handle(timeLong, entityTime, blockedHitValue, amountFloat);
@@ -240,7 +240,7 @@ public final class BlockPosHelperBlocked {
       }
    }
 
-   private BlockHitResult getImmutableSide(Vec3d vec, double immutableSideValue, float boxLengthValue, float amountFloat) {
+   private BlockHitResult getImmutableSide(Vec3 vec, double immutableSideValue, float boxLengthValue, float amountFloat) {
       if (this.blockedWorldFlag) {
          return this.getImmutableFlag(BlockHitResolver.findNearestRotationHit(this.immutable, immutableSideValue, boxLengthValue, amountFloat), immutableSideDirections, null, immutableSideValue, boxLengthValue, amountFloat);
       } else {
@@ -248,13 +248,13 @@ public final class BlockPosHelperBlocked {
          double immutableSideLimit = Double.MAX_VALUE;
 
          for (Direction direction : immutableSideDirections) {
-            BlockPos offset = this.immutable.offset(direction);
+            BlockPos offset = this.immutable.relative(direction);
             if (!offset.equals(this.confirmUnconfirmedBlockPos) && !BlockPosUtilsRespawn.canReplaceableAir(offset)) {
                Direction opposite = direction.getOpposite();
                if (BlockEntityUtils.canBlockState(offset, opposite)) {
                   BlockHitResult eyeInstance = BlockHitResolver.findBlockHitAmongFaces(offset, new Direction[]{opposite}, opposite, immutableSideValue, boxLengthValue, amountFloat);
                   if (eyeInstance != null) {
-                     float[] wrapDegrees = MathClampUtils.getWrapDegrees(vec, eyeInstance.getPos());
+                     float[] wrapDegrees = MathClampUtils.getWrapDegrees(vec, eyeInstance.getLocation());
                      double immutableSideValue4 = BoxLengthUtils.getAmount(boxLengthValue, amountFloat, wrapDegrees[0], wrapDegrees[1])
                         + (FloorMathUtilsBlock.canInstanceWorld(offset) ? 360.0 : 0.0)
                         + (FloorMathUtilsBlock.canCenterBlast(offset) ? 720.0 : 0.0);
@@ -267,15 +267,15 @@ public final class BlockPosHelperBlocked {
             }
          }
 
-         return blockHitResult == null ? null : this.getImmutableFlag(blockHitResult, new Direction[]{blockHitResult.getSide()}, blockHitResult.getSide(), immutableSideValue, boxLengthValue, amountFloat);
+         return blockHitResult == null ? null : this.getImmutableFlag(blockHitResult, new Direction[]{blockHitResult.getDirection()}, blockHitResult.getDirection(), immutableSideValue, boxLengthValue, amountFloat);
       }
    }
 
-   private BlockPosHelperBlocked.Result getBlockedHit(ClientPlayerEntity clientPlayerEntity, ClientWorld clientWorld, double blockedHitValue, float blockValue, float amountFloat, long confirmTime) {
-      Direction direction = this.blockedWorldFlag ? null : this.blockHitResult.getSide();
+   private BlockPosHelperBlocked.Result getBlockedHit(LocalPlayer clientPlayerEntity, ClientLevel clientWorld, double blockedHitValue, float blockValue, float amountFloat, long confirmTime) {
+      Direction direction = this.blockedWorldFlag ? null : this.blockHitResult.getDirection();
       BlockHitResult eyeInstance = BlockHitResolver.findBlockHitOnFace(this.blockHitResult.getBlockPos(), direction, blockedHitValue, blockValue, amountFloat);
       if (eyeInstance == null) {
-         this.blocked.getEyeAction(this.blockHitResult.getPos());
+         this.blocked.getEyeAction(this.blockHitResult.getLocation());
          return BlockPosHelperBlocked.Result.AIMING;
       } else {
          HandleTime supplier = this.blocked.getSupplier();
@@ -283,8 +283,8 @@ public final class BlockPosHelperBlocked {
          if (this.blocked.isFlag()
             && this.blocked.isLedgerHandswap()
             && (supplier == null || supplier.canTimeFlag(confirmTime))
-            && (this.blockedWorldFlag || clientWorld.canPlace(this.defaultState, this.immutable, ShapeContext.absent()))
-            && (!this.blockedWorldFlag || !this.blocked.isSprintSneak() && !clientPlayerEntity.shouldCancelInteraction())) {
+            && (this.blockedWorldFlag || clientWorld.isUnobstructed(this.defaultState, this.immutable, CollisionContext.empty()))
+            && (!this.blockedWorldFlag || !this.blocked.isSprintSneak() && !clientPlayerEntity.isSecondaryUseActive())) {
             if (!this.blocked.canSelectedInventory(this.blockSlot)) {
                this.blocked.handleBlock(blockValue, amountFloat);
                return BlockPosHelperBlocked.Result.WAITING;
@@ -323,7 +323,7 @@ public final class BlockPosHelperBlocked {
          this.updateConfirmUnconfirmed();
          this.immutableText = null;
          this.blockedWorldFlag = true;
-         this.immutable = pos.toImmutable();
+         this.immutable = pos.immutable();
          this.blockSlot = value;
          this.predicate = predicate;
          this.maxConfirmTicks = Math.max(1, immutableBound);
@@ -334,25 +334,25 @@ public final class BlockPosHelperBlocked {
       }
    }
 
-   private boolean canBlockHit(ClientPlayerEntity clientPlayerEntity) {
+   private boolean canBlockHit(LocalPlayer clientPlayerEntity) {
       if (this.blockHitResult == null) {
          return false;
       } else {
          return !this.blockedWorldFlag
             ? FloorMathUtilsBlock.canInstanceWorld(this.blockHitResult.getBlockPos())
-            : FloorMathUtilsBlock.canInstanceWorld(this.immutable) && clientPlayerEntity.getInventory().getStack(this.blockSlot).getItem() instanceof BlockItem;
+            : FloorMathUtilsBlock.canInstanceWorld(this.immutable) && clientPlayerEntity.getInventory().getItem(this.blockSlot).getItem() instanceof BlockItem;
       }
    }
 
-   private boolean canImmutableBlocked(BlockHitResult blockHitResult, Vec3d vec, double immutableBlockedFactor) {
+   private boolean canImmutableBlocked(BlockHitResult blockHitResult, Vec3 vec, double immutableBlockedFactor) {
       BlockPos blockPos = blockHitResult.getBlockPos();
-      Direction side = blockHitResult.getSide();
+      Direction side = blockHitResult.getDirection();
       if (this.blockedWorldFlag) {
          if (!blockPos.equals(this.immutable)) {
             return false;
          }
       } else {
-         if (!blockPos.offset(side).equals(this.immutable) || blockPos.equals(this.confirmUnconfirmedBlockPos)) {
+         if (!blockPos.relative(side).equals(this.immutable) || blockPos.equals(this.confirmUnconfirmedBlockPos)) {
             return false;
          }
 
@@ -361,8 +361,8 @@ public final class BlockPosHelperBlocked {
          }
       }
 
-      Vec3d pos = blockHitResult.getPos();
-      if (vec.squaredDistanceTo(pos) > immutableBlockedFactor * immutableBlockedFactor) {
+      Vec3 pos = blockHitResult.getLocation();
+      if (vec.distanceToSqr(pos) > immutableBlockedFactor * immutableBlockedFactor) {
          return false;
       } else {
          float[] wrapDegrees = MathClampUtils.getWrapDegrees(vec, pos);
@@ -377,20 +377,20 @@ public final class BlockPosHelperBlocked {
 
    public int getBlockedHitImmutableActive() {
       if (this.immutableActive && this.blockHitResult != null) {
-         MinecraftClient instance = MinecraftClient.getInstance();
-         ClientPlayerEntity player = instance.player;
-         if (player != null && instance.world != null) {
+         Minecraft instance = Minecraft.getInstance();
+         LocalPlayer player = instance.player;
+         if (player != null && instance.level != null) {
             float blockedHitValue = this.blocked.getAmount();
             float amountFloat = this.blocked.getAmountFloat();
             if (!this.blockedWorldFlag && FloorMathUtilsBlock.canCenterBlast(this.blockHitResult.getBlockPos())) {
                return 1;
             } else if (BlockHitResolver.findBlockHitOnFace(
-                  this.blockHitResult.getBlockPos(), this.blockedWorldFlag ? null : this.blockHitResult.getSide(), this.blocked.getAmountDouble(), blockedHitValue, amountFloat
+                  this.blockHitResult.getBlockPos(), this.blockedWorldFlag ? null : this.blockHitResult.getDirection(), this.blocked.getAmountDouble(), blockedHitValue, amountFloat
                )
                != null) {
                return 0;
             } else {
-               float[] wrapDegrees = MathClampUtils.getWrapDegrees(player.getEyePos(), this.blockHitResult.getPos());
+               float[] wrapDegrees = MathClampUtils.getWrapDegrees(player.getEyePosition(), this.blockHitResult.getLocation());
                return (int)Math.ceil(BoxLengthUtils.getAmount(blockedHitValue, amountFloat, wrapDegrees[0], wrapDegrees[1]) / 15.0);
             }
          } else {

@@ -1,24 +1,24 @@
 package com.matrix.client.utils;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.registry.tag.BlockTags;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import com.matrix.client.utils.BlockPosApi;
 
 public final class CachedBlockWorldView implements BlockPosApi {
    private final Long2ObjectOpenHashMap<BlockState> blockStateCache = new Long2ObjectOpenHashMap();
-   private World world;
+   private Level world;
 
    @Override
    public float getBlastResistance(BlockPos pos) {
-      return this.getBlockState(pos).getBlock().getBlastResistance();
+      return this.getBlockState(pos).getBlock().getExplosionResistance();
    }
 
-   public CachedBlockWorldView bindWorld(World world) {
+   public CachedBlockWorldView bindWorld(Level world) {
       this.world = world;
       this.blockStateCache.clear();
       return this;
@@ -32,10 +32,10 @@ public final class CachedBlockWorldView implements BlockPosApi {
    @Override
    public int getToolNeeds(BlockPos pos) {
       BlockState blockState = this.getBlockState(pos);
-      if (!blockState.isIn(BlockTags.PICKAXE_MINEABLE)) {
+      if (!blockState.is(BlockTags.MINEABLE_WITH_PICKAXE)) {
          return 0;
       } else {
-         return !blockState.isIn(BlockTags.NEEDS_DIAMOND_TOOL) && !blockState.isIn(BlockTags.NEEDS_IRON_TOOL) ? 1 : 2;
+         return !blockState.is(BlockTags.NEEDS_DIAMOND_TOOL) && !blockState.is(BlockTags.NEEDS_IRON_TOOL) ? 1 : 2;
       }
    }
 
@@ -53,19 +53,19 @@ public final class CachedBlockWorldView implements BlockPosApi {
 
    @Override
    public float getHardnessWorld(BlockPos pos) {
-      return this.getBlockState(pos).getHardness(this.world, pos);
+      return this.getBlockState(pos).getDestroySpeed(this.world, pos);
    }
 
    @Override
    public boolean isBedrockOrObsidian(BlockPos pos) {
       BlockState blockState = this.getBlockState(pos);
-      return blockState.isOf(Blocks.OBSIDIAN) || blockState.isOf(Blocks.BEDROCK);
+      return blockState.is(Blocks.OBSIDIAN) || blockState.is(Blocks.BEDROCK);
    }
 
    @Override
    public boolean hasSolidTopFace(BlockPos pos) {
       BlockState blockState = this.getBlockState(pos);
-      return !blockState.isAir() && blockState.isSideSolidFullSquare(this.world, pos, Direction.UP);
+      return !blockState.isAir() && blockState.isFaceSturdy(this.world, pos, Direction.UP);
    }
 
    private BlockState getBlockState(BlockPos pos) {
@@ -83,21 +83,21 @@ public final class CachedBlockWorldView implements BlockPosApi {
 
          return long2objectopenhashmap;
       } else {
-         return Blocks.AIR.getDefaultState();
+         return Blocks.AIR.defaultBlockState();
       }
    }
 
    @Override
    public boolean isReplaceable(BlockPos pos) {
-      return this.getBlockState(pos).isReplaceable();
+      return this.getBlockState(pos).canBeReplaced();
    }
 
-   public World getWorld() {
+   public Level getWorld() {
       return this.world;
    }
 
    @Override
    public boolean isToolRequired(BlockPos pos) {
-      return this.getBlockState(pos).isToolRequired();
+      return this.getBlockState(pos).requiresCorrectToolForDrops();
    }
 }

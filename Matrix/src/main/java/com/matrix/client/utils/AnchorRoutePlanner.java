@@ -4,7 +4,7 @@ import com.matrix.client.inventory.BlockEntityUtils;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import java.util.List;
 import java.util.Locale;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.RoutedBreachingApi;
 import com.matrix.client.utils.PreferAnchorData;
 import com.matrix.client.utils.AStarPathfinder;
@@ -35,7 +35,7 @@ public final class AnchorRoutePlanner implements RoutedBreachingApi {
    private final PathGoals.Los lineOfSight;
    private long cachedCellKey;
    final int maxExpandedNodes;
-   private Vec3d cachedAnchor;
+   private Vec3 cachedAnchor;
    private final AStarPathfinder.Danger dangerModel;
    private double searchStartY;
    private long lowAnchorUntilTick;
@@ -52,17 +52,17 @@ public final class AnchorRoutePlanner implements RoutedBreachingApi {
    private int maxDrop;
    private boolean anchorRetryUsed;
    private PreferAnchorData.Kind routeKind;
-   private Vec3d lowAnchorPos;
+   private Vec3 lowAnchorPos;
    private int searchCount;
    private long crystalAnchorUntilTick;
    private boolean sprintGapsAllowed;
    private long searchStartTick;
    private long latestTick;
-   private Vec3d routeAnchorPos;
+   private Vec3 routeAnchorPos;
    final int searchStepBudget;
    private final Long2LongOpenHashMap blockedCellExpiryTicks = new Long2LongOpenHashMap();
    private double directDistanceTicks;
-   private Vec3d crystalAnchorPos;
+   private Vec3 crystalAnchorPos;
    private PreferAnchorData.Kind cachedKind;
    private boolean cachedCrystalNear;
    private float hpBudget;
@@ -84,8 +84,8 @@ public final class AnchorRoutePlanner implements RoutedBreachingApi {
       );
    }
 
-   private PathFollower.Cmd getFallbackWalkCommand(Vec3d vec, PreferAnchorData preferAnchorData) {
-      Vec3d vec3d = resolveTargetPoint(preferAnchorData, vec);
+   private PathFollower.Cmd getFallbackWalkCommand(Vec3 vec, PreferAnchorData preferAnchorData) {
+      Vec3 vec3d = resolveTargetPoint(preferAnchorData, vec);
       if (vec3d == null) {
          return new PathFollower.Cmd(false, 0.0, 0.0, false, false, false, false, 0, 0.0, null);
       } else {
@@ -105,7 +105,7 @@ public final class AnchorRoutePlanner implements RoutedBreachingApi {
                double sin = Math.sin(angle);
                double apiWalkFactor4 = apiWalkFactor * cos - apiWalkFactor2 * sin;
                double apiWalkFactor5 = apiWalkFactor * sin + apiWalkFactor2 * cos;
-               Vec3d vec3d2 = new Vec3d(vec.x + apiWalkFactor4 * min3, vec.y, vec.z + apiWalkFactor5 * min3);
+               Vec3 vec3d2 = new Vec3(vec.x + apiWalkFactor4 * min3, vec.y, vec.z + apiWalkFactor5 * min3);
                if (PathFollower.isTraceable(this.world, vec, vec3d2, true, 1.5, Math.min(this.maxDrop, 1))) {
                   return new PathFollower.Cmd(true, apiWalkFactor4, apiWalkFactor5, false, false, false, false, 0, hypot, AStarPathfinder.Move.WALK);
                }
@@ -128,23 +128,23 @@ public final class AnchorRoutePlanner implements RoutedBreachingApi {
       }
    }
 
-   private static Vec3d resolveTargetPoint(PreferAnchorData preferAnchorData, Vec3d vec) {
-      Vec3d preferAnchor = preferAnchorData.getPreferAnchor();
+   private static Vec3 resolveTargetPoint(PreferAnchorData preferAnchorData, Vec3 vec) {
+      Vec3 preferAnchor = preferAnchorData.getPreferAnchor();
       if (preferAnchor == null || !Double.isFinite(preferAnchor.x) || !Double.isFinite(preferAnchor.z)) {
          return null;
       } else {
-         return !Double.isFinite(preferAnchor.y) ? new Vec3d(preferAnchor.x, vec.y, preferAnchor.z) : preferAnchor;
+         return !Double.isFinite(preferAnchor.y) ? new Vec3(preferAnchor.x, vec.y, preferAnchor.z) : preferAnchor;
       }
    }
 
-   public boolean canReachDirectly(long max, Vec3d vec, PreferAnchorData preferAnchorData) {
+   public boolean canReachDirectly(long max, Vec3 vec, PreferAnchorData preferAnchorData) {
       this.latestTick = max;
       if (this.directOnly) {
          this.currentMode = AnchorRoutePlanner.Mode.DIRECT;
          return true;
       } else if (vec != null && isFiniteVec(vec) && preferAnchorData != null && preferAnchorData.anchor() != null) {
          PreferAnchorData anchorLow = this.resolveLowAnchor(max, preferAnchorData);
-         Vec3d vec3d = resolveTargetPoint(anchorLow, vec);
+         Vec3 vec3d = resolveTargetPoint(anchorLow, vec);
          if (vec3d == null) {
             return false;
          } else if (!this.isTargetReachable(max, vec, anchorLow, vec3d)) {
@@ -196,7 +196,7 @@ public final class AnchorRoutePlanner implements RoutedBreachingApi {
 
    PreferAnchorData resolveLowAnchor(long anchorLowLimit, PreferAnchorData anchorLow) {
       if (anchorLow != null && anchorLow.kind() == PreferAnchorData.Kind.MELEE_LOW && anchorLow.anchor() != null) {
-         Vec3d vec3d2 = this.lowAnchorPos;
+         Vec3 vec3d2 = this.lowAnchorPos;
          if (vec3d2 == null || anchorLowLimit >= this.lowAnchorUntilTick || anchorLowLimit < this.lowAnchorUntilTick - 60L) {
             return anchorLow;
          } else {
@@ -211,8 +211,8 @@ public final class AnchorRoutePlanner implements RoutedBreachingApi {
       return this.activeSearch != null;
    }
 
-   private static PathFollower.Cmd getDirectWalkCommand(Vec3d vec, PreferAnchorData preferAnchorData) {
-      Vec3d vec3d = preferAnchorData == null ? null : preferAnchorData.getPreferAnchor();
+   private static PathFollower.Cmd getDirectWalkCommand(Vec3 vec, PreferAnchorData preferAnchorData) {
+      Vec3 vec3d = preferAnchorData == null ? null : preferAnchorData.getPreferAnchor();
       if (vec != null && vec3d != null) {
          double deltaX = vec3d.x - vec.x;
          double deltaZ = vec3d.z - vec.z;
@@ -232,7 +232,7 @@ public final class AnchorRoutePlanner implements RoutedBreachingApi {
       }
    }
 
-   static boolean isFarFrom(Vec3d vec, Vec3d vec2) {
+   static boolean isFarFrom(Vec3 vec, Vec3 vec2) {
       return vec != null && vec2 != null ? vec.distanceTo(vec2) > 2.0 || Math.abs(vec.y - vec2.y) >= 0.9 : vec != vec2;
    }
 
@@ -253,7 +253,7 @@ public final class AnchorRoutePlanner implements RoutedBreachingApi {
       }
    }
 
-   private double[] findStartCell(Vec3d vec, Vec3d vec2, boolean apiFlag) {
+   private double[] findStartCell(Vec3 vec, Vec3 vec2, boolean apiFlag) {
       int apiValue = (int)Math.floor(vec.x);
       int z2 = (int)Math.floor(vec.z);
       if (!apiFlag && vec2 != null && Double.isFinite(vec2.x) && Double.isFinite(vec2.z)) {
@@ -345,7 +345,7 @@ public final class AnchorRoutePlanner implements RoutedBreachingApi {
          : PathGoals.createGoalForPreference(preferAnchorData, this.lineOfSight, byteHashValue));
    }
 
-   private static boolean isFiniteVec(Vec3d vec) {
+   private static boolean isFiniteVec(Vec3 vec) {
       return Double.isFinite(vec.x) && Double.isFinite(vec.y) && Double.isFinite(vec.z);
    }
 
@@ -402,7 +402,7 @@ public final class AnchorRoutePlanner implements RoutedBreachingApi {
    }
 
    boolean isCrystalAnchorKnown(long anchorDistanceLimit, PreferAnchorData preferAnchorData) {
-      Vec3d vec3d4 = this.crystalAnchorPos;
+      Vec3 vec3d4 = this.crystalAnchorPos;
       if (preferAnchorData == null || preferAnchorData.kind() != PreferAnchorData.Kind.CRYSTAL || preferAnchorData.anchor() == null || vec3d4 == null) {
          return false;
       } else {
@@ -410,7 +410,7 @@ public final class AnchorRoutePlanner implements RoutedBreachingApi {
       }
    }
 
-   public PathFollower.Cmd computeWalkCommand(long max, Vec3d vec, Vec3d vec2, boolean searchingRoutedFlag, boolean searchingRoutedFlag2, boolean searchingRoutedFlag3, PreferAnchorData preferAnchorData) {
+   public PathFollower.Cmd computeWalkCommand(long max, Vec3 vec, Vec3 vec2, boolean searchingRoutedFlag, boolean searchingRoutedFlag2, boolean searchingRoutedFlag3, PreferAnchorData preferAnchorData) {
       this.latestTick = max;
       if (this.directOnly) {
          this.currentMode = AnchorRoutePlanner.Mode.DIRECT;
@@ -419,7 +419,7 @@ public final class AnchorRoutePlanner implements RoutedBreachingApi {
       } else if (vec != null && isFiniteVec(vec) && preferAnchorData != null && preferAnchorData.anchor() != null) {
          PreferAnchorData anchorLow = this.resolveLowAnchor(max, preferAnchorData);
          this.pruneExpiredBlockedCells(max);
-         Vec3d anchor = anchorLow.anchor();
+         Vec3 anchor = anchorLow.anchor();
          boolean searchingRoutedFlag4 = this.routeKind != null && this.routeKind != anchorLow.kind();
          boolean searchingRoutedFlag5 = this.routeAnchorPos != null && hasAnchorShifted(this.routeAnchorPos, anchor);
          boolean searchingRoutedFlag6 = this.routeNodes != null && max - this.routeSearchTick >= 8L;
@@ -477,7 +477,7 @@ public final class AnchorRoutePlanner implements RoutedBreachingApi {
    public static AnchorRoutePlanner create(RayBudget rayBudget, AStarPathfinder.Danger danger) {
       PathGoals.Los los = (x, y, z, x2, y2, z2) -> PathfindingWorldAdapter.isWorldAndPlayerPresent()
          && (rayBudget == null || rayBudget.tryReserveRays(1, 3))
-         && BlockEntityUtils.canSubtractRaycast(new Vec3d(x, y, z), new Vec3d(x2, y2, z2));
+         && BlockEntityUtils.canSubtractRaycast(new Vec3(x, y, z), new Vec3(x2, y2, z2));
       return new AnchorRoutePlanner(new PathfindingWorldAdapter(), los, danger == null ? AStarPathfinder.Danger.INSTANCE : danger, false);
    }
 
@@ -503,8 +503,8 @@ public final class AnchorRoutePlanner implements RoutedBreachingApi {
                if (!this.anchorRetryUsed && preferAnchorData.kind() == PreferAnchorData.Kind.MELEE && this.meleeRetryCount < 1) {
                   this.meleeRetryCount++;
                   this.anchorRetryUsed = true;
-                  Vec3d anchor = preferAnchorData.anchor();
-                  this.startSearch(PathGoals.createCubeAreaGoal(new Vec3d(anchor.x, anchor.y + 1.0, anchor.z), preferAnchorData.prefer(), this.lineOfSight, 16));
+                  Vec3 anchor = preferAnchorData.anchor();
+                  this.startSearch(PathGoals.createCubeAreaGoal(new Vec3(anchor.x, anchor.y + 1.0, anchor.z), preferAnchorData.prefer(), this.lineOfSight, 16));
                   return;
                }
 
@@ -660,7 +660,7 @@ public final class AnchorRoutePlanner implements RoutedBreachingApi {
       }
    }
 
-   private void startNewSearch(long time, Vec3d vec, Vec3d vec2, boolean vecFlag, PreferAnchorData vecData) {
+   private void startNewSearch(long time, Vec3 vec, Vec3 vec2, boolean vecFlag, PreferAnchorData vecData) {
       double[] api = this.findStartCell(vec, vec2, vecFlag);
       if (api != null) {
          this.searchStartX = (int)api[0];
@@ -674,7 +674,7 @@ public final class AnchorRoutePlanner implements RoutedBreachingApi {
       }
    }
 
-   private boolean isTargetReachable(long time, Vec3d vec, PreferAnchorData preferAnchorData, Vec3d vec2) {
+   private boolean isTargetReachable(long time, Vec3 vec, PreferAnchorData preferAnchorData, Vec3 vec2) {
       double meleeKindValue = PathFollower.traceGroundHeight(this.world, vec, vec2, true, 16.0, this.maxDrop);
       if (Double.isNaN(meleeKindValue)) {
          return false;
@@ -689,7 +689,7 @@ public final class AnchorRoutePlanner implements RoutedBreachingApi {
          } else if (preferAnchorData.kind() == PreferAnchorData.Kind.CELL) {
             return true;
          } else {
-            Vec3d vec3d = preferAnchorData.anchor();
+            Vec3 vec3d = preferAnchorData.anchor();
             if (preferAnchorData.kind() == PreferAnchorData.Kind.MELEE_LOW && !isWithinStepHeight(groundY, vec3d.y)) {
                return false;
             } else {
@@ -703,7 +703,7 @@ public final class AnchorRoutePlanner implements RoutedBreachingApi {
                      && this.cachedAnchor != null
                      && time >= this.cachedAtTick
                      && time - this.cachedAtTick < 5L
-                     && this.cachedAnchor.squaredDistanceTo(vec3d) <= 0.0625
+                     && this.cachedAnchor.distanceToSqr(vec3d) <= 0.0625
                      && flag == this.cachedCrystalNear) {
                      return this.cachedReachable;
                   } else {
@@ -803,7 +803,7 @@ public final class AnchorRoutePlanner implements RoutedBreachingApi {
       }
    }
 
-   static boolean isVeryFarFrom(Vec3d vec, Vec3d vec2) {
+   static boolean isVeryFarFrom(Vec3 vec, Vec3 vec2) {
       return vec != null && vec2 != null ? vec.distanceTo(vec2) > 4.0 || Math.abs(vec.y - vec2.y) >= 0.9 : vec != vec2;
    }
 
@@ -812,7 +812,7 @@ public final class AnchorRoutePlanner implements RoutedBreachingApi {
       return this.directOnly ? 3 : this.maxDrop;
    }
 
-   static boolean hasAnchorShifted(Vec3d vec, Vec3d vec2) {
+   static boolean hasAnchorShifted(Vec3 vec, Vec3 vec2) {
       return vec != null && vec2 != null ? Math.hypot(vec.x - vec2.x, vec.z - vec2.z) > 1.25 || isFarFrom(vec, vec2) : vec != vec2;
    }
 

@@ -8,11 +8,11 @@ import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.AddressMode;
 import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.blaze3d.textures.GpuSampler;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import java.nio.ByteBuffer;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
-import net.minecraft.client.gl.GpuSampler;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
@@ -93,7 +93,7 @@ public class SamplerMask {
             this.handleAllocMem(samplerBindLimit, textureHeight);
             CommandEncoder commandEncoder = RenderSystem.getDevice().createCommandEncoder();
             this.handleBufferAlloc(commandEncoder);
-            GpuBufferSlice write = RenderSystem.getDynamicUniforms().write(RenderSystem.getModelViewMatrix(), VECTOR4F, VECTOR3F, MATRIX4F);
+            GpuBufferSlice write = RenderSystem.getDynamicUniforms().writeTransform(RenderSystem.getModelViewMatrix(), VECTOR4F, VECTOR3F, MATRIX4F);
 
             try (RenderPass renderPass = commandEncoder.createRenderPass(() -> "matrixclient:mask_diff", gpuTextureView, OptionalInt.of(0))) {
                renderPass.setPipeline(SamplerBuilderUtils.SAMPLER_BIND_PIPELINE);

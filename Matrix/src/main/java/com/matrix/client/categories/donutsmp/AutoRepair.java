@@ -7,10 +7,10 @@ import com.matrix.client.config.IntegerSetting;
 import com.matrix.client.inventory.InventorySelectedUtils;
 import com.matrix.client.inventory.InventoryStackUtilsEmpty;
 import com.matrix.client.utils.IconsPngType;
-import net.minecraft.enchantment.Enchantments;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.Enchantments;
 
 /**
  * AutoRepair - heals a damaged mending item in your main hand while you farm XP.
@@ -57,18 +57,18 @@ public class AutoRepair extends Module {
 
    @Override
    public void onReset() {
-      if (mc.player == null || mc.interactionManager == null) {
+      if (mc.player == null || mc.gameMode == null) {
          return;
       }
-      if (mc.currentScreen != null) {
+      if (mc.screen != null) {
          return;
       }
 
-      PlayerInventory inventory = mc.player.getInventory();
+      Inventory inventory = mc.player.getInventory();
       int current = inventory.getSelectedSlot();
 
       if (this.repairSlot >= 0) {
-         ItemStack repairing = inventory.getStack(this.repairSlot);
+         ItemStack repairing = inventory.getItem(this.repairSlot);
          if (!this.isDamagedMending(repairing)) {
             boolean restored = this.restoreSetting.isEnabled() && this.previousSlot >= 0 && current == this.repairSlot;
             if (restored) {
@@ -84,7 +84,7 @@ public class AutoRepair extends Module {
          return;
       }
 
-      if (this.isDamagedMending(inventory.getStack(current))) {
+      if (this.isDamagedMending(inventory.getItem(current))) {
          // The item is already in the main hand: watch it until mending fills it.
          this.repairSlot = current;
          this.previousSlot = current;
@@ -121,18 +121,18 @@ public class AutoRepair extends Module {
          return false;
       }
 
-      int remaining = max - stack.getDamage();
+      int remaining = max - stack.getDamageValue();
       return remaining * 100L <= (long)max * this.thresholdSetting.getValue();
    }
 
    private int findDamagedMendingSlot() {
-      PlayerInventory inventory = mc.player.getInventory();
+      Inventory inventory = mc.player.getInventory();
       int best = -1;
       int bestRemaining = Integer.MAX_VALUE;
       for (int i = 0; i < 9; i++) {
-         ItemStack stack = inventory.getStack(i);
+         ItemStack stack = inventory.getItem(i);
          if (this.isDamagedMending(stack)) {
-            int remaining = stack.getMaxDamage() - stack.getDamage();
+            int remaining = stack.getMaxDamage() - stack.getDamageValue();
             if (remaining < bestRemaining) {
                bestRemaining = remaining;
                best = i;
@@ -145,7 +145,7 @@ public class AutoRepair extends Module {
 
    private void notifyPlayer(String text) {
       if (mc.player != null) {
-         mc.player.sendMessage(Text.literal("\u00a7b[AutoRepair]\u00a7r " + text), false);
+         mc.player.displayClientMessage(Component.literal("\u00a7b[AutoRepair]\u00a7r " + text), false);
       }
    }
 }

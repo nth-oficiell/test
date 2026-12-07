@@ -7,21 +7,6 @@ import com.matrix.client.config.IntegerSetting;
 import com.matrix.client.mixins.AccessorClientPlayNetworkHandler;
 import com.matrix.client.mixins.AccessorInput;
 import com.matrix.client.mixins.AccessorKeyBinding;
-import net.minecraft.client.network.ClientPlayNetworkHandler;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.option.GameOptions;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.option.Perspective;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.client.util.InputUtil.Key;
-import net.minecraft.client.util.InputUtil.Type;
-import net.minecraft.client.world.ClientChunkManager;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.player.PlayerAbilities;
-import net.minecraft.util.PlayerInput;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec2f;
-import net.minecraft.util.math.Vec3d;
 import org.lwjgl.glfw.GLFW;
 import com.matrix.client.categories.bots.AutoAreaMiner;
 import com.matrix.client.categories.bots.AutoBuilder;
@@ -30,6 +15,21 @@ import ai.auth.ModuleRegistry;
 import com.matrix.client.categories.movement.AutoWalk;
 import com.matrix.client.utils.ElytraAutoUtils;
 import com.matrix.client.utils.IconsPngType;
+import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.platform.InputConstants.Key;
+import com.mojang.blaze3d.platform.InputConstants.Type;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Options;
+import net.minecraft.client.multiplayer.ClientChunkCache;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Abilities;
+import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.phys.Vec2;
+import net.minecraft.world.phys.Vec3;
 
 public class Freecam extends Module {
    private final BooleanSetting booleanBase;
@@ -49,7 +49,7 @@ public class Freecam extends Module {
    private boolean leftPressed;
    private double startPerspectiveRaw;
    private boolean sneakPressed;
-   private Perspective perspective;
+   private CameraType perspective;
    private float clamp;
    private double startLerp;
    private float iIiAmount;
@@ -62,7 +62,7 @@ public class Freecam extends Module {
    private boolean pressedRaw;
    private boolean pressedRawPerspectiveRaw;
    private boolean backPressed;
-   private ClientWorld world;
+   private ClientLevel world;
    private boolean flying;
    private boolean jumpPressed;
    private double endLerp;
@@ -74,12 +74,12 @@ public class Freecam extends Module {
       return isInstanceFlag() && singleton.showOwnBody.isEnabled();
    }
 
-   private void handleFlagVelocity(ClientPlayerEntity clientPlayerEntity, double velocityLimit, boolean velocityFlag) {
-      Vec3d velocity = clientPlayerEntity.getVelocity();
+   private void handleFlagVelocity(LocalPlayer clientPlayerEntity, double velocityLimit, boolean velocityFlag) {
+      Vec3 velocity = clientPlayerEntity.getDeltaMovement();
       double x = velocity.x;
       double z = velocity.z;
       if (!(x * x + z * z < velocityLimit)) {
-         double angle = Math.toRadians(clientPlayerEntity.getYaw());
+         double angle = Math.toRadians(clientPlayerEntity.getYRot());
          double sin = -Math.sin(angle);
          double cos = Math.cos(angle);
          double velocityLimit2 = x * sin + z * cos;
@@ -99,14 +99,14 @@ public class Freecam extends Module {
       }
    }
 
-   private static boolean canCodeCategory(KeyBinding keyBinding) {
-      if (mc.currentScreen == null && mc.isWindowFocused()) {
+   private static boolean canCodeCategory(KeyMapping keyBinding) {
+      if (mc.screen == null && mc.isWindowActive()) {
          Key boundKey = ((AccessorKeyBinding)keyBinding).getBoundKey();
-         long handle = mc.getWindow().getHandle();
-         if (boundKey.getCategory() != Type.KEYSYM) {
-            return boundKey.getCategory() == Type.MOUSE ? GLFW.glfwGetMouseButton(handle, boundKey.getCode()) == 1 : false;
+         long handle = mc.getWindow().handle();
+         if (boundKey.getType() != Type.KEYSYM) {
+            return boundKey.getType() == Type.MOUSE ? GLFW.glfwGetMouseButton(handle, boundKey.getValue()) == 1 : false;
          } else {
-            return boundKey.getCode() != InputUtil.UNKNOWN_KEY.getCode() && GLFW.glfwGetKey(handle, boundKey.getCode()) == 1;
+            return boundKey.getValue() != InputConstants.UNKNOWN.getValue() && GLFW.glfwGetKey(handle, boundKey.getValue()) == 1;
          }
       } else {
          return false;
@@ -128,7 +128,7 @@ public class Freecam extends Module {
    }
 
    public float getLerp(float delta) {
-      return MathHelper.lerp(delta, this.lastCameraPitch, this.clamp);
+      return Mth.lerp(delta, this.lastCameraPitch, this.clamp);
    }
 
    private void updateFlag() {
@@ -141,18 +141,18 @@ public class Freecam extends Module {
    public void handleClampAmount(double clampFactor, double clampFactor2) {
       double clampFactor3 = this.lookSensitivity.getValue();
       this.degrees += (float)(clampFactor * clampFactor3) * 0.15F;
-      this.clamp = MathHelper.clamp(this.clamp + (float)(clampFactor2 * clampFactor3) * 0.15F, -90.0F, 90.0F);
+      this.clamp = Mth.clamp(this.clamp + (float)(clampFactor2 * clampFactor3) * 0.15F, -90.0F, 90.0F);
    }
 
    @Override
    protected void onReset() {
-      if (mc.player != null && mc.world != null) {
+      if (mc.player != null && mc.level != null) {
          if (this.perspectiveSwitched) {
             this.updatePerspectiveRaw();
          }
 
          if (this.freecamActive) {
-            if (mc.world != this.world) {
+            if (mc.level != this.world) {
                this.setEnabled(false);
             } else {
                boolean iIiFlag = isFlag();
@@ -169,16 +169,16 @@ public class Freecam extends Module {
                this.startPerspectiveRaw = this.endPerspectiveRaw;
                this.iIiAmount = this.degrees;
                this.lastCameraPitch = this.clamp;
-               PlayerAbilities abilities = mc.player.getAbilities();
-               if (!iIiFlag && abilities.creativeMode) {
+               Abilities abilities = mc.player.getAbilities();
+               if (!iIiFlag && abilities.instabuild) {
                   abilities.flying = false;
                   this.iIiActive = true;
                }
 
-               GameOptions options = mc.options;
-               double iIiFactor = getAmount(options.forwardKey, options.backKey);
-               double iIiFactor2 = getAmount(options.leftKey, options.rightKey);
-               double iIiFactor3 = getAmount(options.jumpKey, options.sneakKey);
+               Options options = mc.options;
+               double iIiFactor = getAmount(options.keyUp, options.keyDown);
+               double iIiFactor2 = getAmount(options.keyLeft, options.keyRight);
+               double iIiFactor3 = getAmount(options.keyJump, options.keyShift);
                double iIiFactor4 = this.doubleHelper.getValue();
                double iIiFactor5 = this.smoothing.isEnabled() ? 0.5 : 1.0;
                double angle = Math.toRadians(this.degrees);
@@ -195,99 +195,99 @@ public class Freecam extends Module {
    }
 
    private void updateFlagForward() {
-      ClientPlayerEntity player = mc.player;
-      GameOptions options = mc.options;
-      PlayerInput playerInput = player.input.playerInput;
-      this.inputActive = canCodeCategory(options.forwardKey) || playerInput.forward();
-      this.backPressed = canCodeCategory(options.backKey) || playerInput.backward();
-      this.leftPressed = canCodeCategory(options.leftKey) || playerInput.left();
-      this.rightPressed = canCodeCategory(options.rightKey) || playerInput.right();
-      this.jumpPressed = canCodeCategory(options.jumpKey) || playerInput.jump();
-      this.sneakPressed = canCodeCategory(options.sneakKey) || playerInput.sneak() || player.isSneaking();
-      this.forwardActive = canCodeCategory(options.sprintKey) || playerInput.sprint();
+      LocalPlayer player = mc.player;
+      Options options = mc.options;
+      Input playerInput = player.input.keyPresses;
+      this.inputActive = canCodeCategory(options.keyUp) || playerInput.forward();
+      this.backPressed = canCodeCategory(options.keyDown) || playerInput.backward();
+      this.leftPressed = canCodeCategory(options.keyLeft) || playerInput.left();
+      this.rightPressed = canCodeCategory(options.keyRight) || playerInput.right();
+      this.jumpPressed = canCodeCategory(options.keyJump) || playerInput.jump();
+      this.sneakPressed = canCodeCategory(options.keyShift) || playerInput.shift() || player.isShiftKeyDown();
+      this.forwardActive = canCodeCategory(options.keySprint) || playerInput.sprint();
       this.updateFlag();
       this.handleSpeedSideways(player);
    }
 
    private void updateWorldSchedule() {
-      if (mc.world != null) {
-         mc.world.getChunkManager().updateLoadDistance(getViewDistance());
-         if (mc.worldRenderer != null) {
-            mc.worldRenderer.scheduleTerrainUpdate();
+      if (mc.level != null) {
+         mc.level.getChunkSource().updateViewRadius(getViewDistance());
+         if (mc.levelRenderer != null) {
+            mc.levelRenderer.needsUpdate();
          }
       }
    }
 
    private void updatePressedForward() {
-      GameOptions options = mc.options;
-      options.forwardKey.setPressed(false);
-      options.backKey.setPressed(false);
-      options.leftKey.setPressed(false);
-      options.rightKey.setPressed(false);
-      options.jumpKey.setPressed(false);
-      ElytraAutoUtils.handleRawPressed(options.sneakKey, false);
-      ElytraAutoUtils.handleRawPressed(options.sprintKey, false);
+      Options options = mc.options;
+      options.keyUp.setDown(false);
+      options.keyDown.setDown(false);
+      options.keyLeft.setDown(false);
+      options.keyRight.setDown(false);
+      options.keyJump.setDown(false);
+      ElytraAutoUtils.handleRawPressed(options.keyShift, false);
+      ElytraAutoUtils.handleRawPressed(options.keySprint, false);
    }
 
    private void updatePerspectiveRaw() {
-      ClientPlayerEntity player = mc.player;
+      LocalPlayer player = mc.player;
       this.endLerp = this.startIIi = player.getX();
-      this.endIIi = this.startLerp = player.getY() + player.getStandingEyeHeight();
+      this.endIIi = this.startLerp = player.getY() + player.getEyeHeight();
       this.endPerspectiveRaw = this.startPerspectiveRaw = player.getZ();
-      this.degrees = this.iIiAmount = player.getYaw();
-      this.clamp = this.lastCameraPitch = player.getPitch();
+      this.degrees = this.iIiAmount = player.getYRot();
+      this.clamp = this.lastCameraPitch = player.getXRot();
       this.flying = player.getAbilities().flying;
       this.iIiActive = false;
       this.perspectiveRawActive = false;
       if (this.showOwnBody.isEnabled()) {
-         this.perspective = mc.options.getPerspective();
+         this.perspective = mc.options.getCameraType();
          if (this.perspective.isFirstPerson()) {
-            mc.options.setPerspective(Perspective.THIRD_PERSON_BACK);
+            mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
             this.perspectiveRawActive = true;
          }
       }
 
       this.perspectiveSwitched = false;
       this.freecamActive = true;
-      this.world = mc.world;
-      this.pressedRaw = ((AccessorKeyBinding)mc.options.sneakKey).getPressedRaw();
-      this.pressedRawPerspectiveRaw = ((AccessorKeyBinding)mc.options.sprintKey).getPressedRaw();
+      this.world = mc.level;
+      this.pressedRaw = ((AccessorKeyBinding)mc.options.keyShift).getPressedRaw();
+      this.pressedRawPerspectiveRaw = ((AccessorKeyBinding)mc.options.keySprint).getPressedRaw();
       this.updateFlagForward();
       this.updateFlagPlayer();
       this.perspectiveRestoreTicks = 40;
-      this.cullingEnabled = mc.chunkCullingEnabled;
-      mc.chunkCullingEnabled = false;
+      this.cullingEnabled = mc.smartCull;
+      mc.smartCull = false;
       this.updateLoadChunk();
-      if (mc.worldRenderer != null) {
-         mc.worldRenderer.scheduleTerrainUpdate();
+      if (mc.levelRenderer != null) {
+         mc.levelRenderer.needsUpdate();
       }
 
       updateFlagInput();
    }
 
-   public Vec3d getLerpAmount(float lerpValue) {
-      return new Vec3d(
-         MathHelper.lerp((double)lerpValue, this.startIIi, this.endLerp),
-         MathHelper.lerp((double)lerpValue, this.startLerp, this.endIIi),
-         MathHelper.lerp((double)lerpValue, this.startPerspectiveRaw, this.endPerspectiveRaw)
+   public Vec3 getLerpAmount(float lerpValue) {
+      return new Vec3(
+         Mth.lerp((double)lerpValue, this.startIIi, this.endLerp),
+         Mth.lerp((double)lerpValue, this.startLerp, this.endIIi),
+         Mth.lerp((double)lerpValue, this.startPerspectiveRaw, this.endPerspectiveRaw)
       );
    }
 
    private void updateFlagForwardBodyUsesMovementKeys() {
-      ClientPlayerEntity player = mc.player;
+      LocalPlayer player = mc.player;
       this.updateFlag();
       if (this.bodyUsesMovementKeys.isEnabled()) {
-         GameOptions options = mc.options;
-         PlayerInput playerInput = player.input.playerInput;
-         this.inputActive = this.inputActive | (canCodeCategory(options.forwardKey) || playerInput.forward());
-         this.backPressed = this.backPressed | (canCodeCategory(options.backKey) || playerInput.backward());
-         this.leftPressed = this.leftPressed | (canCodeCategory(options.leftKey) || playerInput.left());
-         this.rightPressed = this.rightPressed | (canCodeCategory(options.rightKey) || playerInput.right());
-         this.jumpPressed = this.jumpPressed | (canCodeCategory(options.jumpKey) || playerInput.jump());
-         this.sneakPressed = this.sneakPressed | (canCodeCategory(options.sneakKey) || playerInput.sneak());
-         this.forwardActive = this.forwardActive | (canCodeCategory(options.sprintKey) || playerInput.sprint());
+         Options options = mc.options;
+         Input playerInput = player.input.keyPresses;
+         this.inputActive = this.inputActive | (canCodeCategory(options.keyUp) || playerInput.forward());
+         this.backPressed = this.backPressed | (canCodeCategory(options.keyDown) || playerInput.backward());
+         this.leftPressed = this.leftPressed | (canCodeCategory(options.keyLeft) || playerInput.left());
+         this.rightPressed = this.rightPressed | (canCodeCategory(options.keyRight) || playerInput.right());
+         this.jumpPressed = this.jumpPressed | (canCodeCategory(options.keyJump) || playerInput.jump());
+         this.sneakPressed = this.sneakPressed | (canCodeCategory(options.keyShift) || playerInput.shift());
+         this.forwardActive = this.forwardActive | (canCodeCategory(options.keySprint) || playerInput.sprint());
       } else {
-         this.sneakPressed = this.sneakPressed | player.isSneaking();
+         this.sneakPressed = this.sneakPressed | player.isShiftKeyDown();
       }
 
       this.handleSpeedSideways(player);
@@ -318,25 +318,25 @@ public class Freecam extends Module {
    }
 
    private static int getViewDistance() {
-      ClientPlayNetworkHandler networkHandler = mc.getNetworkHandler();
+      ClientPacketListener networkHandler = mc.getConnection();
       int viewDistanceLimit = networkHandler != null ? ((AccessorClientPlayNetworkHandler)networkHandler).getChunkLoadDistance() : 0;
-      return viewDistanceLimit > 0 ? viewDistanceLimit : mc.options.getClampedViewDistance();
+      return viewDistanceLimit > 0 ? viewDistanceLimit : mc.options.getEffectiveRenderDistance();
    }
 
-   private void handleSpeedSideways(ClientPlayerEntity clientPlayerEntity) {
-      if (clientPlayerEntity.forwardSpeed > 0.015F) {
+   private void handleSpeedSideways(LocalPlayer clientPlayerEntity) {
+      if (clientPlayerEntity.zza > 0.015F) {
          this.inputActive = true;
       }
 
-      if (clientPlayerEntity.forwardSpeed < -0.015F) {
+      if (clientPlayerEntity.zza < -0.015F) {
          this.backPressed = true;
       }
 
-      if (clientPlayerEntity.sidewaysSpeed > 0.015F) {
+      if (clientPlayerEntity.xxa > 0.015F) {
          this.leftPressed = true;
       }
 
-      if (clientPlayerEntity.sidewaysSpeed < -0.015F) {
+      if (clientPlayerEntity.xxa < -0.015F) {
          this.rightPressed = true;
       }
    }
@@ -344,20 +344,20 @@ public class Freecam extends Module {
    public static void updateFlagInput() {
       Freecam singleton2 = singleton;
       if (singleton2 != null && isInstanceFlag() && mc.player != null && !isFlag()) {
-         ClientPlayerEntity player = mc.player;
-         GameOptions options = mc.options;
+         LocalPlayer player = mc.player;
+         Options options = mc.options;
          boolean booleanValue = singleton2.bodyUsesMovementKeys.isEnabled();
-         boolean inputFlag = booleanValue && canCodeCategory(options.forwardKey);
-         boolean inputFlag2 = booleanValue && canCodeCategory(options.backKey);
-         boolean inputFlag3 = booleanValue && canCodeCategory(options.leftKey);
-         boolean inputFlag4 = booleanValue && canCodeCategory(options.rightKey);
+         boolean inputFlag = booleanValue && canCodeCategory(options.keyUp);
+         boolean inputFlag2 = booleanValue && canCodeCategory(options.keyDown);
+         boolean inputFlag3 = booleanValue && canCodeCategory(options.keyLeft);
+         boolean inputFlag4 = booleanValue && canCodeCategory(options.keyRight);
          boolean inputFlag5 = singleton2.inputActive || inputFlag;
          boolean inputFlag6 = singleton2.backPressed || inputFlag2;
          boolean inputFlag7 = singleton2.leftPressed || inputFlag3;
          boolean inputFlag8 = singleton2.rightPressed || inputFlag4;
          boolean jumpPressed11 = singleton2.jumpPressed;
-         boolean sneaking = singleton2.sneakPressed || booleanValue && canCodeCategory(options.sneakKey);
-         boolean inputFlag9 = singleton2.forwardActive || booleanValue && canCodeCategory(options.sprintKey);
+         boolean sneaking = singleton2.sneakPressed || booleanValue && canCodeCategory(options.keyShift);
+         boolean inputFlag9 = singleton2.forwardActive || booleanValue && canCodeCategory(options.keySprint);
          if (booleanValue) {
             if (inputFlag2) {
                singleton2.inputActive = false;
@@ -377,18 +377,18 @@ public class Freecam extends Module {
          }
 
          AccessorInput input = (AccessorInput)player.input;
-         input.setPlayerInput(new PlayerInput(inputFlag5, inputFlag6, inputFlag7, inputFlag8, jumpPressed11, sneaking, inputFlag9));
+         input.setPlayerInput(new Input(inputFlag5, inputFlag6, inputFlag7, inputFlag8, jumpPressed11, sneaking, inputFlag9));
          float inputValue = (inputFlag7 ? 1.0F : 0.0F) - (inputFlag8 ? 1.0F : 0.0F);
          float inputValue2 = (inputFlag5 ? 1.0F : 0.0F) - (inputFlag6 ? 1.0F : 0.0F);
-         input.setMovementVector(new Vec2f(inputValue, inputValue2).normalize());
-         player.setSneaking(sneaking);
+         input.setMovementVector(new Vec2(inputValue, inputValue2).normalized());
+         player.setShiftKeyDown(sneaking);
       }
    }
 
    private void updateLoadChunk() {
-      if (this.freecamActive && mc.world != null) {
-         ClientChunkManager chunkManager = mc.world.getChunkManager();
-         chunkManager.updateLoadDistance(Math.max(getViewDistance(), this.integerHelper.getValue()));
+      if (this.freecamActive && mc.level != null) {
+         ClientChunkCache chunkManager = mc.level.getChunkSource();
+         chunkManager.updateViewRadius(Math.max(getViewDistance(), this.integerHelper.getValue()));
       }
    }
 
@@ -397,10 +397,10 @@ public class Freecam extends Module {
    }
 
    public float getLerpForFloat(float delta) {
-      return MathHelper.lerp(delta, this.iIiAmount, this.degrees);
+      return Mth.lerp(delta, this.iIiAmount, this.degrees);
    }
 
-   private static double getAmount(KeyBinding keyBinding, KeyBinding keyBinding2) {
+   private static double getAmount(KeyMapping keyBinding, KeyMapping keyBinding2) {
       return (canCodeCategory(keyBinding) ? 1.0 : 0.0) - (canCodeCategory(keyBinding2) ? 1.0 : 0.0);
    }
 
@@ -411,25 +411,25 @@ public class Freecam extends Module {
       this.perspectiveSwitched = false;
       this.freecamActive = false;
       if (this.perspectiveRawActive) {
-         mc.options.setPerspective(this.perspective);
+         mc.options.setCameraType(this.perspective);
          this.perspectiveRawActive = false;
       }
 
       if (freecamActive5) {
-         boolean freecamFlag = mc.world != null && mc.world == this.world;
+         boolean freecamFlag = mc.level != null && mc.level == this.world;
          boolean freecamFlag2 = isFlag();
-         mc.chunkCullingEnabled = this.cullingEnabled;
-         if (mc.interactionManager != null && !freecamFlag2) {
-            mc.interactionManager.cancelBlockBreaking();
+         mc.smartCull = this.cullingEnabled;
+         if (mc.gameMode != null && !freecamFlag2) {
+            mc.gameMode.stopDestroyBlock();
          }
 
          if (!freecamFlag2) {
-            if (mc.options.getSneakToggled().getValue()) {
-               ElytraAutoUtils.handleRawPressed(mc.options.sneakKey, this.pressedRaw);
+            if (mc.options.toggleCrouch().get()) {
+               ElytraAutoUtils.handleRawPressed(mc.options.keyShift, this.pressedRaw);
             }
 
-            if (mc.options.getSprintToggled().getValue()) {
-               ElytraAutoUtils.handleRawPressed(mc.options.sprintKey, this.pressedRawPerspectiveRaw);
+            if (mc.options.toggleSprint().get()) {
+               ElytraAutoUtils.handleRawPressed(mc.options.keySprint, this.pressedRawPerspectiveRaw);
             }
          }
 
@@ -438,8 +438,8 @@ public class Freecam extends Module {
          }
 
          if (freecamFlag && mc.player != null && this.iIiActive) {
-            PlayerAbilities abilities = mc.player.getAbilities();
-            if (abilities.allowFlying) {
+            Abilities abilities = mc.player.getAbilities();
+            if (abilities.mayfly) {
                abilities.flying = this.flying;
             }
          }

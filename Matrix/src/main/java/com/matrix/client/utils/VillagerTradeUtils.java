@@ -4,13 +4,13 @@ import com.matrix.client.config.VillagerTradeRule;
 import java.util.Collection;
 import java.util.List;
 import java.util.function.Predicate;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.TrackedVillager;
 
 public final class VillagerTradeUtils {
 
    public static VillagerTradeUtils.Due findNextDueVillager(
-      Collection<TrackedVillager> collection, List<VillagerTradeRule> list, long expensiveValue, long expensiveValue2, Vec3d vec, Predicate<TrackedVillager> predicate
+      Collection<TrackedVillager> collection, List<VillagerTradeRule> list, long expensiveValue, long expensiveValue2, Vec3 vec, Predicate<TrackedVillager> predicate
    ) {
       if (collection != null && list != null && !list.isEmpty()) {
          VillagerTradeUtils.Due timeExpensive = null;
@@ -35,7 +35,7 @@ public final class VillagerTradeUtils {
                   boolean expensiveFlag = drain == TrackedVillager.Drain.SOLD_OUT && villagerExperience.soldOutTick > villagerExperience.lastTradeScreenTick && expensiveLimit >= getRestockBackoffTicks(villagerExperience.failStreak);
                   long expensiveValue4 = drain == TrackedVillager.Drain.TOO_EXPENSIVE ? expensiveValue2 * 4L : expensiveValue2;
                   if (expensiveFlag || expensiveLimit >= expensiveValue4) {
-                     double expensiveValue5 = vec == null ? 0.0 : villagerExperience.entityPos.squaredDistanceTo(vec);
+                     double expensiveValue5 = vec == null ? 0.0 : villagerExperience.entityPos.distanceToSqr(vec);
                      if (timeExpensive == null || isBetterDueCandidate(expensiveFlag, villagerExperience.lastTradeScreenTick, expensiveValue5, timeExpensive, hintedVillagerLimit)) {
                         timeExpensive = new VillagerTradeUtils.Due(villagerExperience, enchantJsonProfession, expensiveFlag);
                         hintedVillagerLimit = expensiveValue5;

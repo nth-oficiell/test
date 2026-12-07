@@ -45,11 +45,9 @@ import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AfterInit;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AfterRender;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents.AllowMouseClick;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.ingame.Generic3x3ContainerScreen;
-import net.minecraft.client.gui.screen.ingame.GenericContainerScreen;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.client.util.Window;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.ContainerScreen;
+import net.minecraft.client.gui.screens.inventory.DispenserScreen;
 import org.joml.Matrix4f;
 import org.lwjgl.glfw.GLFW;
 import com.matrix.client.categories.bots.AutoBuilder;
@@ -72,6 +70,8 @@ import com.matrix.client.utils.PageRaltUtils;
 import com.matrix.client.utils.PngIcons;
 import com.matrix.client.utils.ToggleSanitizedUtils;
 import com.matrix.client.utils.Utils170;
+import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.platform.Window;
 
 public class MatrixClient implements ClientModInitializer {
    public static ClientFonts fontManager;
@@ -93,8 +93,8 @@ public class MatrixClient implements ClientModInitializer {
          return false;
       } else {
          return PageRaltUtils.canFlag(bindDownValue)
-            ? GLFW.glfwGetMouseButton(window.getHandle(), PageRaltUtils.getValue(bindDownValue)) == 1
-            : InputUtil.isKeyPressed(window, bindDownValue);
+            ? GLFW.glfwGetMouseButton(window.handle(), PageRaltUtils.getValue(bindDownValue)) == 1
+            : InputConstants.isKeyDown(window, bindDownValue);
       }
    }
 
@@ -169,9 +169,9 @@ public class MatrixClient implements ClientModInitializer {
       WorldRenderEvents.END_EXTRACTION.register((EndExtraction)context -> FrustumUtils.handleFrustum(context.frustum()));
       WorldRenderEvents.AFTER_ENTITIES.register((AfterEntities)context -> {
          if (!DirExtractionUtils.isFlag()) {
-            MinecraftClient instance = MinecraftClient.getInstance();
-            if (instance.world != null && instance.player != null) {
-               float tickProgress = instance.getRenderTickCounter().getTickProgress(false);
+            Minecraft instance = Minecraft.getInstance();
+            if (instance.level != null && instance.player != null) {
+               float tickProgress = instance.getDeltaTracker().getGameTimeDeltaPartialTick(false);
                QueueCommand queueCommand = new QueueCommand(context.matrices(), new Matrix4f(), tickProgress);
                queueCommand.commandQueue = context.commandQueue();
                ModuleRegistry.dispatchRender3D(queueCommand);
@@ -179,7 +179,7 @@ public class MatrixClient implements ClientModInitializer {
          }
       });
       ScreenEvents.AFTER_INIT.register((AfterInit)(screen, client, scaledWidth, scaledHeight) -> {
-         if (client instanceof Generic3x3ContainerScreen generic3x3ContainerScreen) {
+         if (client instanceof DispenserScreen generic3x3ContainerScreen) {
             GamblingRigger gamblingRigger = (GamblingRigger)ModuleRegistry.getModule(GamblingRigger.class);
             if (gamblingRigger != null) {
                FillDraw fillDraw = new FillDraw(generic3x3ContainerScreen, gamblingRigger);
@@ -198,13 +198,13 @@ public class MatrixClient implements ClientModInitializer {
                      updateChecker.notifyIfUpdateAvailable();
                   }
                   GUISettings guiSettings = (GUISettings)ModuleRegistry.getModule(GUISettings.class);
-                  if (guiSettings != null && client.currentScreen == null && client.player != null) {
+                  if (guiSettings != null && client.screen == null && client.player != null) {
                      int initializeClientLimit = guiSettings.getBindKey();
                      if (initializeClientLimit >= 0) {
                         Window window = client.getWindow();
                         boolean bindPressed = isBindPressed(window, initializeClientLimit);
                         if (bindPressed && !guiKeyWasPressed) {
-                           if (!InputUtil.isKeyPressed(window, 341) && !InputUtil.isKeyPressed(window, 345)) {
+                           if (!InputConstants.isKeyDown(window, 341) && !InputConstants.isKeyDown(window, 345)) {
                               boolean initializeClientFlag = false;
                            } else {
                               boolean initializeClientFlag2 = true;
@@ -222,7 +222,7 @@ public class MatrixClient implements ClientModInitializer {
                      }
                   }
 
-                  if (client.currentScreen == null) {
+                  if (client.screen == null) {
                      Window window2 = client.getWindow();
 
                      for (Module getItem : PngIcons.getInstance().getItems()) {
@@ -245,7 +245,7 @@ public class MatrixClient implements ClientModInitializer {
                         }
                      }
                   } else {
-                     boolean isGenericContainerScreen = client.currentScreen instanceof GenericContainerScreen;
+                     boolean isGenericContainerScreen = client.screen instanceof ContainerScreen;
 
                      for (Module Module : PngIcons.getInstance().getItems()) {
                         if (isGenericContainerScreen && Module.requiresContainerBindPolling()) {
@@ -271,7 +271,7 @@ public class MatrixClient implements ClientModInitializer {
                MatrixEspUtils.updateFlagTime();
             }
 
-            MinecraftClient instance2 = MinecraftClient.getInstance();
+            Minecraft instance2 = Minecraft.getInstance();
             fontManager.setMatrixStack(null);
             MatrixRoundedUtils.update();
 

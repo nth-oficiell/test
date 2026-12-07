@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.IntConsumer;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.GuiGraphics;
 import com.matrix.client.utils.AmountPreviewUtils;
 
 public final class PreviewText {
@@ -91,7 +91,7 @@ public final class PreviewText {
    }
 
    private void renderAmountText(
-      DrawContext context, PreviewText.Item item, PreviewText.State state, float previewValue, float previewLimit, float previewLimit2, boolean previewFlag, MinButton minButton, ConsumerButton consumerButton, float previewFactor
+      GuiGraphics context, PreviewText.Item item, PreviewText.State state, float previewValue, float previewLimit, float previewLimit2, boolean previewFlag, MinButton minButton, ConsumerButton consumerButton, float previewFactor
    ) {
       float materialFactor = 16.0F;
       if (item.displayMode == 4) {
@@ -182,7 +182,7 @@ public final class PreviewText {
    }
 
    private void renderAmountsAmount(
-      DrawContext context, PreviewText.Item item, PreviewText.State state, float previewValue, float previewLimit, float previewValue3, boolean previewFlag, ConsumerButton consumerButton, float previewFactor
+      GuiGraphics context, PreviewText.Item item, PreviewText.State state, float previewValue, float previewLimit, float previewValue3, boolean previewFlag, ConsumerButton consumerButton, float previewFactor
    ) {
       int previewSize = item.consumerActionTable.length;
       if (state.table.length != previewSize) {
@@ -243,7 +243,7 @@ public final class PreviewText {
       return state;
    }
 
-   void renderAmountText(DrawContext context, float previewValue, float matrixStackValue, float previewValue3, float materialFactor, float previewValue5, float previewValue6, boolean previewFlag, MinButton minButton, ConsumerButton consumerButton) {
+   void renderAmountText(GuiGraphics context, float previewValue, float matrixStackValue, float previewValue3, float materialFactor, float previewValue5, float previewValue6, boolean previewFlag, MinButton minButton, ConsumerButton consumerButton) {
       float min7 = minButton.getMin();
       float previewValue8 = previewValue + previewValue3;
       boolean previewFlag2 = false;
@@ -301,7 +301,7 @@ public final class PreviewText {
       }
    }
 
-   private void renderTextAmount(DrawContext context, PreviewText.Item item, PreviewText.State state, float previewValue, float materialFactor, float cardMatrixFactor) {
+   private void renderTextAmount(GuiGraphics context, PreviewText.Item item, PreviewText.State state, float previewValue, float materialFactor, float cardMatrixFactor) {
       MatrixStackUtilsRelease.render(context, item.itemX, previewValue, item.amountText, materialFactor, cardMatrixFactor, 0.0F);
       float previewValue4 = item.itemX + 7.0F;
       MatrixStackUtilsRelease.handle(item.labelText, previewValue4, previewValue, materialFactor, 0.82F, CardMatrixUtils.getValue(-7630437, -5854026, cardMatrixFactor));

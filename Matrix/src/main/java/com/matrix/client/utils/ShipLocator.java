@@ -5,19 +5,19 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.WallSkullBlock;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.block.entity.SkullBlockEntity;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.entity.decoration.ItemFrameEntity;
-import net.minecraft.item.Items;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.chunk.WorldChunk;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.entity.decoration.ItemFrame;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.WallSkullBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.SkullBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 public final class ShipLocator {
    private int[] chunkScanOrder;
@@ -35,13 +35,13 @@ public final class ShipLocator {
       this.scanCursor = 0;
    }
 
-   public void markLooted(MinecraftClient client, ShipLocator.Ship ship) {
-      if (client.world != null) {
-         List entitiesByClass = client.world.getEntitiesByClass(ItemFrameEntity.class, new Box(ship.blockPos).expand(1.0), itemFrameEntity -> true);
-         ItemFrameEntity itemFrameEntity2 = null;
+   public void markLooted(Minecraft client, ShipLocator.Ship ship) {
+      if (client.level != null) {
+         List entitiesByClass = client.level.getEntitiesOfClass(ItemFrame.class, new AABB(ship.blockPos).inflate(1.0), itemFrameEntity -> true);
+         ItemFrame itemFrameEntity2 = null;
 
-         for (ItemFrameEntity itemFrameEntity3 : (Iterable<net.minecraft.entity.decoration.ItemFrameEntity>) (entitiesByClass)) {
-            if (itemFrameEntity2 == null || itemFrameEntity3.getBlockPos().getSquaredDistance(ship.blockPos) < itemFrameEntity2.getBlockPos().getSquaredDistance(ship.blockPos)) {
+         for (ItemFrame itemFrameEntity3 : (Iterable<net.minecraft.world.entity.decoration.ItemFrame>) (entitiesByClass)) {
+            if (itemFrameEntity2 == null || itemFrameEntity3.blockPosition().distSqr(ship.blockPos) < itemFrameEntity2.blockPosition().distSqr(ship.blockPos)) {
                itemFrameEntity2 = itemFrameEntity3;
             }
          }
@@ -50,7 +50,7 @@ public final class ShipLocator {
             ship.lootedCount++;
          } else {
             ship.lootedCount = 0;
-            ship.loot = itemFrameEntity2.getHeldItemStack().isOf(Items.ELYTRA) ? ShipLocator.Loot.ELYTRA : ShipLocator.Loot.EMPTY;
+            ship.loot = itemFrameEntity2.getItem().is(Items.ELYTRA) ? ShipLocator.Loot.ELYTRA : ShipLocator.Loot.EMPTY;
          }
       }
    }
@@ -59,12 +59,12 @@ public final class ShipLocator {
       return this.shipsByPos.values();
    }
 
-   private static boolean hasBlockBehind(MinecraftClient client, BlockPos pos, Direction direction) {
+   private static boolean hasBlockBehind(Minecraft client, BlockPos pos, Direction direction) {
       int oppositeOffsetCounter = 0;
-      BlockPos offset = pos.offset(direction.getOpposite());
+      BlockPos offset = pos.relative(direction.getOpposite());
 
-      for (BlockPos blockPos : new BlockPos[]{offset, offset.down(), offset.offset(direction.getOpposite()), pos.down().offset(direction.getOpposite(), 2)}) {
-         if (isPurpurOrEndBlock(client.world.getBlockState(blockPos))) {
+      for (BlockPos blockPos : new BlockPos[]{offset, offset.below(), offset.relative(direction.getOpposite()), pos.below().relative(direction.getOpposite(), 2)}) {
+         if (isPurpurOrEndBlock(client.level.getBlockState(blockPos))) {
             oppositeOffsetCounter++;
          }
       }
@@ -73,14 +73,14 @@ public final class ShipLocator {
    }
 
    public static boolean isPurpurOrEndBlock(BlockState state) {
-      return state.isOf(Blocks.PURPUR_BLOCK)
-         || state.isOf(Blocks.PURPUR_PILLAR)
-         || state.isOf(Blocks.PURPUR_STAIRS)
-         || state.isOf(Blocks.PURPUR_SLAB)
-         || state.isOf(Blocks.END_STONE_BRICKS)
-         || state.isOf(Blocks.MAGENTA_STAINED_GLASS)
-         || state.isOf(Blocks.OBSIDIAN)
-         || state.isOf(Blocks.END_ROD);
+      return state.is(Blocks.PURPUR_BLOCK)
+         || state.is(Blocks.PURPUR_PILLAR)
+         || state.is(Blocks.PURPUR_STAIRS)
+         || state.is(Blocks.PURPUR_SLAB)
+         || state.is(Blocks.END_STONE_BRICKS)
+         || state.is(Blocks.MAGENTA_STAINED_GLASS)
+         || state.is(Blocks.OBSIDIAN)
+         || state.is(Blocks.END_ROD);
    }
 
    private void trimShipLimit(int max) {
@@ -106,17 +106,17 @@ public final class ShipLocator {
       this.scanCursor = 0;
    }
 
-   public ItemFrameEntity findItemFrame(MinecraftClient client, ShipLocator.Ship ship) {
-      if (client.world == null) {
+   public ItemFrame findItemFrame(Minecraft client, ShipLocator.Ship ship) {
+      if (client.level == null) {
          return null;
       } else {
-         List entitiesByClass = client.world.getEntitiesByClass(ItemFrameEntity.class, new Box(ship.blockPos).expand(1.0), itemFrameEntity -> itemFrameEntity.getHeldItemStack().isOf(Items.ELYTRA));
-         return entitiesByClass.isEmpty() ? null : (ItemFrameEntity)entitiesByClass.get(0);
+         List entitiesByClass = client.level.getEntitiesOfClass(ItemFrame.class, new AABB(ship.blockPos).inflate(1.0), itemFrameEntity -> itemFrameEntity.getItem().is(Items.ELYTRA));
+         return entitiesByClass.isEmpty() ? null : (ItemFrame)entitiesByClass.get(0);
       }
    }
 
-   public void scanChunkBlocks(MinecraftClient client, int chunkBlockValue, int chunkBlockLimit) {
-      if (client.world != null && client.player != null) {
+   public void scanChunkBlocks(Minecraft client, int chunkBlockValue, int chunkBlockLimit) {
+      if (client.level != null && client.player != null) {
          if (chunkBlockValue != this.lastScanLimit) {
             this.trimShipLimit(chunkBlockValue);
          }
@@ -127,15 +127,15 @@ public final class ShipLocator {
 
          for (int i = 0; i < chunkBlockLimit && chunkBlockLimit2 > 0; i++) {
             int chunkBlockValue4 = this.scanCursor++ % chunkBlockLimit2;
-            WorldChunk worldChunk = client.world.getChunkManager().getWorldChunk(chunkBlockValue2 + this.chunkScanOrder[2 * chunkBlockValue4], chunkBlockValue3 + this.chunkScanOrder[2 * chunkBlockValue4 + 1]);
+            LevelChunk worldChunk = client.level.getChunkSource().getChunkNow(chunkBlockValue2 + this.chunkScanOrder[2 * chunkBlockValue4], chunkBlockValue3 + this.chunkScanOrder[2 * chunkBlockValue4 + 1]);
             if (worldChunk != null) {
                for (BlockEntity blockEntity : worldChunk.getBlockEntities().values()) {
                   if (blockEntity instanceof SkullBlockEntity) {
-                     BlockState cachedState = blockEntity.getCachedState();
-                     if (cachedState.isOf(Blocks.DRAGON_WALL_HEAD)) {
-                        BlockPos pos = blockEntity.getPos();
+                     BlockState cachedState = blockEntity.getBlockState();
+                     if (cachedState.is(Blocks.DRAGON_WALL_HEAD)) {
+                        BlockPos pos = blockEntity.getBlockPos();
                         if (!this.shipsByPos.containsKey(pos.asLong())) {
-                           Direction direction = cachedState.get(WallSkullBlock.FACING);
+                           Direction direction = cachedState.getValue(WallSkullBlock.FACING);
                            if (hasBlockBehind(client, pos, direction)) {
                               this.shipsByPos.put(pos.asLong(), new ShipLocator.Ship(pos, direction));
                            }
@@ -166,21 +166,21 @@ public final class ShipLocator {
       public final Direction rightDirection;
       public int lootedCount;
 
-      public Vec3d getCenter() {
-         return Vec3d.ofCenter(this.getRelativePos(6, 8, 14));
+      public Vec3 getCenter() {
+         return Vec3.atCenterOf(this.getRelativePos(6, 8, 14));
       }
 
       Ship(BlockPos pos, Direction blockState) {
-         this.immutable = pos.toImmutable();
+         this.immutable = pos.immutable();
          this.facing = blockState;
          this.opposite = blockState.getOpposite();
-         this.rightDirection = blockState.rotateYClockwise();
+         this.rightDirection = blockState.getClockWise();
          this.blockPos = this.getRelativePos(6, 5, 7);
       }
 
-      public Vec3d getApproachPoint() {
-         Vec3d center = Vec3d.ofCenter(this.blockPos);
-         return center.subtract(this.opposite.getOffsetX() * 0.46875, 0.0, this.opposite.getOffsetZ() * 0.46875);
+      public Vec3 getApproachPoint() {
+         Vec3 center = Vec3.atCenterOf(this.blockPos);
+         return center.subtract(this.opposite.getStepX() * 0.46875, 0.0, this.opposite.getStepZ() * 0.46875);
       }
 
       public int getY() {
@@ -188,7 +188,7 @@ public final class ShipLocator {
       }
 
       public BlockPos getRelativePos(int offsetYclockwiseValue, int offsetYclockwiseValue2, int offsetYclockwiseValue3) {
-         return this.immutable.offset(this.rightDirection, offsetYclockwiseValue - 6).offset(Direction.UP, offsetYclockwiseValue2 - 8).offset(this.opposite, offsetYclockwiseValue3);
+         return this.immutable.relative(this.rightDirection, offsetYclockwiseValue - 6).relative(Direction.UP, offsetYclockwiseValue2 - 8).relative(this.opposite, offsetYclockwiseValue3);
       }
    }
 }

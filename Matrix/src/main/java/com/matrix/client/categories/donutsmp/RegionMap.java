@@ -15,14 +15,14 @@ import com.matrix.client.render.VertexTextureFont;
 import com.matrix.client.render.VertexTexturePeek;
 import com.matrix.client.categories.visuals.ShowHUD.HudScale;
 import java.awt.Color;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.client.gui.GuiGraphics;
 import com.matrix.client.categories.misc.FakeCoordinates;
 import com.matrix.client.utils.HudFontUtils;
 import com.matrix.client.categories.visuals.ShowHUD;
 import ai.auth.Module;
 import com.matrix.client.utils.IconsPngType;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 
 public class RegionMap extends Module {
    private final BooleanSetting showCellNumbers;
@@ -159,7 +159,7 @@ public class RegionMap extends Module {
 
       VertexGuiUtils.updateBufferClose();
       if (hudScale != null) {
-         MatrixPeekUtilsRender.getMatrixStack().pop();
+         MatrixPeekUtilsRender.getMatrixStack().popPose();
       }
 
       VertexTexturePeek regular = VertexTexturePeek.getRegular();
@@ -198,7 +198,7 @@ public class RegionMap extends Module {
       this.renderScaledWindow(tickProgress.drawContext);
    }
 
-   private void renderRegionMapPanel(DrawContext context, int regionmapRegionValue, int scaledHeight, float regionmapRegionDivisor, float rocketsElytraBound) {
+   private void renderRegionMapPanel(GuiGraphics context, int regionmapRegionValue, int scaledHeight, float regionmapRegionDivisor, float rocketsElytraBound) {
       int ceil3 = (int)Math.ceil(LEGEND_NAMES.length / 2.0);
       float nativeHudValue = 1.0F / Math.max(0.05F, rocketsElytraBound);
       int round5 = 15;
@@ -320,7 +320,7 @@ public class RegionMap extends Module {
       int colorValue = max4 + Math.round(amount4 / rocketsElytraBound);
       int glfwLimit = max5 + Math.round(amountFloat / rocketsElytraBound);
       HudScale hudScale = ShowHUD.getHudHotbar("regionmap", max4 * rocketsElytraBound + amount4, max5 * rocketsElytraBound + amountFloat, regionmapRegionBound * rocketsElytraBound, regionmapRegionTotal * rocketsElytraBound);
-      MatrixStack matrixStack = MatrixPeekUtilsRender.getMatrixStack();
+      PoseStack matrixStack = MatrixPeekUtilsRender.getMatrixStack();
       this.hudScale = hudScale;
       this.hudScaleRatio = regionmapRegionDivisor / rocketsElytraBound;
       if (hudScale != null) {
@@ -348,7 +348,7 @@ public class RegionMap extends Module {
       }
 
       if (hudScale != null) {
-         matrixStack.pop();
+         matrixStack.popPose();
       }
    }
 
@@ -449,27 +449,27 @@ public class RegionMap extends Module {
       return new double[]{clampForDouble(regionCounter), clampForDouble(regionLimit)};
    }
 
-   public void renderScaledWindow(DrawContext context) {
-      if (mc.player != null && mc.world != null) {
+   public void renderScaledWindow(GuiGraphics context) {
+      if (mc.player != null && mc.level != null) {
          if (context != null) {
-            MatrixStack matrixStack = new MatrixStack();
+            PoseStack matrixStack = new PoseStack();
             MatrixClient.fontManager.setMatrixStack(matrixStack);
             MatrixPeekUtilsRender.handleMatrixStack(matrixStack);
-            double scaleFactor = mc.getWindow().getScaleFactor();
-            int calculateScaleFactor = mc.getWindow().calculateScaleFactor(ShowHUD.getMax(mc), mc.forcesUnicodeFont());
+            double scaleFactor = mc.getWindow().getGuiScale();
+            int calculateScaleFactor = mc.getWindow().calculateScale(ShowHUD.getMax(mc), mc.isEnforceUnicode());
             float scaledWindowFactor = Math.max(1, this.sizePercent.getValue()) / 100.0F;
             float scaledWindowDivisor = (float)(calculateScaleFactor / scaleFactor) * scaledWindowFactor;
             boolean scaledWindowFlag = Math.abs(scaledWindowDivisor - 1.0F) > 1.0E-4F;
             int scaledWidth;
             int scaledHeight;
             if (scaledWindowFlag) {
-               scaledWidth = Math.round(mc.getWindow().getScaledWidth() / scaledWindowDivisor);
-               scaledHeight = Math.round(mc.getWindow().getScaledHeight() / scaledWindowDivisor);
+               scaledWidth = Math.round(mc.getWindow().getGuiScaledWidth() / scaledWindowDivisor);
+               scaledHeight = Math.round(mc.getWindow().getGuiScaledHeight() / scaledWindowDivisor);
                MatrixRoundedUtils.scaledWidth = scaledWidth;
                MatrixRoundedUtils.scaledHeight = scaledHeight;
             } else {
-               scaledWidth = mc.getWindow().getScaledWidth();
-               scaledHeight = mc.getWindow().getScaledHeight();
+               scaledWidth = mc.getWindow().getGuiScaledWidth();
+               scaledHeight = mc.getWindow().getGuiScaledHeight();
             }
 
             float scaledWindowValue = ShowHUD.getTime();
@@ -568,12 +568,12 @@ public class RegionMap extends Module {
          double[] cellFraction = this.getCellFraction(regionValue, z);
          float clampFloat9 = clampFloat(legendPopValue + (float)((legendPopValues[0] + cellFraction[0]) * 12.0), legendPopValue + 5, legendPopValue + 108 - 5);
          float clampFloat10 = clampFloat(legendPopValue2 + (float)((legendPopValues[1] + cellFraction[1]) * 12.0), legendPopValue2 + 5, legendPopValue2 + 108 - 5);
-         this.drawPlayerArrow(quads, clampFloat9, clampFloat10, mc.player.getYaw(), -1, regionmapRegionDivisor);
+         this.drawPlayerArrow(quads, clampFloat9, clampFloat10, mc.player.getYRot(), -1, regionmapRegionDivisor);
       }
 
       VertexGuiUtils.updateBufferClose();
       if (hudScale != null) {
-         MatrixPeekUtilsRender.getMatrixStack().pop();
+         MatrixPeekUtilsRender.getMatrixStack().popPose();
       }
    }
 

@@ -7,8 +7,8 @@ import com.matrix.client.render.QueueCommand;
 import com.matrix.client.render.VertexBuilderUtils;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import ai.auth.Module;
 import com.matrix.client.utils.WeakReferenceHelper;
@@ -24,7 +24,7 @@ public class Blink extends Module {
    private final BooleanSetting booleanBase;
    private long lastTimeStampMs;
    private int heldPacketTicks;
-   private final List<Vec3d> sendPacketsItems;
+   private final List<Vec3> sendPacketsItems;
    private final BooleanSetting spawnFake;
    private final WeakReferenceHelper worldReference;
    private int activeTickCount;
@@ -36,7 +36,7 @@ public class Blink extends Module {
    );
    private long yawPlayerValue;
    private float pitch;
-   private Vec3d entityPos;
+   private Vec3 entityPos;
    private float headYaw;
 
    @Override
@@ -47,7 +47,7 @@ public class Blink extends Module {
             this.handlePacketsSend(matrix);
          }
 
-         if (this.entityPos != null && !WorldExtractionEntity.canInstanceWorld(mc.world)) {
+         if (this.entityPos != null && !WorldExtractionEntity.canInstanceWorld(mc.level)) {
             this.handleHeightWidth(matrix);
          }
       }
@@ -56,18 +56,18 @@ public class Blink extends Module {
    private void updateYawEntity() {
       if (this.entityPos != null) {
          WorldExtractionEntity.handleInventoryInstance(
-            mc.world, mc.player, this.entityPos, this.yaw, this.pitch, this.headYaw, this.bodyYaw
+            mc.level, mc.player, this.entityPos, this.yaw, this.pitch, this.headYaw, this.bodyYaw
          );
       }
    }
 
    @Override
    protected void onPacketSend(InventoryPlayer inventoryPlayer) {
-      if (mc.isOnThread() && mc.player != null && this.worldReference.canWeakReference(mc.world)) {
+      if (mc.isSameThread() && mc.player != null && this.worldReference.canWeakReference(mc.level)) {
          if (!inventoryPlayer.isOpenedByClient()) {
             if (ConnectionTimeUtils.Outbound.canPacket(this, inventoryPlayer, Long.MAX_VALUE)) {
                this.activeTickCount++;
-               if (inventoryPlayer.packet instanceof PlayerMoveC2SPacket playerMoveC2SPacket && playerMoveC2SPacket.changesPosition()) {
+               if (inventoryPlayer.packet instanceof ServerboundMovePlayerPacket playerMoveC2SPacket && playerMoveC2SPacket.hasPosition()) {
                   this.handlePacketsSend(playerMoveC2SPacket);
                }
             }
@@ -75,23 +75,23 @@ public class Blink extends Module {
       }
    }
 
-   private void handlePacketsSend(PlayerMoveC2SPacket playerMoveC2SPacket) {
+   private void handlePacketsSend(ServerboundMovePlayerPacket playerMoveC2SPacket) {
       this.heldPacketTicks++;
       if (BlinkFlagUtils.canFlag(this.heldPacketTicks) && this.sendPacketsItems.size() < 512) {
          double x = playerMoveC2SPacket.getX(mc.player.getX());
          double y = playerMoveC2SPacket.getY(mc.player.getY());
          double z = playerMoveC2SPacket.getZ(mc.player.getZ());
-         Vec3d vec3d = this.sendPacketsItems.isEmpty() ? null : this.sendPacketsItems.get(this.sendPacketsItems.size() - 1);
+         Vec3 vec3d = this.sendPacketsItems.isEmpty() ? null : this.sendPacketsItems.get(this.sendPacketsItems.size() - 1);
          if (vec3d == null || BlinkFlagUtils.canFlag(vec3d.x, vec3d.z, x, z)) {
-            double[] packetsSendValues = BlinkFlagUtils.getAmounts(this.sendPacketsItems.size(), playerMoveC2SPacket.getYaw(mc.player.getYaw()));
-            this.sendPacketsItems.add(new Vec3d(x + packetsSendValues[0], y, z + packetsSendValues[1]));
+            double[] packetsSendValues = BlinkFlagUtils.getAmounts(this.sendPacketsItems.size(), playerMoveC2SPacket.getYRot(mc.player.getYRot()));
+            this.sendPacketsItems.add(new Vec3(x + packetsSendValues[0], y, z + packetsSendValues[1]));
          }
       }
    }
 
    private void handlePacketsSend(Matrix4f matrix) {
       for (int i = 0; i < this.sendPacketsItems.size(); i++) {
-         Vec3d sendpacketsitem = this.sendPacketsItems.get(i);
+         Vec3 sendpacketsitem = this.sendPacketsItems.get(i);
          if (!VertexBuilderUtils.canVector(sendpacketsitem.x, sendpacketsitem.y, sendpacketsitem.z, 0.5F)) {
             float packetsSendValue = VertexBuilderUtils.getAmountX(sendpacketsitem.x - 0.1F);
             float amountX = VertexBuilderUtils.getAmountX(sendpacketsitem.x + 0.1F);
@@ -130,8 +130,8 @@ public class Blink extends Module {
 
    @Override
    protected void onReset() {
-      if (mc.player != null && mc.world != null) {
-         if (this.worldReference.canWeakReference(mc.world) && !mc.player.isDead()) {
+      if (mc.player != null && mc.level != null) {
+         if (this.worldReference.canWeakReference(mc.level) && !mc.player.isDeadOrDying()) {
             long time = ConnectionTimeUtils.getTime();
             if (time != this.lastTimeStampMs) {
                this.lastTimeStampMs = time;
@@ -145,7 +145,7 @@ public class Blink extends Module {
                && !BlinkFlagUtils.canFlag(this.yawPlayerValue, ConnectionTimeUtils.getTimeTimeMillis(), 10000L)) {
                if (!this.spawnFake.isEnabled()) {
                   WorldExtractionEntity.updateInstance();
-               } else if (!WorldExtractionEntity.canInstanceWorld(mc.world)) {
+               } else if (!WorldExtractionEntity.canInstanceWorld(mc.level)) {
                   this.updateYawEntity();
                }
             } else {
@@ -162,13 +162,13 @@ public class Blink extends Module {
       this.activeTickCount = 0;
       this.heldPacketTicks = 0;
       this.yawPlayerValue = ConnectionTimeUtils.getTimeTimeMillis();
-      this.entityPos = mc.player.getEntityPos();
-      this.yaw = mc.player.getYaw();
-      this.pitch = mc.player.getPitch();
-      this.headYaw = mc.player.getHeadYaw();
-      this.bodyYaw = mc.player.getBodyYaw();
-      this.width = mc.player.getWidth();
-      this.height = mc.player.getHeight();
+      this.entityPos = mc.player.position();
+      this.yaw = mc.player.getYRot();
+      this.pitch = mc.player.getXRot();
+      this.headYaw = mc.player.getYHeadRot();
+      this.bodyYaw = mc.player.getVisualRotationYInDegrees();
+      this.width = mc.player.getBbWidth();
+      this.height = mc.player.getBbHeight();
       this.sendPacketsItems.clear();
       this.sendPacketsItems.add(this.entityPos);
       if (this.spawnFake.isEnabled()) {
@@ -179,7 +179,7 @@ public class Blink extends Module {
    }
 
    private void handleHeightWidth(Matrix4f matrix) {
-      Vec3d entityPos = this.entityPos;
+      Vec3 entityPos = this.entityPos;
       float widthScaled = this.width / 2.0F;
       if (!VertexBuilderUtils.canVector(entityPos.x, entityPos.y + this.height / 2.0, entityPos.z, this.height)) {
          float heightWidthValue = VertexBuilderUtils.getAmountX(entityPos.x - widthScaled);
@@ -195,8 +195,8 @@ public class Blink extends Module {
 
    @Override
    protected void onEnable() {
-      if (mc.player != null && mc.world != null) {
-         this.worldReference.handleWeakReference(mc.world);
+      if (mc.player != null && mc.level != null) {
+         this.worldReference.handleWeakReference(mc.level);
          this.lastTimeStampMs = ConnectionTimeUtils.getTime();
          this.updateYawPlayer();
       } else {

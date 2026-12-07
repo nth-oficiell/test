@@ -34,6 +34,11 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.authlib.GameProfile;
+import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.platform.Monitor;
+import com.mojang.blaze3d.platform.VideoMode;
+import com.mojang.blaze3d.platform.Window;
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.awt.Color;
 import java.text.SimpleDateFormat;
 import java.util.ArrayDeque;
@@ -51,36 +56,31 @@ import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Set;
 import java.util.UUID;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.hud.InGameHud;
-import net.minecraft.client.gui.screen.ChatScreen;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.client.network.ClientPlayNetworkHandler;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.network.PlayerListEntry;
-import net.minecraft.client.network.ServerInfo;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.client.util.Monitor;
-import net.minecraft.client.util.VideoMode;
-import net.minecraft.client.util.Window;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.effect.StatusEffect;
-import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.entity.player.SkinTextures;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.hit.EntityHitResult;
-import net.minecraft.util.hit.HitResult.Type;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Gui;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.player.PlayerSkin;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult.Type;
 import org.joml.Matrix3x2fStack;
 import org.lwjgl.glfw.GLFW;
 import com.matrix.client.categories.bots.AutoElytraPilot;
@@ -208,7 +208,7 @@ public class ShowHUD extends Module {
    private float anchorTop;
    private final QuintScissor quartLinked;
    private int scaleFactor;
-   private final Map<StatusEffect, ShowHUD.NPot> effectAmplifierNPotMap;
+   private final Map<MobEffect, ShowHUD.NPot> effectAmplifierNPotMap;
    private final ItemStack[] itemStacks;
    private final QuintScissor quartScaledMatrices;
    private static long ssaPotionsTime = -1L;
@@ -272,7 +272,7 @@ public class ShowHUD extends Module {
    private String cloudPersonText;
    private int coordsRadarCount;
    private boolean keybindsKeyboardActive;
-   private DrawContext drawContext;
+   private GuiGraphics drawContext;
    private long lastNanoTimeBuild;
    private float elementY;
    private final float[] hotbarHeights;
@@ -601,9 +601,9 @@ public class ShowHUD extends Module {
       return this.alphabeticalCategory;
    }
 
-   private void renderLerpUuid(DrawContext context, int lerpUuidValue, int fieldsCheckedValue, long nanoTime) {
-      boolean lerpUuidFlag = this.radarLerpUuid.isEnabled() && mc.world != null;
-      if (this.lerpUuidPop.canTimeAmount(lerpUuidFlag, ssaPerfgraphCount) && mc.world != null) {
+   private void renderLerpUuid(GuiGraphics context, int lerpUuidValue, int fieldsCheckedValue, long nanoTime) {
+      boolean lerpUuidFlag = this.radarLerpUuid.isEnabled() && mc.level != null;
+      if (this.lerpUuidPop.canTimeAmount(lerpUuidFlag, ssaPerfgraphCount) && mc.level != null) {
          int maxRadarSize = this.getMaxRadarSize();
          float lerpUuidValue4 = maxRadarSize / 2.0F;
          this.handleLeftRight(lerpUuidValue, fieldsCheckedValue, maxRadarSize);
@@ -613,8 +613,8 @@ public class ShowHUD extends Module {
          float lerpUuidValue8 = hudScaleValue + lerpUuidValue4;
          this.handleTextHud(lerpUuidValue5, hudScaleValue, maxRadarSize, maxRadarSize);
          this.handleRadarSsa(this.lerpUuidAmount, this.leftRightAmount, maxRadarSize);
-         float tickProgress = mc.getRenderTickCounter().getTickProgress(true);
-         float lerpUuidValue9 = mc.player.lastYaw + (mc.player.getYaw() - mc.player.lastYaw) * tickProgress;
+         float tickProgress = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
+         float lerpUuidValue9 = mc.player.yRotO + (mc.player.getYRot() - mc.player.yRotO) * tickProgress;
          double radians = Math.toRadians((lerpUuidValue9 % 360.0 + 180.0 + 360.0) % 360.0);
          float panelOverlay = MatrixRoundedUtils.getPanelOverlay(this.lerpUuidPop.getPopProgress());
          boolean translateMatrices = NativeHud.canTranslateMatrices(context, translateMatricesValue, lerpUuidValue8, this.lerpUuidPop.getAmount());
@@ -629,9 +629,9 @@ public class ShowHUD extends Module {
             NativeHud.handlePeekPosition(translateMatricesValue - lerpUuidFactor, lerpUuidValue8 - lerpUuidFactor, lerpUuidFactor * 2.0F, lerpUuidFactor * 2.0F, lerpUuidFactor, MatrixPeekUtilsRender.getAmount(), 536870911);
             if (this.radarPlayers.isEnabled()) {
                double lerpUuidDivisor = Math.max(1, this.integerHelper.getValue());
-               ClientPlayerEntity player = mc.player;
-               double lerp = MathHelper.lerp((double)tickProgress, player.lastRenderX, player.getX());
-               double lerp2 = MathHelper.lerp((double)tickProgress, player.lastRenderZ, player.getZ());
+               LocalPlayer player = mc.player;
+               double lerp = Mth.lerp((double)tickProgress, player.xOld, player.getX());
+               double lerp2 = Mth.lerp((double)tickProgress, player.zOld, player.getZ());
                var players = FrameSnapshot.players();
                int varSize = players.size();
                if (this.lastNanoTimeLerpUuid == 0L || nanoTime - this.lastNanoTimeLerpUuid >= 500000000L) {
@@ -639,18 +639,18 @@ public class ShowHUD extends Module {
                   this.lerpUuidUuidSet.clear();
 
                   for (int i = 0; i < varSize; i++) {
-                     PlayerEntity playerEntity = (PlayerEntity)players.get(i);
+                     Player playerEntity = (Player)players.get(i);
                      if (playerEntity != player && FriendNameStore.canFlag(playerEntity)) {
-                        this.lerpUuidUuidSet.add(playerEntity.getUuid());
+                        this.lerpUuidUuidSet.add(playerEntity.getUUID());
                      }
                   }
                }
 
                for (int j = 0; j < varSize; j++) {
-                  PlayerEntity playerEntity2 = (PlayerEntity)players.get(j);
+                  Player playerEntity2 = (Player)players.get(j);
                   if (playerEntity2 != player) {
-                     double y = MathHelper.lerp((double)tickProgress, playerEntity2.lastRenderX, playerEntity2.getX()) - lerp;
-                     double lerpUuidFactor3 = MathHelper.lerp((double)tickProgress, playerEntity2.lastRenderZ, playerEntity2.getZ()) - lerp2;
+                     double y = Mth.lerp((double)tickProgress, playerEntity2.xOld, playerEntity2.getX()) - lerp;
+                     double lerpUuidFactor3 = Mth.lerp((double)tickProgress, playerEntity2.zOld, playerEntity2.getZ()) - lerp2;
                      double distance = Math.sqrt(y * y + lerpUuidFactor3 * lerpUuidFactor3);
                      if (!(distance > lerpUuidDivisor)) {
                         double angle = Math.atan2(y, -lerpUuidFactor3) - radians;
@@ -660,7 +660,7 @@ public class ShowHUD extends Module {
                            translateMatricesValue + (float)(Math.sin(angle) * lerpUuidFactor4),
                            lerpUuidValue8 - (float)(Math.cos(angle) * lerpUuidFactor4),
                            3.0F,
-                           this.lerpUuidUuidSet.contains(playerEntity2.getUuid()) ? -8393375 : -1750963
+                           this.lerpUuidUuidSet.contains(playerEntity2.getUUID()) ? -8393375 : -1750963
                         );
                      }
                   }
@@ -717,9 +717,9 @@ public class ShowHUD extends Module {
       }
    }
 
-   private String getString(StatusEffectInstance statusEffectInstance) {
+   private String getString(MobEffectInstance statusEffectInstance) {
       try {
-         return statusEffectInstance.getEffectType().value().getName().getString();
+         return statusEffectInstance.getEffect().value().getDisplayName().getString();
       } catch (Exception e2) {
          return "?";
       }
@@ -729,7 +729,7 @@ public class ShowHUD extends Module {
       return nPot.durationActive != nPot2.durationActive ? !nPot.durationActive : nPot.duration > nPot2.duration;
    }
 
-   private void renderFieldsChecked(DrawContext context, int fieldsCheckedValue) {
+   private void renderFieldsChecked(GuiGraphics context, int fieldsCheckedValue) {
       if (this.fieldsCheckedPop.canTimeAmount(this.coordinates.isEnabled(), ssaPerfgraphCount)) {
          int pilotElytraValue = (int)Math.floor(FakeCoordinates.getX(mc.player.getX()));
          int floor3 = (int)Math.floor(mc.player.getY());
@@ -792,7 +792,7 @@ public class ShowHUD extends Module {
    @Override
    protected void onZoomHud(ZoomHud zoomHud) {
       String ilIlText = this.releaseText;
-      if (ilIlText != null && this.scaledMatricesActive && mc.currentScreen instanceof ChatScreen) {
+      if (ilIlText != null && this.scaledMatricesActive && mc.screen instanceof ChatScreen) {
          this.tickAccumulator = this.tickAccumulator + zoomHud.getAmount();
          int hudHotbarValue = (int)this.tickAccumulator;
          zoomHud.updateFlag();
@@ -900,8 +900,8 @@ public class ShowHUD extends Module {
       }
    }
 
-   public void renderScaledMatrices(DrawContext drawContext) {
-      this.scaledMatricesActive = this.dragEditor.isEnabled() && this.isEnabled() && mc.currentScreen instanceof ChatScreen;
+   public void renderScaledMatrices(GuiGraphics drawContext) {
+      this.scaledMatricesActive = this.dragEditor.isEnabled() && this.isEnabled() && mc.screen instanceof ChatScreen;
       this.drawContext = drawContext;
       if (!this.scaledMatricesActive && this.scaledMatricesWasActive) {
          this.updateTextRelease();
@@ -932,21 +932,21 @@ public class ShowHUD extends Module {
                this.render(drawContext);
             }
 
-            double scaleFactor = mc.getWindow().getScaleFactor();
-            int calculateScaleFactor = mc.getWindow().calculateScaleFactor(getMax(mc), mc.forcesUnicodeFont());
+            double scaleFactor = mc.getWindow().getGuiScale();
+            int calculateScaleFactor = mc.getWindow().calculateScale(getMax(mc), mc.isEnforceUnicode());
             float scaledMatricesDivisor = (float)(calculateScaleFactor / scaleFactor);
             boolean scaledMatricesFlag3 = Math.abs(scaledMatricesDivisor - 1.0F) > 1.0E-4F;
-            int scaledWidth = scaledMatricesFlag3 ? Math.round(mc.getWindow().getScaledWidth() / scaledMatricesDivisor) : mc.getWindow().getScaledWidth();
-            int scaledHeight = scaledMatricesFlag3 ? Math.round(mc.getWindow().getScaledHeight() / scaledMatricesDivisor) : mc.getWindow().getScaledHeight();
+            int scaledWidth = scaledMatricesFlag3 ? Math.round(mc.getWindow().getGuiScaledWidth() / scaledMatricesDivisor) : mc.getWindow().getGuiScaledWidth();
+            int scaledHeight = scaledMatricesFlag3 ? Math.round(mc.getWindow().getGuiScaledHeight() / scaledMatricesDivisor) : mc.getWindow().getGuiScaledHeight();
             int scaledMatricesValue2 = scaledWidth;
             int fieldsCheckedValue = scaledHeight;
             if (scaledMatricesFlag3) {
                MatrixClient.fontManager.setMatrixStack(null);
-               MatrixPeekUtilsRender.handleMatrixStack(new MatrixStack());
+               MatrixPeekUtilsRender.handleMatrixStack(new PoseStack());
                MatrixRoundedUtils.scaledWidth = scaledWidth;
                MatrixRoundedUtils.scaledHeight = scaledHeight;
-               drawContext.getMatrices().pushMatrix();
-               drawContext.getMatrices().scale(scaledMatricesDivisor, scaledMatricesDivisor);
+               drawContext.pose().pushMatrix();
+               drawContext.pose().scale(scaledMatricesDivisor, scaledMatricesDivisor);
                int value = (int)Math.round(scaleFactor * 100.0);
                if (calculateScaleFactor != this.scaleFactor || value != this.scaledMatricesValue) {
                   this.scaleFactor = calculateScaleFactor;
@@ -971,7 +971,7 @@ public class ShowHUD extends Module {
                && hasPlayer
                && this.entity != null
                && !this.entity.isRemoved()
-               && (!this.targetPlayersOnly.isEnabled() || this.entity instanceof PlayerEntity)
+               && (!this.targetPlayersOnly.isEnabled() || this.entity instanceof Player)
                && System.currentTimeMillis() - this.lastTimeMillis < 1500L;
             if (Math.abs(this.smoothQuintScissor.getTargetAmount() - (scaledMatricesFlag4 ? 1.0 : 0.0)) > 0.01) {
                this.smoothQuintScissor.setValue(scaledMatricesFlag4 ? 360 : 200);
@@ -983,21 +983,21 @@ public class ShowHUD extends Module {
             this.handle(this.serverInfoAnimation, this.serverInfo.isEnabled() && hasPlayer);
             this.handle(this.hudQuintScissor, this.armorHud.isEnabled() && hasPlayer);
             boolean scaledMatricesFlag5 = scaledMatricesValue < 0.999F;
-            MatrixStack matrixStack = MatrixClient.fontManager.getMatrixStack();
-            MatrixStack matrixStack2 = MatrixPeekUtilsRender.getMatrixStack();
+            PoseStack matrixStack = MatrixClient.fontManager.getMatrixStack();
+            PoseStack matrixStack2 = MatrixPeekUtilsRender.getMatrixStack();
             float panelOverlay = 1.0F;
             if (scaledMatricesFlag5) {
                float y = -3.0F * (1.0F - scaledMatricesValue);
                panelOverlay = MatrixRoundedUtils.getPanelOverlay(scaledMatricesValue);
-               matrixStack.push();
+               matrixStack.pushPose();
                matrixStack.translate(0.0F, y, 0.0F);
                if (matrixStack2 != matrixStack) {
-                  matrixStack2.push();
+                  matrixStack2.pushPose();
                   matrixStack2.translate(0.0F, y, 0.0F);
                }
 
-               drawContext.getMatrices().pushMatrix();
-               drawContext.getMatrices().translate(0.0F, y);
+               drawContext.pose().pushMatrix();
+               drawContext.pose().translate(0.0F, y);
             }
 
             try {
@@ -1014,12 +1014,12 @@ public class ShowHUD extends Module {
                }
 
                if (scaledMatricesFlag5) {
-                  drawContext.getMatrices().popMatrix();
+                  drawContext.pose().popMatrix();
                   if (matrixStack2 != matrixStack) {
-                     matrixStack2.pop();
+                     matrixStack2.popPose();
                   }
 
-                  matrixStack.pop();
+                  matrixStack.popPose();
                   MatrixRoundedUtils.handlePanelOverlay(panelOverlay);
                }
             }
@@ -1031,11 +1031,11 @@ public class ShowHUD extends Module {
             }
 
             if (scaledMatricesFlag3) {
-               drawContext.getMatrices().popMatrix();
+               drawContext.pose().popMatrix();
                MatrixRoundedUtils.scaledWidth = 0.0F;
                MatrixRoundedUtils.scaledHeight = 0.0F;
                MatrixClient.fontManager.setMatrixStack(null);
-               MatrixPeekUtilsRender.handleMatrixStack(new MatrixStack());
+               MatrixPeekUtilsRender.handleMatrixStack(new PoseStack());
             }
          }
       }
@@ -1054,8 +1054,8 @@ public class ShowHUD extends Module {
       }
    }
 
-   private static void handleTranslatePush(MatrixStack matrices, float x, float y, float x2) {
-      matrices.push();
+   private static void handleTranslatePush(PoseStack matrices, float x, float y, float x2) {
+      matrices.pushPose();
       matrices.translate(x, y, 0.0F);
       matrices.scale(x2, x2, 1.0F);
       matrices.translate(-x, -y, 0.0F);
@@ -1120,7 +1120,7 @@ public class ShowHUD extends Module {
       this.handleHudHotbar(hudHotbarText, Math.round(hudHotbarValue2 / 0.05F + hudHotbarValue) * 0.05F);
    }
 
-   private boolean canAmountPop(DrawContext context, float popValue, float popValue2, long nanoTime) {
+   private boolean canAmountPop(GuiGraphics context, float popValue, float popValue2, long nanoTime) {
       VertexTexturePeek vertexTexture = getVertexTexture();
       boolean matrixclientFlag = vertexTexture.isMatrixclientFlag();
       if (this.popPop.canTimeAmount(this.performance.isEnabled() && matrixclientFlag, ssaPerfgraphCount) && matrixclientFlag) {
@@ -1238,7 +1238,7 @@ public class ShowHUD extends Module {
       }
    }
 
-   private void renderModulesKeybinds(DrawContext context, int modulesKeybindsValue, int fieldsCheckedValue) {
+   private void renderModulesKeybinds(GuiGraphics context, int modulesKeybindsValue, int fieldsCheckedValue) {
       this.modulesFlag = false;
       var timeEnum = this.getTimeEnum();
       int max = Math.max(4, (int)((fieldsCheckedValue - 6.0F - 30.0F - 5.0F - 64.0F) / 13.5F));
@@ -1397,7 +1397,7 @@ public class ShowHUD extends Module {
          this.onlineNoneItems.get(i).updateAmountFlag();
       }
 
-      ClientPlayNetworkHandler networkHandler = mc.getNetworkHandler();
+      ClientPacketListener networkHandler = mc.getConnection();
       var rosterStaff = staffList.getStaffMembers();
       this.rosterStaff = staffList.getOnlineStaffCount();
       int value = 0;
@@ -1416,10 +1416,10 @@ public class ShowHUD extends Module {
 
          nStaff.updateAmountFlagDurationActive();
          nStaff.handlePersonTime(member.displayColorRgb, onlineNoneValue);
-         PlayerListEntry playerListEntry = member.uUID != null && networkHandler != null ? networkHandler.getPlayerListEntry(member.uUID) : null;
+         PlayerInfo playerListEntry = member.uUID != null && networkHandler != null ? networkHandler.getPlayerInfo(member.uUID) : null;
 
          try {
-            nStaff.skinTextures = playerListEntry == null ? null : playerListEntry.getSkinTextures();
+            nStaff.skinTextures = playerListEntry == null ? null : playerListEntry.getSkin();
          } catch (Throwable e) {
             nStaff.skinTextures = null;
          }
@@ -1459,22 +1459,22 @@ public class ShowHUD extends Module {
       return String.format("%.0f", hudValue);
    }
 
-   private void renderFieldsTotems(DrawContext context, int fieldsTotemsValue) {
-      ClientPlayerEntity player = mc.player;
+   private void renderFieldsTotems(GuiGraphics context, int fieldsTotemsValue) {
+      LocalPlayer player = mc.player;
       boolean fieldsTotemsFlag = this.vitalsCard.isEnabled()
-         && mc.interactionManager != null
-         && mc.interactionManager.hasStatusBars()
+         && mc.gameMode != null
+         && mc.gameMode.canHurtPlayer()
          && !(player.getVehicle() instanceof LivingEntity);
-      int air = player.getAir();
-      int maxMaxAir = Math.max(1, player.getMaxAir());
+      int air = player.getAirSupply();
+      int maxMaxAir = Math.max(1, player.getMaxAirSupply());
       float fieldsTotemsFactor = this.airBarSmooth.getMax(fieldsTotemsFlag && air < maxMaxAir ? 1.0F : 0.0F, this.frameDeltaSeconds, 0.08F, 0.002F);
       float fieldsTotemsValue2 = 15.0F;
       float fieldsTotemsValue3 = 5.0F;
       float maxRadarSize = NativeHud.getAmount4(13.0F + fieldsTotemsValue2 * 2.0F + fieldsTotemsValue3 + (fieldsTotemsValue2 + fieldsTotemsValue3) * fieldsTotemsFactor);
-      double scaleFactor = mc.getWindow().getScaleFactor();
-      float keybindsResourcesAmount2 = (float)(mc.getWindow().calculateScaleFactor(getMax(mc), mc.forcesUnicodeFont()) / scaleFactor);
-      ClientPlayNetworkHandler networkHandler = mc.getNetworkHandler();
-      boolean fieldsTotemsFlag2 = networkHandler != null && networkHandler.getWaypointHandler().hasWaypoint();
+      double scaleFactor = mc.getWindow().getGuiScale();
+      float keybindsResourcesAmount2 = (float)(mc.getWindow().calculateScale(getMax(mc), mc.isEnforceUnicode()) / scaleFactor);
+      ClientPacketListener networkHandler = mc.getConnection();
+      boolean fieldsTotemsFlag2 = networkHandler != null && networkHandler.getWaypointManager().hasWaypoints();
       float amountForFloat = this.totemsSpacingSmooth.getAmountForFloat(fieldsTotemsFlag2 ? NativeHud.getAmount4(17.0F / keybindsResourcesAmount2) : 6.0F, this.frameDeltaSeconds, 0.08F);
       float fieldsTotemsLimit = fieldsTotemsFlag && !this.canHudOffsets("vitals") ? amountForFloat + maxRadarSize * this.getHudScale() : 0.0F;
       if (this.toggle == null) {
@@ -1490,18 +1490,18 @@ public class ShowHUD extends Module {
          keybindsLevelValue = hotbarTotemsCount;
          float health = player.getHealth();
          float maxMaxHealth = Math.max(1.0F, player.getMaxHealth());
-         int ceil5 = MathHelper.ceil(health);
-         int ceilAbsorptionAmount = MathHelper.ceil(player.getAbsorptionAmount());
+         int ceil5 = Mth.ceil(health);
+         int ceilAbsorptionAmount = Mth.ceil(player.getAbsorptionAmount());
          if (this.fieldsTotemsFields[0].canMax(ceil5 * 4096L + ceilAbsorptionAmount)) {
             this.fieldsTotemsFields[0].handleAmountTime(ceilAbsorptionAmount > 0 ? ceil5 + "+" + ceilAbsorptionAmount : String.valueOf(ceil5), 0.8F, true, true);
          }
 
-         int foodLevel = player.getHungerManager().getFoodLevel();
+         int foodLevel = player.getFoodData().getFoodLevel();
          if (this.fieldsTotemsFields[1].canMax(foodLevel)) {
             this.fieldsTotemsFields[1].handleAmountTime(String.valueOf(foodLevel), 0.8F, true, true);
          }
 
-         int armor = player.getArmor();
+         int armor = player.getArmorValue();
          if (this.fieldsTotemsFields[2].canMax(armor)) {
             this.fieldsTotemsFields[2].handleAmountTime(String.valueOf(armor), 0.8F, true, true);
          }
@@ -1511,7 +1511,7 @@ public class ShowHUD extends Module {
             this.fieldsTotemsFields[3].handleAmountTime(String.valueOf(experienceLevel), 0.8F, true, true);
          }
 
-         int pilotElytraValue = MathHelper.ceil(Math.max(0, air) * 10.0F / maxMaxAir);
+         int pilotElytraValue = Mth.ceil(Math.max(0, air) * 10.0F / maxMaxAir);
          if (this.fieldsTotemsFields[4].canMax(pilotElytraValue)) {
             this.fieldsTotemsFields[4].handleAmountTime(String.valueOf(pilotElytraValue), 0.8F, true, true);
          }
@@ -1526,7 +1526,7 @@ public class ShowHUD extends Module {
          int releaseRight = NativeHud.getReleaseRight();
          float hudFactor = 184.0F;
          float fieldsTotemsValue13 = 79.0F;
-         float fieldsTotemsValue14 = (mc.getWindow().getScaledHeight() - 22.0F) / keybindsResourcesAmount2 - getHotbarOffsets();
+         float fieldsTotemsValue14 = (mc.getWindow().getGuiScaledHeight() - 22.0F) / keybindsResourcesAmount2 - getHotbarOffsets();
          float fieldsTotemsValue15 = NativeHud.getAmount4((fieldsTotemsValue - hudFactor) / 2.0F) + this.coordsOffsetX;
          float hudScaleValue = NativeHud.getAmount4(fieldsTotemsValue14 - amountForFloat - maxRadarSize) + this.coordsOffsetY;
          this.handleTextHud(fieldsTotemsValue15, hudScaleValue, hudFactor, maxRadarSize);
@@ -1569,12 +1569,12 @@ public class ShowHUD extends Module {
       }
    }
 
-   private static void render(DrawContext context, float hudValue, float configsLikeValue, float glfwLimit, float experienceProgressLimit) {
+   private static void render(GuiGraphics context, float hudValue, float configsLikeValue, float glfwLimit, float experienceProgressLimit) {
       float hudValue5 = MatrixPeekUtilsRender.getAmount();
       MatrixPeekUtilsRender.renderMatrixPeek(context, getAmount5(hudValue), Math.round(configsLikeValue) + hudValue5, 0.5F, Math.round(glfwLimit) - hudValue5 * 2.0F, getValue(721420287, experienceProgressLimit));
    }
 
-   private float getTextsStaff(DrawContext context, float staffValue, float nativeHudValue) {
+   private float getTextsStaff(GuiGraphics context, float staffValue, float nativeHudValue) {
       float staffValue3 = 18.0F;
       float staffValue4 = 4.0F;
       float staffValue5 = 6.0F;
@@ -1669,7 +1669,7 @@ public class ShowHUD extends Module {
       return potionsStaffTotal - potionsStaffValue;
    }
 
-   private static void render(DrawContext context, float hudValue, float configsLikeValue, float glfwLimit, float hudValue4, float hudValue5, int cardMatrixValue) {
+   private static void render(GuiGraphics context, float hudValue, float configsLikeValue, float glfwLimit, float hudValue4, float hudValue5, int cardMatrixValue) {
       MatrixPeekUtilsRender.renderMatrixStack(
          context, Math.round(hudValue), Math.round(configsLikeValue), Math.max(0, Math.round(glfwLimit)), Math.max(0, Math.round(hudValue4)), Math.max(0, Math.round(hudValue5)), cardMatrixValue
       );
@@ -1755,7 +1755,7 @@ public class ShowHUD extends Module {
       }
    }
 
-   private void renderSmoothAmount(DrawContext context, int smoothValue, int fieldsCheckedValue, long nanoTime) {
+   private void renderSmoothAmount(GuiGraphics context, int smoothValue, int fieldsCheckedValue, long nanoTime) {
       LivingEntity livingEntity = this.entity;
       boolean smoothFlag = this.smoothQuintScissor.getTargetAmount() > 0.5 && livingEntity != null;
       if (livingEntity != null && livingEntity != this.livingEntity) {
@@ -1768,7 +1768,7 @@ public class ShowHUD extends Module {
             smoothText = "?";
          }
 
-         if (livingEntity instanceof PlayerEntity) {
+         if (livingEntity instanceof Player) {
             smoothText = NameProtect.getString(smoothText);
          }
 
@@ -1796,7 +1796,7 @@ public class ShowHUD extends Module {
          float smoothBound = this.healthBarSmooth.getMax(amount, this.frameDeltaSeconds, 0.12F, 0.001F);
          float smoothLimit = Math.max(smoothBound, this.smooth.getMax(amount, this.frameDeltaSeconds, 0.35F, 0.001F));
          float textureVertexLimit = this.absorptionSmooth.getMax(maxHealth > 0.0F ? getExperienceProgress(absorptionAmount / maxHealth) : 0.0F, this.frameDeltaSeconds, 0.12F, 0.001F);
-         int pilotElytraValue = MathHelper.ceil(Math.max(0.0F, health + absorptionAmount));
+         int pilotElytraValue = Mth.ceil(Math.max(0.0F, health + absorptionAmount));
          if (this.smoothField.canMax(pilotElytraValue)) {
             this.smoothField.handleAmountTime(String.valueOf(pilotElytraValue), 0.78F, true, true);
          }
@@ -1812,15 +1812,15 @@ public class ShowHUD extends Module {
          int smoothCounter = 0;
 
          for (EquipmentSlot equipmentSlot : ssaClientEquipmentSlots) {
-            ItemStack equippedStack = livingEntity.getEquippedStack(equipmentSlot);
+            ItemStack equippedStack = livingEntity.getItemBySlot(equipmentSlot);
             if (equippedStack != null && !equippedStack.isEmpty()) {
                this.smoothItemStacks[smoothCounter++] = equippedStack;
             }
          }
 
          int smoothCounter3 = smoothCounter;
-         ItemStack mainHandStack = livingEntity.getMainHandStack();
-         ItemStack offHandStack = livingEntity.getOffHandStack();
+         ItemStack mainHandStack = livingEntity.getMainHandItem();
+         ItemStack offHandStack = livingEntity.getOffhandItem();
          if (mainHandStack != null && !mainHandStack.isEmpty()) {
             this.smoothItemStacks[smoothCounter++] = mainHandStack;
          }
@@ -1835,19 +1835,19 @@ public class ShowHUD extends Module {
          float smoothDivisor = 4.0F + nativeHudFactor + 2.0F + 2.0F + 4.0F;
          float max4 = this.smoothSmooth.getMax(smoothCounter > 0 ? smoothDivisor : 0.0F, this.frameDeltaSeconds, 0.08F, 0.01F);
          float smoothValue7 = smoothCounter * nativeHudFactor + Math.max(0, smoothCounter - 1) * 3.0F + (smoothCounter3 > 0 && smoothCounter > smoothCounter3 ? 3.0F : 0.0F);
-         SkinTextures skinTextures = null;
-         if (livingEntity instanceof AbstractClientPlayerEntity abstractClientPlayerEntity) {
+         PlayerSkin skinTextures = null;
+         if (livingEntity instanceof AbstractClientPlayer abstractClientPlayerEntity) {
             try {
                skinTextures = abstractClientPlayerEntity.getSkin();
             } catch (Throwable e2) {
             }
          }
 
-         if (skinTextures == null && livingEntity instanceof PlayerEntity playerEntity && mc.getNetworkHandler() != null) {
+         if (skinTextures == null && livingEntity instanceof Player playerEntity && mc.getConnection() != null) {
             try {
-               PlayerListEntry playerListEntry = mc.getNetworkHandler().getPlayerListEntry(playerEntity.getUuid());
+               PlayerInfo playerListEntry = mc.getConnection().getPlayerInfo(playerEntity.getUUID());
                if (playerListEntry != null) {
-                  skinTextures = playerListEntry.getSkinTextures();
+                  skinTextures = playerListEntry.getSkin();
                }
             } catch (Throwable e3) {
             }
@@ -1935,8 +1935,8 @@ public class ShowHUD extends Module {
 
                      ItemStack itemStack = this.smoothItemStacks[i];
                      NativeHud.renderMatrixMatrices(context, itemStack, smoothTotal, smoothValue33, nativeHudFactor);
-                     if (itemStack.isDamageable() && itemStack.getMaxDamage() > 0) {
-                        float nativeHudLimit = 1.0F - (float)itemStack.getDamage() / itemStack.getMaxDamage();
+                     if (itemStack.isDamageableItem() && itemStack.getMaxDamage() > 0) {
+                        float nativeHudLimit = 1.0F - (float)itemStack.getDamageValue() / itemStack.getMaxDamage();
                         if (nativeHudLimit < 0.999F) {
                            NativeHud.handle(smoothTotal, nativeHudValue, nativeHudFactor, 2.0F, nativeHudLimit, NativeHud.getFlags(nativeHudLimit));
                         }
@@ -1985,7 +1985,7 @@ public class ShowHUD extends Module {
       }
    }
 
-   private static void renderIconText(DrawContext context, VertexTexturePeek vertexTexturePeek, ShowHUD.H2Seg h2Seg, float iconValue, float hudScaleValue, float iconValue3, float experienceProgressLimit, float iconValue5) {
+   private static void renderIconText(GuiGraphics context, VertexTexturePeek vertexTexturePeek, ShowHUD.H2Seg h2Seg, float iconValue, float hudScaleValue, float iconValue3, float experienceProgressLimit, float iconValue5) {
       float iconValue6 = 8.0F * iconValue5;
       float peekPositionFactor = 9.0F * iconValue5;
       float iconValue8 = 5.0F * iconValue5;
@@ -2109,7 +2109,7 @@ public class ShowHUD extends Module {
       }
    }
 
-   public static int getMax(MinecraftClient minecraftClient) {
+   public static int getMax(Minecraft minecraftClient) {
       int heightScaled = getHeight(minecraftClient) / 480;
       return Math.max(2, Math.min(3, heightScaled));
    }
@@ -2149,7 +2149,7 @@ public class ShowHUD extends Module {
          String cloudPersonText = "";
 
          try {
-            cloudPersonText = mc.getSession().getUsername();
+            cloudPersonText = mc.getUser().getName();
          } catch (Throwable e) {
          }
 
@@ -2229,7 +2229,7 @@ public class ShowHUD extends Module {
       }
    }
 
-   private float getMatrixBrand(DrawContext context, int matrixBrandValue, int fieldsCheckedValue) {
+   private float getMatrixBrand(GuiGraphics context, int matrixBrandValue, int fieldsCheckedValue) {
       boolean booleanValue = this.brandScaledMatrices.isEnabled();
       float matrixBrandFactor = 21.0F;
       float matrixBrand = this.matrixBrandSmooth.getAmountForFloat(booleanValue && !this.canHudOffsets("brand") ? matrixBrandFactor * this.getHudScale() + 6.0F : 0.0F, this.frameDeltaSeconds, 0.08F);
@@ -2258,7 +2258,7 @@ public class ShowHUD extends Module {
       }
    }
 
-   private static void render(DrawContext context, Identifier id, float hudValue, float roundOffset, float peekPositionFactor, int hudValue4) {
+   private static void render(GuiGraphics context, Identifier id, float hudValue, float roundOffset, float peekPositionFactor, int hudValue4) {
       MatrixPeekUtilsIdentifier.handle(hudValue, roundOffset, peekPositionFactor, peekPositionFactor, id, new Color(hudValue4, true), MatrixPeekUtilsRender.getMatrixStack());
    }
 
@@ -2293,13 +2293,13 @@ public class ShowHUD extends Module {
       }
    }
 
-   private void renderPersonOnline(DrawContext context, int personOnlineValue, long nanoTime) {
+   private void renderPersonOnline(GuiGraphics context, int personOnlineValue, long nanoTime) {
       if (this.staffList == null) {
          this.staffList = (StaffList)ModuleRegistry.getModule(StaffList.class);
       }
 
       StaffList staffList = this.staffList;
-      boolean personOnlineFlag = staffList != null && staffList.isEnabled() && (!staffList.isDonutsmpOnly() || StaffList.isDonutsmpAddress()) && mc.getNetworkHandler() != null;
+      boolean personOnlineFlag = staffList != null && staffList.isEnabled() && (!staffList.isDonutsmpOnly() || StaffList.isDonutsmpAddress()) && mc.getConnection() != null;
       if (!personOnlineFlag) {
          this.lastNanoTime = 0L;
       } else if (this.lastNanoTime == 0L || staffList.getOnlineStaffCount() != this.rosterStaff || nanoTime - this.lastNanoTime >= 500000000L) {
@@ -2454,20 +2454,20 @@ public class ShowHUD extends Module {
       this.leftRightAmount = NativeHud.getAmount4(Math.max(leftRightBound, Math.min(wrapDegreesBound, fieldsCheckedValue - maxRadarSize - leftRightBound)));
    }
 
-   private void renderShieldAmounts(DrawContext context, int shieldValue, int fieldsCheckedValue, float matrixBrand) {
+   private void renderShieldAmounts(GuiGraphics context, int shieldValue, int fieldsCheckedValue, float matrixBrand) {
       float shieldFactor = 1.0F - (float)Math.exp(-this.frameDeltaSeconds / 0.06F);
       float shieldFactor2 = 1.0F - (float)Math.exp(-this.frameDeltaSeconds / 0.12F);
       float shieldTotal = 0.0F;
       boolean shieldFlag = false;
 
       for (int i = 0; i < 4; i++) {
-         ItemStack equippedStack = mc.player.getEquippedStack(ssaClientEquipmentSlots[i]);
+         ItemStack equippedStack = mc.player.getItemBySlot(ssaClientEquipmentSlots[i]);
          boolean shieldFlag2 = equippedStack != null && !equippedStack.isEmpty();
          if (shieldFlag2) {
             shieldFlag = true;
             this.itemStacks[i] = equippedStack;
             int maxDamage = equippedStack.getMaxDamage();
-            this.shieldDurabilityFractions[i] = maxDamage > 0 ? (float)(maxDamage - equippedStack.getDamage()) / maxDamage : 1.0F;
+            this.shieldDurabilityFractions[i] = maxDamage > 0 ? (float)(maxDamage - equippedStack.getDamageValue()) / maxDamage : 1.0F;
          }
 
          float shieldValue4 = shieldFlag2 ? 1.0F : 0.0F;
@@ -2625,19 +2625,19 @@ public class ShowHUD extends Module {
    public static boolean isSpectatorHidden() {
       ShowHUD singleton2 = singleton;
       return singleton2 != null && singleton2.isEnabled() && singleton2.customHotbar.isEnabled()
-         ? mc.player != null && !mc.player.isSpectator() && !mc.options.hudHidden && !DirExtractionUtils.isFlag()
+         ? mc.player != null && !mc.player.isSpectator() && !mc.options.hideGui && !DirExtractionUtils.isFlag()
          : false;
    }
 
    public static float getBeneficialEffects() {
       ShowHUD singleton2 = singleton;
-      if ((singleton2 == null || !singleton2.isEnabled()) && mc.player != null && !mc.options.hudHidden) {
+      if ((singleton2 == null || !singleton2.isEnabled()) && mc.player != null && !mc.options.hideGui) {
          boolean beneficialEffectsFlag = false;
          boolean beneficialEffectsFlag2 = false;
 
-         for (StatusEffectInstance statusEffectInstance : mc.player.getStatusEffects()) {
-            if (statusEffectInstance.shouldShowIcon()) {
-               if (statusEffectInstance.getEffectType().value().isBeneficial()) {
+         for (MobEffectInstance statusEffectInstance : mc.player.getActiveEffects()) {
+            if (statusEffectInstance.showIcon()) {
+               if (statusEffectInstance.getEffect().value().isBeneficial()) {
                   beneficialEffectsFlag = true;
                } else {
                   beneficialEffectsFlag2 = true;
@@ -2765,12 +2765,12 @@ public class ShowHUD extends Module {
 
    private String getAddress() {
       try {
-         ServerInfo currentServerEntry = mc.getCurrentServerEntry();
-         if (currentServerEntry != null && currentServerEntry.address != null && !currentServerEntry.address.isEmpty()) {
-            return currentServerEntry.address;
+         ServerData currentServerEntry = mc.getCurrentServer();
+         if (currentServerEntry != null && currentServerEntry.ip != null && !currentServerEntry.ip.isEmpty()) {
+            return currentServerEntry.ip;
          }
 
-         if (mc.isInSingleplayer()) {
+         if (mc.isLocalServer()) {
             return "Singleplayer";
          }
       } catch (Throwable e) {
@@ -2865,7 +2865,7 @@ public class ShowHUD extends Module {
       }
    }
 
-   private void renderCoordsRadar(DrawContext context, int coordsRadarValue, int fieldsCheckedValue) {
+   private void renderCoordsRadar(GuiGraphics context, int coordsRadarValue, int fieldsCheckedValue) {
       if (mc.player != null) {
          long nanoTime = System.nanoTime();
          this.frameDeltaSeconds = this.lastNanoTimeCoordsRadar == 0L ? 0.016F : Math.min(0.05F, (float)(nanoTime - this.lastNanoTimeCoordsRadar) / 1.0E9F);
@@ -3011,12 +3011,12 @@ public class ShowHUD extends Module {
       return hudScale == null ? 1.0F : hudScale.hudScaleFactor;
    }
 
-   private boolean canDuration(StatusEffectInstance statusEffectInstance) {
+   private boolean canDuration(MobEffectInstance statusEffectInstance) {
       int duration = statusEffectInstance.getDuration();
       return duration < 0 || duration > 72000;
    }
 
-   private void renderAmountBuild(DrawContext context, int buildValue) {
+   private void renderAmountBuild(GuiGraphics context, int buildValue) {
       if (this.buildPop.canTimeAmount(this.quartBuild.getTargetAmount() > 0.5, ssaPerfgraphCount)) {
          VertexTextureFont fontRenderer = NativeHud.getFontRenderer();
          if (fontRenderer != this.vertexTextureOnlineStaff) {
@@ -3093,7 +3093,7 @@ public class ShowHUD extends Module {
       }
    }
 
-   private void renderAmountScroll(DrawContext context) {
+   private void renderAmountScroll(GuiGraphics context) {
       boolean hasText = this.popupText != null;
       if (hasText) {
          this.scrollText = this.popupText;
@@ -3271,7 +3271,7 @@ public class ShowHUD extends Module {
    }
 
    private void handleAmountText(double amount, double hudCount2) {
-      long handle = mc.getWindow().getHandle();
+      long handle = mc.getWindow().handle();
       boolean flag = GLFW.glfwGetMouseButton(handle, 0) == 1;
       boolean flag2 = GLFW.glfwGetMouseButton(handle, 1) == 1;
       long nanoTime = System.nanoTime();
@@ -3471,7 +3471,7 @@ public class ShowHUD extends Module {
       }
 
       try {
-         AccessorItemCooldownManager itemCooldownManager = (AccessorItemCooldownManager)mc.player.getItemCooldownManager();
+         AccessorItemCooldownManager itemCooldownManager = (AccessorItemCooldownManager)mc.player.getCooldowns();
          int matrixGetTick = itemCooldownManager.matrixGetTick();
          var matrixGetEntries = itemCooldownManager.matrixGetEntries();
          if (matrixGetEntries != null) {
@@ -3483,10 +3483,10 @@ public class ShowHUD extends Module {
                      ShowHUD.NCd nCd = this.timerCooldownsNCdMap.get(identifier);
                      if (nCd == null) {
                         nCd = new ShowHUD.NCd(identifier);
-                        Item item = Registries.ITEM.get(identifier);
+                        Item item = BuiltInRegistries.ITEM.getValue(identifier);
                         boolean timerCooldownsFlag = item != null && item != Items.AIR;
                         nCd.itemStack = new ItemStack(timerCooldownsFlag ? item : Items.PAPER);
-                        nCd.timerCooldownsText = timerCooldownsFlag ? nCd.itemStack.getName().getString() : formatPath(identifier);
+                        nCd.timerCooldownsText = timerCooldownsFlag ? nCd.itemStack.getHoverName().getString() : formatPath(identifier);
                         nCd.nCdAmount = NativeHud.getAmount3(nCd.timerCooldownsText, 0.9F);
                         nCd.handleAmount(this.cooldownsTimerItems.size() * 15.0F);
                         this.timerCooldownsNCdMap.put(identifier, nCd);
@@ -3541,7 +3541,7 @@ public class ShowHUD extends Module {
       }
    }
 
-   public static float getAmount(DrawContext context, float hudValue, float glfwLimit, float regionmapRegionBound, float regionmapRegionTotal, String hudText) {
+   public static float getAmount(GuiGraphics context, float hudValue, float glfwLimit, float regionmapRegionBound, float regionmapRegionTotal, String hudText) {
       render(context, hudValue, glfwLimit, regionmapRegionBound, regionmapRegionTotal, 7.0F, -671088640);
       if (hudText == null) {
          return glfwLimit + 14.5F;
@@ -3582,7 +3582,7 @@ public class ShowHUD extends Module {
    private void handleTpsSignal(VertexTexturePeek vertexTexture, long time) {
       boolean booleanValue = this.metricIcons.isEnabled();
       int tpsValue = booleanValue ? 1 : 0;
-      int currentFps = mc.getCurrentFps();
+      int currentFps = mc.getFps();
       int gaugeSignalValue = this.gaugeSignalValue;
       long tpsSignalTime = Math.round(this.tpsServerAmount * 10.0);
       boolean tpsSignalFlag = tpsValue != this.tpsValue || vertexTexture != this.vertexTextureTpsSignal;
@@ -3963,7 +3963,7 @@ public class ShowHUD extends Module {
       hotbarTotemsCount++;
    }
 
-   private void renderColorAmounts(DrawContext context, int index, float colorValue, float colorValue2, float colorValue3, long nanoTime, boolean colorFlag) {
+   private void renderColorAmounts(GuiGraphics context, int index, float colorValue, float colorValue2, float colorValue3, long nanoTime, boolean colorFlag) {
       float colorBound = colorFlag ? this.scrollTable[index] : 0.0F;
       float times = this.getTimesForIntLong(index, nanoTime);
       float rocketsElytraBound = Math.max(0.0F, times);
@@ -4142,7 +4142,7 @@ public class ShowHUD extends Module {
       return Math.abs(hudValue - 1.0F) < 0.065F ? 1.0F : Math.round(hudValue / 0.05F) * 0.05F;
    }
 
-   private float getBackpackTopbar(DrawContext context, float backpackTopbarValue, float backpackTopbarValue2, long nanoTime) {
+   private float getBackpackTopbar(GuiGraphics context, float backpackTopbarValue, float backpackTopbarValue2, long nanoTime) {
       boolean booleanValue = this.booleanBase.isEnabled();
       float backpackTopbarFactor = this.getMax();
       float backpackTopbar = (backpackTopbarFactor * this.getHudScale() + 6.0F) * this.resourcesVisibilitySmooth.getMax(booleanValue && !this.canHudOffsets("resources") ? 1.0F : 0.0F, this.frameDeltaSeconds, 0.08F, 0.002F);
@@ -4380,8 +4380,8 @@ public class ShowHUD extends Module {
 
    private double[] getScaledWidth(float scaledWidthDivisor) {
       Window window = mc.getWindow();
-      double scaledWidthValue = mc.mouse.getX() * window.getScaledWidth() / Math.max(1, window.getWidth());
-      double scaledWidthValue2 = mc.mouse.getY() * window.getScaledHeight() / Math.max(1, window.getHeight());
+      double scaledWidthValue = mc.mouseHandler.xpos() * window.getGuiScaledWidth() / Math.max(1, window.getScreenWidth());
+      double scaledWidthValue2 = mc.mouseHandler.ypos() * window.getGuiScaledHeight() / Math.max(1, window.getScreenHeight());
       return new double[]{scaledWidthValue / scaledWidthDivisor, scaledWidthValue2 / scaledWidthDivisor};
    }
 
@@ -4396,7 +4396,7 @@ public class ShowHUD extends Module {
       return new QuintScissor(QuintBounceType.QUART_OUT, 260, 0.0);
    }
 
-   private void renderCoordsRadar(DrawContext context, int index, long coordsRadarValue, boolean coordsRadarFlag, float coordsRadarBound) {
+   private void renderCoordsRadar(GuiGraphics context, int index, long coordsRadarValue, boolean coordsRadarFlag, float coordsRadarBound) {
       String coordsRadarText = this.clone[index];
       this.inventoryResourcesValues[index] = -1;
       switch (coordsRadarText) {
@@ -4483,7 +4483,7 @@ public class ShowHUD extends Module {
       }
    }
 
-   private void renderDragReset(DrawContext context, double dragResetValue, double dragResetValue2) {
+   private void renderDragReset(GuiGraphics context, double dragResetValue, double dragResetValue2) {
       int releaseRight = NativeHud.getReleaseRight();
       float dragResetValue3 = MatrixPeekUtilsRender.getAmount();
       float dragResetBound = this.getAmount();
@@ -4573,7 +4573,7 @@ public class ShowHUD extends Module {
       }
    }
 
-   private static void render(DrawContext context, VertexTexturePeek vertexTexturePeek, ShowHUD.H2Seg h2Seg, float hudValue, float hudScaleValue, float hudValue3, float experienceProgressLimit) {
+   private static void render(GuiGraphics context, VertexTexturePeek vertexTexturePeek, ShowHUD.H2Seg h2Seg, float hudValue, float hudScaleValue, float hudValue3, float experienceProgressLimit) {
       renderIconText(context, vertexTexturePeek, h2Seg, hudValue, hudScaleValue, hudValue3, experienceProgressLimit, 1.0F);
    }
 
@@ -4725,7 +4725,7 @@ public class ShowHUD extends Module {
       return perfgraphSsaLimit >= 0L && perfgraphSsaLimit >= ssaPerfgraphCount - 1L;
    }
 
-   private static void render(DrawContext context, VertexTexturePeek vertexTexturePeek, int hudValue, float glfwLimit, float hudScaleValue, ShowHUD.H2Seg[] h2Segs, float[] hudValues, int hudLimit, float configsLikeValue, Pop pop2) {
+   private static void render(GuiGraphics context, VertexTexturePeek vertexTexturePeek, int hudValue, float glfwLimit, float hudScaleValue, ShowHUD.H2Seg[] h2Segs, float[] hudValues, int hudLimit, float configsLikeValue, Pop pop2) {
       float panelOverlay = MatrixRoundedUtils.getPanelOverlay(pop2.getPopProgress());
       boolean translateMatrices = NativeHud.canTranslateMatrices(context, glfwLimit + configsLikeValue / 2.0F, hudScaleValue + 10.0F, pop2.getAmount());
 
@@ -4788,12 +4788,12 @@ public class ShowHUD extends Module {
       if (mc.player != null) {
          long timeMillis = System.currentTimeMillis();
          Window window = mc.getWindow();
-         long handle = window.getHandle();
-         this.handleForQuintScissorFlag(this.keyWPressAnimation, InputUtil.isKeyPressed(window, 87));
-         this.handleForQuintScissorFlag(this.quartLinked, InputUtil.isKeyPressed(window, 65));
-         this.handleForQuintScissorFlag(this.keySPressAnimation, InputUtil.isKeyPressed(window, 83));
-         this.handleForQuintScissorFlag(this.holdKeyAnimation, InputUtil.isKeyPressed(window, 68));
-         this.handleForQuintScissorFlag(this.quartStaff, InputUtil.isKeyPressed(window, 32));
+         long handle = window.handle();
+         this.handleForQuintScissorFlag(this.keyWPressAnimation, InputConstants.isKeyDown(window, 87));
+         this.handleForQuintScissorFlag(this.quartLinked, InputConstants.isKeyDown(window, 65));
+         this.handleForQuintScissorFlag(this.keySPressAnimation, InputConstants.isKeyDown(window, 83));
+         this.handleForQuintScissorFlag(this.holdKeyAnimation, InputConstants.isKeyDown(window, 68));
+         this.handleForQuintScissorFlag(this.quartStaff, InputConstants.isKeyDown(window, 32));
          boolean flag = GLFW.glfwGetMouseButton(handle, 0) == 1;
          boolean hudFlag = GLFW.glfwGetMouseButton(handle, 1) == 1;
          this.handleForQuintScissorFlag(this.staffQuintScissor, flag);
@@ -4817,9 +4817,9 @@ public class ShowHUD extends Module {
             this.linkedList.poll();
          }
 
-         if (mc.crosshairTarget != null && mc.crosshairTarget.getType() == Type.ENTITY) {
-            Entity entity = ((EntityHitResult)mc.crosshairTarget).getEntity();
-            boolean linkedFlag = entity instanceof LivingEntity && (!this.targetPlayersOnly.isEnabled() || entity instanceof PlayerEntity);
+         if (mc.hitResult != null && mc.hitResult.getType() == Type.ENTITY) {
+            Entity entity = ((EntityHitResult)mc.hitResult).getEntity();
+            boolean linkedFlag = entity instanceof LivingEntity && (!this.targetPlayersOnly.isEnabled() || entity instanceof Player);
             if (linkedFlag) {
                this.entity = (LivingEntity)entity;
                this.lastTimeMillis = timeMillis;
@@ -4843,8 +4843,8 @@ public class ShowHUD extends Module {
             }
          }
 
-         if (mc.world != null && timeMillis - this.timeMillisLinked >= 100L) {
-            long linkedValue = mc.world.getTime();
+         if (mc.level != null && timeMillis - this.timeMillisLinked >= 100L) {
+            long linkedValue = mc.level.getGameTime();
             if (!this.arrayDeque.isEmpty() && linkedValue < this.arrayDeque.peekLast()[1]) {
                this.arrayDeque.clear();
             }
@@ -4899,7 +4899,7 @@ public class ShowHUD extends Module {
       return 10.0F;
    }
 
-   private void renderScrollResize(DrawContext context) {
+   private void renderScrollResize(GuiGraphics context) {
       long nanoTime = System.nanoTime();
       if (!this.hudScales) {
          this.hudScales = true;
@@ -4959,7 +4959,7 @@ public class ShowHUD extends Module {
       }
    }
 
-   private void renderAmountTime(DrawContext context, int hudValue, int fieldsCheckedValue) {
+   private void renderAmountTime(GuiGraphics context, int hudValue, int fieldsCheckedValue) {
       double hudValue3 = this.quartBuild.getAmount();
       if (!(hudValue3 < 0.005)) {
          float amount = CardStatusUtilsActive.getAmount();
@@ -4982,7 +4982,7 @@ public class ShowHUD extends Module {
       }
    }
 
-   private float getBarInventory(DrawContext context, float barInventoryValue, float barInventoryValue2) {
+   private float getBarInventory(GuiGraphics context, float barInventoryValue, float barInventoryValue2) {
       boolean booleanValue = this.inventoryCard.isEnabled();
       float hudFactor = this.getAmount3();
       float barInventoryFactor = this.getAmount2();
@@ -4998,7 +4998,7 @@ public class ShowHUD extends Module {
 
          try {
             NativeHud.handle(NativeHud.barInventoryValue, barInventoryValue4, hudScaleValue, hudFactor, barInventoryFactor, 1.0F);
-            PlayerInventory inventory = mc.player.getInventory();
+            Inventory inventory = mc.player.getInventory();
             float barInventoryFactor2 = 18.0F;
             float barInventoryFactor3 = 18.0F;
             float topbarBackpackAmount = this.topbarBackpackAmount;
@@ -5019,7 +5019,7 @@ public class ShowHUD extends Module {
                      NativeHud.renderForDrawContextFloat(context, barInventoryValue11, nativeHudValue + (barInventoryFactor3 - barInventoryValue9) / 2.0F, barInventoryValue9, 536870911);
                   }
 
-                  ItemStack stack = inventory.getStack(9 + i * 9 + j);
+                  ItemStack stack = inventory.getItem(9 + i * 9 + j);
                   float barInventoryValue12 = barInventoryValue11 + barInventoryFactor2 / 2.0F;
                   float barInventoryValue13 = nativeHudValue + barInventoryFactor3 / 2.0F;
                   if (stack.isEmpty()) {
@@ -5039,7 +5039,7 @@ public class ShowHUD extends Module {
                         NativeHud.renderMatrixMatrices(context, index < 100 ? barInventoryTexts[index] : String.valueOf(index), matrixMatricesValue, barInventoryValue15, topbarBackpackAmount);
                      }
 
-                     if (stack.isItemBarVisible()) {
+                     if (stack.isBarVisible()) {
                         float crossLimit = topbarBackpackAmount - 2.0F;
                         float barInventoryValue16 = 1.2F;
                         float matrixStackValue = NativeHud.getAmount4(barInventoryValue15 + topbarBackpackAmount + 0.6F);
@@ -5047,11 +5047,11 @@ public class ShowHUD extends Module {
                         NativeHud.handlePeekPosition(
                            matrixMatricesValue + 1.0F,
                            matrixStackValue,
-                           NativeHud.getAmount4(crossLimit * stack.getItemBarStep() / 13.0F),
+                           NativeHud.getAmount4(crossLimit * stack.getBarWidth() / 13.0F),
                            barInventoryValue16,
                            barInventoryValue16 / 2.0F,
                            0.0F,
-                           0xFF000000 | stack.getItemBarColor()
+                           0xFF000000 | stack.getBarColor()
                         );
                      }
                   }
@@ -5075,7 +5075,7 @@ public class ShowHUD extends Module {
       }
    }
 
-   private float getTopbarCloud(DrawContext context, float topbarCloudValue, float topbarCloudValue2, long nanoTime) {
+   private float getTopbarCloud(GuiGraphics context, float topbarCloudValue, float topbarCloudValue2, long nanoTime) {
       VertexTexturePeek vertexTexture = getVertexTexture();
       boolean matrixclientFlag = vertexTexture.isMatrixclientFlag();
       this.topbarPerfFlag = matrixclientFlag && this.canCloudPerson(vertexTexture, nanoTime);
@@ -5100,9 +5100,9 @@ public class ShowHUD extends Module {
 
    private static int getHeight(Window window) {
       try {
-         Monitor monitor = window.getMonitor();
+         Monitor monitor = window.findBestMonitor();
          if (monitor != null) {
-            VideoMode currentVideoMode = monitor.getCurrentVideoMode();
+            VideoMode currentVideoMode = monitor.getCurrentMode();
             if (currentVideoMode != null) {
                return currentVideoMode.getHeight();
             }
@@ -5123,8 +5123,8 @@ public class ShowHUD extends Module {
       }
 
       if (effectAmplifierFlag) {
-         for (StatusEffectInstance statusEffectInstance : mc.player.getStatusEffects()) {
-            StatusEffect statusEffect = statusEffectInstance.getEffectType().value();
+         for (MobEffectInstance statusEffectInstance : mc.player.getActiveEffects()) {
+            MobEffect statusEffect = statusEffectInstance.getEffect().value();
             ShowHUD.NPot nPot = this.effectAmplifierNPotMap.get(statusEffect);
             if (nPot == null) {
                nPot = new ShowHUD.NPot(statusEffect);
@@ -5132,7 +5132,7 @@ public class ShowHUD extends Module {
                nPot.effectAmplifierAmount = NativeHud.getAmount3(nPot.flaskPotionsText, 0.9F);
 
                try {
-                  nPot.effectTexture = InGameHud.getEffectTexture(statusEffectInstance.getEffectType());
+                  nPot.effectTexture = Gui.getMobEffectSprite(statusEffectInstance.getEffect());
                } catch (Throwable e) {
                }
 
@@ -5194,7 +5194,7 @@ public class ShowHUD extends Module {
       long hsvRgbValue = Math.round(getExperienceProgress(this.shieldDisplayedFractions[index]) * 600.0F);
       if (hsvRgbValue != this.hsvRgbTable[index]) {
          this.hsvRgbTable[index] = hsvRgbValue;
-         this.hsvColorCache[index] = 0xFF000000 | MathHelper.hsvToRgb((float)hsvRgbValue / 1800.0F, 1.0F, 1.0F);
+         this.hsvColorCache[index] = 0xFF000000 | Mth.hsvToRgb((float)hsvRgbValue / 1800.0F, 1.0F, 1.0F);
       }
 
       return this.hsvColorCache[index];
@@ -5301,7 +5301,7 @@ public class ShowHUD extends Module {
       }
    }
 
-   private float getPerformancePerfgraph(DrawContext context, float performancePerfgraphValue, float performancePerfgraphValue2, long nanoTime) {
+   private float getPerformancePerfgraph(GuiGraphics context, float performancePerfgraphValue, float performancePerfgraphValue2, long nanoTime) {
       boolean booleanValue = this.performanceCard.isEnabled();
       float hudFactor = 156.0F;
       float performancePerfgraphFactor = 68.0F;
@@ -5311,7 +5311,7 @@ public class ShowHUD extends Module {
       } else {
          if (this.lastNanoTimePerformancePerfg == 0L || nanoTime - this.lastNanoTimePerformancePerfg >= 250000000L) {
             this.lastNanoTimePerformancePerfg = nanoTime;
-            int currentFps = mc.getCurrentFps();
+            int currentFps = mc.getFps();
             if (this.performancePerfgraphField.canMax(currentFps)) {
                this.performancePerfgraphField.handleAmountTime(currentFps + " FPS", 0.9F, true, false);
             }
@@ -5435,7 +5435,7 @@ public class ShowHUD extends Module {
    }
 
    private static boolean canScreenTotems(int screenTotemsValue) {
-      return hotbarTotemsCount - screenTotemsValue <= 1 && (mc.currentScreen == null || mc.currentScreen instanceof ChatScreen);
+      return hotbarTotemsCount - screenTotemsValue <= 1 && (mc.screen == null || mc.screen instanceof ChatScreen);
    }
 
    private static String formatTextForInt(int hudLimit) {
@@ -5466,7 +5466,7 @@ public class ShowHUD extends Module {
       }
    }
 
-   private float getFlaskPotions(DrawContext context, float flaskPotionsValue, float flaskPotionsValue2, long nanoTime) {
+   private float getFlaskPotions(GuiGraphics context, float flaskPotionsValue, float flaskPotionsValue2, long nanoTime) {
       if (this.lastNanoTimeFlaskPotions == 0L || nanoTime - this.lastNanoTimeFlaskPotions >= 50000000L) {
          this.lastNanoTimeFlaskPotions = nanoTime;
          this.handleEffectAmplifier(this.potionsScaledMatrices.isEnabled());
@@ -5573,7 +5573,7 @@ public class ShowHUD extends Module {
       }
    }
 
-   private float getKeybindsKeyboard(DrawContext context, float keybindsKeyboardValue, float keybindsKeyboardValue2) {
+   private float getKeybindsKeyboard(GuiGraphics context, float keybindsKeyboardValue, float keybindsKeyboardValue2) {
       boolean booleanValue = this.keybindsCard.isEnabled();
       var list = ModuleRegistry.getModules();
       long time = booleanValue ? -7046029254386353131L : 0L;
@@ -5671,9 +5671,9 @@ public class ShowHUD extends Module {
       }
    }
 
-   public static int getHeight(MinecraftClient minecraftClient) {
+   public static int getHeight(Minecraft minecraftClient) {
       Window window = minecraftClient.getWindow();
-      int height = window.getHeight();
+      int height = window.getScreenHeight();
       int height2 = getHeight(window);
       return height2 > height && height >= height2 * 0.8F ? height2 : height;
    }
@@ -5933,7 +5933,7 @@ public class ShowHUD extends Module {
       }
    }
 
-   private void render(DrawContext context) {
+   private void render(GuiGraphics context) {
       Module iliIiiliiiii = ModuleRegistry.getModule(RegionMap.class);
       if (iliIiiliiiii instanceof RegionMap regionMap && iliIiiliiiii.isEnabled()) {
          regionMap.renderScaledWindow(context);
@@ -5979,9 +5979,9 @@ public class ShowHUD extends Module {
 
    private int getMaxInt() {
       try {
-         ClientPlayNetworkHandler networkHandler = mc.getNetworkHandler();
+         ClientPacketListener networkHandler = mc.getConnection();
          if (networkHandler != null && mc.player != null) {
-            PlayerListEntry playerListEntry = networkHandler.getPlayerListEntry(mc.player.getUuid());
+            PlayerInfo playerListEntry = networkHandler.getPlayerInfo(mc.player.getUUID());
             int hudLimit = playerListEntry != null ? playerListEntry.getLatency() : -1;
             if (hudLimit > 0) {
                return hudLimit;
@@ -5989,13 +5989,13 @@ public class ShowHUD extends Module {
                String hudText = mc.player.getGameProfile() != null ? mc.player.getGameProfile().name() : null;
                if (hudText == null || hudText.isEmpty()) {
                   try {
-                     hudText = mc.getSession().getUsername();
+                     hudText = mc.getUser().getName();
                   } catch (Throwable e) {
                   }
                }
 
                if (hudText != null) {
-                  for (PlayerListEntry getPlayerItem : networkHandler.getPlayerList()) {
+                  for (PlayerInfo getPlayerItem : networkHandler.getOnlinePlayers()) {
                      GameProfile profile = getPlayerItem.getProfile();
                      if (profile != null && hudText.equalsIgnoreCase(profile.name())) {
                         return Math.max(0, getPlayerItem.getLatency());
@@ -6033,14 +6033,14 @@ public class ShowHUD extends Module {
    private static int getAppleGolden(ItemStack stack) {
       if (stack == null || stack.isEmpty()) {
          return -1;
-      } else if (stack.isOf(Items.GOLDEN_APPLE) || stack.isOf(Items.ENCHANTED_GOLDEN_APPLE)) {
+      } else if (stack.is(Items.GOLDEN_APPLE) || stack.is(Items.ENCHANTED_GOLDEN_APPLE)) {
          return 0;
-      } else if (stack.isOf(Items.TOTEM_OF_UNDYING)) {
+      } else if (stack.is(Items.TOTEM_OF_UNDYING)) {
          return 1;
-      } else if (stack.isOf(Items.END_CRYSTAL)) {
+      } else if (stack.is(Items.END_CRYSTAL)) {
          return 2;
       } else {
-         return stack.isOf(Items.EXPERIENCE_BOTTLE) ? 3 : -1;
+         return stack.is(Items.EXPERIENCE_BOTTLE) ? 3 : -1;
       }
    }
 
@@ -6094,7 +6094,7 @@ public class ShowHUD extends Module {
       };
    }
 
-   private void renderTimerCooldowns(DrawContext context, float timerCooldownsValue, float timerCooldownsValue2, long nanoTime) {
+   private void renderTimerCooldowns(GuiGraphics context, float timerCooldownsValue, float timerCooldownsValue2, long nanoTime) {
       if (this.lastNanoTimeTimerCooldowns == 0L || nanoTime - this.lastNanoTimeTimerCooldowns >= 50000000L) {
          this.lastNanoTimeTimerCooldowns = nanoTime;
          this.updateTimerCooldowns();
@@ -6254,11 +6254,11 @@ public class ShowHUD extends Module {
       Arrays.fill(this.inventoryTable, 0);
 
       try {
-         PlayerInventory inventory = mc.player.getInventory();
+         Inventory inventory = mc.player.getInventory();
 
          for (int i = 0; i <= 40; i++) {
             if (i < 36 || i >= 40) {
-               ItemStack stack = inventory.getStack(i);
+               ItemStack stack = inventory.getItem(i);
                int appleGolden = getAppleGolden(stack);
                if (appleGolden >= 0) {
                   this.inventoryTable[appleGolden] = this.inventoryTable[appleGolden] + stack.getCount();
@@ -6428,9 +6428,9 @@ public class ShowHUD extends Module {
       public float coordsPerf;
       private float hudScaleAmount;
 
-      public void handleAmountTranslate(MatrixStack matrices, float translateFactor) {
-         matrices.push();
-         matrices.peek().getPositionMatrix().identity();
+      public void handleAmountTranslate(PoseStack matrices, float translateFactor) {
+         matrices.pushPose();
+         matrices.last().pose().identity();
          matrices.translate(this.translateX * translateFactor, this.translateAmount * translateFactor, 0.0F);
          matrices.scale(this.coordsPerf, this.coordsPerf, 1.0F);
          matrices.translate(-this.translateX * translateFactor, -this.translateAmount * translateFactor, 0.0F);
@@ -6448,8 +6448,8 @@ public class ShowHUD extends Module {
          this.coordsPerf = 1.0F;
       }
 
-      public void handleAmountTranslate(MatrixStack matrices) {
-         matrices.push();
+      public void handleAmountTranslate(PoseStack matrices) {
+         matrices.pushPose();
          matrices.translate(this.translateX, this.translateAmount, 0.0F);
          matrices.scale(this.coordsPerf, this.coordsPerf, 1.0F);
          matrices.translate(-this.translateX, -this.translateAmount, 0.0F);
@@ -6482,8 +6482,8 @@ public class ShowHUD extends Module {
          return this.translateX + (hudScaleValue - this.translateX) * this.coordsPerf;
       }
 
-      public void handleAmountTranslateForMatrixStackFloat(MatrixStack matrices, float translateFactor) {
-         matrices.push();
+      public void handleAmountTranslateForMatrixStackFloat(PoseStack matrices, float translateFactor) {
+         matrices.pushPose();
          matrices.translate(this.translateX * translateFactor, this.translateAmount * translateFactor, 0.0F);
          matrices.scale(this.coordsPerf, this.coordsPerf, 1.0F);
          matrices.translate(-this.translateX * translateFactor, -this.translateAmount * translateFactor, 0.0F);
@@ -6627,13 +6627,13 @@ public class ShowHUD extends Module {
       String flaskPotionsText = "";
       int amplifier;
       int duration;
-      final StatusEffect statusEffect;
+      final MobEffect statusEffect;
       Identifier effectTexture;
       boolean effectAmplifierActive;
       float flaskPotionsAmount;
       final Field field;
 
-      NPot(StatusEffect value) {
+      NPot(MobEffect value) {
          this.effectAmplifierText = "";
          this.amplifier = -1;
          this.field = new Field();
@@ -6646,7 +6646,7 @@ public class ShowHUD extends Module {
       int personValue = -1;
       static final float PADDING_SMALL = 4.0F;
       static final float PADDING_LARGE = 8.0F;
-      SkinTextures skinTextures;
+      PlayerSkin skinTextures;
       long startNanos;
       final String personText;
       static final float VALUE_2_5_F = 2.5F;

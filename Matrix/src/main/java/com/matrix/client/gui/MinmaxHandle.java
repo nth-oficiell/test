@@ -4,7 +4,7 @@ import com.matrix.client.MatrixClient;
 import com.matrix.client.config.RangeSetting;
 import com.matrix.client.render.RenderMatrixUtilsRelease;
 import java.awt.Color;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.GuiGraphics;
 import com.matrix.client.utils.QuintBounceType;
 import com.matrix.client.utils.QuintScissor;
 
@@ -77,7 +77,7 @@ public class MinmaxHandle {
       return this.minmaxHandleValue;
    }
 
-   public void renderMinmaxTime(DrawContext context, int minmaxValue, int mouseY) {
+   public void renderMinmaxTime(GuiGraphics context, int minmaxValue, int mouseY) {
       String format = String.format("%s: %.2f - %.2f", this.minmax.getSettingName(), this.minmax.getMin(), this.minmax.getMax());
       MatrixClient.fontRenderer().handleForStringFloat(format, this.trackX + 4, this.minmaxValue + 4, new Color(-3947581));
       int releaseRightValue = this.trackX + 4;

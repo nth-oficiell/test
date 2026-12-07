@@ -1,9 +1,9 @@
 package com.matrix.client.utils;
 
 import java.util.UUID;
-import net.minecraft.scoreboard.AbstractTeam;
-import net.minecraft.text.Text;
-import net.minecraft.text.TextColor;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.TextColor;
+import net.minecraft.world.scores.Team;
 
 public final class TextStyleUtils {
    public static boolean canFlag(UUID uUID) {
@@ -20,8 +20,8 @@ public final class TextStyleUtils {
       return Math.sqrt(styleFactor * styleFactor + styleFactor2 * styleFactor2 + styleFactor3 * styleFactor3);
    }
 
-   public static boolean canFriendlyEqual(AbstractTeam abstractTeam, AbstractTeam abstractTeam2) {
-      return abstractTeam != null && abstractTeam.isEqual(abstractTeam2) && !abstractTeam.isFriendlyFireAllowed();
+   public static boolean canFriendlyEqual(Team abstractTeam, Team abstractTeam2) {
+      return abstractTeam != null && abstractTeam.isAlliedTo(abstractTeam2) && !abstractTeam.isAllowFriendlyFire();
    }
 
    public static double getAmount(float degrees, float degrees2, double styleValue, double styleValue2, double styleValue3) {
@@ -36,7 +36,7 @@ public final class TextStyleUtils {
    private TextStyleUtils() {
    }
 
-   public static Integer getNumber(Text displayName, String numberText) {
+   public static Integer getNumber(Component displayName, String numberText) {
       return displayName != null && numberText != null && !numberText.isEmpty() ? getSiblingsRgb(displayName, numberText, null) : null;
    }
 
@@ -68,12 +68,12 @@ public final class TextStyleUtils {
       return styleLimit >= 360.0 || styleValue <= styleLimit / 2.0;
    }
 
-   private static Integer getSiblingsRgb(Text text, String siblingsRgbText, Integer integer) {
+   private static Integer getSiblingsRgb(Component text, String siblingsRgbText, Integer integer) {
       TextColor color = text.getStyle().getColor();
-      Integer siblingsRgb = color != null ? color.getRgb() : integer;
-      String styleText = text.copyContentOnly().getString();
+      Integer siblingsRgb = color != null ? color.getValue() : integer;
+      String styleText = text.plainCopy().getString();
       if (siblingsRgb == null || !styleText.equals(siblingsRgbText) && !formatText(styleText).equals(siblingsRgbText)) {
-         for (Text getSiblingsItem : text.getSiblings()) {
+         for (Component getSiblingsItem : text.getSiblings()) {
             Integer siblingsRgb2 = getSiblingsRgb(getSiblingsItem, siblingsRgbText, siblingsRgb);
             if (siblingsRgb2 != null) {
                return siblingsRgb2;

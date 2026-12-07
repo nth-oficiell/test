@@ -8,9 +8,9 @@ import com.matrix.client.entity.FloorMathUtilsDirection.Result;
 import com.matrix.client.gui.DisabledEnabled;
 import java.util.HashSet;
 import java.util.Set;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.projectile.thrown.EnderPearlEntity;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl;
 import ai.auth.Module;
 import com.matrix.client.utils.IconsPngType;
 
@@ -31,15 +31,15 @@ public class PearlCatch extends Module {
 
    @Override
    public void onReset() {
-      if (mc.player != null && mc.world != null) {
-         this.pearlWarnSet.removeIf(integer -> mc.world.getEntityById(integer) == null);
+      if (mc.player != null && mc.level != null) {
+         this.pearlWarnSet.removeIf(integer -> mc.level.getEntity(integer) == null);
 
          for (Entity entity : FrameSnapshot.entities()) {
-            if (entity instanceof EnderPearlEntity enderPearlEntity && !this.pearlWarnSet.contains(enderPearlEntity.getId())) {
+            if (entity instanceof ThrownEnderpearl enderPearlEntity && !this.pearlWarnSet.contains(enderPearlEntity.getId())) {
                Entity owner = enderPearlEntity.getOwner();
-               if (owner instanceof PlayerEntity && owner != mc.player) {
-                  Result vecDirection = FloorMathUtilsDirection.getVecDirectionForVec3dInt(enderPearlEntity.getEntityPos(), enderPearlEntity.getVelocity(), 300);
-                  double distanceTo = mc.player.getEntityPos().distanceTo(vecDirection.targetPos);
+               if (owner instanceof Player && owner != mc.player) {
+                  Result vecDirection = FloorMathUtilsDirection.getVecDirectionForVec3dInt(enderPearlEntity.position(), enderPearlEntity.getDeltaMovement(), 300);
+                  double distanceTo = mc.player.position().distanceTo(vecDirection.targetPos);
                   if (distanceTo <= this.doubleHelper.getValue()) {
                      DisabledEnabled.getInstance().handleDisabledEnabled("Pearl Incoming!", String.format("Landing ~%.0fm away", distanceTo), true);
                      this.pearlWarnSet.add(enderPearlEntity.getId());

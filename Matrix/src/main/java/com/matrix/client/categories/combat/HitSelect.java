@@ -11,17 +11,17 @@ import com.matrix.client.entity.ThreadClientHandlerConst.Result;
 import com.matrix.client.world.ThreadClientHandlerHandle;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.IntSupplier;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.BlocksAttacksComponent;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.attribute.EntityAttributes;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.MaceItem;
-import net.minecraft.network.packet.c2s.play.PlayerInteractEntityC2SPacket;
-import net.minecraft.util.Hand;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.MaceItem;
+import net.minecraft.world.item.component.BlocksAttacks;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.ConnectionTimeUtils;
 import com.matrix.client.utils.EntityDamageUtils;
 import com.matrix.client.utils.InventoryPlayer;
@@ -54,11 +54,11 @@ public class HitSelect extends Module implements ThreadClientHandlerHandle, Weak
 
    @Override
    protected void onReset() {
-      ClientPlayerEntity player = mc.player;
+      LocalPlayer player = mc.player;
       if (player == null) {
          this.resetState();
       } else {
-         this.knockbackWindow.tick(player.isOnGround());
+         this.knockbackWindow.tick(player.onGround());
       }
    }
 
@@ -71,17 +71,17 @@ public class HitSelect extends Module implements ThreadClientHandlerHandle, Weak
       }
    }
 
-   private static boolean isTargetBlockingTowardPlayer(ClientPlayerEntity clientPlayerEntity, LivingEntity entity) {
+   private static boolean isTargetBlockingTowardPlayer(LocalPlayer clientPlayerEntity, LivingEntity entity) {
       if (!entity.isUsingItem()) {
          return false;
       } else {
-         BlocksAttacksComponent activeitem = entity.getActiveItem().get(DataComponentTypes.BLOCKS_ATTACKS);
+         BlocksAttacks activeitem = entity.getUseItem().get(DataComponents.BLOCKS_ATTACKS);
          if (activeitem == null) {
             return false;
-         } else if (!hasShieldDelayElapsed(entity.getItemUseTime(), EntityDamageUtils.getValueInt(), activeitem.getBlockDelayTicks())) {
+         } else if (!hasShieldDelayElapsed(entity.getTicksUsingItem(), EntityDamageUtils.getValueInt(), activeitem.blockDelayTicks())) {
             return false;
          } else {
-            Vec3d rotationVector = entity.getRotationVector(0.0F, entity.getHeadYaw());
+            Vec3 rotationVector = entity.calculateViewVector(0.0F, entity.getYHeadRot());
             return isDotProductNonNegative(rotationVector.x, rotationVector.z, clientPlayerEntity.getX() - entity.getX(), clientPlayerEntity.getZ() - entity.getZ());
          }
       }
@@ -100,12 +100,12 @@ public class HitSelect extends Module implements ThreadClientHandlerHandle, Weak
       return Math.max(hitSelectBound, getInvulnTicksSinceHurt(hitSelectValue));
    }
 
-   private static boolean isMaceSmashAvailable(ClientPlayerEntity clientPlayerEntity) {
-      if (!MaceItem.shouldDealAdditionalDamage(clientPlayerEntity)) {
+   private static boolean isMaceSmashAvailable(LocalPlayer clientPlayerEntity) {
+      if (!MaceItem.canSmashAttack(clientPlayerEntity)) {
          return false;
       } else {
-         for (int i = 0; i < PlayerInventory.getHotbarSize(); i++) {
-            if (clientPlayerEntity.getInventory().getStack(i).getItem() instanceof MaceItem) {
+         for (int i = 0; i < Inventory.getSelectionSize(); i++) {
+            if (clientPlayerEntity.getInventory().getItem(i).getItem() instanceof MaceItem) {
                return true;
             }
          }
@@ -123,7 +123,7 @@ public class HitSelect extends Module implements ThreadClientHandlerHandle, Weak
       if (!(entity instanceof LivingEntity livingEntity)) {
          return Result.PASS;
       } else {
-         ClientPlayerEntity player = mc.player;
+         LocalPlayer player = mc.player;
          if (player == null || !EntityPlayerUtilsLiving.canSpectatorDead(entity, ENTITY_CHECK_OPTIONS) || isMaceSmashAvailable(player)) {
             return Result.PASS;
          } else if (isTargetBlockingTowardPlayer(player, livingEntity)) {
@@ -176,8 +176,8 @@ public class HitSelect extends Module implements ThreadClientHandlerHandle, Weak
       this.resetState();
    }
 
-   private boolean shouldBlockClickPauseMode(ClientPlayerEntity clientPlayerEntity, LivingEntity entity, long groundValue) {
-      if (!clientPlayerEntity.isOnGround()) {
+   private boolean shouldBlockClickPauseMode(LocalPlayer clientPlayerEntity, LivingEntity entity, long groundValue) {
+      if (!clientPlayerEntity.onGround()) {
          return false;
       } else {
          int groundLimit = getPingToleranceTicks(EntityDamageUtils.getValueInt());
@@ -185,14 +185,14 @@ public class HitSelect extends Module implements ThreadClientHandlerHandle, Weak
       }
    }
 
-   private static boolean isCriticalHitPossible(ClientPlayerEntity clientPlayerEntity) {
-      return clientPlayerEntity.getAttackCooldownProgress(0.5F) > 0.9F
+   private static boolean isCriticalHitPossible(LocalPlayer clientPlayerEntity) {
+      return clientPlayerEntity.getAttackStrengthScale(0.5F) > 0.9F
          && clientPlayerEntity.fallDistance > 0.0
-         && !clientPlayerEntity.isOnGround()
-         && !clientPlayerEntity.isClimbing()
-         && !clientPlayerEntity.isTouchingWater()
-         && !clientPlayerEntity.hasBlindnessEffect()
-         && !clientPlayerEntity.hasVehicle()
+         && !clientPlayerEntity.onGround()
+         && !clientPlayerEntity.onClimbable()
+         && !clientPlayerEntity.isInWater()
+         && !clientPlayerEntity.isMobilityRestricted()
+         && !clientPlayerEntity.isPassenger()
          && !clientPlayerEntity.isSprinting();
    }
 
@@ -205,26 +205,26 @@ public class HitSelect extends Module implements ThreadClientHandlerHandle, Weak
    }
 
    @Override
-   public void handlePlayerReduction(Vec3d vec, boolean playerReductionFlag) {
+   public void handlePlayerReduction(Vec3 vec, boolean playerReductionFlag) {
       this.knockbackWindow.open();
       this.lastKnockbackTime = ConnectionTimeUtils.getTimeTimeMillis();
    }
 
-   private boolean shouldBlockClickNormalMode(ClientPlayerEntity clientPlayerEntity, LivingEntity entity, long reductionVelocityValue) {
+   private boolean shouldBlockClickNormalMode(LocalPlayer clientPlayerEntity, LivingEntity entity, long reductionVelocityValue) {
       boolean reductionVelocityFlag = false;
       if (this.knockbackWindow.isOpen()) {
          if ("KB Reduction".equals(this.preferenceSetting.getCurrentOption())) {
             return false;
          }
 
-         if (clientPlayerEntity.getVelocity().y > 0.0) {
+         if (clientPlayerEntity.getDeltaMovement().y > 0.0) {
             reductionVelocityFlag = true;
-         } else if (!clientPlayerEntity.isOnGround()) {
+         } else if (!clientPlayerEntity.onGround()) {
             return false;
          }
       }
 
-      Vec3d velocity = clientPlayerEntity.getVelocity();
+      Vec3 velocity = clientPlayerEntity.getDeltaMovement();
       if (!isDotProductPositive(velocity.x, velocity.z, entity.getX() - clientPlayerEntity.getX(), entity.getZ() - clientPlayerEntity.getZ())) {
          return false;
       } else {
@@ -248,24 +248,24 @@ public class HitSelect extends Module implements ThreadClientHandlerHandle, Weak
       this.criticalTime = -1L;
    }
 
-   private static void swingAndShowCritParticles(ClientPlayerEntity clientPlayerEntity, LivingEntity entity) {
-      clientPlayerEntity.swingHand(Hand.MAIN_HAND, false);
+   private static void swingAndShowCritParticles(LocalPlayer clientPlayerEntity, LivingEntity entity) {
+      clientPlayerEntity.swing(InteractionHand.MAIN_HAND, false);
       if (isCriticalHitPossible(clientPlayerEntity)) {
-         clientPlayerEntity.addCritParticles(entity);
+         clientPlayerEntity.crit(entity);
       }
    }
 
    @Override
    protected void onPacketSend(InventoryPlayer inventoryPlayer) {
-      if (inventoryPlayer.packet instanceof PlayerInteractEntityC2SPacket playerInteractEntityC2SPacke && !inventoryPlayer.isOpenedByClient()) {
-         if (mc != null && mc.isOnThread() && PlayerCrystalUtils.canHandleFlag(playerInteractEntityC2SPacke)) {
-            ClientPlayerEntity player = mc.player;
+      if (inventoryPlayer.packet instanceof ServerboundInteractPacket playerInteractEntityC2SPacke && !inventoryPlayer.isOpenedByClient()) {
+         if (mc != null && mc.isSameThread() && PlayerCrystalUtils.canHandleFlag(playerInteractEntityC2SPacke)) {
+            LocalPlayer player = mc.player;
             if (player != null
-               && (mc.world == null ? null : mc.world.getEntityById(PlayerCrystalUtils.getEntityId(playerInteractEntityC2SPacke))) instanceof LivingEntity livingEntity
+               && (mc.level == null ? null : mc.level.getEntity(PlayerCrystalUtils.getEntityId(playerInteractEntityC2SPacke))) instanceof LivingEntity livingEntity
                && isEligibleCriticalTarget(
                   isTargetBlockingTowardPlayer(player, livingEntity),
                   EntityPlayerUtilsLiving.getMinMax(livingEntity),
-                  player.getAttributeValue(EntityAttributes.ENTITY_INTERACTION_RANGE),
+                  player.getAttributeValue(Attributes.ENTITY_INTERACTION_RANGE),
                   getRemainingInvulnTicks(livingEntity),
                   getPingToleranceTicks(EntityDamageUtils.getValueInt())
                )) {

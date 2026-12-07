@@ -1,10 +1,10 @@
 package com.matrix.client.world;
 
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Direction.Axis;
-import net.minecraft.util.math.Direction.AxisDirection;
 import com.matrix.client.utils.DirectionOffsetUtils2;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Direction.Axis;
+import net.minecraft.core.Direction.AxisDirection;
 
 public final class DirectionOffsetUtilsUseful {
 
@@ -161,7 +161,7 @@ public final class DirectionOffsetUtilsUseful {
    }
 
    public static boolean canOffset(DirectionOffsetUtilsUseful.CellWorld cellWorld, int offsetValue, int cxx, int bestD, Direction direction) {
-      return !cellWorld.canFlag3(offsetValue + direction.getOffsetX(), cxx + direction.getOffsetY(), bestD + direction.getOffsetZ());
+      return !cellWorld.canFlag3(offsetValue + direction.getStepX(), cxx + direction.getStepY(), bestD + direction.getStepZ());
    }
 
    public static DirectionOffsetUtilsUseful.Candidate getSpillGrid(
@@ -203,7 +203,7 @@ public final class DirectionOffsetUtilsUseful {
    public static DirectionOffsetUtilsUseful.Candidate getOffsetPositive(
       DirectionOffsetUtilsUseful.CellWorld cellWorld, DirectionOffsetUtilsUseful.Bounds bounds, int offsetPositiveValue, int directionOffsetValue, int ey2, Axis axis, Direction direction
    ) {
-      Direction from = Direction.from(axis, AxisDirection.POSITIVE);
+      Direction from = Direction.fromAxisAndDirection(axis, AxisDirection.POSITIVE);
       if (cellWorld.canFlag(offsetPositiveValue, directionOffsetValue, ey2) && canOffset(cellWorld, offsetPositiveValue, directionOffsetValue, ey2) && canFlagForCellWorldBounds(cellWorld, bounds, axis, offsetPositiveValue, directionOffsetValue, ey2)) {
          DirectionOffsetUtilsUseful.Candidate spillGrid = getSpillGrid(cellWorld, bounds, offsetPositiveValue, directionOffsetValue, ey2, from, axis);
          if (spillGrid != null) {
@@ -229,9 +229,9 @@ public final class DirectionOffsetUtilsUseful {
          return getUsefulSpill(cellWorld, candidates[0]);
       } else {
          for (int i = 0; i <= (direction == null ? 0 : 1); i++) {
-            int offsetPositiveValue4 = direction == null ? 0 : direction.getOffsetX() * i;
-            int offsetPositiveValue5 = direction == null ? 0 : direction.getOffsetY() * i;
-            int offsetPositiveValue6 = direction == null ? 0 : direction.getOffsetZ() * i;
+            int offsetPositiveValue4 = direction == null ? 0 : direction.getStepX() * i;
+            int offsetPositiveValue5 = direction == null ? 0 : direction.getStepY() * i;
+            int offsetPositiveValue6 = direction == null ? 0 : direction.getStepZ() * i;
             AxisPosUtils.handleVisit(
                offsetPositiveValue + offsetPositiveValue4,
                directionOffsetValue + offsetPositiveValue5,
@@ -281,13 +281,13 @@ public final class DirectionOffsetUtilsUseful {
       if (!canOffset(cellWorld, offsetValue4, cxx, bestD, direction)) {
          return false;
       } else {
-         double offsetValue8 = offsetValue4 + 0.5 + direction.getOffsetX() * 0.5;
-         double offsetValue9 = cxx + 0.5 + direction.getOffsetY() * 0.5;
-         double offsetValue10 = bestD + 0.5 + direction.getOffsetZ() * 0.5;
+         double offsetValue8 = offsetValue4 + 0.5 + direction.getStepX() * 0.5;
+         double offsetValue9 = cxx + 0.5 + direction.getStepY() * 0.5;
+         double offsetValue10 = bestD + 0.5 + direction.getStepZ() * 0.5;
          double offsetFactor = offsetValue - offsetValue8;
          double offsetFactor2 = offsetValue2 - offsetValue9;
          double offsetFactor3 = offsetValue3 - offsetValue10;
-         double offsetValue11 = offsetFactor * direction.getOffsetX() + offsetFactor2 * direction.getOffsetY() + offsetFactor3 * direction.getOffsetZ();
+         double offsetValue11 = offsetFactor * direction.getStepX() + offsetFactor2 * direction.getStepY() + offsetFactor3 * direction.getStepZ();
          if (offsetValue11 < 0.3) {
             return false;
          } else {
@@ -334,7 +334,7 @@ public final class DirectionOffsetUtilsUseful {
    public static boolean canOffset(DirectionOffsetUtilsUseful.CellWorld cellWorld, int offsetValue, int directionOffsetValue, int ey2) {
       if (cellWorld.canFlag(offsetValue, directionOffsetValue, ey2) && !cellWorld.canFlag5(offsetValue, directionOffsetValue, ey2)) {
          for (Direction direction : Direction.values()) {
-            if (!cellWorld.canFlag3(offsetValue + direction.getOffsetX(), directionOffsetValue + direction.getOffsetY(), ey2 + direction.getOffsetZ())) {
+            if (!cellWorld.canFlag3(offsetValue + direction.getStepX(), directionOffsetValue + direction.getStepY(), ey2 + direction.getStepZ())) {
                return true;
             }
          }
@@ -427,7 +427,7 @@ public final class DirectionOffsetUtilsUseful {
 
                if (cellWorld.canFlag(spillRankValue2, cover, ey2) && (cellRank == null || cellRank.rank(spillRankValue2, cover, ey2) <= spillRankLimit)) {
                   for (AxisDirection axisDirection : AxisDirection.values()) {
-                     Direction from = Direction.from(axis2, axisDirection);
+                     Direction from = Direction.fromAxisAndDirection(axis2, axisDirection);
                      if (canOffset(cellWorld, spillRankValue2, cover, ey2, from)) {
                         DirectionOffsetUtilsUseful.Candidate spillGrid = getSpillGrid(cellWorld, bounds, spillRankValue2, cover, ey2, from, axis);
                         if (spillGrid != null && spillGrid.spill == 0 && !spillGrid.usefulSpillFlag) {
@@ -463,7 +463,7 @@ public final class DirectionOffsetUtilsUseful {
             case Z -> request.targetZ;
          };
          double directionValue = getValue(request.usefulSpillValue, request.rankAxisValue, request.cellZ, axis) + 0.5;
-         direction = Direction.from(axis, directionLimit >= directionValue ? AxisDirection.POSITIVE : AxisDirection.NEGATIVE);
+         direction = Direction.fromAxisAndDirection(axis, directionLimit >= directionValue ? AxisDirection.POSITIVE : AxisDirection.NEGATIVE);
       }
 
       return direction;

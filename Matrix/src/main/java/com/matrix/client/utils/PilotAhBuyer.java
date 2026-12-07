@@ -11,22 +11,22 @@ import java.util.OptionalLong;
 import java.util.Set;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ThreadLocalRandom;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.ChatScreen;
-import net.minecraft.client.gui.screen.GameMenuScreen;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.client.gui.screen.ingame.InventoryScreen;
-import net.minecraft.client.input.KeyInput;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.FireworksComponent;
-import net.minecraft.component.type.LoreComponent;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.text.Text;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.PauseScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.Fireworks;
+import net.minecraft.world.item.component.ItemLore;
 import com.matrix.client.utils.TotalPriceData;
 
 public final class PilotAhBuyer {
@@ -44,7 +44,7 @@ public final class PilotAhBuyer {
    private long lastUnconfirmedPrice;
    private static final String NOT_ENOUGH_MONEY = "not enough money";
    private boolean ahMenuRequested;
-   private MinecraftClient client;
+   private Minecraft client;
    private int lastUnconfirmedBaseline;
    private final Set<TotalPriceData> triedListings;
    private int retryAtTick;
@@ -100,7 +100,7 @@ public final class PilotAhBuyer {
             this.tickMenuCloseWait();
          }
       } else {
-         this.client = MinecraftClient.getInstance();
+         this.client = Minecraft.getInstance();
 
          try {
             this.tickStateMachine();
@@ -139,7 +139,7 @@ public final class PilotAhBuyer {
       this.menuWaitTicks--;
 
       try {
-         this.client = MinecraftClient.getInstance();
+         this.client = Minecraft.getInstance();
          if (this.client == null || this.client.player == null) {
             this.menuWaitTicks = 0;
             return;
@@ -151,7 +151,7 @@ public final class PilotAhBuyer {
          }
 
          if (this.isAuctionBoardOpen()) {
-            this.client.player.closeHandledScreen();
+            this.client.player.closeContainer();
             this.menuWaitTicks = 0;
          }
       } catch (Throwable e) {
@@ -160,7 +160,7 @@ public final class PilotAhBuyer {
    }
 
    private void tickStateMachine() {
-      if (this.client != null && this.client.player != null && this.client.interactionManager != null && this.client.player.networkHandler != null) {
+      if (this.client != null && this.client.player != null && this.client.gameMode != null && this.client.player.connection != null) {
          this.tickCount++;
          this.drainChatQueue();
          if (this.chatFailureReason != null) {
@@ -254,7 +254,7 @@ public final class PilotAhBuyer {
          if (this.countFreeInventorySlots() == 0) {
             this.finishRun(this.boughtCount > 0 ? PilotAhBuyer.Status.DONE : PilotAhBuyer.Status.FAILED, "inventory full");
          } else {
-            TotalPriceData goodsSlot = this.readListingAtSlot(this.client.player.currentScreenHandler, this.selectedListing.slot());
+            TotalPriceData goodsSlot = this.readListingAtSlot(this.client.player.containerMenu, this.selectedListing.slot());
             int purchaseCheckingValue = this.getHeldGoodsCount();
             boolean fullFlag = this.totalBudget > 0L && this.selectedListing.totalPrice() > this.totalBudget - this.totalSpent;
             if (goodsSlot != null && goodsSlot.equals(this.selectedListing) && purchaseCheckingValue < this.targetItemCount && purchaseCheckingValue + this.unconfirmedItemTotal + this.selectedListing.count() <= this.purchaseLimit && !fullFlag) {
@@ -272,7 +272,7 @@ public final class PilotAhBuyer {
                this.recentChatPurchases.clear();
                this.confirmKeyStep = 0;
                this.confirmAttemptCount = 0;
-               this.client.interactionManager.clickSlot(this.syncId, this.selectedListing.slot(), 0, SlotActionType.PICKUP, this.client.player);
+               this.client.gameMode.handleInventoryMouseClick(this.syncId, this.selectedListing.slot(), 0, ClickType.PICKUP, this.client.player);
                this.markActionTick();
                this.enterPhase(PilotAhBuyer.Phase.CONFIRM);
             } else {
@@ -316,7 +316,7 @@ public final class PilotAhBuyer {
    private void closeCurrentScreen() {
       if (this.isConfirmDialogOpen()) {
          try {
-            this.client.currentScreen.close();
+            this.client.screen.onClose();
          } catch (Throwable e) {
          }
       }
@@ -334,19 +334,19 @@ public final class PilotAhBuyer {
       return this.statusMessage;
    }
 
-   public static int countGoodsInInventory(PlayerInventory playerInventory, PilotAhBuyer.Goods goods) {
+   public static int countGoodsInInventory(Inventory playerInventory, PilotAhBuyer.Goods goods) {
       if (playerInventory != null && goods != null) {
          int stackRockets = 0;
 
          for (int i = 0; i < 36; i++) {
-            ItemStack stack = playerInventory.getStack(i);
+            ItemStack stack = playerInventory.getItem(i);
             if (isGoodsItem(stack, goods)) {
                stackRockets += stack.getCount();
             }
          }
 
          if (goods == PilotAhBuyer.Goods.ROCKETS) {
-            ItemStack stack2 = playerInventory.getStack(40);
+            ItemStack stack2 = playerInventory.getItem(40);
             if (isDuration3Rocket(stack2)) {
                stackRockets += stack2.getCount();
             }
@@ -359,8 +359,8 @@ public final class PilotAhBuyer {
    }
 
    public static boolean isPlainFireworkRocket(ItemStack stack) {
-      if (stack != null && !stack.isEmpty() && stack.isOf(Items.FIREWORK_ROCKET)) {
-         FireworksComponent fireworksComponent = stack.get(DataComponentTypes.FIREWORKS);
+      if (stack != null && !stack.isEmpty() && stack.is(Items.FIREWORK_ROCKET)) {
+         Fireworks fireworksComponent = stack.get(DataComponents.FIREWORKS);
          return fireworksComponent == null || fireworksComponent.explosions().isEmpty();
       } else {
          return false;
@@ -372,7 +372,7 @@ public final class PilotAhBuyer {
    }
 
    private String getCurrentScreenTitle() {
-      return this.client == null ? "" : getLowerCaseTitle(this.client.currentScreen);
+      return this.client == null ? "" : getLowerCaseTitle(this.client.screen);
    }
 
    static Optional<TotalPriceData> chooseBestListing(
@@ -407,16 +407,16 @@ public final class PilotAhBuyer {
    }
 
    private void syncScreenAndScheduleScan() {
-      this.syncId = this.client.player.currentScreenHandler.syncId;
+      this.syncId = this.client.player.containerMenu.containerId;
       this.scanReadyTick = this.tickCount + 4 + randomBelow(4);
    }
 
    private boolean hasGreenOrRedPane(boolean slotStackFlag) {
-      ScreenHandler currentScreenHandler = this.client.player.currentScreenHandler;
+      AbstractContainerMenu currentScreenHandler = this.client.player.containerMenu;
       int slotStackCounter = 0;
 
       for (int i = currentScreenHandler.slots.size() - 36; slotStackCounter < i; slotStackCounter++) {
-         ItemStack stack = currentScreenHandler.getSlot(slotStackCounter).getStack();
+         ItemStack stack = currentScreenHandler.getSlot(slotStackCounter).getItem();
          if (slotStackFlag ? isGreenConfirmItem(stack) : isRedCancelItem(stack)) {
             return true;
          }
@@ -433,7 +433,7 @@ public final class PilotAhBuyer {
          }
       } else if (this.isContainerScreenOpen()) {
          if (this.isActionCooldownOver()) {
-            this.client.player.closeHandledScreen();
+            this.client.player.closeContainer();
             this.markActionTick();
          }
       } else {
@@ -471,7 +471,7 @@ public final class PilotAhBuyer {
 
    private boolean handleBoardClosedOrChanged() {
       if (this.isAuctionBoardOpen()) {
-         if (this.client.player.currentScreenHandler.syncId == this.syncId) {
+         if (this.client.player.containerMenu.containerId == this.syncId) {
             return false;
          } else {
             this.triedListings.clear();
@@ -496,10 +496,10 @@ public final class PilotAhBuyer {
    private boolean isContainerScreenOpen() {
       return this.client != null
          && this.client.player != null
-         && this.client.currentScreen instanceof HandledScreen
-         && !(this.client.currentScreen instanceof InventoryScreen)
-         && this.client.player.currentScreenHandler != null
-         && this.client.player.currentScreenHandler != this.client.player.playerScreenHandler;
+         && this.client.screen instanceof AbstractContainerScreen
+         && !(this.client.screen instanceof InventoryScreen)
+         && this.client.player.containerMenu != null
+         && this.client.player.containerMenu != this.client.player.inventoryMenu;
    }
 
    private void closeAhScreens() {
@@ -514,7 +514,7 @@ public final class PilotAhBuyer {
             }
 
             if (this.isContainerScreenOpen()) {
-               this.client.player.closeHandledScreen();
+               this.client.player.closeContainer();
             }
          } catch (Throwable e) {
          }
@@ -525,13 +525,13 @@ public final class PilotAhBuyer {
       return stack != null
          && !stack.isEmpty()
          && (
-            stack.isOf(Items.LIME_STAINED_GLASS_PANE)
-               || stack.isOf(Items.GREEN_STAINED_GLASS_PANE)
-               || stack.isOf(Items.LIME_WOOL)
-               || stack.isOf(Items.GREEN_WOOL)
-               || stack.isOf(Items.LIME_DYE)
-               || stack.isOf(Items.EMERALD)
-               || stack.isOf(Items.EMERALD_BLOCK)
+            stack.is(Items.LIME_STAINED_GLASS_PANE)
+               || stack.is(Items.GREEN_STAINED_GLASS_PANE)
+               || stack.is(Items.LIME_WOOL)
+               || stack.is(Items.GREEN_WOOL)
+               || stack.is(Items.LIME_DYE)
+               || stack.is(Items.EMERALD)
+               || stack.is(Items.EMERALD_BLOCK)
          );
    }
 
@@ -547,12 +547,12 @@ public final class PilotAhBuyer {
    }
 
    private int findNextPageSlot() {
-      ScreenHandler currentScreenHandler = this.client.player.currentScreenHandler;
+      AbstractContainerMenu currentScreenHandler = this.client.player.containerMenu;
       int pageSlotValue = currentScreenHandler.slots.size() - 36;
 
       for (int i = pageSlotValue - 1; i >= 0; i--) {
-         ItemStack stack = currentScreenHandler.getSlot(i).getStack();
-         if (!stack.isEmpty() && KmbtSellerUtils.formatText(stack.getName().getString()).toLowerCase(Locale.ROOT).contains("next page")) {
+         ItemStack stack = currentScreenHandler.getSlot(i).getItem();
+         if (!stack.isEmpty() && KmbtSellerUtils.formatText(stack.getHoverName().getString()).toLowerCase(Locale.ROOT).contains("next page")) {
             List linesLore = getNameAndLoreLines(stack);
             if (i >= pageSlotValue - 9 || !KmbtSellerUtils.canPriceRoot(linesLore.subList(1, linesLore.size()), "$")) {
                return i;
@@ -575,8 +575,8 @@ public final class PilotAhBuyer {
    }
 
    public static boolean isDuration3Rocket(ItemStack stack) {
-      if (stack != null && !stack.isEmpty() && stack.isOf(Items.FIREWORK_ROCKET)) {
-         FireworksComponent fireworksComponent = stack.get(DataComponentTypes.FIREWORKS);
+      if (stack != null && !stack.isEmpty() && stack.is(Items.FIREWORK_ROCKET)) {
+         Fireworks fireworksComponent = stack.get(DataComponents.FIREWORKS);
          return fireworksComponent != null && fireworksComponent.flightDuration() == 3 && fireworksComponent.explosions().isEmpty();
       } else {
          return false;
@@ -584,26 +584,26 @@ public final class PilotAhBuyer {
    }
 
    private void pressKeyOnScreen(int screenReleasedValue) {
-      if (this.client.currentScreen != null) {
+      if (this.client.screen != null) {
          try {
-            KeyInput keyInput = new KeyInput(screenReleasedValue, 0, 0);
-            this.client.currentScreen.keyPressed(keyInput);
-            this.client.currentScreen.keyReleased(keyInput);
+            KeyEvent keyInput = new KeyEvent(screenReleasedValue, 0, 0);
+            this.client.screen.keyPressed(keyInput);
+            this.client.screen.keyReleased(keyInput);
          } catch (Throwable e) {
          }
       }
    }
 
    public static boolean isExperienceBottle(ItemStack stack) {
-      return stack != null && !stack.isEmpty() && stack.isOf(Items.EXPERIENCE_BOTTLE);
+      return stack != null && !stack.isEmpty() && stack.is(Items.EXPERIENCE_BOTTLE);
    }
 
    private static List<String> getNameAndLoreLines(ItemStack stack) {
       ArrayList arrayList = new ArrayList();
-      arrayList.add(stack.getName().getString());
-      LoreComponent loreComponent = stack.get(DataComponentTypes.LORE);
+      arrayList.add(stack.getHoverName().getString());
+      ItemLore loreComponent = stack.get(DataComponents.LORE);
       if (loreComponent != null) {
-         for (Text text : loreComponent.lines()) {
+         for (Component text : loreComponent.lines()) {
             arrayList.add(text.getString());
          }
       }
@@ -630,12 +630,12 @@ public final class PilotAhBuyer {
    }
 
    private int computePageContentHash() {
-      ScreenHandler currentScreenHandler = this.client.player.currentScreenHandler;
+      AbstractContainerMenu currentScreenHandler = this.client.player.containerMenu;
       int slotStack = 1;
       int slotStackCounter = 0;
 
       for (int i = currentScreenHandler.slots.size() - 36; slotStackCounter < i; slotStackCounter++) {
-         ItemStack stack = currentScreenHandler.getSlot(slotStackCounter).getStack();
+         ItemStack stack = currentScreenHandler.getSlot(slotStackCounter).getItem();
          slotStack = 31 * slotStack + (stack.isEmpty() ? 0 : Objects.hash(stack.getItem(), stack.getCount(), getNameAndLoreLines(stack)));
       }
 
@@ -711,12 +711,12 @@ public final class PilotAhBuyer {
          }
       } else if (this.isContainerScreenOpen()) {
          if (this.isActionCooldownOver()) {
-            this.client.player.closeHandledScreen();
+            this.client.player.closeContainer();
             this.markActionTick();
          }
       } else {
-         Screen currentScreen = this.client.currentScreen;
-         if (currentScreen != null && !(currentScreen instanceof GameMenuScreen)) {
+         Screen currentScreen = this.client.screen;
+         if (currentScreen != null && !(currentScreen instanceof PauseScreen)) {
             this.statusMessage = "Waiting for the open menu to close";
             if (this.getTicksInPhase() > 100) {
                this.retryOrFail("a menu stayed open", false);
@@ -732,7 +732,7 @@ public final class PilotAhBuyer {
                if (System.nanoTime() - lastSearchNanos >= 1500000000L && COMMAND_LIMITER.canMaxForInt(waitingMenuValue)) {
                   lastSearchNanos = System.nanoTime();
                   COMMAND_LIMITER.handleMax(waitingMenuValue, 20 + randomBelow(20));
-                  this.client.player.networkHandler.sendChatCommand(this.searchCommand);
+                  this.client.player.connection.sendCommand(this.searchCommand);
                   this.ahMenuRequested = true;
                   this.searchSentTick = this.tickCount;
                   this.markActionTick();
@@ -802,7 +802,7 @@ public final class PilotAhBuyer {
                            int pageSlot = this.findNextPageSlot();
                            if (pageSlot >= 0) {
                               this.pageContentHash = this.computePageContentHash();
-                              this.client.interactionManager.clickSlot(this.syncId, pageSlot, 0, SlotActionType.PICKUP, this.client.player);
+                              this.client.gameMode.handleInventoryMouseClick(this.syncId, pageSlot, 0, ClickType.PICKUP, this.client.player);
                               this.markActionTick();
                               this.pagesTurned++;
                               this.statusMessage = "Next page (" + (this.pagesTurned + 1) + ")";
@@ -861,11 +861,11 @@ public final class PilotAhBuyer {
    }
 
    private int countFreeInventorySlots() {
-      PlayerInventory inventory = this.client.player.getInventory();
+      Inventory inventory = this.client.player.getInventory();
       int inventoryStack = 0;
 
       for (int i = 0; i < 36; i++) {
-         if (inventory.getStack(i).isEmpty()) {
+         if (inventory.getItem(i).isEmpty()) {
             inventoryStack++;
          }
       }
@@ -877,8 +877,8 @@ public final class PilotAhBuyer {
       if (this.client == null) {
          return false;
       } else {
-         Screen currentScreen = this.client.currentScreen;
-         return currentScreen != null && !(currentScreen instanceof HandledScreen) && !(currentScreen instanceof ChatScreen) && !(currentScreen instanceof GameMenuScreen)
+         Screen currentScreen = this.client.screen;
+         return currentScreen != null && !(currentScreen instanceof AbstractContainerScreen) && !(currentScreen instanceof ChatScreen) && !(currentScreen instanceof PauseScreen)
             ? getLowerCaseTitle(currentScreen).contains("sure")
             : false;
       }
@@ -941,7 +941,7 @@ public final class PilotAhBuyer {
 
    public void stopRun() {
       boolean phaseFlag = this.status == PilotAhBuyer.Status.RUNNING;
-      this.client = MinecraftClient.getInstance();
+      this.client = Minecraft.getInstance();
       if (phaseFlag) {
          try {
             if (this.selectedListing != null
@@ -976,7 +976,7 @@ public final class PilotAhBuyer {
          if (this.getTicksInPhase() > 30) {
             this.handleBoardClosedOrChanged();
          }
-      } else if (this.client.player.currentScreenHandler.syncId == this.syncId && this.computePageContentHash() == this.pageContentHash) {
+      } else if (this.client.player.containerMenu.containerId == this.syncId && this.computePageContentHash() == this.pageContentHash) {
          if (this.getTicksInPhase() > 30) {
             this.reachedLastPage = true;
             this.scanReadyTick = this.tickCount;
@@ -994,7 +994,7 @@ public final class PilotAhBuyer {
          this.stopRun();
       }
 
-      this.client = MinecraftClient.getInstance();
+      this.client = Minecraft.getInstance();
       this.goods = goods2 == null ? PilotAhBuyer.Goods.ROCKETS : goods2;
       this.purchaseLimit = inventoryEnoughLimit > 0 ? inventoryEnoughLimit : Math.max(0, inventoryEnoughBound);
       this.targetItemCount = Math.min(Math.max(0, inventoryEnoughBound), this.purchaseLimit);
@@ -1047,7 +1047,7 @@ public final class PilotAhBuyer {
       this.phase = PilotAhBuyer.Phase.SEARCH;
 
       try {
-         if (this.client == null || this.client.player == null || this.client.interactionManager == null || this.client.player.networkHandler == null) {
+         if (this.client == null || this.client.player == null || this.client.gameMode == null || this.client.player.connection == null) {
             return this.failWithReason("no player");
          }
 
@@ -1082,7 +1082,7 @@ public final class PilotAhBuyer {
       if (screen == null) {
          return "";
       } else {
-         Text title = screen.getTitle();
+         Component title = screen.getTitle();
          return title == null ? "" : KmbtSellerUtils.formatText(title.getString()).toLowerCase(Locale.ROOT);
       }
    }
@@ -1155,13 +1155,13 @@ public final class PilotAhBuyer {
    }
 
    private boolean tryClickConfirmButton() {
-      ScreenHandler currentScreenHandler = this.client.player.currentScreenHandler;
+      AbstractContainerMenu currentScreenHandler = this.client.player.containerMenu;
       int slotLimit = currentScreenHandler.slots.size() - 36;
       int slotValue = -1;
 
       for (int i = 0; i < 2 && slotValue < 0; i++) {
          for (int j = 0; j < slotLimit && slotValue < 0; j++) {
-            ItemStack stack = currentScreenHandler.getSlot(j).getStack();
+            ItemStack stack = currentScreenHandler.getSlot(j).getItem();
             if (!stack.isEmpty() && !isGoodsItem(stack, this.goods)) {
                List linesLore = getNameAndLoreLines(stack);
                if (!KmbtSellerUtils.canPriceRoot(linesLore.subList(1, linesLore.size()), "$") && (i == 0 ? isConfirmLabel((String)linesLore.get(0)) : isGreenConfirmItem(stack))) {
@@ -1174,7 +1174,7 @@ public final class PilotAhBuyer {
       if (slotValue < 0) {
          return false;
       } else {
-         this.client.interactionManager.clickSlot(currentScreenHandler.syncId, slotValue, 0, SlotActionType.PICKUP, this.client.player);
+         this.client.gameMode.handleInventoryMouseClick(currentScreenHandler.containerId, slotValue, 0, ClickType.PICKUP, this.client.player);
          return true;
       }
    }
@@ -1214,7 +1214,7 @@ public final class PilotAhBuyer {
          } else {
             return formatInstanceScreen.contains("auction")
                ? false
-               : this.client.player.currentScreenHandler.syncId != this.syncId || this.hasGreenOrRedPane(true) && this.hasGreenOrRedPane(false);
+               : this.client.player.containerMenu.containerId != this.syncId || this.hasGreenOrRedPane(true) && this.hasGreenOrRedPane(false);
          }
       }
    }
@@ -1241,9 +1241,9 @@ public final class PilotAhBuyer {
       }
    }
 
-   private TotalPriceData readListingAtSlot(ScreenHandler screenHandler, int goodsSlotLimit) {
+   private TotalPriceData readListingAtSlot(AbstractContainerMenu screenHandler, int goodsSlotLimit) {
       if (screenHandler != null && goodsSlotLimit >= 0 && goodsSlotLimit < screenHandler.slots.size() - 36) {
-         ItemStack stack = screenHandler.getSlot(goodsSlotLimit).getStack();
+         ItemStack stack = screenHandler.getSlot(goodsSlotLimit).getItem();
          if (!isGoodsItem(stack, this.goods)) {
             return null;
          } else {
@@ -1276,15 +1276,15 @@ public final class PilotAhBuyer {
    }
 
    private static boolean isRedCancelItem(ItemStack stack) {
-      return stack != null && !stack.isEmpty() && (stack.isOf(Items.RED_STAINED_GLASS_PANE) || stack.isOf(Items.RED_WOOL) || stack.isOf(Items.BARRIER));
+      return stack != null && !stack.isEmpty() && (stack.is(Items.RED_STAINED_GLASS_PANE) || stack.is(Items.RED_WOOL) || stack.is(Items.BARRIER));
    }
 
    private boolean hasGoodsListing() {
-      ScreenHandler currentScreenHandler = this.client.player.currentScreenHandler;
+      AbstractContainerMenu currentScreenHandler = this.client.player.containerMenu;
       int goodsSlotCounter = 0;
 
       for (int i = currentScreenHandler.slots.size() - 36; goodsSlotCounter < i; goodsSlotCounter++) {
-         if (isGoodsItem(currentScreenHandler.getSlot(goodsSlotCounter).getStack(), this.goods)) {
+         if (isGoodsItem(currentScreenHandler.getSlot(goodsSlotCounter).getItem(), this.goods)) {
             return true;
          }
       }
@@ -1294,11 +1294,11 @@ public final class PilotAhBuyer {
 
    private void collectPageListings() {
       this.pageListings.clear();
-      ScreenHandler currentScreenHandler = this.client.player.currentScreenHandler;
+      AbstractContainerMenu currentScreenHandler = this.client.player.containerMenu;
       int fullInventoryCounter = 0;
 
       for (int i = currentScreenHandler.slots.size() - 36; fullInventoryCounter < i; fullInventoryCounter++) {
-         if (isGoodsItem(currentScreenHandler.getSlot(fullInventoryCounter).getStack(), this.goods)) {
+         if (isGoodsItem(currentScreenHandler.getSlot(fullInventoryCounter).getItem(), this.goods)) {
             this.sawListing = true;
             TotalPriceData goodsSlot = this.readListingAtSlot(currentScreenHandler, fullInventoryCounter);
             if (goodsSlot != null && !this.triedListings.contains(goodsSlot)) {

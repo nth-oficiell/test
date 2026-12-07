@@ -1,13 +1,13 @@
 package com.matrix.client.mixins;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
-import net.minecraft.client.gui.hud.debug.PlayerPositionDebugHudEntry;
-import net.minecraft.util.math.BlockPos;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import com.matrix.client.categories.misc.FakeCoordinates;
+import net.minecraft.client.gui.components.debug.DebugEntryPosition;
+import net.minecraft.core.BlockPos;
 
-@Mixin({PlayerPositionDebugHudEntry.class})
+@Mixin({DebugEntryPosition.class})
 public abstract class MixinPlayerPositionDebugHudEntryFakeCoords {
    @ModifyExpressionValue(
       method = {"method_72751(Lnet/minecraft/class_11630;Lnet/minecraft/class_1937;Lnet/minecraft/class_2818;Lnet/minecraft/class_2818;)V"},

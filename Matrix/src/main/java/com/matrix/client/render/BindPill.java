@@ -14,7 +14,7 @@ import com.matrix.client.render.MatrixStackUtilsAmount.Hits;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.GuiGraphics;
 import org.lwjgl.glfw.GLFW;
 import com.matrix.client.categories.settings.ClientSounds;
 import com.matrix.client.categories.settings.GUISettings;
@@ -87,7 +87,7 @@ public class BindPill {
       }
    }
 
-   private void renderTabsSettings(DrawContext context, BindPill.Row row, int tabsSettingsValue, int vectorTransformValue, int w, int modulesClearLimit, int scaledY) {
+   private void renderTabsSettings(GuiGraphics context, BindPill.Row row, int tabsSettingsValue, int vectorTransformValue, int w, int modulesClearLimit, int scaledY) {
       Entrance amountFlag = this.settingsTabsEntrance.getAmountFlag(this.settingsTabsCount++);
       if (!amountFlag.isAmount()) {
          float tabsSettingsAmount = amountFlag.tabsSettingsAmount;
@@ -281,7 +281,7 @@ public class BindPill {
       }
    }
 
-   public void renderSettingsTabs(DrawContext context, int settingsTabsValue, int ctxOffset, int w, int modulesClearLimit, int mouseY) {
+   public void renderSettingsTabs(GuiGraphics context, int settingsTabsValue, int ctxOffset, int w, int modulesClearLimit, int mouseY) {
       this.settingsTabsHits.update();
       boolean timeFlag = this.settingsTabsEntrance.isTimeFlag();
       String lowerCase = this.clearIcons.getSubstring().trim().toLowerCase(Locale.ROOT);
@@ -392,7 +392,7 @@ public class BindPill {
       return false;
    }
 
-   public void render(DrawContext context) {
+   public void render(GuiGraphics context) {
    }
 
    public boolean isIconsClear() {
@@ -419,7 +419,7 @@ public class BindPill {
       }
    }
 
-   private float getAmount(DrawContext context, Hits hits, DoubleSetting doubleHelper, String bindPillText, int bindPillValue, int vectorTransformValue, int materialFactor, float abcdefghijklmnopqrstuvwxyzBrown, int matrixStackLimit, int scaledY) {
+   private float getAmount(GuiGraphics context, Hits hits, DoubleSetting doubleHelper, String bindPillText, int bindPillValue, int vectorTransformValue, int materialFactor, float abcdefghijklmnopqrstuvwxyzBrown, int matrixStackLimit, int scaledY) {
       int value = bindPillValue + 8;
       int releaseRightFactor = materialFactor - 16;
       int matrixStackValue = value - 6;
@@ -480,7 +480,7 @@ public class BindPill {
       this.settingsTabsHits.update();
    }
 
-   private void renderListenSetting(DrawContext context, BindPill.Row row, String listenSettingText, Hits hits, int listenSettingValue, int vectorTransformValue, int materialFactor, int matrixStackLimit, int scaledY) {
+   private void renderListenSetting(GuiGraphics context, BindPill.Row row, String listenSettingText, Hits hits, int listenSettingValue, int vectorTransformValue, int materialFactor, int matrixStackLimit, int scaledY) {
       VertexTextureFont fontRenderer = MatrixStackUtilsAmount.getFontRenderer();
       String bindPillText = row.key();
       float lockFactor = this.listenSettingAnims.getAmount(listenSettingText, MatrixStackUtilsAmount.canFlag(matrixStackLimit, scaledY, listenSettingValue, vectorTransformValue, materialFactor, 36.0F));
@@ -562,7 +562,7 @@ public class BindPill {
       this.doubleHelper = null;
    }
 
-   private int getLicenseKind(DrawContext context, List<BindPill.Row> clickguihotkeyitem, int licenseKindValue, int settingsTabsTotal, int w, int modulesClearLimit, int mouseY) {
+   private int getLicenseKind(GuiGraphics context, List<BindPill.Row> clickguihotkeyitem, int licenseKindValue, int settingsTabsTotal, int w, int modulesClearLimit, int mouseY) {
       if (clickguihotkeyitem.size() == 1 && ((BindPill.Row)clickguihotkeyitem.get(0)).kind() == BindPill.Kind.LICENSE) {
          this.renderTabsSettings(context, (BindPill.Row)clickguihotkeyitem.get(0), licenseKindValue, settingsTabsTotal, w, modulesClearLimit, mouseY);
          return 36;

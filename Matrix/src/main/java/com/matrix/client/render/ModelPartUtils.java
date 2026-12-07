@@ -1,18 +1,18 @@
 package com.matrix.client.render;
 
+import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.AddressMode;
 import com.mojang.blaze3d.textures.FilterMode;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.model.ModelData;
-import net.minecraft.client.model.ModelPart;
-import net.minecraft.client.model.ModelPartBuilder;
-import net.minecraft.client.model.ModelPartData;
-import net.minecraft.client.model.ModelTransform;
-import net.minecraft.client.model.TexturedModelData;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.texture.NativeImageBackedTexture;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.PartPose;
+import net.minecraft.client.model.geom.builders.CubeListBuilder;
+import net.minecraft.client.model.geom.builders.LayerDefinition;
+import net.minecraft.client.model.geom.builders.MeshDefinition;
+import net.minecraft.client.model.geom.builders.PartDefinition;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.resources.Identifier;
 
 final class ModelPartUtils {
    static final Identifier SANTA_SKIN_TEXTURE = getIdentifier("santa_skin");
@@ -39,84 +39,84 @@ final class ModelPartUtils {
       handleArgbColor(nativeImage, 0, 0, 16, 8, -3790022, -6283732);
 
       for (int i = 0; i < 12; i++) {
-         nativeImage.setColorArgb(i, 5, -725536);
+         nativeImage.setPixel(i, 5, -725536);
       }
 
       handleArgbColor(nativeImage, 0, 0, 6, 3, -9749729, -11654892);
       handleArgbColor(nativeImage, 0, 8, 16, 8, -8764638, -10604520);
 
       for (int j = 2; j < 6; j++) {
-         nativeImage.setColorArgb(j, 9, -462104);
+         nativeImage.setPixel(j, 9, -462104);
       }
 
       return nativeImage;
    }
 
    static ModelPart getModel() {
-      ModelData modelData = new ModelData();
-      ModelPartData root = modelData.getRoot();
-      root.addChild("body", ModelPartBuilder.create().uv(0, 0).cuboid(-6.0F, -12.0F, -2.5F, 12.0F, 5.0F, 5.0F), ModelTransform.NONE);
-      ModelPartData addChild = root.addChild(
-         "neck", ModelPartBuilder.create().uv(34, 0).cuboid(-1.5F, -6.0F, -1.5F, 3.0F, 6.0F, 3.0F), ModelTransform.of(5.0F, -11.0F, 0.0F, 0.0F, 0.0F, -0.45F)
+      MeshDefinition modelData = new MeshDefinition();
+      PartDefinition root = modelData.getRoot();
+      root.addOrReplaceChild("body", CubeListBuilder.create().texOffs(0, 0).addBox(-6.0F, -12.0F, -2.5F, 12.0F, 5.0F, 5.0F), PartPose.ZERO);
+      PartDefinition addChild = root.addOrReplaceChild(
+         "neck", CubeListBuilder.create().texOffs(34, 0).addBox(-1.5F, -6.0F, -1.5F, 3.0F, 6.0F, 3.0F), PartPose.offsetAndRotation(5.0F, -11.0F, 0.0F, 0.0F, 0.0F, -0.45F)
       );
-      ModelPartData addChild2 = addChild.addChild(
-         "head", ModelPartBuilder.create().uv(0, 10).cuboid(-1.5F, -2.5F, -2.0F, 5.0F, 3.0F, 4.0F), ModelTransform.origin(0.5F, -6.0F, 0.0F)
+      PartDefinition addChild2 = addChild.addOrReplaceChild(
+         "head", CubeListBuilder.create().texOffs(0, 10).addBox(-1.5F, -2.5F, -2.0F, 5.0F, 3.0F, 4.0F), PartPose.offset(0.5F, -6.0F, 0.0F)
       );
-      addChild2.addChild("nose", ModelPartBuilder.create().uv(18, 10).cuboid(3.4F, -2.0F, -1.0F, 1.0F, 1.5F, 2.0F), ModelTransform.NONE);
-      addChild2.addChild(
+      addChild2.addOrReplaceChild("nose", CubeListBuilder.create().texOffs(18, 10).addBox(3.4F, -2.0F, -1.0F, 1.0F, 1.5F, 2.0F), PartPose.ZERO);
+      addChild2.addOrReplaceChild(
          "antler_l",
-         ModelPartBuilder.create().uv(24, 10).cuboid(-0.5F, -5.0F, -0.5F, 1.0F, 5.0F, 1.0F).uv(24, 10).cuboid(-2.5F, -4.0F, -0.5F, 2.0F, 1.0F, 1.0F),
-         ModelTransform.of(0.0F, -2.5F, -1.2F, -0.3F, 0.0F, 0.0F)
+         CubeListBuilder.create().texOffs(24, 10).addBox(-0.5F, -5.0F, -0.5F, 1.0F, 5.0F, 1.0F).texOffs(24, 10).addBox(-2.5F, -4.0F, -0.5F, 2.0F, 1.0F, 1.0F),
+         PartPose.offsetAndRotation(0.0F, -2.5F, -1.2F, -0.3F, 0.0F, 0.0F)
       );
-      addChild2.addChild(
+      addChild2.addOrReplaceChild(
          "antler_r",
-         ModelPartBuilder.create().uv(24, 10).cuboid(-0.5F, -5.0F, -0.5F, 1.0F, 5.0F, 1.0F).uv(24, 10).cuboid(-2.5F, -4.0F, -0.5F, 2.0F, 1.0F, 1.0F),
-         ModelTransform.of(0.0F, -2.5F, 1.2F, 0.3F, 0.0F, 0.0F)
+         CubeListBuilder.create().texOffs(24, 10).addBox(-0.5F, -5.0F, -0.5F, 1.0F, 5.0F, 1.0F).texOffs(24, 10).addBox(-2.5F, -4.0F, -0.5F, 2.0F, 1.0F, 1.0F),
+         PartPose.offsetAndRotation(0.0F, -2.5F, 1.2F, 0.3F, 0.0F, 0.0F)
       );
-      root.addChild("leg_fl", ModelPartBuilder.create().uv(30, 10).cuboid(-0.75F, 0.0F, -0.75F, 1.5F, 7.0F, 1.5F), ModelTransform.origin(4.5F, -7.0F, -1.4F));
-      root.addChild("leg_fr", ModelPartBuilder.create().uv(30, 10).cuboid(-0.75F, 0.0F, -0.75F, 1.5F, 7.0F, 1.5F), ModelTransform.origin(4.5F, -7.0F, 1.4F));
-      root.addChild("leg_bl", ModelPartBuilder.create().uv(30, 10).cuboid(-0.75F, 0.0F, -0.75F, 1.5F, 7.0F, 1.5F), ModelTransform.origin(-4.5F, -7.0F, -1.4F));
-      root.addChild("leg_br", ModelPartBuilder.create().uv(30, 10).cuboid(-0.75F, 0.0F, -0.75F, 1.5F, 7.0F, 1.5F), ModelTransform.origin(-4.5F, -7.0F, 1.4F));
-      root.addChild("tail", ModelPartBuilder.create().uv(38, 10).cuboid(-1.5F, -1.0F, -0.75F, 1.5F, 1.5F, 1.5F), ModelTransform.origin(-6.0F, -11.5F, 0.0F));
-      return TexturedModelData.of(modelData, 64, 32).createModel();
+      root.addOrReplaceChild("leg_fl", CubeListBuilder.create().texOffs(30, 10).addBox(-0.75F, 0.0F, -0.75F, 1.5F, 7.0F, 1.5F), PartPose.offset(4.5F, -7.0F, -1.4F));
+      root.addOrReplaceChild("leg_fr", CubeListBuilder.create().texOffs(30, 10).addBox(-0.75F, 0.0F, -0.75F, 1.5F, 7.0F, 1.5F), PartPose.offset(4.5F, -7.0F, 1.4F));
+      root.addOrReplaceChild("leg_bl", CubeListBuilder.create().texOffs(30, 10).addBox(-0.75F, 0.0F, -0.75F, 1.5F, 7.0F, 1.5F), PartPose.offset(-4.5F, -7.0F, -1.4F));
+      root.addOrReplaceChild("leg_br", CubeListBuilder.create().texOffs(30, 10).addBox(-0.75F, 0.0F, -0.75F, 1.5F, 7.0F, 1.5F), PartPose.offset(-4.5F, -7.0F, 1.4F));
+      root.addOrReplaceChild("tail", CubeListBuilder.create().texOffs(38, 10).addBox(-1.5F, -1.0F, -0.75F, 1.5F, 1.5F, 1.5F), PartPose.offset(-6.0F, -11.5F, 0.0F));
+      return LayerDefinition.create(modelData, 64, 32).bakeRoot();
    }
 
    static ModelPart getModelModelPart() {
-      ModelData modelData = new ModelData();
-      ModelPartData root = modelData.getRoot();
-      root.addChild("tub", ModelPartBuilder.create().uv(0, 0).cuboid(-10.0F, -9.0F, -6.0F, 20.0F, 5.0F, 12.0F), ModelTransform.NONE);
-      root.addChild("back", ModelPartBuilder.create().uv(0, 17).cuboid(-11.0F, -15.0F, -6.0F, 4.0F, 7.0F, 12.0F), ModelTransform.NONE);
-      root.addChild("curl", ModelPartBuilder.create().uv(32, 17).cuboid(9.0F, -12.0F, -6.0F, 3.0F, 4.0F, 12.0F), ModelTransform.NONE);
-      root.addChild("seat", ModelPartBuilder.create().uv(64, 0).cuboid(-7.0F, -11.0F, -5.0F, 6.0F, 2.0F, 10.0F), ModelTransform.NONE);
-      root.addChild("sack", ModelPartBuilder.create().uv(64, 12).cuboid(-6.0F, -16.0F, -3.5F, 6.0F, 7.0F, 7.0F), ModelTransform.NONE);
-      root.addChild("runner_l", ModelPartBuilder.create().uv(0, 40).cuboid(-11.0F, -1.0F, -6.0F, 24.0F, 1.0F, 1.0F), ModelTransform.NONE);
-      root.addChild("runner_r", ModelPartBuilder.create().uv(0, 40).cuboid(-11.0F, -1.0F, 5.0F, 24.0F, 1.0F, 1.0F), ModelTransform.NONE);
-      root.addChild("tip_l", ModelPartBuilder.create().uv(0, 44).cuboid(12.0F, -4.0F, -6.0F, 1.0F, 4.0F, 1.0F), ModelTransform.NONE);
-      root.addChild("tip_r", ModelPartBuilder.create().uv(0, 44).cuboid(12.0F, -4.0F, 5.0F, 1.0F, 4.0F, 1.0F), ModelTransform.NONE);
-      root.addChild(
+      MeshDefinition modelData = new MeshDefinition();
+      PartDefinition root = modelData.getRoot();
+      root.addOrReplaceChild("tub", CubeListBuilder.create().texOffs(0, 0).addBox(-10.0F, -9.0F, -6.0F, 20.0F, 5.0F, 12.0F), PartPose.ZERO);
+      root.addOrReplaceChild("back", CubeListBuilder.create().texOffs(0, 17).addBox(-11.0F, -15.0F, -6.0F, 4.0F, 7.0F, 12.0F), PartPose.ZERO);
+      root.addOrReplaceChild("curl", CubeListBuilder.create().texOffs(32, 17).addBox(9.0F, -12.0F, -6.0F, 3.0F, 4.0F, 12.0F), PartPose.ZERO);
+      root.addOrReplaceChild("seat", CubeListBuilder.create().texOffs(64, 0).addBox(-7.0F, -11.0F, -5.0F, 6.0F, 2.0F, 10.0F), PartPose.ZERO);
+      root.addOrReplaceChild("sack", CubeListBuilder.create().texOffs(64, 12).addBox(-6.0F, -16.0F, -3.5F, 6.0F, 7.0F, 7.0F), PartPose.ZERO);
+      root.addOrReplaceChild("runner_l", CubeListBuilder.create().texOffs(0, 40).addBox(-11.0F, -1.0F, -6.0F, 24.0F, 1.0F, 1.0F), PartPose.ZERO);
+      root.addOrReplaceChild("runner_r", CubeListBuilder.create().texOffs(0, 40).addBox(-11.0F, -1.0F, 5.0F, 24.0F, 1.0F, 1.0F), PartPose.ZERO);
+      root.addOrReplaceChild("tip_l", CubeListBuilder.create().texOffs(0, 44).addBox(12.0F, -4.0F, -6.0F, 1.0F, 4.0F, 1.0F), PartPose.ZERO);
+      root.addOrReplaceChild("tip_r", CubeListBuilder.create().texOffs(0, 44).addBox(12.0F, -4.0F, 5.0F, 1.0F, 4.0F, 1.0F), PartPose.ZERO);
+      root.addOrReplaceChild(
          "strut",
-         ModelPartBuilder.create().uv(8, 44).cuboid(-7.0F, -4.0F, -6.0F, 1.0F, 3.0F, 12.0F).uv(8, 44).cuboid(5.0F, -4.0F, -6.0F, 1.0F, 3.0F, 12.0F),
-         ModelTransform.NONE
+         CubeListBuilder.create().texOffs(8, 44).addBox(-7.0F, -4.0F, -6.0F, 1.0F, 3.0F, 12.0F).texOffs(8, 44).addBox(5.0F, -4.0F, -6.0F, 1.0F, 3.0F, 12.0F),
+         PartPose.ZERO
       );
-      return TexturedModelData.of(modelData, 128, 64).createModel();
+      return LayerDefinition.create(modelData, 128, 64).bakeRoot();
    }
 
    private static void handleArgbColor(NativeImage nativeImage, int argbColorValue, int argbColorValue2, int nativeImageValue, int argbColorValue4, int modelPartValue, int argbColorValue6) {
       for (int i = argbColorValue2; i < argbColorValue2 + argbColorValue4; i++) {
          for (int j = argbColorValue; j < argbColorValue + nativeImageValue; j++) {
-            nativeImage.setColorArgb(j, i, getValue(modelPartValue, argbColorValue6, getAmount(j, i) * 0.35F));
+            nativeImage.setPixel(j, i, getValue(modelPartValue, argbColorValue6, getAmount(j, i) * 0.35F));
          }
       }
    }
 
    static ModelPart getModel3() {
-      ModelData modelData = new ModelData();
-      ModelPartData root = modelData.getRoot();
-      root.addChild("v", ModelPartBuilder.create().uv(0, 0).cuboid(-1.0F, -4.0F, -0.5F, 2.0F, 8.0F, 1.0F), ModelTransform.NONE);
-      root.addChild("h", ModelPartBuilder.create().uv(0, 0).cuboid(-4.0F, -1.0F, -0.5F, 8.0F, 2.0F, 1.0F), ModelTransform.NONE);
-      root.addChild("d1", ModelPartBuilder.create().uv(0, 0).cuboid(-1.0F, -3.0F, -0.4F, 2.0F, 6.0F, 1.0F), ModelTransform.rotation(0.0F, 0.0F, 0.785F));
-      root.addChild("d2", ModelPartBuilder.create().uv(0, 0).cuboid(-1.0F, -3.0F, -0.4F, 2.0F, 6.0F, 1.0F), ModelTransform.rotation(0.0F, 0.0F, -0.785F));
-      return TexturedModelData.of(modelData, 16, 16).createModel();
+      MeshDefinition modelData = new MeshDefinition();
+      PartDefinition root = modelData.getRoot();
+      root.addOrReplaceChild("v", CubeListBuilder.create().texOffs(0, 0).addBox(-1.0F, -4.0F, -0.5F, 2.0F, 8.0F, 1.0F), PartPose.ZERO);
+      root.addOrReplaceChild("h", CubeListBuilder.create().texOffs(0, 0).addBox(-4.0F, -1.0F, -0.5F, 8.0F, 2.0F, 1.0F), PartPose.ZERO);
+      root.addOrReplaceChild("d1", CubeListBuilder.create().texOffs(0, 0).addBox(-1.0F, -3.0F, -0.4F, 2.0F, 6.0F, 1.0F), PartPose.rotation(0.0F, 0.0F, 0.785F));
+      root.addOrReplaceChild("d2", CubeListBuilder.create().texOffs(0, 0).addBox(-1.0F, -3.0F, -0.4F, 2.0F, 6.0F, 1.0F), PartPose.rotation(0.0F, 0.0F, -0.785F));
+      return LayerDefinition.create(modelData, 16, 16).bakeRoot();
    }
 
    private static NativeImage getNativeImage(int nativeImageValue, int nativeImageValue2, int modelPartValue, int nativeImageValue4) {
@@ -125,7 +125,7 @@ final class ModelPartUtils {
       return nativeImage;
    }
 
-   static void handleIdentifierIdentifiers(MinecraftClient client) {
+   static void handleIdentifierIdentifiers(Minecraft client) {
       if (!identifierIdentifiersActive) {
          identifierIdentifiersActive = true;
          handleTextureRegister(client, SANTA_SKIN_TEXTURE, getArgbColor5());
@@ -146,9 +146,9 @@ final class ModelPartUtils {
    }
 
    static ModelPart getModel4() {
-      ModelData modelData = new ModelData();
-      modelData.getRoot().addChild("b", ModelPartBuilder.create().uv(0, 0).cuboid(-0.75F, -0.75F, -0.75F, 1.5F, 1.5F, 1.5F), ModelTransform.NONE);
-      return TexturedModelData.of(modelData, 8, 8).createModel();
+      MeshDefinition modelData = new MeshDefinition();
+      modelData.getRoot().addOrReplaceChild("b", CubeListBuilder.create().texOffs(0, 0).addBox(-0.75F, -0.75F, -0.75F, 1.5F, 1.5F, 1.5F), PartPose.ZERO);
+      return LayerDefinition.create(modelData, 8, 8).bakeRoot();
    }
 
    private static NativeImage getArgbColorNativeImage() {
@@ -156,7 +156,7 @@ final class ModelPartUtils {
 
       for (int i = 0; i < 32; i++) {
          for (int j = 0; j < 8; j++) {
-            nativeImage.setColorArgb(j, i, (j + i) % 4 < 2 ? -6523832 : -9482190);
+            nativeImage.setPixel(j, i, (j + i) % 4 < 2 ? -6523832 : -9482190);
          }
       }
 
@@ -164,12 +164,12 @@ final class ModelPartUtils {
    }
 
    static ModelPart getModel5() {
-      ModelData modelData = new ModelData();
-      ModelPartData root = modelData.getRoot();
-      root.addChild("cup", ModelPartBuilder.create().uv(0, 0).cuboid(-1.5F, -3.5F, -1.5F, 3.0F, 3.5F, 3.0F), ModelTransform.NONE);
-      root.addChild("cocoa", ModelPartBuilder.create().uv(0, 8).cuboid(-1.2F, -3.3F, -1.2F, 2.4F, 0.4F, 2.4F), ModelTransform.NONE);
-      root.addChild("handle", ModelPartBuilder.create().uv(12, 0).cuboid(1.5F, -2.8F, -0.4F, 1.0F, 2.0F, 0.8F), ModelTransform.NONE);
-      return TexturedModelData.of(modelData, 16, 16).createModel();
+      MeshDefinition modelData = new MeshDefinition();
+      PartDefinition root = modelData.getRoot();
+      root.addOrReplaceChild("cup", CubeListBuilder.create().texOffs(0, 0).addBox(-1.5F, -3.5F, -1.5F, 3.0F, 3.5F, 3.0F), PartPose.ZERO);
+      root.addOrReplaceChild("cocoa", CubeListBuilder.create().texOffs(0, 8).addBox(-1.2F, -3.3F, -1.2F, 2.4F, 0.4F, 2.4F), PartPose.ZERO);
+      root.addOrReplaceChild("handle", CubeListBuilder.create().texOffs(12, 0).addBox(1.5F, -2.8F, -0.4F, 1.0F, 2.0F, 0.8F), PartPose.ZERO);
+      return LayerDefinition.create(modelData, 16, 16).bakeRoot();
    }
 
    private static NativeImage getArgbColor3() {
@@ -178,32 +178,32 @@ final class ModelPartUtils {
       handleArgbColor(nativeImage, 0, 5, 32, 11, -3924434, -7465952);
 
       for (int i = 0; i < 32; i += 3) {
-         nativeImage.setColorArgb(i, 9, -13726889);
+         nativeImage.setPixel(i, 9, -13726889);
       }
 
       return nativeImage;
    }
 
    static ModelPart getModel6() {
-      ModelData modelData = new ModelData();
-      modelData.getRoot().addChild("rope", ModelPartBuilder.create().uv(0, 0).cuboid(-0.5F, 0.0F, -0.5F, 1.0F, 16.0F, 1.0F), ModelTransform.NONE);
-      return TexturedModelData.of(modelData, 8, 32).createModel();
+      MeshDefinition modelData = new MeshDefinition();
+      modelData.getRoot().addOrReplaceChild("rope", CubeListBuilder.create().texOffs(0, 0).addBox(-0.5F, 0.0F, -0.5F, 1.0F, 16.0F, 1.0F), PartPose.ZERO);
+      return LayerDefinition.create(modelData, 8, 32).bakeRoot();
    }
 
-   private static void handleTextureRegister(MinecraftClient client, Identifier id2, NativeImage nativeImage) {
+   private static void handleTextureRegister(Minecraft client, Identifier id2, NativeImage nativeImage) {
       if (id2 == GLOW_TEXTURE) {
          client.getTextureManager()
-            .registerTexture(
+            .register(
                id2,
-               new NativeImageBackedTexture(() -> "matrix " + id2.getPath(), nativeImage) {
+               new DynamicTexture(() -> "matrix " + id2.getPath(), nativeImage) {
                   {
                      this.sampler = RenderSystem.getSamplerCache()
-                        .get(AddressMode.CLAMP_TO_EDGE, AddressMode.CLAMP_TO_EDGE, FilterMode.LINEAR, FilterMode.LINEAR, false);
+                        .getSampler(AddressMode.CLAMP_TO_EDGE, AddressMode.CLAMP_TO_EDGE, FilterMode.LINEAR, FilterMode.LINEAR, false);
                   }
                }
             );
       } else {
-         client.getTextureManager().registerTexture(id2, new NativeImageBackedTexture(() -> "matrix " + id2.getPath(), nativeImage));
+         client.getTextureManager().register(id2, new DynamicTexture(() -> "matrix " + id2.getPath(), nativeImage));
       }
    }
 
@@ -213,54 +213,54 @@ final class ModelPartUtils {
       int argbColorValue2 = -7449562;
       short argbColorValue3 = -2322;
       handleArgbColor(nativeImage, 0, 0, 32, 32, argbColorValue, argbColorValue2);
-      nativeImage.setColorArgb(4, 5, -14018030);
-      nativeImage.setColorArgb(7, 5, -14018030);
+      nativeImage.setPixel(4, 5, -14018030);
+      nativeImage.setPixel(7, 5, -14018030);
 
       for (int i = 4; i <= 7; i++) {
-         nativeImage.setColorArgb(i, 7, argbColorValue3);
+         nativeImage.setPixel(i, 7, argbColorValue3);
       }
 
-      nativeImage.setColorArgb(3, 6, argbColorValue3);
-      nativeImage.setColorArgb(8, 6, argbColorValue3);
-      nativeImage.setColorArgb(5, 13, -1558454);
-      nativeImage.setColorArgb(5, 15, -12723068);
-      nativeImage.setColorArgb(5, 17, argbColorValue3);
+      nativeImage.setPixel(3, 6, argbColorValue3);
+      nativeImage.setPixel(8, 6, argbColorValue3);
+      nativeImage.setPixel(5, 13, -1558454);
+      nativeImage.setPixel(5, 15, -12723068);
+      nativeImage.setPixel(5, 17, argbColorValue3);
 
       for (int j = 18; j < 26; j += 2) {
-         nativeImage.setColorArgb(j, 5, argbColorValue3);
-         nativeImage.setColorArgb(j + 1, 6, argbColorValue3);
-         nativeImage.setColorArgb(j, 14, argbColorValue3);
-         nativeImage.setColorArgb(j + 1, 15, argbColorValue3);
+         nativeImage.setPixel(j, 5, argbColorValue3);
+         nativeImage.setPixel(j + 1, 6, argbColorValue3);
+         nativeImage.setPixel(j, 14, argbColorValue3);
+         nativeImage.setPixel(j + 1, 15, argbColorValue3);
       }
 
       return nativeImage;
    }
 
    static ModelPart getModel7() {
-      ModelData modelData = new ModelData();
-      ModelPartData root = modelData.getRoot();
-      root.addChild("box", ModelPartBuilder.create().uv(0, 0).cuboid(-4.0F, -6.0F, -4.0F, 8.0F, 6.0F, 8.0F), ModelTransform.NONE);
-      ModelPartData addChild = root.addChild(
-         "lid", ModelPartBuilder.create().uv(0, 14).cuboid(-4.5F, -2.0F, -4.5F, 9.0F, 2.0F, 9.0F), ModelTransform.origin(0.0F, -6.0F, 0.0F)
+      MeshDefinition modelData = new MeshDefinition();
+      PartDefinition root = modelData.getRoot();
+      root.addOrReplaceChild("box", CubeListBuilder.create().texOffs(0, 0).addBox(-4.0F, -6.0F, -4.0F, 8.0F, 6.0F, 8.0F), PartPose.ZERO);
+      PartDefinition addChild = root.addOrReplaceChild(
+         "lid", CubeListBuilder.create().texOffs(0, 14).addBox(-4.5F, -2.0F, -4.5F, 9.0F, 2.0F, 9.0F), PartPose.offset(0.0F, -6.0F, 0.0F)
       );
-      addChild.addChild(
-         "bow_l", ModelPartBuilder.create().uv(36, 14).cuboid(-3.0F, -2.0F, -0.5F, 3.0F, 2.0F, 1.0F), ModelTransform.of(0.0F, -2.0F, 0.0F, 0.0F, 0.6F, 0.35F)
+      addChild.addOrReplaceChild(
+         "bow_l", CubeListBuilder.create().texOffs(36, 14).addBox(-3.0F, -2.0F, -0.5F, 3.0F, 2.0F, 1.0F), PartPose.offsetAndRotation(0.0F, -2.0F, 0.0F, 0.0F, 0.6F, 0.35F)
       );
-      addChild.addChild(
-         "bow_r", ModelPartBuilder.create().uv(36, 14).cuboid(0.0F, -2.0F, -0.5F, 3.0F, 2.0F, 1.0F), ModelTransform.of(0.0F, -2.0F, 0.0F, 0.0F, 0.6F, -0.35F)
+      addChild.addOrReplaceChild(
+         "bow_r", CubeListBuilder.create().texOffs(36, 14).addBox(0.0F, -2.0F, -0.5F, 3.0F, 2.0F, 1.0F), PartPose.offsetAndRotation(0.0F, -2.0F, 0.0F, 0.0F, 0.6F, -0.35F)
       );
-      return TexturedModelData.of(modelData, 64, 32).createModel();
+      return LayerDefinition.create(modelData, 64, 32).bakeRoot();
    }
 
    static ModelPart getModel8() {
-      ModelData modelData = new ModelData();
-      ModelPartData root = modelData.getRoot();
-      root.addChild("cuff", ModelPartBuilder.create().uv(0, 0).cuboid(-2.0F, 0.0F, -1.5F, 4.0F, 2.0F, 3.0F), ModelTransform.NONE);
-      root.addChild("leg", ModelPartBuilder.create().uv(0, 5).cuboid(-1.5F, 2.0F, -1.0F, 3.0F, 6.0F, 2.0F), ModelTransform.NONE);
-      root.addChild(
-         "foot", ModelPartBuilder.create().uv(10, 5).cuboid(-1.5F, 6.0F, -1.0F, 3.0F, 2.0F, 2.0F), ModelTransform.of(1.5F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F)
+      MeshDefinition modelData = new MeshDefinition();
+      PartDefinition root = modelData.getRoot();
+      root.addOrReplaceChild("cuff", CubeListBuilder.create().texOffs(0, 0).addBox(-2.0F, 0.0F, -1.5F, 4.0F, 2.0F, 3.0F), PartPose.ZERO);
+      root.addOrReplaceChild("leg", CubeListBuilder.create().texOffs(0, 5).addBox(-1.5F, 2.0F, -1.0F, 3.0F, 6.0F, 2.0F), PartPose.ZERO);
+      root.addOrReplaceChild(
+         "foot", CubeListBuilder.create().texOffs(10, 5).addBox(-1.5F, 6.0F, -1.0F, 3.0F, 2.0F, 2.0F), PartPose.offsetAndRotation(1.5F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F)
       );
-      return TexturedModelData.of(modelData, 32, 16).createModel();
+      return LayerDefinition.create(modelData, 32, 16).bakeRoot();
    }
 
    static int getValue(int modelPartValue, int modelPartValue2, float modelPartFactor) {
@@ -276,7 +276,7 @@ final class ModelPartUtils {
    }
 
    static Identifier getIdentifier(String identifierText) {
-      return Identifier.of("matrixclient", "dynamic/xmas_" + identifierText);
+      return Identifier.fromNamespaceAndPath("matrixclient", "dynamic/xmas_" + identifierText);
    }
 
    private static NativeImage getNativeImage() {
@@ -293,7 +293,7 @@ final class ModelPartUtils {
    private static void handleArgbColor(NativeImage nativeImage, int argbColorValue, int argbColorValue2, int argbColorValue3, int argbColorValue4, int argbColorValue5) {
       for (int i = argbColorValue2; i < argbColorValue2 + argbColorValue4; i++) {
          for (int j = argbColorValue; j < argbColorValue + argbColorValue3; j++) {
-            nativeImage.setColorArgb(j, i, argbColorValue5);
+            nativeImage.setPixel(j, i, argbColorValue5);
          }
       }
    }
@@ -346,16 +346,16 @@ final class ModelPartUtils {
       handleArgbColor(nativeImage, 8, 8, 8, 1, argbColorValue);
       handleArgbColor(nativeImage, 8, 9, 8, 1, modelPartValue);
       handleArgbColor(nativeImage, 8, 10, 8, 3, argbColorValue5);
-      nativeImage.setColorArgb(9, 10, modelPartValue);
-      nativeImage.setColorArgb(10, 10, modelPartValue);
-      nativeImage.setColorArgb(13, 10, modelPartValue);
-      nativeImage.setColorArgb(14, 10, modelPartValue);
-      nativeImage.setColorArgb(10, 11, argbColorValue7);
-      nativeImage.setColorArgb(13, 11, argbColorValue7);
-      nativeImage.setColorArgb(9, 12, argbColorValue6);
-      nativeImage.setColorArgb(14, 12, argbColorValue6);
-      nativeImage.setColorArgb(11, 12, -1464182);
-      nativeImage.setColorArgb(12, 12, -1464182);
+      nativeImage.setPixel(9, 10, modelPartValue);
+      nativeImage.setPixel(10, 10, modelPartValue);
+      nativeImage.setPixel(13, 10, modelPartValue);
+      nativeImage.setPixel(14, 10, modelPartValue);
+      nativeImage.setPixel(10, 11, argbColorValue7);
+      nativeImage.setPixel(13, 11, argbColorValue7);
+      nativeImage.setPixel(9, 12, argbColorValue6);
+      nativeImage.setPixel(14, 12, argbColorValue6);
+      nativeImage.setPixel(11, 12, -1464182);
+      nativeImage.setPixel(12, 12, -1464182);
       handleArgbColor(nativeImage, 8, 13, 8, 3, modelPartValue);
 
       for (int argbColorValue10 : new int[]{0, 16, 24}) {
@@ -371,8 +371,8 @@ final class ModelPartUtils {
       handleArgbColor(nativeImage, 23, 20, 2, 6, modelPartValue);
       handleArgbColor(nativeImage, 16, 26, 24, 2, argbColorValue8);
       handleArgbColor(nativeImage, 22, 26, 4, 2, argbColorValue9);
-      nativeImage.setColorArgb(23, 26, -4684242);
-      nativeImage.setColorArgb(24, 26, -4684242);
+      nativeImage.setPixel(23, 26, -4684242);
+      nativeImage.setPixel(24, 26, -4684242);
       handleArgbColor(nativeImage, 16, 30, 24, 2, modelPartValue);
       handleArgbColor(nativeImage, 23, 36, 2, 6, modelPartValue);
       handleArgbColor(nativeImage, 20, 46, 8, 2, modelPartValue);
@@ -400,8 +400,8 @@ final class ModelPartUtils {
       handleArgbColor(nativeImage, 0, 0, 128, 64, -3924434, -7465952);
 
       for (int i = 0; i < 64; i++) {
-         nativeImage.setColorArgb(i, 6, -1525686);
-         nativeImage.setColorArgb(i, 15, -1525686);
+         nativeImage.setPixel(i, 6, -1525686);
+         nativeImage.setPixel(i, 15, -1525686);
       }
 
       handleArgbColor(nativeImage, 64, 0, 32, 12, -13730481, -14788040);
@@ -421,7 +421,7 @@ final class ModelPartUtils {
             float argbColorValue = Math.min(1.0F, (float)Math.sqrt(argbColorFactor * argbColorFactor + argbColorFactor2 * argbColorFactor2));
             float argbColorFactor3 = (1.0F - argbColorValue) * (1.0F - argbColorValue);
             int round = Math.round(255.0F * argbColorFactor3 * argbColorFactor3 * (3.0F - 2.0F * argbColorFactor3));
-            nativeImage.setColorArgb(j, i, round << 24 | 16777215);
+            nativeImage.setPixel(j, i, round << 24 | 16777215);
          }
       }
 
@@ -429,18 +429,18 @@ final class ModelPartUtils {
    }
 
    static ModelPart getModel9() {
-      ModelData modelData = new ModelData();
-      ModelPartData root = modelData.getRoot();
-      root.addChild("body", ModelPartBuilder.create().uv(0, 9).cuboid(-3.0F, 0.0F, -1.5F, 6.0F, 6.0F, 3.0F), ModelTransform.origin(0.0F, -6.0F, 0.0F));
-      root.addChild("head", ModelPartBuilder.create().uv(0, 0).cuboid(-3.0F, -6.0F, -1.5F, 6.0F, 6.0F, 3.0F), ModelTransform.origin(0.0F, -6.0F, 0.0F));
-      root.addChild("arm_r", ModelPartBuilder.create().uv(18, 0).cuboid(-1.0F, -1.0F, -1.0F, 2.0F, 5.0F, 2.0F), ModelTransform.origin(-4.0F, -5.0F, 0.0F));
-      root.addChild(
-         "arm_l", ModelPartBuilder.create().uv(18, 0).mirrored().cuboid(-1.0F, -1.0F, -1.0F, 2.0F, 5.0F, 2.0F), ModelTransform.origin(4.0F, -5.0F, 0.0F)
+      MeshDefinition modelData = new MeshDefinition();
+      PartDefinition root = modelData.getRoot();
+      root.addOrReplaceChild("body", CubeListBuilder.create().texOffs(0, 9).addBox(-3.0F, 0.0F, -1.5F, 6.0F, 6.0F, 3.0F), PartPose.offset(0.0F, -6.0F, 0.0F));
+      root.addOrReplaceChild("head", CubeListBuilder.create().texOffs(0, 0).addBox(-3.0F, -6.0F, -1.5F, 6.0F, 6.0F, 3.0F), PartPose.offset(0.0F, -6.0F, 0.0F));
+      root.addOrReplaceChild("arm_r", CubeListBuilder.create().texOffs(18, 0).addBox(-1.0F, -1.0F, -1.0F, 2.0F, 5.0F, 2.0F), PartPose.offset(-4.0F, -5.0F, 0.0F));
+      root.addOrReplaceChild(
+         "arm_l", CubeListBuilder.create().texOffs(18, 0).mirror().addBox(-1.0F, -1.0F, -1.0F, 2.0F, 5.0F, 2.0F), PartPose.offset(4.0F, -5.0F, 0.0F)
       );
-      root.addChild("leg_r", ModelPartBuilder.create().uv(18, 9).cuboid(-1.0F, 0.0F, -1.0F, 2.0F, 5.0F, 2.0F), ModelTransform.origin(-1.6F, 0.0F, 0.0F));
-      root.addChild(
-         "leg_l", ModelPartBuilder.create().uv(18, 9).mirrored().cuboid(-1.0F, 0.0F, -1.0F, 2.0F, 5.0F, 2.0F), ModelTransform.origin(1.6F, 0.0F, 0.0F)
+      root.addOrReplaceChild("leg_r", CubeListBuilder.create().texOffs(18, 9).addBox(-1.0F, 0.0F, -1.0F, 2.0F, 5.0F, 2.0F), PartPose.offset(-1.6F, 0.0F, 0.0F));
+      root.addOrReplaceChild(
+         "leg_l", CubeListBuilder.create().texOffs(18, 9).mirror().addBox(-1.0F, 0.0F, -1.0F, 2.0F, 5.0F, 2.0F), PartPose.offset(1.6F, 0.0F, 0.0F)
       );
-      return TexturedModelData.of(modelData, 32, 32).createModel();
+      return LayerDefinition.create(modelData, 32, 32).bakeRoot();
    }
 }

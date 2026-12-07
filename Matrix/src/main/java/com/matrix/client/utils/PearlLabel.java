@@ -6,10 +6,10 @@ import com.matrix.client.render.CardMatrixUtils;
 import com.matrix.client.render.VertexTextureFont;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.awt.Color;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.client.gui.GuiGraphics;
 import com.matrix.client.utils.GhostPlayerGeometry;
 import com.matrix.client.utils.PearlMath;
+import com.mojang.blaze3d.vertex.PoseStack;
 
 public final class PearlLabel {
    private static final Color OFF_WHITE = new Color(-920587, true);
@@ -22,11 +22,11 @@ public final class PearlLabel {
          if (Math.abs(scale - 1.0F) < 5.0E-4F) {
             vertexTextureFont.handleForStringFloat(scaleText, textX, textY, color);
          } else {
-            MatrixStack matrixStack = MatrixClient.fontManager.getMatrixStack();
-            matrixStack.push();
+            PoseStack matrixStack = MatrixClient.fontManager.getMatrixStack();
+            matrixStack.pushPose();
             matrixStack.scale(scale, scale, 1.0F);
             vertexTextureFont.handleForStringFloat(scaleText, textX / scale, textY / scale, color);
-            matrixStack.pop();
+            matrixStack.popPose();
          }
       }
    }
@@ -46,7 +46,7 @@ public final class PearlLabel {
       return total;
    }
 
-   public static void renderColorRenderer(DrawContext context, float x, float y, float scale, String label, String valueText, float progress, int color) {
+   public static void renderColorRenderer(GuiGraphics context, float x, float y, float scale, String label, String valueText, float progress, int color) {
       VertexTextureFont fontRenderer = MatrixClient.fontRenderer();
       float textScale = 0.9F * scale;
       float sScale = 0.8F * scale;

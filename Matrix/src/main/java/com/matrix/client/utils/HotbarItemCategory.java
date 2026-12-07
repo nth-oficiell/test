@@ -3,16 +3,16 @@ package com.matrix.client.utils;
 import com.matrix.client.inventory.StackChestplateType;
 import com.matrix.client.inventory.StackEnchantmentsUtils;
 import java.util.Set;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.FallingBlock;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.EmptyBlockView;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.FallingBlock;
+import net.minecraft.world.level.block.state.BlockState;
 
 public enum HotbarItemCategory {
    NONE("None", null),
@@ -98,10 +98,10 @@ public enum HotbarItemCategory {
          if (block instanceof FallingBlock) {
             return false;
          } else {
-            String path = Registries.ITEM.getId(stack.getItem()).getPath();
+            String path = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
             if (!path.endsWith("_ore") && !EXCLUDED_BLOCK_IDS.contains(path)) {
-               BlockState defaultState = block.getDefaultState();
-               return !defaultState.hasBlockEntity() && !(block.getSlipperiness() > 0.6F) ? defaultState.isFullCube(EmptyBlockView.INSTANCE, BlockPos.ORIGIN) : false;
+               BlockState defaultState = block.defaultBlockState();
+               return !defaultState.hasBlockEntity() && !(block.getFriction() > 0.6F) ? defaultState.isCollisionShapeFullBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO) : false;
             } else {
                return false;
             }
@@ -122,7 +122,7 @@ public enum HotbarItemCategory {
          return StackEnchantmentsUtils.getUnbreakingMending(stack, this.toolType);
       } else {
          return switch (this) {
-            case GOLDEN_APPLE -> stack.isOf(Items.ENCHANTED_GOLDEN_APPLE) ? 2.0 : 1.0;
+            case GOLDEN_APPLE -> stack.is(Items.ENCHANTED_GOLDEN_APPLE) ? 2.0 : 1.0;
             case FOOD -> StackEnchantmentsUtils.getSaturationNutrition(stack);
             default -> 0.0;
             case HEALING_POTION -> StackEnchantmentsUtils.getPotionEffects(stack);
@@ -139,40 +139,40 @@ public enum HotbarItemCategory {
       } else {
          return switch (this) {
             case BLOCKS -> isPlainBuildingBlock(stack);
-            case OBSIDIAN -> stack.isOf(Items.OBSIDIAN);
-            case END_CRYSTAL -> stack.isOf(Items.END_CRYSTAL);
-            case RESPAWN_ANCHOR -> stack.isOf(Items.RESPAWN_ANCHOR);
-            case GLOWSTONE -> stack.isOf(Items.GLOWSTONE);
-            case COBWEB -> stack.isOf(Items.COBWEB);
-            case GOLDEN_APPLE -> stack.isOf(Items.GOLDEN_APPLE) || stack.isOf(Items.ENCHANTED_GOLDEN_APPLE);
+            case OBSIDIAN -> stack.is(Items.OBSIDIAN);
+            case END_CRYSTAL -> stack.is(Items.END_CRYSTAL);
+            case RESPAWN_ANCHOR -> stack.is(Items.RESPAWN_ANCHOR);
+            case GLOWSTONE -> stack.is(Items.GLOWSTONE);
+            case COBWEB -> stack.is(Items.COBWEB);
+            case GOLDEN_APPLE -> stack.is(Items.GOLDEN_APPLE) || stack.is(Items.ENCHANTED_GOLDEN_APPLE);
             case FOOD -> isSafeFood(stack);
-            case ENDER_PEARL -> stack.isOf(Items.ENDER_PEARL);
-            case WIND_CHARGE -> stack.isOf(Items.WIND_CHARGE);
-            case WATER_BUCKET -> stack.isOf(Items.WATER_BUCKET);
-            case LAVA_BUCKET -> stack.isOf(Items.LAVA_BUCKET);
-            case HEALING_POTION -> (stack.isOf(Items.POTION) || stack.isOf(Items.SPLASH_POTION) || stack.isOf(Items.LINGERING_POTION)) && StackEnchantmentsUtils.canFlag(stack);
-            case FIREWORK -> stack.isOf(Items.FIREWORK_ROCKET);
-            case FISHING_ROD -> stack.isOf(Items.FISHING_ROD);
-            case SNOWBALL -> stack.isOf(Items.SNOWBALL) || stack.isOf(Items.EGG) || stack.isOf(Items.BLUE_EGG) || stack.isOf(Items.BROWN_EGG);
-            case FLINT_AND_STEEL -> stack.isOf(Items.FLINT_AND_STEEL);
-            case XP_BOTTLE -> stack.isOf(Items.EXPERIENCE_BOTTLE);
+            case ENDER_PEARL -> stack.is(Items.ENDER_PEARL);
+            case WIND_CHARGE -> stack.is(Items.WIND_CHARGE);
+            case WATER_BUCKET -> stack.is(Items.WATER_BUCKET);
+            case LAVA_BUCKET -> stack.is(Items.LAVA_BUCKET);
+            case HEALING_POTION -> (stack.is(Items.POTION) || stack.is(Items.SPLASH_POTION) || stack.is(Items.LINGERING_POTION)) && StackEnchantmentsUtils.canFlag(stack);
+            case FIREWORK -> stack.is(Items.FIREWORK_ROCKET);
+            case FISHING_ROD -> stack.is(Items.FISHING_ROD);
+            case SNOWBALL -> stack.is(Items.SNOWBALL) || stack.is(Items.EGG) || stack.is(Items.BLUE_EGG) || stack.is(Items.BROWN_EGG);
+            case FLINT_AND_STEEL -> stack.is(Items.FLINT_AND_STEEL);
+            case XP_BOTTLE -> stack.is(Items.EXPERIENCE_BOTTLE);
             default -> false;
          };
       }
    }
 
    static boolean isSafeFood(ItemStack stack) {
-      return !stack.contains(DataComponentTypes.FOOD)
+      return !stack.has(DataComponents.FOOD)
          ? false
-         : !stack.isOf(Items.GOLDEN_APPLE)
-            && !stack.isOf(Items.ENCHANTED_GOLDEN_APPLE)
-            && !stack.isOf(Items.ROTTEN_FLESH)
-            && !stack.isOf(Items.SPIDER_EYE)
-            && !stack.isOf(Items.POISONOUS_POTATO)
-            && !stack.isOf(Items.PUFFERFISH)
-            && !stack.isOf(Items.CHICKEN)
-            && !stack.isOf(Items.CHORUS_FRUIT)
-            && !stack.isOf(Items.SUSPICIOUS_STEW);
+         : !stack.is(Items.GOLDEN_APPLE)
+            && !stack.is(Items.ENCHANTED_GOLDEN_APPLE)
+            && !stack.is(Items.ROTTEN_FLESH)
+            && !stack.is(Items.SPIDER_EYE)
+            && !stack.is(Items.POISONOUS_POTATO)
+            && !stack.is(Items.PUFFERFISH)
+            && !stack.is(Items.CHICKEN)
+            && !stack.is(Items.CHORUS_FRUIT)
+            && !stack.is(Items.SUSPICIOUS_STEW);
    }
 
    public static String[] getDisplayNames() {

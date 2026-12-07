@@ -3,9 +3,9 @@ package com.matrix.client.world;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 
 public final class ElseBuilder {
    public final List<ElseBuilder.Region> elseRegionList;
@@ -49,7 +49,7 @@ public final class ElseBuilder {
       public final int elseValue;
       public final int regionValue;
       public final Map<Integer, Integer> elseIntegerMap;
-      public final Map<Integer, NbtCompound> blockEntityMap;
+      public final Map<Integer, CompoundTag> blockEntityMap;
       public final int regionEnd;
 
       public Region(int orElse, int orElse2, int orElse3, int j, int orElse5, int orElse6, BlockState[] blockStates, int[] values, Map<Integer, Integer> map) {
@@ -66,7 +66,7 @@ public final class ElseBuilder {
          BlockState[] blockStates,
          int[] values,
          Map<Integer, Integer> map,
-         Map<Integer, NbtCompound> blockEntityMap
+         Map<Integer, CompoundTag> blockEntityMap
       ) {
          this.regionEnd = orElse;
          this.orElse2Else = orElse2;
@@ -83,7 +83,7 @@ public final class ElseBuilder {
          this.blockEntityMap = blockEntityMap == null ? Map.of() : blockEntityMap;
       }
 
-      public NbtCompound getBlockEntity(int blockEntityX, int blockEntityY, int blockEntityZ) {
+      public CompoundTag getBlockEntity(int blockEntityX, int blockEntityY, int blockEntityZ) {
          return this.blockEntityMap.get(this.getElseForInt(blockEntityX, blockEntityY, blockEntityZ));
       }
 

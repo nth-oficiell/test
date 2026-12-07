@@ -8,7 +8,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.UUID;
-import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.world.entity.player.Player;
 import ai.auth.Module;
 import com.matrix.client.utils.IconsPngType;
 
@@ -25,21 +25,21 @@ public class AutoPromo extends Module {
       this.addSettings(new ConfigSetting[]{this.stringBase, this.booleanBase});
    }
 
-   public void handleUuidDeath(PlayerEntity player) {
+   public void handleUuidDeath(Player player) {
       if (this.isEnabled()) {
-         this.iIiPositionMap.put(player.getUuid(), System.currentTimeMillis());
-         this.deathSendMap.put(player.getUuid(), player.getName().getString());
+         this.iIiPositionMap.put(player.getUUID(), System.currentTimeMillis());
+         this.deathSendMap.put(player.getUUID(), player.getName().getString());
       }
    }
 
    @Override
    public void onReset() {
-      if (mc.player != null && mc.world != null) {
+      if (mc.player != null && mc.level != null) {
          long currentMillis = System.currentTimeMillis();
          this.iIiPositionMap.entrySet().removeIf(entry -> currentMillis - entry.getValue() > 10000L);
          if (this.booleanBase.isEnabled()) {
             for (UUID uuid : new HashSet<>(this.iIiPositionMap.keySet())) {
-               boolean anyMatch = FrameSnapshot.players().stream().anyMatch(abstractClientPlayerEntity -> abstractClientPlayerEntity.getUuid().equals(uuid) && abstractClientPlayerEntity.isAlive());
+               boolean anyMatch = FrameSnapshot.players().stream().anyMatch(abstractClientPlayerEntity -> abstractClientPlayerEntity.getUUID().equals(uuid) && abstractClientPlayerEntity.isAlive());
                if (!anyMatch) {
                   String remove = this.getRemove(uuid);
                   this.iIiPositionMap.remove(uuid);
@@ -77,7 +77,7 @@ public class AutoPromo extends Module {
    private void handleChatCommand(String chatCommandText) {
       if (mc.player != null) {
          String currentText = this.stringBase.getCurrentText();
-         mc.player.networkHandler.sendChatCommand("msg " + chatCommandText + " " + currentText);
+         mc.player.connection.sendCommand("msg " + chatCommandText + " " + currentText);
       }
    }
 }

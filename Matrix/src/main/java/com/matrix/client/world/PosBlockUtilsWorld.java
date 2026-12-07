@@ -10,30 +10,30 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.BlockPos.Mutable;
-import net.minecraft.util.math.Direction;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.BlockPos.MutableBlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.Level;
 
 public final class PosBlockUtilsWorld {
    private static final Direction[] directions = new Direction[]{Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
 
-   private static List<BlockPos> getDownOffset(World world, BlockPos pos, int downOffsetLimit) {
+   private static List<BlockPos> getDownOffset(Level world, BlockPos pos, int downOffsetLimit) {
       ArrayList arrayList = new ArrayList(8);
 
       for (Direction direction : directions) {
-         BlockPos offset = pos.offset(direction);
+         BlockPos offset = pos.relative(direction);
          if (StateBlockUtilsCenter.canDown(world, offset)) {
             arrayList.add(offset);
          } else {
-            BlockPos up = offset.up();
-            if (StateBlockUtilsCenter.canCollisionShape(world, pos.up().up()) && StateBlockUtilsCenter.canDown(world, up)) {
+            BlockPos up = offset.above();
+            if (StateBlockUtilsCenter.canCollisionShape(world, pos.above().above()) && StateBlockUtilsCenter.canDown(world, up)) {
                arrayList.add(up);
-            } else if (StateBlockUtilsCenter.canCollisionShape(world, offset) && StateBlockUtilsCenter.canCollisionShape(world, offset.up())) {
+            } else if (StateBlockUtilsCenter.canCollisionShape(world, offset) && StateBlockUtilsCenter.canCollisionShape(world, offset.above())) {
                BlockPos blockPos = offset;
 
                for (int i = 0; i < downOffsetLimit; i++) {
-                  BlockPos down = blockPos.down();
+                  BlockPos down = blockPos.below();
                   if (StateBlockUtilsCenter.canSquareState(world, down)) {
                      break;
                   }
@@ -56,7 +56,7 @@ public final class PosBlockUtilsWorld {
       return arrayList;
    }
 
-   public static List<BlockPos> getItems(World world, BlockPos pos, BlockPos pos2, int posBlockValue) {
+   public static List<BlockPos> getItems(Level world, BlockPos pos, BlockPos pos2, int posBlockValue) {
       if (pos.equals(pos2)) {
          return List.of();
       } else if (!StateBlockUtilsCenter.canDown(world, pos2)) {
@@ -108,18 +108,18 @@ public final class PosBlockUtilsWorld {
       private final Long2ByteOpenHashMap long2ByteOpenHashMap;
       private final boolean fifoqueueDequeueActive;
       private final long longValue;
-      private final World world;
+      private final Level world;
       private final int maxSearchSteps;
       private int fifoqueueDequeueCount;
-      private final Mutable mutable;
+      private final MutableBlockPos mutable;
       private final LongOpenHashSet longOpenHashSet;
       private final LongArrayFIFOQueue longArrayFIFOQueue = new LongArrayFIFOQueue();
 
-      public Search(World world, BlockPos blockPos, int value) {
+      public Search(Level world, BlockPos blockPos, int value) {
          this.long2LongOpenHashMap = new Long2LongOpenHashMap();
          this.longOpenHashSet = new LongOpenHashSet();
          this.long2ByteOpenHashMap = new Long2ByteOpenHashMap();
-         this.mutable = new Mutable();
+         this.mutable = new MutableBlockPos();
          this.world = world;
          this.blockPos = blockPos;
          this.maxSearchSteps = value;
@@ -134,7 +134,7 @@ public final class PosBlockUtilsWorld {
          long hashOpenValue2 = hashOpenValue;
 
          while (hashOpenValue2 != this.longValue) {
-            arrayList.add(BlockPos.fromLong(hashOpenValue2));
+            arrayList.add(BlockPos.of(hashOpenValue2));
             hashOpenValue2 = this.long2LongOpenHashMap.get(hashOpenValue2);
          }
 
@@ -184,13 +184,13 @@ public final class PosBlockUtilsWorld {
       }
 
       private void handleUnpackOffset(long unpackOffsetValue) {
-         int unpackLongX = BlockPos.unpackLongX(unpackOffsetValue);
-         int unpackLongY = BlockPos.unpackLongY(unpackOffsetValue);
-         int unpackLongZ = BlockPos.unpackLongZ(unpackOffsetValue);
+         int unpackLongX = BlockPos.getX(unpackOffsetValue);
+         int unpackLongY = BlockPos.getY(unpackOffsetValue);
+         int unpackLongZ = BlockPos.getZ(unpackOffsetValue);
 
          for (Direction direction : PosBlockUtilsWorld.directions) {
-            int posBlockValue = unpackLongX + direction.getOffsetX();
-            int unpackOffsetValue3 = unpackLongZ + direction.getOffsetZ();
+            int posBlockValue = unpackLongX + direction.getStepX();
+            int unpackOffsetValue3 = unpackLongZ + direction.getStepZ();
             if (this.canFlag(posBlockValue, unpackLongY, unpackOffsetValue3)) {
                this.handleEnqueueHash(BlockPos.asLong(posBlockValue, unpackLongY, unpackOffsetValue3), unpackOffsetValue);
             } else if (this.canByteHash(unpackLongX, unpackLongY + 2, unpackLongZ) && this.canFlag(posBlockValue, unpackLongY + 1, unpackOffsetValue3)) {

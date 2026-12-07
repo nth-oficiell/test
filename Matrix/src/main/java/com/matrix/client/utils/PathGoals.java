@@ -1,7 +1,7 @@
 package com.matrix.client.utils;
 
 import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.HeightDeltaMath;
 import com.matrix.client.utils.AStarPathfinder;
 import com.matrix.client.utils.PreferAnchorData;
@@ -10,7 +10,7 @@ public final class PathGoals {
    private static final double SQRT_TWO = Math.sqrt(2.0);
    private static final double SQRT_HALF = Math.sqrt(0.5);
 
-   public static PathGoals.AttackGoal createMeleeGoal(Vec3d vec, Vec3d vec2, PathGoals.Los los, int byteHashValue) {
+   public static PathGoals.AttackGoal createMeleeGoal(Vec3 vec, Vec3 vec2, PathGoals.Los los, int byteHashValue) {
       double byteHashValue2 = 0.3;
       double min3 = Math.min(vec.y + 1.8 - 0.1, vec.y + 0.45);
       PathGoals.AttackGoal attack = new PathGoals.AttackGoal(
@@ -44,18 +44,18 @@ public final class PathGoals {
       return Math.hypot(hashByteValue - hashByteValue3, hashByteValue2 - hashByteValue4);
    }
 
-   public static AStarPathfinder.Goal createCellGoal(Vec3d vec) {
+   public static AStarPathfinder.Goal createCellGoal(Vec3 vec) {
       return new PathGoals.CellGoal(vec);
    }
 
-   public static PathGoals.AttackGoal createCrystalGoal(Vec3d vec, Vec3d vec2, PathGoals.Los los, int hashByteValue) {
+   public static PathGoals.AttackGoal createCrystalGoal(Vec3 vec, Vec3 vec2, PathGoals.Los los, int hashByteValue) {
       PathGoals.AttackGoal byteHash = createCubeAreaGoal(vec, vec2, los, hashByteValue);
       double groundY = vec.y - 1.0;
       byteHash.maxFeetY = Double.isFinite(groundY) ? groundY + 0.6 : Double.POSITIVE_INFINITY;
       return byteHash;
    }
 
-   public static PathGoals.AttackGoal createCubeAreaGoal(Vec3d vec, Vec3d vec2, PathGoals.Los los, int byteHashValue) {
+   public static PathGoals.AttackGoal createCubeAreaGoal(Vec3 vec, Vec3 vec2, PathGoals.Los los, int byteHashValue) {
       double byteHashValue2 = 1.0;
       PathGoals.AttackGoal attack = new PathGoals.AttackGoal(
          false,
@@ -94,7 +94,7 @@ public final class PathGoals {
       }
    }
 
-   public static PathGoals.AttackGoal createMeleeGoalWithFloor(Vec3d vec, Vec3d vec2, double hashByteValue, PathGoals.Los los, int byteHashValue) {
+   public static PathGoals.AttackGoal createMeleeGoalWithFloor(Vec3 vec, Vec3 vec2, double hashByteValue, PathGoals.Los los, int byteHashValue) {
       PathGoals.AttackGoal byteHash = createMeleeGoal(vec, vec2, los, byteHashValue);
       byteHash.maxFeetY = Double.isFinite(hashByteValue) ? hashByteValue + 0.6 : Double.POSITIVE_INFINITY;
       return byteHash;
@@ -106,10 +106,10 @@ public final class PathGoals {
    public static final class AttackGoal implements AStarPathfinder.Goal {
       private double bodyMinY;
       private final double aimZ;
-      private final Vec3d preferredPos;
+      private final Vec3 preferredPos;
       private double bodyMinX;
       private final double boxMinZ;
-      private final Vec3d targetPos;
+      private final Vec3 targetPos;
       private final boolean meleeGoal;
       private int remainingChecks;
       private final double boxMaxY;
@@ -212,8 +212,8 @@ public final class PathGoals {
 
       AttackGoal(
          boolean flag,
-         Vec3d vec3d,
-         Vec3d vec3d2,
+         Vec3 vec3d,
+         Vec3 vec3d2,
          double amount,
          double attackValue,
          double amount2,
@@ -284,7 +284,7 @@ public final class PathGoals {
       private final double targetZ;
       private final double targetY;
 
-      CellGoal(Vec3d vec) {
+      CellGoal(Vec3 vec) {
          this.targetX = vec.x;
          this.targetY = vec.y;
          this.targetZ = vec.z;

@@ -14,13 +14,13 @@ import com.matrix.client.render.CodeCategoryUtils;
 import com.matrix.client.world.ClampMath;
 import com.matrix.client.world.MathClampUtils;
 import java.util.Random;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.util.hit.HitResult.Type;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult.Type;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.MouseNoiseGenerator;
 import com.matrix.client.utils.AngleMath;
 import com.matrix.client.utils.AimStepBudget;
@@ -57,7 +57,7 @@ public class AimAssist extends Module {
    private final DoubleSetting maxDistance;
    private final FixedRateTicker assistTimer;
    private final SmoothAimController adaptiveAimSolver;
-   private Vec3d lastTargetPos;
+   private Vec3 lastTargetPos;
    private LivingEntity target;
    private static final Options MOBS_ONLY_FILTER = Options.INSTANCE.getInvisiblesAnimals(false);
    private final AimStepBudget mouseStepConverter;
@@ -87,30 +87,30 @@ public class AimAssist extends Module {
    }
 
    private RotationDelta computeAdaptiveAim(int livingEntityLimit, float livingEntityValue) {
-      ClientPlayerEntity player = mc.player;
-      Vec3d cameraPosVec = player.getCameraPosVec(livingEntityValue);
-      Vec3d lerpedPos = this.target.getLerpedPos(livingEntityValue);
-      Box boundingBox = this.target.getBoundingBox();
-      Vec3d velocity = player.getVelocity();
+      LocalPlayer player = mc.player;
+      Vec3 cameraPosVec = player.getEyePosition(livingEntityValue);
+      Vec3 lerpedPos = this.target.getPosition(livingEntityValue);
+      AABB boundingBox = this.target.getBoundingBox();
+      Vec3 velocity = player.getDeltaMovement();
       Frame frame = new Frame(
          cameraPosVec.x,
          cameraPosVec.y,
          cameraPosVec.z,
-         player.isOnGround(),
+         player.onGround(),
          lerpedPos.x,
          lerpedPos.z,
          boundingBox.minY,
          boundingBox.maxY,
-         this.target.getX() - this.target.lastX,
-         this.target.getY() - this.target.lastY,
-         this.target.getZ() - this.target.lastZ,
+         this.target.getX() - this.target.xo,
+         this.target.getY() - this.target.yo,
+         this.target.getZ() - this.target.zo,
          velocity.x,
          velocity.y,
          velocity.z,
          player.distanceTo(this.target),
-         player.getYaw(),
-         player.getPitch(),
-         player.input.getMovementInput().x
+         player.getYRot(),
+         player.getXRot(),
+         player.input.getMoveVector().x
       );
       double sensitivityMouse = ClampMath.getSensitivityMouse();
       double signumValue = this.horizontalSpeed.getValue();
@@ -178,9 +178,9 @@ public class AimAssist extends Module {
    }
 
    private RotationDelta computeSimpleAim(int lerpedLivingDivisor, float lerpedLivingValue) {
-      ClientPlayerEntity player = mc.player;
-      Vec3d cameraPosVec = player.getCameraPosVec(lerpedLivingValue);
-      Vec3d lerpedPos = this.target.getLerpedPos(lerpedLivingValue);
+      LocalPlayer player = mc.player;
+      Vec3 cameraPosVec = player.getEyePosition(lerpedLivingValue);
+      Vec3 lerpedPos = this.target.getPosition(lerpedLivingValue);
       double lerpedLivingValue2 = 0.0;
       double lerpedLivingValue3 = 0.0;
       if (this.lastTargetPos != null) {
@@ -191,14 +191,14 @@ public class AimAssist extends Module {
       this.lastTargetPos = lerpedPos;
       double lerpedLivingValue4 = lerpedPos.x + lerpedLivingValue2 * 1.7;
       double lerpedLivingValue5 = lerpedPos.z + lerpedLivingValue3 * 1.7;
-      float yaw = player.getYaw();
+      float yaw = player.getYRot();
       double pitchDeltaToward = AngleMath.pitchDeltaToward(yaw, lerpedLivingValue4 - cameraPosVec.x, lerpedLivingValue5 - cameraPosVec.z);
       double abs7 = Math.abs(AngleMath.pitchDeltaToward(yaw, this.target.getX() - player.getX(), this.target.getZ() - player.getZ()));
-      double clamp = MathHelper.clamp(cameraPosVec.y, lerpedPos.y + 0.1, lerpedPos.y + Math.max(0.1, this.target.getHeight() - 0.1));
+      double clamp = Mth.clamp(cameraPosVec.y, lerpedPos.y + 0.1, lerpedPos.y + Math.max(0.1, this.target.getBbHeight() - 0.1));
       double hypot = Math.hypot(lerpedPos.x - cameraPosVec.x, lerpedPos.z - cameraPosVec.z);
-      double wrapDegrees = AngleMath.wrapDegrees(AngleMath.safePitchFromDelta(clamp - cameraPosVec.y, hypot) - player.getPitch());
+      double wrapDegrees = AngleMath.wrapDegrees(AngleMath.safePitchFromDelta(clamp - cameraPosVec.y, hypot) - player.getXRot());
       double distanceTo = player.distanceTo(this.target);
-      double x = player.input.getMovementInput().x;
+      double x = player.input.getMoveVector().x;
       double lerpedLivingValue9 = this.horizontalSpeed.getValue();
       double lerpedLivingValue10 = this.verticalSpeed.getValue();
       boolean booleanValue = this.aimVertically.isEnabled();
@@ -217,16 +217,16 @@ public class AimAssist extends Module {
          int pitchYawFactor = this.mouseStepConverter.consumeTargetBudget(pitchYawDataInstance.yaw(), sensitivityMouse);
          int consumeMaxBudget = this.mouseStepConverter.consumeMaxBudget(pitchYawDataInstance.pitch(), sensitivityMouse);
          if (pitchYawFactor != 0 || consumeMaxBudget != 0) {
-            ClientPlayerEntity player = mc.player;
-            float yaw = player.getYaw();
-            float pitch = player.getPitch();
+            LocalPlayer player = mc.player;
+            float yaw = player.getYRot();
+            float pitch = player.getXRot();
             float pitchYawValue = pitchYawFactor * sensitivityMouse;
-            float clamp = MathHelper.clamp(pitch + consumeMaxBudget * sensitivityMouse, -90.0F, 90.0F);
+            float clamp = Mth.clamp(pitch + consumeMaxBudget * sensitivityMouse, -90.0F, 90.0F);
             float deltaVar = clamp - pitch;
-            player.setYaw(yaw + pitchYawValue);
-            player.setPitch(clamp);
-            player.lastYaw += pitchYawValue;
-            player.lastPitch += deltaVar;
+            player.setYRot(yaw + pitchYawValue);
+            player.setXRot(clamp);
+            player.yRotO += pitchYawValue;
+            player.xRotO += deltaVar;
          }
       }
    }
@@ -234,7 +234,7 @@ public class AimAssist extends Module {
    @Override
    protected void onReset() {
       this.mouseStepConverter.resetBudgets();
-      if (mc.player == null || mc.world == null || mc.currentScreen != null) {
+      if (mc.player == null || mc.level == null || mc.screen != null) {
          this.clearTarget();
          this.assistTimer.reset();
       }
@@ -289,10 +289,10 @@ public class AimAssist extends Module {
    protected void onRender2D(TickProgress tickProgress) {
       int timeFlag = this.assistTimer.getElapsedTicks(System.nanoTime());
       if (mc.player != null
-         && mc.world != null
-         && mc.interactionManager != null
+         && mc.level != null
+         && mc.gameMode != null
          && mc.options != null
-         && mc.currentScreen == null) {
+         && mc.screen == null) {
          String adaptiveText = this.aimModeSetting.getCurrentOption();
          if (!adaptiveText.equals(this.activeModeName)) {
             this.activeModeName = adaptiveText;
@@ -301,7 +301,7 @@ public class AimAssist extends Module {
 
          if (!this.isAimAllowed()) {
             this.clearTarget();
-         } else if (this.requireMouseDown.isEnabled() && !CodeCategoryUtils.isKeyPressed(mc.options.attackKey)) {
+         } else if (this.requireMouseDown.isEnabled() && !CodeCategoryUtils.isKeyPressed(mc.options.keyAttack)) {
             this.clearTarget();
          } else {
             this.updateTargetSelection(timeFlag);
@@ -333,13 +333,13 @@ public class AimAssist extends Module {
             return false;
          } else if (MathClampUtils.isClampSettled() || MathClampUtils.isFlag()) {
             return false;
-         } else if (this.weaponsOnly.isEnabled() && !WeaponStackChecks.isMeleeWeapon(mc.player.getMainHandStack())) {
+         } else if (this.weaponsOnly.isEnabled() && !WeaponStackChecks.isMeleeWeapon(mc.player.getMainHandItem())) {
             return false;
          } else {
             long currentMillis = System.currentTimeMillis();
-            boolean handCrosshairFlag = WeaponStackChecks.canShovelsPickaxes(mc.player.getMainHandStack())
-               && mc.crosshairTarget != null
-               && mc.crosshairTarget.getType() == Type.BLOCK;
+            boolean handCrosshairFlag = WeaponStackChecks.canShovelsPickaxes(mc.player.getMainHandItem())
+               && mc.hitResult != null
+               && mc.hitResult.getType() == Type.BLOCK;
             if (handCrosshairFlag) {
                this.handCrosshairCooldownEndMs = currentMillis + 250L;
                return false;
@@ -384,7 +384,7 @@ public class AimAssist extends Module {
 
    private double getYawOffsetToEntity(Entity entity) {
       return Math.abs(
-         AngleMath.pitchDeltaToward(mc.player.getYaw(), entity.getX() - mc.player.getX(), entity.getZ() - mc.player.getZ())
+         AngleMath.pitchDeltaToward(mc.player.getYRot(), entity.getX() - mc.player.getX(), entity.getZ() - mc.player.getZ())
       );
    }
 

@@ -6,20 +6,20 @@ import it.unimi.dsi.fastutil.longs.LongIterator;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Predicate;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.RespawnAnchorBlock;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.s2c.play.BlockUpdateS2CPacket;
-import net.minecraft.network.packet.s2c.play.ChunkDataS2CPacket;
-import net.minecraft.network.packet.s2c.play.ChunkDeltaUpdateS2CPacket;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.BlockPos.Mutable;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.world.chunk.ChunkSection;
-import net.minecraft.world.chunk.WorldChunk;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.BlockPos.MutableBlockPos;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
+import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
+import net.minecraft.network.protocol.game.ClientboundSectionBlocksUpdatePacket;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.RespawnAnchorBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import com.matrix.client.utils.ChunkScanScheduler;
 
 public final class AnchorScanner {
@@ -30,24 +30,24 @@ public final class AnchorScanner {
    private final ConcurrentLinkedQueue<Long> pendingChunks = new ConcurrentLinkedQueue<>();
    private int scanRadiusChunks;
    private final AtomicInteger pendingBlockUpdateCount = new AtomicInteger();
-   private static final Predicate<BlockState> IS_RESPAWN_ANCHOR = state -> state.isOf(Blocks.RESPAWN_ANCHOR);
+   private static final Predicate<BlockState> IS_RESPAWN_ANCHOR = state -> state.is(Blocks.RESPAWN_ANCHOR);
 
    public void onPacket(Packet<?> packet, long time) {
-      if (packet instanceof BlockUpdateS2CPacket blockUpdateS2CPacket) {
-         BlockState blockState = blockUpdateS2CPacket.getState();
-         if (blockState != null && (blockState.isOf(Blocks.RESPAWN_ANCHOR) || blockState.isAir() || !blockState.getFluidState().isEmpty())) {
+      if (packet instanceof ClientboundBlockUpdatePacket blockUpdateS2CPacket) {
+         BlockState blockState = blockUpdateS2CPacket.getBlockState();
+         if (blockState != null && (blockState.is(Blocks.RESPAWN_ANCHOR) || blockState.isAir() || !blockState.getFluidState().isEmpty())) {
             this.queueBlockUpdate(blockUpdateS2CPacket.getPos().asLong());
          }
-      } else if (packet instanceof ChunkDeltaUpdateS2CPacket chunkDeltaUpdateS2CPacket) {
-         chunkDeltaUpdateS2CPacket.visitUpdates((pos, state) -> {
-            if (state != null && (state.isOf(Blocks.RESPAWN_ANCHOR) || state.isAir())) {
+      } else if (packet instanceof ClientboundSectionBlocksUpdatePacket chunkDeltaUpdateS2CPacket) {
+         chunkDeltaUpdateS2CPacket.runUpdates((pos, state) -> {
+            if (state != null && (state.is(Blocks.RESPAWN_ANCHOR) || state.isAir())) {
                this.queueBlockUpdate(pos.asLong());
             }
          });
-      } else if (packet instanceof ChunkDataS2CPacket chunkDataS2CPacket) {
+      } else if (packet instanceof ClientboundLevelChunkWithLightPacket chunkDataS2CPacket) {
          this.lastScanTick = time;
          if (this.pendingChunks.size() < 4096) {
-            this.pendingChunks.offer(ChunkPos.toLong(chunkDataS2CPacket.getChunkX(), chunkDataS2CPacket.getChunkZ()));
+            this.pendingChunks.offer(ChunkPos.asLong(chunkDataS2CPacket.getX(), chunkDataS2CPacket.getZ()));
          }
       }
    }
@@ -69,7 +69,7 @@ public final class AnchorScanner {
       }
    }
 
-   public double getScannedChunkRatio(ClientWorld world, int chunkValue, int chunkValue2) {
+   public double getScannedChunkRatio(ClientLevel world, int chunkValue, int chunkValue2) {
       if (world == null) {
          return 0.0;
       } else {
@@ -80,9 +80,9 @@ public final class AnchorScanner {
             for (int j = -this.scanRadiusChunks; j <= this.scanRadiusChunks; j++) {
                int chunkValue3 = chunkValue + i;
                int chunkValue4 = chunkValue2 + j;
-               if (world.getChunkManager().getWorldChunk(chunkValue3, chunkValue4) != null) {
+               if (world.getChunkSource().getChunkNow(chunkValue3, chunkValue4) != null) {
                   chunkCounter++;
-                  if (this.hashChunk.isChunkScanned(ChunkPos.toLong(chunkValue3, chunkValue4))) {
+                  if (this.hashChunk.isChunkScanned(ChunkPos.asLong(chunkValue3, chunkValue4))) {
                      chunkCounter2++;
                   }
                }
@@ -93,33 +93,33 @@ public final class AnchorScanner {
       }
    }
 
-   private void scanChunkForAnchors(WorldChunk worldChunk, long packedUnpackValue) {
-      int packedX = ChunkPos.getPackedX(packedUnpackValue);
-      int packedZ = ChunkPos.getPackedZ(packedUnpackValue);
+   private void scanChunkForAnchors(LevelChunk worldChunk, long packedUnpackValue) {
+      int packedX = ChunkPos.getX(packedUnpackValue);
+      int packedZ = ChunkPos.getZ(packedUnpackValue);
       LongIterator iterator = this.anchorCharges.keySet().iterator();
 
       while (iterator.hasNext()) {
          long randomLong = iterator.nextLong();
-         if (BlockPos.unpackLongX(randomLong) >> 4 == packedX && BlockPos.unpackLongZ(randomLong) >> 4 == packedZ) {
+         if (BlockPos.getX(randomLong) >> 4 == packedX && BlockPos.getZ(randomLong) >> 4 == packedZ) {
             iterator.remove();
          }
       }
 
-      ChunkSection[] sectionArray = worldChunk.getSectionArray();
-      int bottomY = worldChunk.getBottomY();
-      int startX = worldChunk.getPos().getStartX();
-      int startZ = worldChunk.getPos().getStartZ();
+      LevelChunkSection[] sectionArray = worldChunk.getSections();
+      int bottomY = worldChunk.getMinY();
+      int startX = worldChunk.getPos().getMinBlockX();
+      int startZ = worldChunk.getPos().getMinBlockZ();
 
       for (int i = 0; i < sectionArray.length; i++) {
-         ChunkSection chunkSection = sectionArray[i];
-         if (chunkSection != null && !chunkSection.isEmpty() && chunkSection.hasAny(IS_RESPAWN_ANCHOR)) {
+         LevelChunkSection chunkSection = sectionArray[i];
+         if (chunkSection != null && !chunkSection.hasOnlyAir() && chunkSection.maybeHas(IS_RESPAWN_ANCHOR)) {
             int packedUnpackValue2 = bottomY + (i << 4);
 
             for (int j = 0; j < 16; j++) {
                for (int k = 0; k < 16; k++) {
                   for (int m = 0; m < 16; m++) {
                      BlockState blockState = chunkSection.getBlockState(m, j, k);
-                     if (blockState.isOf(Blocks.RESPAWN_ANCHOR)) {
+                     if (blockState.is(Blocks.RESPAWN_ANCHOR)) {
                         this.anchorCharges.put(BlockPos.asLong(startX + m, packedUnpackValue2 + j, startZ + k), (byte)getCharges(blockState));
                      }
                   }
@@ -134,7 +134,7 @@ public final class AnchorScanner {
    }
 
    public static int getCharges(BlockState state) {
-      return state != null && state.contains(RespawnAnchorBlock.CHARGES) ? state.get(RespawnAnchorBlock.CHARGES) : 0;
+      return state != null && state.hasProperty(RespawnAnchorBlock.CHARGE) ? state.getValue(RespawnAnchorBlock.CHARGE) : 0;
    }
 
    private void queueBlockUpdate(long atomicIntegerValue) {
@@ -161,16 +161,16 @@ public final class AnchorScanner {
       return this.lastScanTick;
    }
 
-   public void updateScan(ClientWorld world, int chunkClampedValue, int chunkClampedValue2) {
+   public void updateScan(ClientLevel world, int chunkClampedValue, int chunkClampedValue2) {
       if (world != null) {
-         MinecraftClient instance = MinecraftClient.getInstance();
-         this.scanRadiusChunks = Math.max(2, Math.min(instance.options.getClampedViewDistance(), 12));
+         Minecraft instance = Minecraft.getInstance();
+         this.scanRadiusChunks = Math.max(2, Math.min(instance.options.getEffectiveRenderDistance(), 12));
          this.hashChunk.removeFarChunks(chunkClampedValue, chunkClampedValue2, this.scanRadiusChunks + 2);
          this.hashChunk.scanChunks(world, chunkClampedValue, chunkClampedValue2, this.scanRadiusChunks, 0L, ChunkScanScheduler.getFpsScaledBudgetNanos(600), this::scanChunkForAnchors);
       }
    }
 
-   public void processPendingUpdates(ClientWorld world) {
+   public void processPendingUpdates(ClientLevel world) {
       if (world != null) {
          Long long2;
          while ((long2 = this.pendingChunks.poll()) != null) {
@@ -180,12 +180,12 @@ public final class AnchorScanner {
          int unpackByteCounter = 0;
 
          Long long3;
-         for (Mutable mutable = new Mutable(); unpackByteCounter < 512 && (long3 = this.pendingBlockUpdates.poll()) != null; unpackByteCounter++) {
+         for (MutableBlockPos mutable = new MutableBlockPos(); unpackByteCounter < 512 && (long3 = this.pendingBlockUpdates.poll()) != null; unpackByteCounter++) {
             this.pendingBlockUpdateCount.decrementAndGet();
             long unpackByteValue = long3;
-            mutable.set(BlockPos.unpackLongX(unpackByteValue), BlockPos.unpackLongY(unpackByteValue), BlockPos.unpackLongZ(unpackByteValue));
+            mutable.set(BlockPos.getX(unpackByteValue), BlockPos.getY(unpackByteValue), BlockPos.getZ(unpackByteValue));
             BlockState blockState = world.getBlockState(mutable);
-            if (blockState.isOf(Blocks.RESPAWN_ANCHOR)) {
+            if (blockState.is(Blocks.RESPAWN_ANCHOR)) {
                this.anchorCharges.put(unpackByteValue, (byte)getCharges(blockState));
             } else {
                this.anchorCharges.remove(unpackByteValue);

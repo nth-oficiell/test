@@ -6,34 +6,33 @@ import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.platform.DepthTestFunction;
+import com.mojang.blaze3d.shaders.UniformType;
 import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.GpuDevice;
 import com.mojang.blaze3d.systems.RenderPass;
-import com.mojang.blaze3d.systems.RenderPass.RenderObject;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.systems.RenderSystem.ShapeIndexBuffer;
+import com.mojang.blaze3d.systems.RenderSystem.AutoStorageIndexBuffer;
 import com.mojang.blaze3d.textures.AddressMode;
 import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.blaze3d.textures.GpuSampler;
 import com.mojang.blaze3d.textures.GpuTextureView;
-import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.MeshData;
+import com.mojang.blaze3d.vertex.MeshData.DrawState;
+import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat.IndexType;
+import com.mojang.blaze3d.vertex.VertexFormat.Mode;
 import java.nio.ByteBuffer;
 import java.util.Collection;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
 import java.util.function.Supplier;
-import net.minecraft.client.gl.Framebuffer;
-import net.minecraft.client.gl.GpuSampler;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.gl.UniformType;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.BuiltBuffer;
-import net.minecraft.client.render.BuiltBuffer.DrawParameters;
-import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.texture.AbstractTexture;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.resources.Identifier;
 import org.joml.Matrix4f;
 import ai.auth.Module;
 
@@ -41,10 +40,10 @@ public final class MatrixRoundedUtils {
    private static boolean matrixRoundedActive;
    private static GpuSampler sampler;
    public static final RenderPipeline buildValid = RenderPipeline.builder()
-      .withLocation(Identifier.of("matrixclient", "pipeline/ambient"))
-      .withVertexShader(Identifier.of("matrixclient", "core/matrix_ambient"))
-      .withFragmentShader(Identifier.of("matrixclient", "core/matrix_ambient"))
-      .withVertexFormat(VertexFormats.POSITION, DrawMode.QUADS)
+      .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/ambient"))
+      .withVertexShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_ambient"))
+      .withFragmentShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_ambient"))
+      .withVertexFormat(DefaultVertexFormat.POSITION, Mode.QUADS)
       .withUniform("MatrixAmbient", UniformType.UNIFORM_BUFFER)
       .withBlend(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA)
       .withCull(false)
@@ -52,10 +51,10 @@ public final class MatrixRoundedUtils {
       .withDepthWrite(false)
       .build();
    public static final RenderPipeline buildCrosshairFramebuffer = RenderPipeline.builder()
-      .withLocation(Identifier.of("matrixclient", "pipeline/crosshair"))
-      .withVertexShader(Identifier.of("matrixclient", "core/matrix_crosshair"))
-      .withFragmentShader(Identifier.of("matrixclient", "core/matrix_crosshair"))
-      .withVertexFormat(VertexFormats.POSITION, DrawMode.QUADS)
+      .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/crosshair"))
+      .withVertexShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_crosshair"))
+      .withFragmentShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_crosshair"))
+      .withVertexFormat(DefaultVertexFormat.POSITION, Mode.QUADS)
       .withUniform("MatrixCrosshair", UniformType.UNIFORM_BUFFER)
       .withBlend(BlendFunction.TRANSLUCENT)
       .withCull(false)
@@ -66,10 +65,10 @@ public final class MatrixRoundedUtils {
    private static GpuTextureView attachmentView;
    private static float boundScale;
    public static final RenderPipeline buildRectRounded = RenderPipeline.builder()
-      .withLocation(Identifier.of("matrixclient", "pipeline/rounded_rect"))
-      .withVertexShader(Identifier.of("matrixclient", "core/rounded_rect"))
-      .withFragmentShader(Identifier.of("matrixclient", "core/rounded_rect"))
-      .withVertexFormat(VertexFormats.POSITION, DrawMode.QUADS)
+      .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/rounded_rect"))
+      .withVertexShader(Identifier.fromNamespaceAndPath("matrixclient", "core/rounded_rect"))
+      .withFragmentShader(Identifier.fromNamespaceAndPath("matrixclient", "core/rounded_rect"))
+      .withVertexFormat(DefaultVertexFormat.POSITION, Mode.QUADS)
       .withUniform("MatrixRoundedRect", UniformType.UNIFORM_BUFFER)
       .withBlend(BlendFunction.TRANSLUCENT)
       .withCull(false)
@@ -79,10 +78,10 @@ public final class MatrixRoundedUtils {
    private static int indexCount;
    private static float matrixRoundedBound2RectRounded;
    public static final RenderPipeline rectRoundedRenderPipeline = RenderPipeline.builder()
-      .withLocation(Identifier.of("matrixclient", "pipeline/rounded_rect_glow"))
-      .withVertexShader(Identifier.of("matrixclient", "core/rounded_rect_glow"))
-      .withFragmentShader(Identifier.of("matrixclient", "core/rounded_rect_glow"))
-      .withVertexFormat(VertexFormats.POSITION, DrawMode.QUADS)
+      .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/rounded_rect_glow"))
+      .withVertexShader(Identifier.fromNamespaceAndPath("matrixclient", "core/rounded_rect_glow"))
+      .withFragmentShader(Identifier.fromNamespaceAndPath("matrixclient", "core/rounded_rect_glow"))
+      .withVertexFormat(DefaultVertexFormat.POSITION, Mode.QUADS)
       .withUniform("MatrixRoundedRectGlow", UniformType.UNIFORM_BUFFER)
       .withBlend(BlendFunction.TRANSLUCENT)
       .withCull(false)
@@ -90,10 +89,10 @@ public final class MatrixRoundedUtils {
       .withDepthWrite(false)
       .build();
    public static final RenderPipeline build = RenderPipeline.builder()
-      .withLocation(Identifier.of("matrixclient", "pipeline/textured"))
-      .withVertexShader(Identifier.of("matrixclient", "core/matrix_textured"))
-      .withFragmentShader(Identifier.of("matrixclient", "core/matrix_textured"))
-      .withVertexFormat(VertexFormats.POSITION_TEXTURE_COLOR, DrawMode.QUADS)
+      .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/textured"))
+      .withVertexShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_textured"))
+      .withFragmentShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_textured"))
+      .withVertexFormat(DefaultVertexFormat.POSITION_TEX_COLOR, Mode.QUADS)
       .withUniform("MatrixTextured", UniformType.UNIFORM_BUFFER)
       .withSampler("Sampler0")
       .withBlend(BlendFunction.TRANSLUCENT)
@@ -102,10 +101,10 @@ public final class MatrixRoundedUtils {
       .withDepthWrite(false)
       .build();
    public static final RenderPipeline buildTextureColor = RenderPipeline.builder()
-      .withLocation(Identifier.of("matrixclient", "pipeline/textured_rounded"))
-      .withVertexShader(Identifier.of("matrixclient", "core/matrix_textured_rounded"))
-      .withFragmentShader(Identifier.of("matrixclient", "core/matrix_textured_rounded"))
-      .withVertexFormat(VertexFormats.POSITION_TEXTURE_COLOR, DrawMode.QUADS)
+      .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/textured_rounded"))
+      .withVertexShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_textured_rounded"))
+      .withFragmentShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_textured_rounded"))
+      .withVertexFormat(DefaultVertexFormat.POSITION_TEX_COLOR, Mode.QUADS)
       .withUniform("MatrixRoundedTex", UniformType.UNIFORM_BUFFER)
       .withSampler("Sampler0")
       .withBlend(BlendFunction.TRANSLUCENT)
@@ -117,10 +116,10 @@ public final class MatrixRoundedUtils {
    private static GpuTextureView attachmentView4SamplerView;
    private static GpuSampler samplerSamplerLinear;
    public static final RenderPipeline buildMsdfMatrix = RenderPipeline.builder()
-      .withLocation(Identifier.of("matrixclient", "pipeline/msdf_text"))
-      .withVertexShader(Identifier.of("matrixclient", "core/matrix_msdf_text"))
-      .withFragmentShader(Identifier.of("matrixclient", "core/matrix_msdf_text"))
-      .withVertexFormat(VertexFormats.POSITION_TEXTURE_COLOR, DrawMode.QUADS)
+      .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/msdf_text"))
+      .withVertexShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_msdf_text"))
+      .withFragmentShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_msdf_text"))
+      .withVertexFormat(DefaultVertexFormat.POSITION_TEX_COLOR, Mode.QUADS)
       .withUniform("MatrixMsdf", UniformType.UNIFORM_BUFFER)
       .withSampler("Sampler0")
       .withBlend(BlendFunction.TRANSLUCENT)
@@ -162,12 +161,12 @@ public final class MatrixRoundedUtils {
       if (gpuTextureView != null) {
          ByteBuffer framebufferWindow = getFramebufferWindow(matrix4f, textureColorValue, randomValue, textureColorValue3, textureColorValue4, matrixLicenseLimit);
          float textureColorValue10 = panelOverlayAmount * (textureColorLimit < 0.0F ? 0.0F : (textureColorLimit > 1.0F ? 1.0F : textureColorLimit));
-         BufferBuilder begin = Tessellator.getInstance().begin(DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
-         begin.vertex(matrix4f, textureColorValue, textureColorValue4, 0.0F).texture(textureColorValue5, textureColorValue8).color(1.0F, 1.0F, 1.0F, textureColorValue10);
-         begin.vertex(matrix4f, textureColorValue3, textureColorValue4, 0.0F).texture(textureColorValue7, textureColorValue8).color(1.0F, 1.0F, 1.0F, textureColorValue10);
-         begin.vertex(matrix4f, textureColorValue3, randomValue, 0.0F).texture(textureColorValue7, textureColorValue6).color(1.0F, 1.0F, 1.0F, textureColorValue10);
-         begin.vertex(matrix4f, textureColorValue, randomValue, 0.0F).texture(textureColorValue5, textureColorValue6).color(1.0F, 1.0F, 1.0F, textureColorValue10);
-         handleBufferClose(begin.end(), buildTextureColor, "matrix_frost", "MatrixRoundedTex", framebufferWindow, gpuTextureView, getSamplerLinear());
+         BufferBuilder begin = Tesselator.getInstance().begin(Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+         begin.addVertex(matrix4f, textureColorValue, textureColorValue4, 0.0F).setUv(textureColorValue5, textureColorValue8).setColor(1.0F, 1.0F, 1.0F, textureColorValue10);
+         begin.addVertex(matrix4f, textureColorValue3, textureColorValue4, 0.0F).setUv(textureColorValue7, textureColorValue8).setColor(1.0F, 1.0F, 1.0F, textureColorValue10);
+         begin.addVertex(matrix4f, textureColorValue3, randomValue, 0.0F).setUv(textureColorValue7, textureColorValue6).setColor(1.0F, 1.0F, 1.0F, textureColorValue10);
+         begin.addVertex(matrix4f, textureColorValue, randomValue, 0.0F).setUv(textureColorValue5, textureColorValue6).setColor(1.0F, 1.0F, 1.0F, textureColorValue10);
+         handleBufferClose(begin.buildOrThrow(), buildTextureColor, "matrix_frost", "MatrixRoundedTex", framebufferWindow, gpuTextureView, getSamplerLinear());
       }
    }
 
@@ -209,8 +208,8 @@ public final class MatrixRoundedUtils {
       ByteBuffer order = DynMappableUtils.getOrder(96);
       order.putFloat(0, getWidthWindow());
       order.putFloat(4, getHeightWindow());
-      order.putFloat(8, Module.mc.getWindow().getFramebufferWidth());
-      order.putFloat(12, Module.mc.getWindow().getFramebufferHeight());
+      order.putFloat(8, Module.mc.getWindow().getWidth());
+      order.putFloat(12, Module.mc.getWindow().getHeight());
       order.putFloat(16, crosshairFramebufferValue7);
       order.putFloat(20, crosshairFramebufferValue8);
       order.putFloat(24, crosshairFramebufferValue9);
@@ -282,8 +281,8 @@ public final class MatrixRoundedUtils {
       ByteBuffer order = DynMappableUtils.getOrder(64);
       order.putFloat(0, getWidthWindow());
       order.putFloat(4, getHeightWindow());
-      order.putFloat(8, Module.mc.getWindow().getFramebufferWidth());
-      order.putFloat(12, Module.mc.getWindow().getFramebufferHeight());
+      order.putFloat(8, Module.mc.getWindow().getWidth());
+      order.putFloat(12, Module.mc.getWindow().getHeight());
       order.putFloat(16, rectRoundedFactor);
       order.putFloat(20, rectRoundedFactor2);
       order.putFloat(24, rectRoundedValue5);
@@ -305,7 +304,7 @@ public final class MatrixRoundedUtils {
    }
 
    public static float getFramebufferHeight() {
-      return getHeightWindow() / Module.mc.getWindow().getFramebufferHeight();
+      return getHeightWindow() / Module.mc.getWindow().getHeight();
    }
 
    public static void updateRegisterBuild() {
@@ -321,29 +320,29 @@ public final class MatrixRoundedUtils {
    }
 
    private static void handleVertexShader(RenderPipeline renderPipeline, String vertexShaderText, ByteBuffer byteBuffer, Matrix4f matrix4f, float vertexShaderValue, float matrixStackValue, float peekPositionLimit, float vertexShaderValue4) {
-      BufferBuilder begin = Tessellator.getInstance().begin(DrawMode.QUADS, VertexFormats.POSITION);
-      begin.vertex(matrix4f, vertexShaderValue, matrixStackValue, 0.0F);
-      begin.vertex(matrix4f, vertexShaderValue, vertexShaderValue4, 0.0F);
-      begin.vertex(matrix4f, peekPositionLimit, vertexShaderValue4, 0.0F);
-      begin.vertex(matrix4f, peekPositionLimit, matrixStackValue, 0.0F);
-      handleBufferClose(begin.end(), renderPipeline, "matrix_shader", vertexShaderText, byteBuffer, null, null);
+      BufferBuilder begin = Tesselator.getInstance().begin(Mode.QUADS, DefaultVertexFormat.POSITION);
+      begin.addVertex(matrix4f, vertexShaderValue, matrixStackValue, 0.0F);
+      begin.addVertex(matrix4f, vertexShaderValue, vertexShaderValue4, 0.0F);
+      begin.addVertex(matrix4f, peekPositionLimit, vertexShaderValue4, 0.0F);
+      begin.addVertex(matrix4f, peekPositionLimit, matrixStackValue, 0.0F);
+      handleBufferClose(begin.buildOrThrow(), renderPipeline, "matrix_shader", vertexShaderText, byteBuffer, null, null);
    }
 
-   private static void handleMsdfMatrix(BuiltBuffer builtBuffer, GpuTextureView gpuTextureView) {
+   private static void handleMsdfMatrix(MeshData builtBuffer, GpuTextureView gpuTextureView) {
       ByteBuffer order = DynMappableUtils.getOrder(16);
       order.putFloat(0, getWidthWindow());
       order.putFloat(4, getHeightWindow());
       handleBufferClose(builtBuffer, buildMsdfMatrix, "matrix_msdf_text", "MatrixMsdf", order, gpuTextureView, getSamplerLinear());
    }
 
-   public static void handleTextureView(BuiltBuffer builtBuffer, Identifier id) {
+   public static void handleTextureView(MeshData builtBuffer, Identifier id) {
       AbstractTexture texture = Module.mc.getTextureManager().getTexture(id);
-      handleMsdfMatrix(builtBuffer, texture.getGlTextureView());
+      handleMsdfMatrix(builtBuffer, texture.getTextureView());
    }
 
-   public static void handleTextureTextured(BuiltBuffer builtBuffer, Identifier id) {
+   public static void handleTextureTextured(MeshData builtBuffer, Identifier id) {
       AbstractTexture texture = Module.mc.getTextureManager().getTexture(id);
-      handleTexturedMatrix(builtBuffer, texture.getGlTextureView(), build, "matrix_textured");
+      handleTexturedMatrix(builtBuffer, texture.getTextureView(), build, "matrix_textured");
    }
 
    public static void handlePanelOverlay(float panelOverlay) {
@@ -368,8 +367,8 @@ public final class MatrixRoundedUtils {
       ByteBuffer order = DynMappableUtils.getOrder(48);
       order.putFloat(0, getWidthWindow());
       order.putFloat(4, getHeightWindow());
-      order.putFloat(8, Module.mc.getWindow().getFramebufferWidth());
-      order.putFloat(12, Module.mc.getWindow().getFramebufferHeight());
+      order.putFloat(8, Module.mc.getWindow().getWidth());
+      order.putFloat(12, Module.mc.getWindow().getHeight());
       order.putFloat(16, framebufferWindowFactor);
       order.putFloat(20, panelSamplerValue);
       order.putFloat(24, framebufferWindowValue6);
@@ -388,9 +387,9 @@ public final class MatrixRoundedUtils {
       if (textureView == null && !renderPipeline.getSamplers().isEmpty()) {
          return false;
       } else {
-         Framebuffer framebuffer = Module.mc.getFramebuffer();
-         GpuTextureView colorAttachmentView = framebuffer.getColorAttachmentView();
-         GpuTextureView depthAttachmentView = framebuffer.getDepthAttachmentView();
+         RenderTarget framebuffer = Module.mc.getMainRenderTarget();
+         GpuTextureView colorAttachmentView = framebuffer.getColorTextureView();
+         GpuTextureView depthAttachmentView = framebuffer.getDepthTextureView();
          if (colorAttachmentView != null && !colorAttachmentView.isClosed() && (depthAttachmentView == null || !depthAttachmentView.isClosed())) {
             if (pendingScissorCount > 0 && (pendingScissorCount == 512 || colorAttachmentView != attachmentView || depthAttachmentView != attachmentView4SamplerView)) {
                updateSamplerView();
@@ -418,7 +417,7 @@ public final class MatrixRoundedUtils {
             pending.samplerValue = SCISSOR_PROBE.scissorProbeValue;
             pending.samplerAttachmentValue = SCISSOR_PROBE.scissorWidth;
             pending.samplerViewValue = SCISSOR_PROBE.samplerAttachmentValue;
-            RenderSystem.getSequentialBuffer(DrawMode.QUADS).getIndexBuffer(indexCount2);
+            RenderSystem.getSequentialBuffer(Mode.QUADS).getBuffer(indexCount2);
             if (indexCount2 > MatrixRoundedUtils.indexCount) {
                MatrixRoundedUtils.indexCount = indexCount2;
             }
@@ -475,8 +474,8 @@ public final class MatrixRoundedUtils {
       ByteBuffer order = DynMappableUtils.getOrder(112);
       order.putFloat(0, getWidthWindow());
       order.putFloat(4, getHeightWindow());
-      order.putFloat(8, Module.mc.getWindow().getFramebufferWidth());
-      order.putFloat(12, Module.mc.getWindow().getFramebufferHeight());
+      order.putFloat(8, Module.mc.getWindow().getWidth());
+      order.putFloat(12, Module.mc.getWindow().getHeight());
       order.putFloat(16, rectRoundedFactor);
       order.putFloat(20, panelSamplerValue);
       order.putFloat(24, rectRoundedValue5);
@@ -506,22 +505,22 @@ public final class MatrixRoundedUtils {
       Matrix4f matrix4f, float textureColorValue, float roundOffset, float textureColorValue3, float textureColorValue4, float peekPositionValue, float textureColorValue6, float textureColorValue7, float textureColorValue8, Identifier id, float textureColorValue9, float textureColorValue10, float textureColorValue11, float textureColorValue12
    ) {
       AbstractTexture texture = Module.mc.getTextureManager().getTexture(id);
-      GpuTextureView glTextureView = texture.getGlTextureView();
+      GpuTextureView glTextureView = texture.getTextureView();
       ByteBuffer order = DynMappableUtils.getOrder(16);
       order.putFloat(0, getWidthWindow());
       order.putFloat(4, getHeightWindow());
-      BufferBuilder begin = Tessellator.getInstance().begin(DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
-      begin.vertex(matrix4f, textureColorValue, textureColorValue4, 0.0F).texture(peekPositionValue, textureColorValue8).color(textureColorValue9, textureColorValue10, textureColorValue11, textureColorValue12);
-      begin.vertex(matrix4f, textureColorValue3, textureColorValue4, 0.0F).texture(textureColorValue7, textureColorValue8).color(textureColorValue9, textureColorValue10, textureColorValue11, textureColorValue12);
-      begin.vertex(matrix4f, textureColorValue3, roundOffset, 0.0F).texture(textureColorValue7, textureColorValue6).color(textureColorValue9, textureColorValue10, textureColorValue11, textureColorValue12);
-      begin.vertex(matrix4f, textureColorValue, roundOffset, 0.0F).texture(peekPositionValue, textureColorValue6).color(textureColorValue9, textureColorValue10, textureColorValue11, textureColorValue12);
-      handleTexturedMatrix(begin.end(), glTextureView, build, "matrix_textured");
+      BufferBuilder begin = Tesselator.getInstance().begin(Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+      begin.addVertex(matrix4f, textureColorValue, textureColorValue4, 0.0F).setUv(peekPositionValue, textureColorValue8).setColor(textureColorValue9, textureColorValue10, textureColorValue11, textureColorValue12);
+      begin.addVertex(matrix4f, textureColorValue3, textureColorValue4, 0.0F).setUv(textureColorValue7, textureColorValue8).setColor(textureColorValue9, textureColorValue10, textureColorValue11, textureColorValue12);
+      begin.addVertex(matrix4f, textureColorValue3, roundOffset, 0.0F).setUv(textureColorValue7, textureColorValue6).setColor(textureColorValue9, textureColorValue10, textureColorValue11, textureColorValue12);
+      begin.addVertex(matrix4f, textureColorValue, roundOffset, 0.0F).setUv(peekPositionValue, textureColorValue6).setColor(textureColorValue9, textureColorValue10, textureColorValue11, textureColorValue12);
+      handleTexturedMatrix(begin.buildOrThrow(), glTextureView, build, "matrix_textured");
    }
 
    private static float getWidthWindow() {
       return scaledWidth > 0.0F
          ? scaledWidth
-         : (float)Module.mc.getWindow().getFramebufferWidth() / Module.mc.getWindow().getScaleFactor();
+         : (float)Module.mc.getWindow().getWidth() / Module.mc.getWindow().getGuiScale();
    }
 
    private MatrixRoundedUtils() {
@@ -531,21 +530,21 @@ public final class MatrixRoundedUtils {
       Matrix4f matrix4f, float textureRoundedValue, float randomValue, float textureRoundedValue3, float textureRoundedValue4, float textureRoundedValue5, float textureRoundedValue6, float textureRoundedValue7, float textureRoundedValue8, Identifier id, float matrixLicenseLimit
    ) {
       AbstractTexture texture = Module.mc.getTextureManager().getTexture(id);
-      GpuTextureView glTextureView = texture.getGlTextureView();
+      GpuTextureView glTextureView = texture.getTextureView();
       ByteBuffer framebufferWindow = getFramebufferWindow(matrix4f, textureRoundedValue, randomValue, textureRoundedValue3, textureRoundedValue4, matrixLicenseLimit);
       float panelOverlayAmount2 = panelOverlayAmount;
-      BufferBuilder begin = Tessellator.getInstance().begin(DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
-      begin.vertex(matrix4f, textureRoundedValue, textureRoundedValue4, 0.0F).texture(textureRoundedValue5, textureRoundedValue8).color(1.0F, 1.0F, 1.0F, panelOverlayAmount2);
-      begin.vertex(matrix4f, textureRoundedValue3, textureRoundedValue4, 0.0F).texture(textureRoundedValue7, textureRoundedValue8).color(1.0F, 1.0F, 1.0F, panelOverlayAmount2);
-      begin.vertex(matrix4f, textureRoundedValue3, randomValue, 0.0F).texture(textureRoundedValue7, textureRoundedValue6).color(1.0F, 1.0F, 1.0F, panelOverlayAmount2);
-      begin.vertex(matrix4f, textureRoundedValue, randomValue, 0.0F).texture(textureRoundedValue5, textureRoundedValue6).color(1.0F, 1.0F, 1.0F, panelOverlayAmount2);
-      handleBufferClose(begin.end(), buildTextureColor, "matrix_textured_rounded", "MatrixRoundedTex", framebufferWindow, glTextureView, getSamplerNearest());
+      BufferBuilder begin = Tesselator.getInstance().begin(Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+      begin.addVertex(matrix4f, textureRoundedValue, textureRoundedValue4, 0.0F).setUv(textureRoundedValue5, textureRoundedValue8).setColor(1.0F, 1.0F, 1.0F, panelOverlayAmount2);
+      begin.addVertex(matrix4f, textureRoundedValue3, textureRoundedValue4, 0.0F).setUv(textureRoundedValue7, textureRoundedValue8).setColor(1.0F, 1.0F, 1.0F, panelOverlayAmount2);
+      begin.addVertex(matrix4f, textureRoundedValue3, randomValue, 0.0F).setUv(textureRoundedValue7, textureRoundedValue6).setColor(1.0F, 1.0F, 1.0F, panelOverlayAmount2);
+      begin.addVertex(matrix4f, textureRoundedValue, randomValue, 0.0F).setUv(textureRoundedValue5, textureRoundedValue6).setColor(1.0F, 1.0F, 1.0F, panelOverlayAmount2);
+      handleBufferClose(begin.buildOrThrow(), buildTextureColor, "matrix_textured_rounded", "MatrixRoundedTex", framebufferWindow, glTextureView, getSamplerNearest());
    }
 
    private static float getHeightWindow() {
       return scaledHeight > 0.0F
          ? scaledHeight
-         : (float)Module.mc.getWindow().getFramebufferHeight() / Module.mc.getWindow().getScaleFactor();
+         : (float)Module.mc.getWindow().getHeight() / Module.mc.getWindow().getGuiScale();
    }
 
    public static void updateBufferCloseCount() {
@@ -606,26 +605,26 @@ public final class MatrixRoundedUtils {
    }
 
    private static void handleBufferClose(
-      BuiltBuffer builtBuffer, RenderPipeline renderPipeline, String bufferCloseText, String samplerText, ByteBuffer byteBuffer, GpuTextureView gpuTextureView, GpuSampler gpuSampler
+      MeshData builtBuffer, RenderPipeline renderPipeline, String bufferCloseText, String samplerText, ByteBuffer byteBuffer, GpuTextureView gpuTextureView, GpuSampler gpuSampler
    ) {
-      BuiltBuffer builtBuffer2 = builtBuffer;
+      MeshData builtBuffer2 = builtBuffer;
 
       label70: {
          try {
-            DrawParameters drawParameters = builtBuffer2.getDrawParameters();
-            Vertices mappableRing = DynMappableUtils.getMappableRing(builtBuffer2.getBuffer(), renderPipeline.getVertexFormat().getVertexSize());
+            DrawState drawParameters = builtBuffer2.drawState();
+            Vertices mappableRing = DynMappableUtils.getMappableRing(builtBuffer2.vertexBuffer(), renderPipeline.getVertexFormat().getVertexSize());
             GpuBufferSlice slice = DynMappableUtils.getSlice(byteBuffer);
             if (bufferCloseCount > 0 && canSamplerAttachment(renderPipeline, samplerText, slice, mappableRing, drawParameters.indexCount(), gpuTextureView, gpuSampler)) {
                break label70;
             }
 
-            ShapeIndexBuffer sequentialBuffer = RenderSystem.getSequentialBuffer(DrawMode.QUADS);
-            GpuBuffer indexBuffer = sequentialBuffer.getIndexBuffer(drawParameters.indexCount());
-            Framebuffer framebuffer = Module.mc.getFramebuffer();
+            AutoStorageIndexBuffer sequentialBuffer = RenderSystem.getSequentialBuffer(Mode.QUADS);
+            GpuBuffer indexBuffer = sequentialBuffer.getBuffer(drawParameters.indexCount());
+            RenderTarget framebuffer = Module.mc.getMainRenderTarget();
             CommandEncoder commandEncoder = RenderSystem.getDevice().createCommandEncoder();
 
             try (RenderPass renderPass = commandEncoder.createRenderPass(
-                  () -> bufferCloseText, framebuffer.getColorAttachmentView(), OptionalInt.empty(), framebuffer.getDepthAttachmentView(), OptionalDouble.empty()
+                  () -> bufferCloseText, framebuffer.getColorTextureView(), OptionalInt.empty(), framebuffer.getDepthTextureView(), OptionalDouble.empty()
                )) {
                DynMappableUtils.samplerMatrixCount++;
                renderPass.setPipeline(renderPipeline);
@@ -636,7 +635,7 @@ public final class MatrixRoundedUtils {
                }
 
                renderPass.setVertexBuffer(0, mappableRing.buffer());
-               renderPass.setIndexBuffer(indexBuffer, sequentialBuffer.getIndexType());
+               renderPass.setIndexBuffer(indexBuffer, sequentialBuffer.type());
                renderPass.drawIndexed(mappableRing.baseVertex(), 0, drawParameters.indexCount(), 1);
             }
          } catch (Throwable e) {
@@ -678,8 +677,8 @@ public final class MatrixRoundedUtils {
          ByteBuffer order = DynMappableUtils.getOrder(240);
          order.putFloat(0, getWidthWindow());
          order.putFloat(4, getHeightWindow());
-         order.putFloat(8, Module.mc.getWindow().getFramebufferWidth());
-         order.putFloat(12, Module.mc.getWindow().getFramebufferHeight());
+         order.putFloat(8, Module.mc.getWindow().getWidth());
+         order.putFloat(12, Module.mc.getWindow().getHeight());
          order.putFloat(16, ambientFramebufferFactor * ambientFramebufferFactor7 * ambientFramebufferFactor8 + ambientFramebufferValue);
          order.putFloat(20, matrixStackValue * ambientFramebufferFactor7 * ambientFramebufferFactor9 + ambientFramebufferValue2);
          order.putFloat(24, introsoundFactor * ambientFramebufferFactor7 * ambientFramebufferFactor8);
@@ -740,19 +739,19 @@ public final class MatrixRoundedUtils {
       if (gpuBuffer != null && bufferTextureLimit > 0) {
          updateSamplerView();
          AbstractTexture texture = Module.mc.getTextureManager().getTexture(id);
-         GpuTextureView glTextureView = texture.getGlTextureView();
+         GpuTextureView glTextureView = texture.getTextureView();
          GpuDevice device = RenderSystem.getDevice();
          ByteBuffer order = DynMappableUtils.getOrder(16);
          order.putFloat(0, getWidthWindow());
          order.putFloat(4, getHeightWindow());
          GpuBufferSlice slice = DynMappableUtils.getSlice(order);
-         ShapeIndexBuffer sequentialBuffer = RenderSystem.getSequentialBuffer(DrawMode.QUADS);
-         GpuBuffer indexBuffer = sequentialBuffer.getIndexBuffer(bufferTextureLimit);
-         Framebuffer framebuffer = Module.mc.getFramebuffer();
+         AutoStorageIndexBuffer sequentialBuffer = RenderSystem.getSequentialBuffer(Mode.QUADS);
+         GpuBuffer indexBuffer = sequentialBuffer.getBuffer(bufferTextureLimit);
+         RenderTarget framebuffer = Module.mc.getMainRenderTarget();
          CommandEncoder commandEncoder = device.createCommandEncoder();
 
          try (RenderPass renderPass = commandEncoder.createRenderPass(
-               () -> "matrix_textured_cached", framebuffer.getColorAttachmentView(), OptionalInt.empty(), framebuffer.getDepthAttachmentView(), OptionalDouble.empty()
+               () -> "matrix_textured_cached", framebuffer.getColorTextureView(), OptionalInt.empty(), framebuffer.getDepthTextureView(), OptionalDouble.empty()
             )) {
             DynMappableUtils.samplerMatrixCount++;
             renderPass.setPipeline(build);
@@ -760,7 +759,7 @@ public final class MatrixRoundedUtils {
             renderPass.setUniform("MatrixTextured", slice);
             renderPass.bindTexture("Sampler0", glTextureView, getSamplerLinear());
             renderPass.setVertexBuffer(0, gpuBuffer);
-            renderPass.setIndexBuffer(indexBuffer, sequentialBuffer.getIndexType());
+            renderPass.setIndexBuffer(indexBuffer, sequentialBuffer.type());
             renderPass.drawIndexed(0, 0, bufferTextureLimit, 1);
          }
       }
@@ -773,9 +772,9 @@ public final class MatrixRoundedUtils {
 
          try {
             samplerViewFlag = true;
-            ShapeIndexBuffer sequentialBuffer = RenderSystem.getSequentialBuffer(DrawMode.QUADS);
-            GpuBuffer indexBuffer = sequentialBuffer.getIndexBuffer(indexCount);
-            IndexType indexType = sequentialBuffer.getIndexType();
+            AutoStorageIndexBuffer sequentialBuffer = RenderSystem.getSequentialBuffer(Mode.QUADS);
+            GpuBuffer indexBuffer = sequentialBuffer.getBuffer(indexCount);
+            IndexType indexType = sequentialBuffer.type();
             CommandEncoder commandEncoder = RenderSystem.getDevice().createCommandEncoder();
 
             try (RenderPass renderPass = commandEncoder.createRenderPass(SUPPLIER, attachmentView, OptionalInt.empty(), attachmentView4SamplerView, OptionalDouble.empty())) {
@@ -830,7 +829,7 @@ public final class MatrixRoundedUtils {
       }
    }
 
-   private static void handleTexturedMatrix(BuiltBuffer builtBuffer, GpuTextureView gpuTextureView, RenderPipeline renderPipeline, String texturedMatrixText) {
+   private static void handleTexturedMatrix(MeshData builtBuffer, GpuTextureView gpuTextureView, RenderPipeline renderPipeline, String texturedMatrixText) {
       ByteBuffer order = DynMappableUtils.getOrder(16);
       order.putFloat(0, getWidthWindow());
       order.putFloat(4, getHeightWindow());
@@ -929,7 +928,7 @@ public final class MatrixRoundedUtils {
 
       @Override
       public <T> void drawMultipleIndexed(
-         Collection<RenderObject<T>> collection, GpuBuffer gpuBuffer, IndexType indexType, Collection<String> collection2, T t
+         Collection<Draw<T>> collection, GpuBuffer gpuBuffer, IndexType indexType, Collection<String> collection2, T t
       ) {
       }
    }

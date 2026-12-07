@@ -1,12 +1,12 @@
 package com.matrix.client.utils;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.sound.SoundEvent;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvent;
 
 public final class PingSoundPlayer {
-   private static final MinecraftClient CLIENT = MinecraftClient.getInstance();
-   public static final SoundEvent PING_SOUND_EVENT = SoundEvent.of(Identifier.of("matrixclient", "pingsound"));
+   private static final Minecraft CLIENT = Minecraft.getInstance();
+   public static final SoundEvent PING_SOUND_EVENT = SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("matrixclient", "pingsound"));
 
    public static void noOpUpdate() {
    }

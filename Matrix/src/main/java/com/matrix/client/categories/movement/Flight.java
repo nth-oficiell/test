@@ -3,12 +3,12 @@ package com.matrix.client.categories.movement;
 import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.DoubleSetting;
 import com.matrix.client.config.EnumSetting;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.entity.player.PlayerAbilities;
-import net.minecraft.util.PlayerInput;
 import ai.auth.Module;
 import com.matrix.client.utils.HackBoatUtils;
 import com.matrix.client.utils.IconsPngType;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.player.Abilities;
+import net.minecraft.world.entity.player.Input;
 
 public class Flight extends Module {
    private float flySpeed;
@@ -25,18 +25,18 @@ public class Flight extends Module {
 
    @Override
    protected void onReset() {
-      ClientPlayerEntity player = mc.player;
+      LocalPlayer player = mc.player;
       if (player != null) {
-         PlayerAbilities abilities = player.getAbilities();
+         Abilities abilities = player.getAbilities();
          if (this.isEquals()) {
             if (!this.speedVelocityFlag) {
-               this.flySpeed = abilities.getFlySpeed();
+               this.flySpeed = abilities.getFlyingSpeed();
                this.speedVelocityFlag = true;
             }
 
-            abilities.allowFlying = true;
+            abilities.mayfly = true;
             abilities.flying = true;
-            abilities.setFlySpeed((float)(0.05F * this.speedIIi.getValue()));
+            abilities.setFlyingSpeed((float)(0.05F * this.speedIIi.getValue()));
          } else {
             this.handleSpeedFly(abilities);
          }
@@ -63,11 +63,11 @@ public class Flight extends Module {
       }
    }
 
-   private void handleSpeedFly(PlayerAbilities playerAbilities) {
+   private void handleSpeedFly(Abilities playerAbilities) {
       if (this.speedVelocityFlag) {
-         playerAbilities.setFlySpeed(this.flySpeed);
-         if (!playerAbilities.creativeMode) {
-            playerAbilities.allowFlying = false;
+         playerAbilities.setFlyingSpeed(this.flySpeed);
+         if (!playerAbilities.instabuild) {
+            playerAbilities.mayfly = false;
             playerAbilities.flying = false;
          }
 
@@ -79,24 +79,24 @@ public class Flight extends Module {
       return "Creative".equals(this.enumHelper.getCurrentOption());
    }
 
-   public boolean canPressedInput(ClientPlayerEntity player) {
+   public boolean canPressedInput(LocalPlayer player) {
       if (this.isEquals()) {
          return false;
-      } else if (player.hasVehicle()) {
+      } else if (player.isPassenger()) {
          return false;
       } else {
-         PlayerInput playerInput = player.input.playerInput;
+         Input playerInput = player.input.keyPresses;
          double pressedInputValue = (playerInput.forward() ? 1.0 : 0.0) - (playerInput.backward() ? 1.0 : 0.0);
          double hackBoatFactor = (playerInput.left() ? 1.0 : 0.0) - (playerInput.right() ? 1.0 : 0.0);
-         double[] pressedInputValues = HackBoatUtils.getAmounts(hackBoatFactor, pressedInputValue, this.speedIIi.getValue(), player.getYaw());
+         double[] pressedInputValues = HackBoatUtils.getAmounts(hackBoatFactor, pressedInputValue, this.speedIIi.getValue(), player.getYRot());
          double y = 0.0;
-         boolean pressed = mc.options.jumpKey.isPressed();
-         boolean pressed2 = mc.options.sneakKey.isPressed();
+         boolean pressed = mc.options.keyJump.isDown();
+         boolean pressed2 = mc.options.keyShift.isDown();
          if (pressed != pressed2) {
             y = pressed ? this.doubleHelper.getValue() : -this.doubleHelper.getValue();
          }
 
-         player.setVelocity(pressedInputValues[0], y, pressedInputValues[1]);
+         player.setDeltaMovement(pressedInputValues[0], y, pressedInputValues[1]);
          return true;
       }
    }

@@ -3,9 +3,9 @@ package com.matrix.client.mixins;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import java.nio.ByteBuffer;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.fog.FogRenderer;
-import net.minecraft.client.world.ClientWorld;
+import net.minecraft.client.Camera;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.fog.FogRenderer;
 import org.joml.Vector4f;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -26,7 +26,7 @@ public class MixinFogRendererCustomWorld {
       at = {@At("TAIL")},
       cancellable = true
    )
-   private void matrix$fogColor(Camera camera, float matrixfogColorValue, ClientWorld clientWorld, int matrixfogColorValue2, float matrixfogColorValue3, CallbackInfoReturnable<Vector4f> callbackInfoReturnable) {
+   private void matrix$fogColor(Camera camera, float matrixfogColorValue, ClientLevel clientWorld, int matrixfogColorValue2, float matrixfogColorValue3, CallbackInfoReturnable<Vector4f> callbackInfoReturnable) {
       CustomWorld cw = CustomWorld.getCustomWorld();
       if (cw != null && cw.isBase()) {
          callbackInfoReturnable.setReturnValue(matrix$color(cw.getFogColor()));

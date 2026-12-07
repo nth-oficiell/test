@@ -7,10 +7,10 @@ import com.matrix.client.utils.IconsPngType;
 import ai.auth.Module;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.Registries;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
 
 /**
  * Scores the current kit out of 100 (armor, weapon, bow, totems, heals, pearls) and shows
@@ -53,14 +53,14 @@ public class LoadoutScore extends Module {
       int total = 0;
 
       for (int i = 0; i < slots.length; i++) {
-         ItemStack stack = mc.player.getEquippedStack(slots[i]);
-         String path = Registries.ITEM.getId(stack.getItem()).getPath();
+         ItemStack stack = mc.player.getItemBySlot(slots[i]);
+         String path = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
          int tier = materialTier(path);
-         int points = tier + (stack.hasEnchantments() ? 2 : 0);
+         int points = tier + (stack.isEnchanted() ? 2 : 0);
          total += points;
          if (tier < 8) {
             advice.add("Upgrade your " + names[i] + " (+" + (8 - tier) + ")");
-         } else if (!stack.hasEnchantments()) {
+         } else if (!stack.isEnchanted()) {
             advice.add("Enchant your " + names[i] + " (+2)");
          }
       }
@@ -69,10 +69,10 @@ public class LoadoutScore extends Module {
    }
 
    private int weaponScore(List<String> advice) {
-      ItemStack stack = mc.player.getMainHandStack();
-      String path = Registries.ITEM.getId(stack.getItem()).getPath();
+      ItemStack stack = mc.player.getMainHandItem();
+      String path = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
       int points = path.endsWith("_sword") ? materialTier(path) + 8 : path.endsWith("_axe") ? materialTier(path) + 4 : 0;
-      if (points > 0 && stack.hasEnchantments()) {
+      if (points > 0 && stack.isEnchanted()) {
          points += 2;
       }
 
@@ -85,7 +85,7 @@ public class LoadoutScore extends Module {
 
    private int bowScore(List<String> advice) {
       for (int slot = 0; slot < 36; slot++) {
-         String path = Registries.ITEM.getId(mc.player.getInventory().getStack(slot).getItem()).getPath();
+         String path = BuiltInRegistries.ITEM.getKey(mc.player.getInventory().getItem(slot).getItem()).getPath();
          if (path.equals("bow") || path.equals("crossbow")) {
             return 6;
          }
@@ -98,8 +98,8 @@ public class LoadoutScore extends Module {
       int count = 0;
 
       for (int slot = 0; slot < 36; slot++) {
-         ItemStack stack = mc.player.getInventory().getStack(slot);
-         if (Registries.ITEM.getId(stack.getItem()).getPath().equals("totem_of_undying")) {
+         ItemStack stack = mc.player.getInventory().getItem(slot);
+         if (BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath().equals("totem_of_undying")) {
             count += stack.getCount();
          }
       }
@@ -116,8 +116,8 @@ public class LoadoutScore extends Module {
       int points = 0;
 
       for (int slot = 0; slot < 36; slot++) {
-         ItemStack stack = mc.player.getInventory().getStack(slot);
-         String path = Registries.ITEM.getId(stack.getItem()).getPath();
+         ItemStack stack = mc.player.getInventory().getItem(slot);
+         String path = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
          if (path.equals("golden_apple")) {
             points += Math.min(6, stack.getCount() * 2);
          } else if (path.equals("enchanted_golden_apple")) {
@@ -137,8 +137,8 @@ public class LoadoutScore extends Module {
       int count = 0;
 
       for (int slot = 0; slot < 36; slot++) {
-         ItemStack stack = mc.player.getInventory().getStack(slot);
-         if (Registries.ITEM.getId(stack.getItem()).getPath().equals("ender_pearl")) {
+         ItemStack stack = mc.player.getInventory().getItem(slot);
+         if (BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath().equals("ender_pearl")) {
             count += stack.getCount();
          }
       }
@@ -173,7 +173,7 @@ public class LoadoutScore extends Module {
          return;
       }
 
-      DrawContext context = tickProgress.drawContext;
+      GuiGraphics context = tickProgress.drawContext;
       int width = 148;
       int height = this.tips.isEnabled() ? 66 : 42;
       int x = 6;
@@ -181,19 +181,19 @@ public class LoadoutScore extends Module {
       int accent = 0xFFF2C14E;
       context.fill(x, y, x + width, y + height, 0xE6160B0B);
       context.fill(x, y, x + width, y + 1, accent);
-      context.drawText(mc.textRenderer, "LOADOUT", x + 6, y + 5, accent, false);
+      context.drawString(mc.font, "LOADOUT", x + 6, y + 5, accent, false);
       String value = this.score + "/100";
-      context.drawText(mc.textRenderer, value, x + width - 6 - mc.textRenderer.getWidth(value), y + 5, 0xFFF2F7FA, false);
+      context.drawString(mc.font, value, x + width - 6 - mc.font.width(value), y + 5, 0xFFF2F7FA, false);
       int barWidth = width - 12;
       context.fill(x + 6, y + 17, x + 6 + barWidth, y + 20, 0xFF2A1A1A);
       context.fill(x + 6, y + 17, x + 6 + Math.round(barWidth * this.score / 100.0F), y + 20, accent);
       if (this.tips.isEnabled()) {
          if (!this.tipA.isEmpty()) {
-            context.drawText(mc.textRenderer, this.tipA, x + 6, y + 28, 0xFFD8D2C8, false);
+            context.drawString(mc.font, this.tipA, x + 6, y + 28, 0xFFD8D2C8, false);
          }
 
          if (!this.tipB.isEmpty()) {
-            context.drawText(mc.textRenderer, this.tipB, x + 6, y + 40, 0xFFA39A8E, false);
+            context.drawString(mc.font, this.tipB, x + 6, y + 40, 0xFFA39A8E, false);
          }
       }
    }

@@ -13,10 +13,10 @@ import com.matrix.client.render.MatrixRoundedUtils;
 import com.matrix.client.render.IcoGenUtils;
 import com.matrix.client.render.VertexTextureFont;
 import com.matrix.client.utils.ScissorTgtHandler.Tone;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.Identifier;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.resources.Identifier;
 import com.matrix.client.categories.visuals.ShowHUD;
 import com.matrix.client.categories.visuals.SpotifyHUD;
 import ai.auth.Module;
@@ -43,7 +43,7 @@ public final class BloodhoundCard {
    private static final String BEST = "Best";
    private final Pop bloodhoundBestPop;
    private static final String BASES = "Bases";
-   private final MatrixStack matrixStack = new MatrixStack();
+   private final PoseStack matrixStack = new PoseStack();
    private static final String[] bloodhoundElytrafinderTexts = new String[]{"topbar", "perf", "clock", "elytrapilot", "anchorhunter", "elytrafinder"};
    private float bestChunksAmount;
    private boolean dangerPausedActive;
@@ -140,7 +140,7 @@ public final class BloodhoundCard {
       }
    }
 
-   private void renderBloodhoundBest(DrawContext context, int bloodhoundBestValue, float smoothValue, long bloodhoundBestValue3) {
+   private void renderBloodhoundBest(GuiGraphics context, int bloodhoundBestValue, float smoothValue, long bloodhoundBestValue3) {
       VertexTextureFont vertexTexture = NativeHud.getFontRenderer();
       if (vertexTexture != this.vertexTexture) {
          this.vertexTexture = vertexTexture;
@@ -209,7 +209,7 @@ public final class BloodhoundCard {
          NativeHud.renderPopMatrices(context, translateMatrices);
          MatrixRoundedUtils.handlePanelOverlay(panelOverlay);
          if (hudHotbar != null) {
-            this.matrixStack.pop();
+            this.matrixStack.popPose();
          }
       }
    }
@@ -257,19 +257,19 @@ public final class BloodhoundCard {
       NativeHud.handlePeekPosition(peekPositionValue, matrixStackValue, 4.0F, 4.0F, 2.0F, 0.0F, bloodhoundCardValue3);
    }
 
-   public void renderScaledWidth(DrawContext context, Tone tone, String scaledWidthText, int scaledWidthValue, int rocketsBuyBound, int scaledWidthValue3, String scaledWidthText2) {
-      MinecraftClient instance = MinecraftClient.getInstance();
+   public void renderScaledWidth(GuiGraphics context, Tone tone, String scaledWidthText, int scaledWidthValue, int rocketsBuyBound, int scaledWidthValue3, String scaledWidthText2) {
+      Minecraft instance = Minecraft.getInstance();
       if (context != null && instance.player != null) {
          MatrixClient.fontManager.setMatrixStack(this.matrixStack);
          MatrixPeekUtilsRender.handleMatrixStack(this.matrixStack);
-         double scaleFactor = instance.getWindow().getScaleFactor();
-         int calculateScaleFactor = instance.getWindow().calculateScaleFactor(ShowHUD.getMax(instance), instance.forcesUnicodeFont());
+         double scaleFactor = instance.getWindow().getGuiScale();
+         int calculateScaleFactor = instance.getWindow().calculateScale(ShowHUD.getMax(instance), instance.isEnforceUnicode());
          float scaledWidthDivisor = (float)(calculateScaleFactor / scaleFactor);
          boolean scaledWidthFlag = Math.abs(scaledWidthDivisor - 1.0F) > 1.0E-4F;
-         int scaledWidth = scaledWidthFlag ? Math.round(instance.getWindow().getScaledWidth() / scaledWidthDivisor) : instance.getWindow().getScaledWidth();
+         int scaledWidth = scaledWidthFlag ? Math.round(instance.getWindow().getGuiScaledWidth() / scaledWidthDivisor) : instance.getWindow().getGuiScaledWidth();
          if (scaledWidthFlag) {
             MatrixRoundedUtils.scaledWidth = scaledWidth;
-            MatrixRoundedUtils.scaledHeight = Math.round(instance.getWindow().getScaledHeight() / scaledWidthDivisor);
+            MatrixRoundedUtils.scaledHeight = Math.round(instance.getWindow().getGuiScaledHeight() / scaledWidthDivisor);
          }
 
          try {

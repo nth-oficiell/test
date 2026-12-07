@@ -11,12 +11,12 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.entity.Entity;
-import net.minecraft.text.Text;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Watches the players around you for cheat-looking behaviour: impossible yaw snaps, hits from
@@ -44,31 +44,31 @@ public class CheatDetector extends Module {
 
    @Override
    protected void onReset() {
-      if (mc.player == null || mc.world == null) {
+      if (mc.player == null || mc.level == null) {
          return;
       }
 
-      if (this.lastWorld != mc.world) {
-         this.lastWorld = mc.world;
+      if (this.lastWorld != mc.level) {
+         this.lastWorld = mc.level;
          this.data.clear();
       }
 
-      for (AbstractClientPlayerEntity player : mc.world.getPlayers()) {
+      for (AbstractClientPlayer player : mc.level.players()) {
          if (player == mc.player) {
             continue;
          }
 
-         if (player.squaredDistanceTo(mc.player) > 1600.0) {
+         if (player.distanceToSqr(mc.player) > 1600.0) {
             continue;
          }
 
          Data value = this.data.computeIfAbsent(player.getName().getString(), name -> new Data());
-         float delta = Math.abs(MathHelper.wrapDegrees(player.getYaw() - value.lastYaw));
+         float delta = Math.abs(Mth.wrapDegrees(player.getYRot() - value.lastYaw));
          if (delta > 55.0F) {
             value.snaps++;
          }
 
-         value.lastYaw = player.getYaw();
+         value.lastYaw = player.getYRot();
          value.ticks++;
       }
 
@@ -81,15 +81,15 @@ public class CheatDetector extends Module {
          return;
       }
 
-      Entity attacker = mc.player.getAttacker();
-      if (!(attacker instanceof AbstractClientPlayerEntity player) || player == mc.player) {
+      Entity attacker = mc.player.getLastHurtByMob();
+      if (!(attacker instanceof AbstractClientPlayer player) || player == mc.player) {
          return;
       }
 
       Data value = this.data.computeIfAbsent(player.getName().getString(), name -> new Data());
       value.hits++;
-      Vec3d eye = mc.player.getEntityPos();
-      double distance = eye.distanceTo(player.getEntityPos());
+      Vec3 eye = mc.player.position();
+      double distance = eye.distanceTo(player.position());
       if (distance > value.maxDistance) {
          value.maxDistance = distance;
       }
@@ -98,8 +98,8 @@ public class CheatDetector extends Module {
          value.reach++;
       }
 
-      Vec3d toMe = eye.subtract(player.getEntityPos()).normalize();
-      double dot = player.getRotationVec(1.0F).normalize().dotProduct(toMe);
+      Vec3 toMe = eye.subtract(player.position()).normalize();
+      double dot = player.getViewVector(1.0F).normalize().dot(toMe);
       if (dot < 0.5) {
          value.noLook++;
       }
@@ -107,9 +107,9 @@ public class CheatDetector extends Module {
       int score = this.score(value);
       if (score >= 60 && !value.warned && this.chat.isEnabled()) {
          value.warned = true;
-         mc.inGameHud
-            .getChatHud()
-            .addMessage(Text.literal("§8[§cCheat Detector§8] §7" + player.getName().getString() + " §c" + score + "% §7suspect · " + this.reasons(value)));
+         mc.gui
+            .getChat()
+            .addMessage(Component.literal("§8[§cCheat Detector§8] §7" + player.getName().getString() + " §c" + score + "% §7suspect · " + this.reasons(value)));
       }
    }
 
@@ -154,14 +154,14 @@ public class CheatDetector extends Module {
 
       rows.sort(Comparator.comparingInt(entry -> -this.score(entry.getValue())));
       int count = Math.min(5, rows.size());
-      DrawContext context = tickProgress.drawContext;
+      GuiGraphics context = tickProgress.drawContext;
       int width = 210;
       int height = 16 + count * 11;
-      int x = mc.getWindow().getScaledWidth() - width - 6;
+      int x = mc.getWindow().getGuiScaledWidth() - width - 6;
       int y = 170;
       context.fill(x, y, x + width, y + height, 0xE6160B0B);
       context.fill(x, y, x + width, y + 1, 0xFFE0574B);
-      context.drawText(mc.textRenderer, "SUSPECTS", x + 6, y + 5, 0xFFE0574B, false);
+      context.drawString(mc.font, "SUSPECTS", x + 6, y + 5, 0xFFE0574B, false);
 
       for (int i = 0; i < count; i++) {
          Map.Entry<String, Data> entry = rows.get(i);
@@ -171,10 +171,10 @@ public class CheatDetector extends Module {
          }
 
          int rowY = y + 16 + i * 11;
-         context.drawText(mc.textRenderer, name, x + 6, rowY, 0xFFF2F7FA, false);
+         context.drawString(mc.font, name, x + 6, rowY, 0xFFF2F7FA, false);
          String percent = this.score(entry.getValue()) + "%";
-         context.drawText(mc.textRenderer, percent, x + 86, rowY, 0xFFE0574B, false);
-         context.drawText(mc.textRenderer, this.reasons(entry.getValue()), x + 116, rowY, 0xFF9C8F8F, false);
+         context.drawString(mc.font, percent, x + 86, rowY, 0xFFE0574B, false);
+         context.drawString(mc.font, this.reasons(entry.getValue()), x + 116, rowY, 0xFF9C8F8F, false);
       }
    }
 

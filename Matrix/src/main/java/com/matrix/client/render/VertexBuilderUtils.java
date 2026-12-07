@@ -3,29 +3,29 @@ package com.matrix.client.render;
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.platform.DepthTestFunction;
-import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat.Mode;
 import java.util.LinkedHashMap;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.RenderSetup;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.VertexConsumerProvider.Immediate;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.util.BufferAllocator;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.MultiBufferSource.BufferSource;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.rendertype.RenderSetup;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 public final class VertexBuilderUtils {
-   private static final BufferAllocator BUFFER_ALLOCATOR = new BufferAllocator(2097152);
-   public static final RenderPipeline vertexBuilderRenderPipeline = RenderPipeline.builder(RenderPipelines.POSITION_COLOR_SNIPPET)
-      .withLocation(Identifier.of("matrixclient", "pipeline/esp_filled"))
-      .withVertexFormat(VertexFormats.POSITION_COLOR, DrawMode.QUADS)
+   private static final ByteBufferBuilder BUFFER_ALLOCATOR = new ByteBufferBuilder(2097152);
+   public static final RenderPipeline vertexBuilderRenderPipeline = RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
+      .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/esp_filled"))
+      .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, Mode.QUADS)
       .withBlend(BlendFunction.TRANSLUCENT)
       .withCull(false)
       .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
@@ -33,44 +33,44 @@ public final class VertexBuilderUtils {
       .build();
    private static double z;
    private static double y;
-   public static final RenderPipeline build = RenderPipeline.builder(RenderPipelines.RENDERTYPE_LINES_SNIPPET)
-      .withLocation(Identifier.of("matrixclient", "pipeline/esp_lines"))
+   public static final RenderPipeline build = RenderPipeline.builder(RenderPipelines.LINES_SNIPPET)
+      .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/esp_lines"))
       .withBlend(BlendFunction.TRANSLUCENT)
       .withCull(false)
       .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
       .withDepthWrite(false)
       .build();
    private static boolean vertexBuilderActive;
-   public static final RenderPipeline renderPipeline = RenderPipeline.builder(RenderPipelines.POSITION_COLOR_SNIPPET)
-      .withLocation(Identifier.of("matrixclient", "pipeline/filled_depth"))
-      .withVertexFormat(VertexFormats.POSITION_COLOR, DrawMode.QUADS)
+   public static final RenderPipeline renderPipeline = RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
+      .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/filled_depth"))
+      .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, Mode.QUADS)
       .withBlend(BlendFunction.TRANSLUCENT)
       .withCull(false)
       .withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)
       .withDepthWrite(false)
       .build();
-   public static final RenderPipeline PARTICLE_GLOW_PIPELINE = RenderPipeline.builder(RenderPipelines.POSITION_COLOR_SNIPPET)
-      .withLocation(Identifier.of("matrixclient", "pipeline/particle_glow"))
-      .withVertexFormat(VertexFormats.POSITION_COLOR, DrawMode.TRIANGLES)
+   public static final RenderPipeline PARTICLE_GLOW_PIPELINE = RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
+      .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/particle_glow"))
+      .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, Mode.TRIANGLES)
       .withBlend(BlendFunction.ADDITIVE)
       .withCull(false)
       .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
       .withDepthWrite(false)
       .build();
-   public static final RenderPipeline PARTICLE_GLOW_DEPTH_PIPELINE = RenderPipeline.builder(RenderPipelines.POSITION_COLOR_SNIPPET)
-      .withLocation(Identifier.of("matrixclient", "pipeline/particle_glow_depth"))
-      .withVertexFormat(VertexFormats.POSITION_COLOR, DrawMode.TRIANGLES)
+   public static final RenderPipeline PARTICLE_GLOW_DEPTH_PIPELINE = RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
+      .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/particle_glow_depth"))
+      .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, Mode.TRIANGLES)
       .withBlend(BlendFunction.ADDITIVE)
       .withCull(false)
       .withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)
       .withDepthWrite(false)
       .build();
-   private static final RenderLayer bufferRenderLayer = RenderLayer.of("matrix_esp_filled", RenderSetup.builder(VertexBuilderUtils.vertexBuilderRenderPipeline).build());
-   private static final RenderLayer immediateRenderLayer = RenderLayer.of("matrix_esp_lines", RenderSetup.builder(build).build());
-   private static final RenderLayer renderLayer = RenderLayer.of("matrix_filled_depth", RenderSetup.builder(VertexBuilderUtils.renderPipeline).build());
-   private static final RenderLayer vertexBuilderRenderLayer = RenderLayer.of("matrix_particle_glow", RenderSetup.builder(PARTICLE_GLOW_PIPELINE).build());
-   private static final RenderLayer PARTICLE_GLOW_DEPTH_LAYER = RenderLayer.of("matrix_particle_glow_depth", RenderSetup.builder(VertexBuilderUtils.PARTICLE_GLOW_DEPTH_PIPELINE).build());
-   private static final Immediate IMMEDIATE = getImmediate();
+   private static final RenderType bufferRenderLayer = RenderType.create("matrix_esp_filled", RenderSetup.builder(VertexBuilderUtils.vertexBuilderRenderPipeline).createRenderSetup());
+   private static final RenderType immediateRenderLayer = RenderType.create("matrix_esp_lines", RenderSetup.builder(build).createRenderSetup());
+   private static final RenderType renderLayer = RenderType.create("matrix_filled_depth", RenderSetup.builder(VertexBuilderUtils.renderPipeline).createRenderSetup());
+   private static final RenderType vertexBuilderRenderLayer = RenderType.create("matrix_particle_glow", RenderSetup.builder(PARTICLE_GLOW_PIPELINE).createRenderSetup());
+   private static final RenderType PARTICLE_GLOW_DEPTH_LAYER = RenderType.create("matrix_particle_glow_depth", RenderSetup.builder(VertexBuilderUtils.PARTICLE_GLOW_DEPTH_PIPELINE).createRenderSetup());
+   private static final BufferSource IMMEDIATE = getImmediate();
    private static double x;
    private static int particleMatrixValue = 0;
    private static final Matrix4f MATRIX4F = new Matrix4f();
@@ -98,10 +98,10 @@ public final class VertexBuilderUtils {
       int vertexColorValue13
    ) {
       handleParticleMatrix(4);
-      vertices.vertex(matrix, vertexColorValue, deltaY, amountForDouble).color(vertexColorValue13);
-      vertices.vertex(matrix, vertexColorValue4, f2, vertexColorValue6).color(vertexColorValue13);
-      vertices.vertex(matrix, vertexColorValue7, vertexColorValue8, vertexColorValue9).color(vertexColorValue13);
-      vertices.vertex(matrix, amountX, vertexColorValue11, vertexColorValue12).color(vertexColorValue13);
+      vertices.addVertex(matrix, vertexColorValue, deltaY, amountForDouble).setColor(vertexColorValue13);
+      vertices.addVertex(matrix, vertexColorValue4, f2, vertexColorValue6).setColor(vertexColorValue13);
+      vertices.addVertex(matrix, vertexColorValue7, vertexColorValue8, vertexColorValue9).setColor(vertexColorValue13);
+      vertices.addVertex(matrix, amountX, vertexColorValue11, vertexColorValue12).setColor(vertexColorValue13);
    }
 
    public static void updateRegisterBuild() {
@@ -130,23 +130,23 @@ public final class VertexBuilderUtils {
       }
 
       handleParticleMatrix(2);
-      vertices.vertex(matrix4f, normalLineValue, normalLineValue2, normalLineValue3).color(valueInt).normal(normalLineFactor, normalLineFactor2, normalLineFactor3).lineWidth(blockOverlayValue);
-      vertices.vertex(matrix4f, normalLineValue5, normalLineValue6, normalLineValue7).color(normalLineValue8).normal(normalLineFactor, normalLineFactor2, normalLineFactor3).lineWidth(blockOverlayValue);
+      vertices.addVertex(matrix4f, normalLineValue, normalLineValue2, normalLineValue3).setColor(valueInt).setNormal(normalLineFactor, normalLineFactor2, normalLineFactor3).setLineWidth(blockOverlayValue);
+      vertices.addVertex(matrix4f, normalLineValue5, normalLineValue6, normalLineValue7).setColor(normalLineValue8).setNormal(normalLineFactor, normalLineFactor2, normalLineFactor3).setLineWidth(blockOverlayValue);
    }
 
-   public static void handleCameraMatrix(MatrixStack matrixStack) {
-      MATRIX4F.set(matrixStack.peek().getPositionMatrix());
-      Camera camera = MinecraftClient.getInstance().gameRenderer.getCamera();
-      Vec3d cameraPos = camera.getCameraPos();
+   public static void handleCameraMatrix(PoseStack matrixStack) {
+      MATRIX4F.set(matrixStack.last().pose());
+      Camera camera = Minecraft.getInstance().gameRenderer.getMainCamera();
+      Vec3 cameraPos = camera.position();
       x = cameraPos.x;
       y = cameraPos.y;
       z = cameraPos.z;
-      VECTOR3F.set(0.0F, 0.0F, -1.0F).rotate(camera.getRotation());
+      VECTOR3F.set(0.0F, 0.0F, -1.0F).rotate(camera.rotation());
       VectorDotUtils.handleVectorRotate(camera);
    }
 
    public static void updateDrawImmediate() {
-      IMMEDIATE.draw();
+      IMMEDIATE.endBatch();
    }
 
    public static void handle(Matrix4f matrix4f, float vertexBuilderValue, float vertexBuilderValue2, float vertexBuilderValue3, float normalLineValue, float vertexBuilderValue5, float vertexBuilderValue6, int vertexBuilderValue7, int valueInt, float blockOverlayValue) {
@@ -213,10 +213,10 @@ public final class VertexBuilderUtils {
       int vertexColorValue16
    ) {
       handleParticleMatrix(4);
-      vertices.vertex(matrix, vertexColorValue, vertexColorValue2, vertexColorValue3).color(valueInt);
-      vertices.vertex(matrix, amountX, deltaY, vertexColorValue7).color(vertexColorValue8);
-      vertices.vertex(matrix, vertexColorValue9, vertexColorValue10, amountForDouble).color(vertexColorValue12);
-      vertices.vertex(matrix, vertexColorValue13, vertexColorValue14, vertexColorValue15).color(vertexColorValue16);
+      vertices.addVertex(matrix, vertexColorValue, vertexColorValue2, vertexColorValue3).setColor(valueInt);
+      vertices.addVertex(matrix, amountX, deltaY, vertexColorValue7).setColor(vertexColorValue8);
+      vertices.addVertex(matrix, vertexColorValue9, vertexColorValue10, amountForDouble).setColor(vertexColorValue12);
+      vertices.addVertex(matrix, vertexColorValue13, vertexColorValue14, vertexColorValue15).setColor(vertexColorValue16);
    }
 
    public static float getAmountX(double vertexBuilderValue) {
@@ -232,14 +232,14 @@ public final class VertexBuilderUtils {
       handleNormalLine(getBufferVertexConsumer(), matrix4f, vertexBuilderValue, vertexBuilderValue2, amountForDouble, playerValue, amountX, deltaY, vertexBuilderValue6, playerValue, z22);
    }
 
-   private static Immediate getImmediate() {
+   private static BufferSource getImmediate() {
       LinkedHashMap linkedHashMap = new LinkedHashMap();
-      linkedHashMap.put(bufferRenderLayer, new BufferAllocator(1048576));
-      linkedHashMap.put(renderLayer, new BufferAllocator(262144));
-      linkedHashMap.put(vertexBuilderRenderLayer, new BufferAllocator(262144));
-      linkedHashMap.put(PARTICLE_GLOW_DEPTH_LAYER, new BufferAllocator(262144));
-      linkedHashMap.put(immediateRenderLayer, new BufferAllocator(1048576));
-      return VertexConsumerProvider.immediate(linkedHashMap, BUFFER_ALLOCATOR);
+      linkedHashMap.put(bufferRenderLayer, new ByteBufferBuilder(1048576));
+      linkedHashMap.put(renderLayer, new ByteBufferBuilder(262144));
+      linkedHashMap.put(vertexBuilderRenderLayer, new ByteBufferBuilder(262144));
+      linkedHashMap.put(PARTICLE_GLOW_DEPTH_LAYER, new ByteBufferBuilder(262144));
+      linkedHashMap.put(immediateRenderLayer, new ByteBufferBuilder(1048576));
+      return MultiBufferSource.immediateWithBuffers(linkedHashMap, BUFFER_ALLOCATOR);
    }
 
    private static int getValue(float vertexBuilderValue, float vertexBuilderValue2, float vertexBuilderValue3, float susChunkValue) {
@@ -250,7 +250,7 @@ public final class VertexBuilderUtils {
       return IMMEDIATE.getBuffer(vertexBuilderRenderLayer);
    }
 
-   public static void handle(Matrix4f matrix4f, Vec3d vec, Vec3d vec2, int vertexBuilderValue, float z22) {
+   public static void handle(Matrix4f matrix4f, Vec3 vec, Vec3 vec2, int vertexBuilderValue, float z22) {
       handleForMatrix4fFloat(matrix4f, (float)vec.x, (float)vec.y, (float)vec.z, (float)vec2.x, (float)vec2.y, (float)vec2.z, vertexBuilderValue, z22);
    }
 
@@ -272,9 +272,9 @@ public final class VertexBuilderUtils {
       VertexConsumer vertices, Matrix4f matrix, float vertexColorValue, float vertexColorValue2, float vc2, int valueForIntFloat, float vertexColorValue5, float vertexColorValue6, float vertexColorValue7, int vertexColorValue8, float vertexColorValue9, float vertexColorValue10, float vertexColorValue11, int vertexColorValue12
    ) {
       handleParticleMatrix(3);
-      vertices.vertex(matrix, vertexColorValue, vertexColorValue2, vc2).color(valueForIntFloat);
-      vertices.vertex(matrix, vertexColorValue5, vertexColorValue6, vertexColorValue7).color(vertexColorValue8);
-      vertices.vertex(matrix, vertexColorValue9, vertexColorValue10, vertexColorValue11).color(vertexColorValue12);
+      vertices.addVertex(matrix, vertexColorValue, vertexColorValue2, vc2).setColor(valueForIntFloat);
+      vertices.addVertex(matrix, vertexColorValue5, vertexColorValue6, vertexColorValue7).setColor(vertexColorValue8);
+      vertices.addVertex(matrix, vertexColorValue9, vertexColorValue10, vertexColorValue11).setColor(vertexColorValue12);
    }
 
    public static void handle(Matrix4f matrix, float vertexBuilderValue, float f2, float amountForDouble, float vertexColorValue, float f5, float f6, float vertexBuilderValue7, float vertexBuilderValue8, float vertexBuilderValue9, float susChunkValue) {

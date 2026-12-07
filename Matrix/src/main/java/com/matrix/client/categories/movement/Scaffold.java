@@ -12,20 +12,20 @@ import com.matrix.client.render.QueueCommand;
 import com.matrix.client.world.ClampMath;
 import com.matrix.client.world.MathClampUtils;
 import java.util.concurrent.ThreadLocalRandom;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.option.GameOptions;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult.Type;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.shape.VoxelShapes;
+import net.minecraft.client.Options;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult.Type;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.Shapes;
 import com.matrix.client.categories.combat.AutoInventoryTotem;
 import com.matrix.client.utils.EntityDamageUtils;
 import com.matrix.client.categories.visuals.Freelook;
@@ -105,10 +105,10 @@ public class Scaffold extends Module implements WeaknessGodApi {
       this.randomDelayTicks = (int)Math.round(minmaxLimit > minmaxValue ? minmaxValue + ThreadLocalRandom.current().nextDouble() * (minmaxLimit - minmaxValue) : minmaxValue);
    }
 
-   private void handleTimeCode(ClientPlayerEntity player, boolean codeFlag) {
-      GameOptions options = mc.options;
-      double codeLimit = this.windowCode.getAmount(options.forwardKey, options.backKey);
-      boolean onGround = player.isOnGround();
+   private void handleTimeCode(LocalPlayer player, boolean codeFlag) {
+      Options options = mc.options;
+      double codeLimit = this.windowCode.getAmount(options.keyUp, options.keyDown);
+      boolean onGround = player.onGround();
       boolean codeFlag2 = codeLimit <= 0.0 && onGround && this.canMinCollisions(player, 0.2);
       long codeLimit2 = (this.codeCount - this.showsTime) * 50L;
       if (!codeFlag) {
@@ -128,26 +128,26 @@ public class Scaffold extends Module implements WeaknessGodApi {
 
       if (onGround) {
          if (codeFlag3) {
-            if (!player.isSneaking()) {
+            if (!player.isShiftKeyDown()) {
                this.updateMinmax();
             }
 
-            this.windowCode.handle(options.sneakKey, true);
+            this.windowCode.handle(options.keyShift, true);
             this.codeValue = this.codeCount;
             if (!codeFlag4) {
                this.showsTime = this.codeCount;
             }
          } else if (codeFlag && this.requireSneak.isEnabled() && (this.codeCount - this.codeValue) * 50L < 1000L && codeLimit < 0.0) {
-            this.windowCode.handle(options.sneakKey, false);
+            this.windowCode.handle(options.keyShift, false);
          }
       }
    }
 
-   private void handleRangeRaycast(ClientPlayerEntity player) {
+   private void handleRangeRaycast(LocalPlayer player) {
       if (this.codeCount - this.lastRaycastTick >= this.rangeRaycastValue && !this.taskMoveActive) {
          if (!player.isUsingItem() && !ClientThreadUtils.isUSE_KEY_PRESSES()) {
-            if (!this.aimSmoother.isFlag() || !(this.aimSmoother.getAmount(player.getYaw()) > 8.0)) {
-               if (player.raycast(player.getBlockInteractionRange(), 1.0F, false) instanceof BlockHitResult blockHitResult && this.canOffsetBlock(player, blockHitResult)) {
+            if (!this.aimSmoother.isFlag() || !(this.aimSmoother.getAmount(player.getYRot()) > 8.0)) {
+               if (player.pick(player.blockInteractionRange(), 1.0F, false) instanceof BlockHitResult blockHitResult && this.canOffsetBlock(player, blockHitResult)) {
                   if (this.canSelectedSlot(player)) {
                      ClientThreadUtils.canOptionsInstanceForObject(this);
                   }
@@ -162,15 +162,15 @@ public class Scaffold extends Module implements WeaknessGodApi {
       return this.godBridgeFlag;
    }
 
-   private boolean canGlidingClimbing(ClientPlayerEntity player) {
-      if (!player.getAbilities().flying && !player.isGliding() && !player.isClimbing()) {
+   private boolean canGlidingClimbing(LocalPlayer player) {
+      if (!player.getAbilities().flying && !player.isFallFlying() && !player.onClimbable()) {
          if (player.getY() < this.y + 1.0 - 0.6) {
             return true;
-         } else if (!this.canInventoryStack(player) || mc.interactionManager.isBreakingBlock()) {
+         } else if (!this.canInventoryStack(player) || mc.gameMode.isDestroying()) {
             return true;
          } else if (!Freelook.isFlag() && this.glidingClimbingAmountsScaffo.isFlag()) {
             return true;
-         } else if (this.windowCode.canFlag(mc.options.backKey)) {
+         } else if (this.windowCode.canFlag(mc.options.keyDown)) {
             this.glidingClimbingCount = 0;
             return false;
          } else {
@@ -192,9 +192,9 @@ public class Scaffold extends Module implements WeaknessGodApi {
       if (this.blockCount.isEnabled() && mc.player != null && tickProgress.drawContext != null) {
          int stackGod = this.getStackGod(mc.player);
          int scaffoldValue = stackGod >= 32 ? -16597446 : (stackGod >= 16 ? -1774 : -60396);
-         DrawContext drawContext = tickProgress.drawContext;
-         drawContext.drawCenteredTextWithShadow(
-            mc.textRenderer, Integer.toString(stackGod), drawContext.getScaledWindowWidth() / 2, drawContext.getScaledWindowHeight() / 2 + 10, scaffoldValue
+         GuiGraphics drawContext = tickProgress.drawContext;
+         drawContext.drawCenteredString(
+            mc.font, Integer.toString(stackGod), drawContext.guiWidth() / 2, drawContext.guiHeight() / 2 + 10, scaffoldValue
          );
       }
    }
@@ -203,33 +203,33 @@ public class Scaffold extends Module implements WeaknessGodApi {
       return scaffoldValue - Math.floor(scaffoldValue);
    }
 
-   private void handleTaskCode(ClientPlayerEntity player) {
+   private void handleTaskCode(LocalPlayer player) {
       if (AmountConstUtilsAmounts.canFlag(player.getX(), player.getZ(), this.moveTask.taskCodeAmount, this.moveTask.targetZ, 0.2)) {
          this.moveTask.taskCodeActive = true;
       } else {
-         Vec3d velocity = player.getVelocity();
-         double taskCodeValue = player.isOnGround() ? 0.06 : 0.004;
-         boolean[] flags = AmountConstUtilsAmounts.getFlags(player.getYaw(), player.getX(), player.getZ(), velocity.x, velocity.z, this.moveTask.taskCodeAmount, this.moveTask.targetZ, taskCodeValue);
-         GameOptions options = mc.options;
-         this.windowCode.handle(options.forwardKey, flags[0]);
-         this.windowCode.handle(options.rightKey, flags[1]);
-         this.windowCode.handle(options.backKey, flags[2]);
-         this.windowCode.handle(options.leftKey, flags[3]);
-         this.windowCode.handle(options.sneakKey, true);
+         Vec3 velocity = player.getDeltaMovement();
+         double taskCodeValue = player.onGround() ? 0.06 : 0.004;
+         boolean[] flags = AmountConstUtilsAmounts.getFlags(player.getYRot(), player.getX(), player.getZ(), velocity.x, velocity.z, this.moveTask.taskCodeAmount, this.moveTask.targetZ, taskCodeValue);
+         Options options = mc.options;
+         this.windowCode.handle(options.keyUp, flags[0]);
+         this.windowCode.handle(options.keyRight, flags[1]);
+         this.windowCode.handle(options.keyDown, flags[2]);
+         this.windowCode.handle(options.keyLeft, flags[3]);
+         this.windowCode.handle(options.keyShift, true);
       }
    }
 
-   private boolean canIliIil(ClientPlayerEntity player) {
+   private boolean canIliIil(LocalPlayer player) {
       if (this.codeWindowValue < 16) {
          return false;
       } else {
-         int y = player.getVelocity().y > 0.0 ? this.y + 1 : this.y;
+         int y = player.getDeltaMovement().y > 0.0 ? this.y + 1 : this.y;
          IliIilType iliIilType = this.floorIliIilType.getIilIliType(2);
-         BlockPos blockPos = new BlockPos(MathHelper.floor(player.getX()) - this.floorIliIilType.directionX, y, MathHelper.floor(player.getZ()) - this.floorIliIilType.degreesValue);
+         BlockPos blockPos = new BlockPos(Mth.floor(player.getX()) - this.floorIliIilType.directionX, y, Mth.floor(player.getZ()) - this.floorIliIilType.degreesValue);
          if (!this.canCollisionShape(blockPos)) {
-            blockPos = blockPos.add(iliIilType.directionX, 0, iliIilType.degreesValue);
+            blockPos = blockPos.offset(iliIilType.directionX, 0, iliIilType.degreesValue);
             if (!this.canCollisionShape(blockPos)) {
-               blockPos = blockPos.add(-2 * iliIilType.directionX, 0, -2 * iliIilType.degreesValue);
+               blockPos = blockPos.offset(-2 * iliIilType.directionX, 0, -2 * iliIilType.degreesValue);
             }
          }
 
@@ -254,8 +254,8 @@ public class Scaffold extends Module implements WeaknessGodApi {
       return this.godBridgeFlag;
    }
 
-   private void handleClimbingFlag(ClientPlayerEntity player) {
-      if (!player.isClimbing() && this.canPitchInteger(player)) {
+   private void handleClimbingFlag(LocalPlayer player) {
+      if (!player.onClimbable() && this.canPitchInteger(player)) {
          this.handleTimeCode(player, false);
       } else {
          this.codeActive = false;
@@ -264,12 +264,12 @@ public class Scaffold extends Module implements WeaknessGodApi {
       this.handleIliIilAdd(player);
    }
 
-   private boolean canPitchInteger(ClientPlayerEntity player) {
-      return !this.pitchCheck.isEnabled() || player.getPitch() >= this.integerHelper.getValue();
+   private boolean canPitchInteger(LocalPlayer player) {
+      return !this.pitchCheck.isEnabled() || player.getXRot() >= this.integerHelper.getValue();
    }
 
    private boolean canCollisionShape(BlockPos pos2) {
-      return !mc.world.getBlockState(pos2).getCollisionShape(mc.world, pos2).isEmpty();
+      return !mc.level.getBlockState(pos2).getCollisionShape(mc.level, pos2).isEmpty();
    }
 
    public static boolean isGodBridge() {
@@ -283,12 +283,12 @@ public class Scaffold extends Module implements WeaknessGodApi {
 
    @Override
    protected void onPlayerScaffold(PlayerScaffold playerScaffold) {
-      if (this.godBridgeFlag && mc.currentScreen == null && mc.mouse != null && mc.mouse.isCursorLocked()) {
+      if (this.godBridgeFlag && mc.screen == null && mc.mouseHandler != null && mc.mouseHandler.isMouseGrabbed()) {
          this.glidingClimbingAmountsScaffo.handleAmount(playerScaffold.getAmount(), playerScaffold.getPlayerScaffoldAmount());
       }
    }
 
-   private void handleIliIil(ClientPlayerEntity player) {
+   private void handleIliIil(LocalPlayer player) {
       this.floorIliIilType = this.pendingDirection;
       this.codeWindowActive = this.alignedWithYaw;
       this.floorTargetX = this.nextTargetX;
@@ -302,10 +302,10 @@ public class Scaffold extends Module implements WeaknessGodApi {
       this.taskMoveActive = true;
    }
 
-   private void handleHandStack(ClientPlayerEntity player) {
-      if (!this.requireSneak.isEnabled() || this.windowCode.canFlag(mc.options.sneakKey)) {
-         if (!player.isClimbing() && this.canPitchInteger(player)) {
-            if (!this.booleanBase.isEnabled() || MinecraftOreUtils.canEmpty(player.getMainHandStack()) || MinecraftOreUtils.canEmpty(player.getOffHandStack())) {
+   private void handleHandStack(LocalPlayer player) {
+      if (!this.requireSneak.isEnabled() || this.windowCode.canFlag(mc.options.keyShift)) {
+         if (!player.onClimbable() && this.canPitchInteger(player)) {
+            if (!this.booleanBase.isEnabled() || MinecraftOreUtils.canEmpty(player.getMainHandItem()) || MinecraftOreUtils.canEmpty(player.getOffhandItem())) {
                this.handleTimeCode(player, true);
             }
          }
@@ -322,7 +322,7 @@ public class Scaffold extends Module implements WeaknessGodApi {
       this.updateFlagIli();
    }
 
-   private void handleGodGround(ClientPlayerEntity player) {
+   private void handleGodGround(LocalPlayer player) {
       if (!this.godBridgeFlag) {
          this.handleClimbingFlag(player);
       } else if (this.canGlidingClimbing(player)) {
@@ -330,8 +330,8 @@ public class Scaffold extends Module implements WeaknessGodApi {
       } else {
          this.updateCodeWindowWindowCode();
          if (MathClampUtils.isClampApplied()) {
-            if (player.isOnGround()) {
-               this.windowCode.handle(mc.options.sneakKey, true);
+            if (player.onGround()) {
+               this.windowCode.handle(mc.options.keyShift, true);
             }
          } else {
             this.handleRangeRaycast(player);
@@ -348,30 +348,30 @@ public class Scaffold extends Module implements WeaknessGodApi {
    }
 
    private void updateCodeWindow() {
-      if (mc != null && mc.currentScreen == null) {
+      if (mc != null && mc.screen == null) {
          this.windowCode.updateWindowCodeBooleanMap();
       } else {
          this.windowCode.updateRestoreClose();
       }
    }
 
-   private boolean canOffsetBlock(ClientPlayerEntity player, BlockHitResult blockHitResult) {
-      if (blockHitResult.getType() == Type.BLOCK && !blockHitResult.isInsideBlock()) {
-         Direction side = blockHitResult.getSide();
-         boolean offsetBlockFlag = Math.abs(player.getVelocity().y) > 0.1;
+   private boolean canOffsetBlock(LocalPlayer player, BlockHitResult blockHitResult) {
+      if (blockHitResult.getType() == Type.BLOCK && !blockHitResult.isInside()) {
+         Direction side = blockHitResult.getDirection();
+         boolean offsetBlockFlag = Math.abs(player.getDeltaMovement().y) > 0.1;
          if (!AmountConstUtilsAmounts.canFlag(
-            side.getOffsetX(), side.getOffsetY(), side.getOffsetZ(), this.floorIliIilType, this.offsetBlockActive ? this.pendingDirection : null, offsetBlockFlag || this.offsetBlockActive
+            side.getStepX(), side.getStepY(), side.getStepZ(), this.floorIliIilType, this.offsetBlockActive ? this.pendingDirection : null, offsetBlockFlag || this.offsetBlockActive
          )) {
             return false;
          } else {
             BlockPos blockPos = blockHitResult.getBlockPos();
-            if (!MinecraftOreUtils.canCubeTable(mc.world.getBlockState(blockPos), mc.world, blockPos)) {
+            if (!MinecraftOreUtils.canCubeTable(mc.level.getBlockState(blockPos), mc.level, blockPos)) {
                return false;
             } else {
-               BlockPos offset = blockPos.offset(side);
+               BlockPos offset = blockPos.relative(side);
                if (offset.getY() == this.y && this.isReplaceable(offset)) {
-                  Box box = new Box(offset);
-                  if (box.intersects(player.getBoundingBox()) || !mc.world.doesNotIntersectEntities(null, VoxelShapes.cuboid(box))) {
+                  AABB box = new AABB(offset);
+                  if (box.intersects(player.getBoundingBox()) || !mc.level.isUnobstructed(null, Shapes.create(box))) {
                      return false;
                   } else {
                      return !(Math.abs(offset.getX() + 0.5 - player.getX()) > 1.5) && !(Math.abs(offset.getZ() + 0.5 - player.getZ()) > 1.5)
@@ -395,11 +395,11 @@ public class Scaffold extends Module implements WeaknessGodApi {
 
    @Override
    protected void onReset() {
-      if (mc.player != null && mc.world != null && mc.options != null && mc.interactionManager != null) {
+      if (mc.player != null && mc.level != null && mc.options != null && mc.gameMode != null) {
          this.codeCount++;
          String text = this.enumHelper.getCurrentOption();
-         if (mc.world != this.world || mc.player != this.player || !text.equals(this.iIiText)) {
-            this.world = mc.world;
+         if (mc.level != this.world || mc.player != this.player || !text.equals(this.iIiText)) {
+            this.world = mc.level;
             this.player = mc.player;
             this.iIiText = text;
             this.updateCodeWindow();
@@ -408,15 +408,15 @@ public class Scaffold extends Module implements WeaknessGodApi {
          }
 
          this.glidingClimbingAmountsScaffo.updateAmountAmounts();
-         if (mc.currentScreen != null) {
+         if (mc.screen != null) {
             if (this.godBridgeFlag) {
                this.updateIliIil();
             }
 
             this.windowCode.updateRestoreClose();
          } else {
-            ClientPlayerEntity player = mc.player;
-            if (!player.isDead() && !player.isSpectator() && !player.hasVehicle() && !Freecam.isInstanceFlag()) {
+            LocalPlayer player = mc.player;
+            if (!player.isDeadOrDying() && !player.isSpectator() && !player.isPassenger() && !Freecam.isInstanceFlag()) {
                if ("GodBridge".equals(text)) {
                   this.handleGodGround(player);
                } else {
@@ -441,31 +441,31 @@ public class Scaffold extends Module implements WeaknessGodApi {
       long nanoTime = System.nanoTime();
       double scaffoldValue = this.lastNanoTime == 0L ? 0.0 : Math.min(100.0, (nanoTime - this.lastNanoTime) / 1000000.0);
       this.lastNanoTime = nanoTime;
-      ClientPlayerEntity player = mc.player;
+      LocalPlayer player = mc.player;
       if (this.godBridgeFlag
          && this.aimSmoother.isFlag()
          && player != null
-         && mc.currentScreen == null
+         && mc.screen == null
          && !Freecam.isInstanceFlag()
          && !MathClampUtils.isClampApplied()) {
          double bound = 0.85 + ThreadLocalRandom.current().nextDouble() * 0.3;
-         float[] amountMax = this.aimSmoother.getAmountMax(player.getYaw(), player.getPitch(), scaffoldValue, ClampMath.getSensitivityMouse(), bound);
+         float[] amountMax = this.aimSmoother.getAmountMax(player.getYRot(), player.getXRot(), scaffoldValue, ClampMath.getSensitivityMouse(), bound);
          if (amountMax[0] != 0.0F || amountMax[1] != 0.0F) {
-            float yaw = player.getYaw();
-            float pitch = player.getPitch();
-            float clamp = MathHelper.clamp(pitch + amountMax[1], -90.0F, 90.0F);
-            player.setYaw(yaw + amountMax[0]);
-            player.setPitch(clamp);
-            player.lastYaw = player.lastYaw + amountMax[0];
-            player.lastPitch += clamp - pitch;
+            float yaw = player.getYRot();
+            float pitch = player.getXRot();
+            float clamp = Mth.clamp(pitch + amountMax[1], -90.0F, 90.0F);
+            player.setYRot(yaw + amountMax[0]);
+            player.setXRot(clamp);
+            player.yRotO = player.yRotO + amountMax[0];
+            player.xRotO += clamp - pitch;
          }
       }
    }
 
-   private boolean canTaskMove(ClientPlayerEntity player) {
+   private boolean canTaskMove(LocalPlayer player) {
       boolean taskMove = false;
       if (this.taskMoveActive) {
-         if (this.aimSmoother.getAmount(player.getYaw()) > 4.0) {
+         if (this.aimSmoother.getAmount(player.getYRot()) > 4.0) {
             taskMove = true;
          } else {
             this.taskMoveActive = false;
@@ -489,15 +489,15 @@ public class Scaffold extends Module implements WeaknessGodApi {
       return taskMove;
    }
 
-   private void handleCodeWindow(ClientPlayerEntity player) {
+   private void handleCodeWindow(LocalPlayer player) {
       boolean floorIli = this.canFloorIli(player);
       this.codeWindowValue = floorIli ? this.codeWindowValue + 1 : 0;
       if (!floorIli) {
-         GameOptions options = mc.options;
-         this.windowCode.handle(options.backKey, true);
+         Options options = mc.options;
+         this.windowCode.handle(options.keyDown, true);
          if (this.floorIliIilType.isFlag()) {
-            this.windowCode.handle(options.rightKey, this.codeWindowActive);
-            this.windowCode.handle(options.leftKey, !this.codeWindowActive);
+            this.windowCode.handle(options.keyRight, this.codeWindowActive);
+            this.windowCode.handle(options.keyLeft, !this.codeWindowActive);
          }
       }
    }
@@ -507,22 +507,22 @@ public class Scaffold extends Module implements WeaknessGodApi {
       return this.godBridgeFlag;
    }
 
-   private void handleIliIilForClientPlayerEntity(ClientPlayerEntity player) {
+   private void handleIliIilForClientPlayerEntity(LocalPlayer player) {
       this.floorIliIilType = this.iliIilType;
-      this.codeWindowActive = AmountConstUtilsAmounts.canFlag(this.floorIliIilType, player.getYaw(), false);
+      this.codeWindowActive = AmountConstUtilsAmounts.canFlag(this.floorIliIilType, player.getYRot(), false);
       double[] scaffoldValues = AmountConstUtilsAmounts.getAmounts(this.floorIliIilType, this.codeWindowActive);
       this.floorTargetX = this.add.getX() + scaffoldValues[0];
       this.floorAmount = this.add.getZ() + scaffoldValues[1];
       this.y = this.add.getY();
-      this.lockedBlockItem = player.getMainHandStack().getItem();
+      this.lockedBlockItem = player.getMainHandItem().getItem();
       this.godBridgeFlag = true;
       this.moveTask = new Scaffold.MoveTask(this.floorTargetX, this.floorAmount, true);
       this.taskMoveActive = false;
       this.offsetBlockActive = false;
       this.pendingDirection = null;
       this.reverseDirection = true;
-      this.leftKeyHeld = this.windowCode.canFlag(mc.options.leftKey);
-      this.scaffoldActive = this.windowCode.canFlag(mc.options.rightKey);
+      this.leftKeyHeld = this.windowCode.canFlag(mc.options.keyLeft);
+      this.scaffoldActive = this.windowCode.canFlag(mc.options.keyRight);
       this.codeWindowValue = 0;
       this.glidingClimbingCount = 0;
       this.add = null;
@@ -555,13 +555,13 @@ public class Scaffold extends Module implements WeaknessGodApi {
       );
    }
 
-   private boolean canCodeWindow(ClientPlayerEntity player, BlockPos pos) {
-      if (this.codeActive && player.isOnGround() && !player.getAbilities().flying) {
-         GameOptions options = mc.options;
-         if (!this.windowCode.canFlag(options.backKey) || this.windowCode.canFlag(options.forwardKey) || this.windowCode.canFlag(options.jumpKey)) {
+   private boolean canCodeWindow(LocalPlayer player, BlockPos pos) {
+      if (this.codeActive && player.onGround() && !player.getAbilities().flying) {
+         Options options = mc.options;
+         if (!this.windowCode.canFlag(options.keyDown) || this.windowCode.canFlag(options.keyUp) || this.windowCode.canFlag(options.keyJump)) {
             return false;
          } else {
-            return !this.windowCode.canFlag(options.attackKey) && !mc.interactionManager.isBreakingBlock() && !MathClampUtils.isClampApplied()
+            return !this.windowCode.canFlag(options.keyAttack) && !mc.gameMode.isDestroying() && !MathClampUtils.isClampApplied()
                ? Math.abs(pos.getX() - this.add.getX()) <= 1 && Math.abs(pos.getZ() - this.add.getZ()) <= 1
                : false;
          }
@@ -570,31 +570,31 @@ public class Scaffold extends Module implements WeaknessGodApi {
       }
    }
 
-   private int getStackGod(ClientPlayerEntity player) {
+   private int getStackGod(LocalPlayer player) {
       int stackGod = 0;
       if ("GodBridge".equals(this.enumHelper.getCurrentOption())) {
-         PlayerInventory inventory = player.getInventory();
+         Inventory inventory = player.getInventory();
 
          for (int i = 0; i < 9; i++) {
-            ItemStack stack = inventory.getStack(i);
+            ItemStack stack = inventory.getItem(i);
             if (MinecraftOreUtils.isFullCube(stack)) {
                stackGod += stack.getCount();
             }
          }
 
-         ItemStack offHandStack = player.getOffHandStack();
+         ItemStack offHandStack = player.getOffhandItem();
          if (MinecraftOreUtils.isFullCube(offHandStack)) {
             stackGod += offHandStack.getCount();
          }
 
          return stackGod;
       } else {
-         ItemStack mainHandStack = player.getMainHandStack();
+         ItemStack mainHandStack = player.getMainHandItem();
          if (MinecraftOreUtils.canEmpty(mainHandStack)) {
             stackGod += mainHandStack.getCount();
          }
 
-         ItemStack itemStack = player.getOffHandStack();
+         ItemStack itemStack = player.getOffhandItem();
          if (MinecraftOreUtils.canEmpty(itemStack)) {
             stackGod += itemStack.getCount();
          }
@@ -603,19 +603,19 @@ public class Scaffold extends Module implements WeaknessGodApi {
       }
    }
 
-   private void handleIliIilAdd(ClientPlayerEntity player) {
-      if (!MinecraftOreUtils.isFullCube(player.getMainHandStack())) {
+   private void handleIliIilAdd(LocalPlayer player) {
+      if (!MinecraftOreUtils.isFullCube(player.getMainHandItem())) {
          this.add = null;
          this.scaffoldCount = 0;
       } else {
-         IliIilType iliIilType = IliIilType.getIilIliTypeForDouble(player.getYaw());
+         IliIilType iliIilType = IliIilType.getIilIliTypeForDouble(player.getYRot());
          if (this.iliIilType != null && iliIilType != this.iliIilType) {
             this.add = null;
             this.scaffoldCount = 0;
          }
 
          this.iliIilType = iliIilType;
-         BlockPos blockPos = new BlockPos(MathHelper.floor(player.getX()), AmountConstUtilsAmounts.getY(player.getY()), MathHelper.floor(player.getZ()));
+         BlockPos blockPos = new BlockPos(Mth.floor(player.getX()), AmountConstUtilsAmounts.getY(player.getY()), Mth.floor(player.getZ()));
          if (this.add != null) {
             int scaffoldLimit = this.activationBlocks.getValue();
             if (AmountConstUtilsAmounts.canFlag(
@@ -629,7 +629,7 @@ public class Scaffold extends Module implements WeaknessGodApi {
                }
             } else if (!this.isReplaceable(this.add)) {
                this.scaffoldCount++;
-               BlockPos add = this.add.add(iliIilType.directionX, 0, iliIilType.degreesValue);
+               BlockPos add = this.add.offset(iliIilType.directionX, 0, iliIilType.degreesValue);
                if (!this.isReplaceable(add)) {
                   this.add = null;
                   this.scaffoldCount = 0;
@@ -637,9 +637,9 @@ public class Scaffold extends Module implements WeaknessGodApi {
                   this.add = add;
                }
             }
-         } else if (player.isOnGround()) {
+         } else if (player.onGround()) {
             for (int i = 0; i <= 2; i++) {
-               BlockPos pos2 = blockPos.add(iliIilType.directionX * i, 0, iliIilType.degreesValue * i);
+               BlockPos pos2 = blockPos.offset(iliIilType.directionX * i, 0, iliIilType.degreesValue * i);
                if (this.isReplaceable(pos2)) {
                   this.add = pos2;
                   break;
@@ -650,14 +650,14 @@ public class Scaffold extends Module implements WeaknessGodApi {
    }
 
    private boolean isReplaceable(BlockPos pos2) {
-      return mc.world.getBlockState(pos2).isReplaceable();
+      return mc.level.getBlockState(pos2).canBeReplaced();
    }
 
-   private boolean canInventoryStack(ClientPlayerEntity player) {
-      PlayerInventory inventory = player.getInventory();
+   private boolean canInventoryStack(LocalPlayer player) {
+      Inventory inventory = player.getInventory();
 
       for (int i = 0; i < 9; i++) {
-         if (MinecraftOreUtils.isFullCube(inventory.getStack(i))) {
+         if (MinecraftOreUtils.isFullCube(inventory.getItem(i))) {
             return true;
          }
       }
@@ -670,11 +670,11 @@ public class Scaffold extends Module implements WeaknessGodApi {
       return scaffold != null && scaffold.godBridgeFlag;
    }
 
-   private boolean canMinCollisions(ClientPlayerEntity player, double collisionsValue) {
-      Vec3d velocity = player.getVelocity();
-      Box offset = player.getBoundingBox().contract(collisionsValue, 0.0, collisionsValue).offset(velocity.x, -1.0, velocity.z);
-      Box box = new Box(offset.minX, offset.minY, offset.minZ, offset.maxX, offset.minY + 1.0, offset.maxZ);
-      return !mc.world.getBlockCollisions(player, box).iterator().hasNext();
+   private boolean canMinCollisions(LocalPlayer player, double collisionsValue) {
+      Vec3 velocity = player.getDeltaMovement();
+      AABB offset = player.getBoundingBox().deflate(collisionsValue, 0.0, collisionsValue).move(velocity.x, -1.0, velocity.z);
+      AABB box = new AABB(offset.minX, offset.minY, offset.minZ, offset.maxX, offset.minY + 1.0, offset.maxZ);
+      return !mc.level.getBlockCollisions(player, box).iterator().hasNext();
    }
 
    @Override
@@ -705,24 +705,24 @@ public class Scaffold extends Module implements WeaknessGodApi {
       this.glidingClimbingAmountsScaffo.updateAmountsAmount();
    }
 
-   private void handleIliIil(ClientPlayerEntity player, double scaffoldValue, double apiPutBound, boolean scaffoldFlag) {
+   private void handleIliIil(LocalPlayer player, double scaffoldValue, double apiPutBound, boolean scaffoldFlag) {
       float scaffoldValue3 = (float)(
          AmountConstUtilsAmounts.getAmount(this.floorIliIilType, this.codeWindowActive)
             + AmountConstUtilsAmounts.getAmount(this.floorIliIilType, this.floorTargetX - player.getX(), this.floorAmount - player.getZ())
             + this.scaffoldAmount
       );
       float bound = AmountConstUtilsAmounts.getAmount(this.floorIliIilType.isFlag(), this.codeWindowValue) + this.randomOffset;
-      this.aimSmoother.handleAmountFlag(scaffoldValue3, bound, AmountConstUtilsAmounts.getAmount(player.getYaw(), scaffoldValue3, scaffoldValue), apiPutBound, scaffoldFlag);
+      this.aimSmoother.handleAmountFlag(scaffoldValue3, bound, AmountConstUtilsAmounts.getAmount(player.getYRot(), scaffoldValue3, scaffoldValue), apiPutBound, scaffoldFlag);
    }
 
-   private boolean canIliIilForClientPlayerEntity(ClientPlayerEntity player) {
+   private boolean canIliIilForClientPlayerEntity(LocalPlayer player) {
       if (this.offsetBlockActive && this.moveTask != null && this.moveTask.taskCodeActive) {
          this.handleIliIil(player);
          return true;
       } else {
          if (!this.offsetBlockActive) {
-            boolean flag = this.windowCode.canFlag(mc.options.leftKey);
-            boolean canFlag = this.windowCode.canFlag(mc.options.rightKey);
+            boolean flag = this.windowCode.canFlag(mc.options.keyLeft);
+            boolean canFlag = this.windowCode.canFlag(mc.options.keyRight);
             boolean scaffoldFlag = this.reverseDirection ? flag && !this.leftKeyHeld : !flag && this.leftKeyHeld;
             boolean scaffoldFlag2 = this.reverseDirection ? canFlag && !this.scaffoldActive : !canFlag && this.scaffoldActive;
             this.leftKeyHeld = flag;
@@ -746,11 +746,11 @@ public class Scaffold extends Module implements WeaknessGodApi {
          }
 
          this.moveTask = null;
-         if (player.isOnGround() && !this.canMinCollisions(player, 0.2) && !AmountConstUtilsAmounts.canFlag(this.floorIliIilType, getAmount(player.getX()), getAmount(player.getZ()))) {
-            this.alignedWithYaw = AmountConstUtilsAmounts.canFlag(this.pendingDirection, player.getYaw(), this.codeWindowActive);
+         if (player.onGround() && !this.canMinCollisions(player, 0.2) && !AmountConstUtilsAmounts.canFlag(this.floorIliIilType, getAmount(player.getX()), getAmount(player.getZ()))) {
+            this.alignedWithYaw = AmountConstUtilsAmounts.canFlag(this.pendingDirection, player.getYRot(), this.codeWindowActive);
             double[] scaffoldValues = AmountConstUtilsAmounts.getAmounts(this.pendingDirection, this.alignedWithYaw);
-            this.nextTargetX = MathHelper.floor(player.getX()) + scaffoldValues[0];
-            this.nextTargetZ = MathHelper.floor(player.getZ()) + scaffoldValues[1];
+            this.nextTargetX = Mth.floor(player.getX()) + scaffoldValues[0];
+            this.nextTargetZ = Mth.floor(player.getZ()) + scaffoldValues[1];
             this.aimSmoother.updateAmountFlag();
             boolean scaffoldFlag3 = this.floorIliIilType.isFlag()
                && (!this.codeWindowActive && this.pendingDirection == this.floorIliIilType.getIilIliType(-1) || this.codeWindowActive && this.pendingDirection == this.floorIliIilType.getIilIliType(1));
@@ -767,14 +767,14 @@ public class Scaffold extends Module implements WeaknessGodApi {
       return Math.max(4, (int)Math.ceil(EntityDamageUtils.getCachedHurtTimeLimit() / 50.0) + 2);
    }
 
-   private boolean canSelectedSlot(ClientPlayerEntity player) {
-      PlayerInventory inventory = player.getInventory();
-      ItemStack mainHandStack = player.getMainHandStack();
-      if (!MinecraftOreUtils.isFullCube(mainHandStack) || this.lockedBlockItem != null && !mainHandStack.isOf(this.lockedBlockItem)) {
+   private boolean canSelectedSlot(LocalPlayer player) {
+      Inventory inventory = player.getInventory();
+      ItemStack mainHandStack = player.getMainHandItem();
+      if (!MinecraftOreUtils.isFullCube(mainHandStack) || this.lockedBlockItem != null && !mainHandStack.is(this.lockedBlockItem)) {
          int selectedSlot = -1;
          if (this.lockedBlockItem != null) {
             Item item = this.lockedBlockItem;
-            selectedSlot = SelectedInventoryUtils.getInstanceInventory(want -> want.isOf(item) && MinecraftOreUtils.isFullCube(want));
+            selectedSlot = SelectedInventoryUtils.getInstanceInventory(want -> want.is(item) && MinecraftOreUtils.isFullCube(want));
          }
 
          if (selectedSlot < 0 && MinecraftOreUtils.isFullCube(mainHandStack)) {
@@ -791,7 +791,7 @@ public class Scaffold extends Module implements WeaknessGodApi {
                return true;
             } else if (!AutoInventoryTotem.isHandSwapSlotActive() && !SelectedInventoryUtils.isSelectedSlot()) {
                inventory.setSelectedSlot(selectedSlot);
-               this.lockedBlockItem = inventory.getStack(selectedSlot).getItem();
+               this.lockedBlockItem = inventory.getItem(selectedSlot).getItem();
                return true;
             } else {
                return false;
@@ -802,34 +802,34 @@ public class Scaffold extends Module implements WeaknessGodApi {
       }
    }
 
-   private boolean canFloorIli(ClientPlayerEntity player) {
+   private boolean canFloorIli(LocalPlayer player) {
       if (!this.floorIliIilType.isFlag()) {
          return this.canMinCollisions(player, 0.16);
       } else {
          double[] floorValues = AmountConstUtilsAmounts.getAmounts(this.floorIliIilType, player.getX(), player.getZ(), this.floorTargetX, this.floorAmount);
-         return !this.canCollisionShape(new BlockPos(MathHelper.floor(floorValues[0]), this.y, MathHelper.floor(floorValues[1])));
+         return !this.canCollisionShape(new BlockPos(Mth.floor(floorValues[0]), this.y, Mth.floor(floorValues[1])));
       }
    }
 
-   private boolean canFloorIliForClientPlayerEntity(ClientPlayerEntity player) {
+   private boolean canFloorIliForClientPlayerEntity(LocalPlayer player) {
       double[] floorValues = AmountConstUtilsAmounts.getAmountsForIliIilTypeDouble(this.floorIliIilType, player.getX(), player.getZ(), this.floorTargetX, this.floorAmount);
-      return !this.canCollisionShape(new BlockPos(MathHelper.floor(floorValues[0]), this.y, MathHelper.floor(floorValues[1])));
+      return !this.canCollisionShape(new BlockPos(Mth.floor(floorValues[0]), this.y, Mth.floor(floorValues[1])));
    }
 
    @Override
    protected void onPreItemUse(ScaffoldTrade scaffoldTrade) {
-      if (this.godBridgeFlag && mc.player != null && mc.world != null) {
+      if (this.godBridgeFlag && mc.player != null && mc.level != null) {
          if (ClientThreadUtils.getObject() == this
             && !MathClampUtils.isClampApplied()
-            && mc.interactionManager != null
-            && !mc.interactionManager.isBreakingBlock()) {
-            ClientPlayerEntity player = mc.player;
-            if (mc.crosshairTarget instanceof BlockHitResult blockHitResult
+            && mc.gameMode != null
+            && !mc.gameMode.isDestroying()) {
+            LocalPlayer player = mc.player;
+            if (mc.hitResult instanceof BlockHitResult blockHitResult
                && this.canOffsetBlock(player, blockHitResult)
-               && MinecraftOreUtils.isFullCube(player.getMainHandStack())) {
+               && MinecraftOreUtils.isFullCube(player.getMainHandItem())) {
                this.lastRaycastTick = this.codeCount;
                this.rangeRaycastValue = AmountConstUtilsAmounts.getMin(ThreadLocalRandom.current().nextDouble());
-               this.offset = blockHitResult.getBlockPos().offset(blockHitResult.getSide());
+               this.offset = blockHitResult.getBlockPos().relative(blockHitResult.getDirection());
                this.iiIlValue = this.codeCount;
                this.updateAmount();
             } else {
@@ -842,12 +842,12 @@ public class Scaffold extends Module implements WeaknessGodApi {
    }
 
    private void updateCodeWindowWindowCode() {
-      GameOptions options = mc.options;
-      this.windowCode.handle(options.forwardKey, false);
-      this.windowCode.handle(options.backKey, false);
-      this.windowCode.handle(options.leftKey, false);
-      this.windowCode.handle(options.rightKey, false);
-      this.windowCode.handle(options.sprintKey, false);
+      Options options = mc.options;
+      this.windowCode.handle(options.keyUp, false);
+      this.windowCode.handle(options.keyDown, false);
+      this.windowCode.handle(options.keyLeft, false);
+      this.windowCode.handle(options.keyRight, false);
+      this.windowCode.handle(options.keySprint, false);
    }
 
    private void updateFlagIli() {
@@ -879,17 +879,17 @@ public class Scaffold extends Module implements WeaknessGodApi {
       this.updateMinmax();
    }
 
-   private void handleCodeWindowForClientPlayerEntity(ClientPlayerEntity player) {
-      boolean codeWindowFlag = player.isOnGround() && this.canMinCollisions(player, 0.2);
+   private void handleCodeWindowForClientPlayerEntity(LocalPlayer player) {
+      boolean codeWindowFlag = player.onGround() && this.canMinCollisions(player, 0.2);
       this.updateIliIil();
       if (codeWindowFlag) {
-         GameOptions options = mc.options;
-         this.windowCode.handle(options.backKey, false);
-         this.windowCode.handle(options.leftKey, false);
-         this.windowCode.handle(options.rightKey, false);
+         Options options = mc.options;
+         this.windowCode.handle(options.keyDown, false);
+         this.windowCode.handle(options.keyLeft, false);
+         this.windowCode.handle(options.keyRight, false);
       }
 
-      if (!player.isClimbing()) {
+      if (!player.onClimbable()) {
          this.handleTimeCode(player, false);
       }
    }

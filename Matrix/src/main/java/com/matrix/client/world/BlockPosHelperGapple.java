@@ -12,17 +12,17 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Map.Entry;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.RespawnAnchorBlock;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.BlockPos.Mutable;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.BlockPos.MutableBlockPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.RespawnAnchorBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.ServerPacketEventQueue;
 import com.matrix.client.utils.RayBudget;
 import com.matrix.client.utils.BowGappleType;
@@ -35,7 +35,7 @@ public final class BlockPosHelperGapple {
    private final Map<Long, Long> blockPosPositionMap = new HashMap<>();
    private final Map<Integer, BlockPosHelperGapple.Foe> bowGappleFoeMap;
    private long flooredImmutableValue;
-   private World world;
+   private Level world;
    private List<HimEtaData> copyOf;
    private BlockPos floored;
    private HimEtaData posHimEtaData;
@@ -73,11 +73,11 @@ public final class BlockPosHelperGapple {
       this.bowGapplePositionMap.values().removeIf(tickx -> time - tickx > 12L);
    }
 
-   private static Vec3d getAdd(VecBlockingData vecBlockingData) {
+   private static Vec3 getAdd(VecBlockingData vecBlockingData) {
       if (vecBlockingData.eye() != null) {
          return vecBlockingData.eye();
       } else {
-         Vec3d vec3d = vecBlockingData.serverPos() != null ? vecBlockingData.serverPos() : vecBlockingData.pos();
+         Vec3 vec3d = vecBlockingData.serverPos() != null ? vecBlockingData.serverPos() : vecBlockingData.pos();
          return vec3d == null ? null : vec3d.add(0.0, 1.62, 0.0);
       }
    }
@@ -90,7 +90,7 @@ public final class BlockPosHelperGapple {
          }
       }
 
-      Vec3d vec3d = null;
+      Vec3 vec3d = null;
       boolean vecFlag = false;
       double vecLimit = Double.MAX_VALUE;
 
@@ -143,7 +143,7 @@ public final class BlockPosHelperGapple {
       return blockPosCounter;
    }
 
-   private static float getDistance(Vec3d vec, Vec3d vec2, int distanceValue) {
+   private static float getDistance(Vec3 vec, Vec3 vec2, int distanceValue) {
       float posBlockValue = (float)BoxLengthUtils.getAmount3(vec.distanceTo(vec2), 1.0, 5.0);
       return PosBlockUtilsBonus.getAmount(posBlockValue, distanceValue);
    }
@@ -198,12 +198,12 @@ public final class BlockPosHelperGapple {
          this.lastObsidianGlowstoneTick = time;
          int obsidianGlowstoneValue = -1;
          BlockPosHelperGapple.Kind kind;
-         if (blockState.isOf(Blocks.RESPAWN_ANCHOR)) {
+         if (blockState.is(Blocks.RESPAWN_ANCHOR)) {
             kind = BlockPosHelperGapple.Kind.ANCHOR;
-            obsidianGlowstoneValue = blockState.get(RespawnAnchorBlock.CHARGES);
-         } else if (blockState.isOf(Blocks.GLOWSTONE)) {
+            obsidianGlowstoneValue = blockState.getValue(RespawnAnchorBlock.CHARGE);
+         } else if (blockState.is(Blocks.GLOWSTONE)) {
             kind = BlockPosHelperGapple.Kind.GLOWSTONE;
-         } else if (blockState.isOf(Blocks.OBSIDIAN) || blockState.isOf(Blocks.CRYING_OBSIDIAN)) {
+         } else if (blockState.is(Blocks.OBSIDIAN) || blockState.is(Blocks.CRYING_OBSIDIAN)) {
             kind = BlockPosHelperGapple.Kind.OBSIDIAN;
          } else if (blockState.isAir()) {
             kind = BlockPosHelperGapple.Kind.AIR;
@@ -240,15 +240,15 @@ public final class BlockPosHelperGapple {
       this.posHimEtaData = this.copyOf.isEmpty() ? HimEtaData.INSTANCE : this.copyOf.get(0);
    }
 
-   private void handleAmountPos(ClientPlayerEntity entity, AbsorptionPosData absorptionPosData, VecBlockingData vecBlockingData, int posBound, int rocketsBuyBound, long time) {
-      Vec3d vec3d = absorptionPosData.pos();
-      Box box = absorptionPosData.box();
+   private void handleAmountPos(LocalPlayer entity, AbsorptionPosData absorptionPosData, VecBlockingData vecBlockingData, int posBound, int rocketsBuyBound, long time) {
+      Vec3 vec3d = absorptionPosData.pos();
+      AABB box = absorptionPosData.box();
       PosBlockUtilsBonus.Armor armor = absorptionPosData.armor() == null ? PosBlockUtilsBonus.Armor.INSTANCE : absorptionPosData.armor();
       PosBlockUtilsBonus.Window window = new PosBlockUtilsBonus.Window(Math.max(0, rocketsBuyBound), absorptionPosData.lastScaledTaken());
       ArrayList arrayList = new ArrayList();
 
       for (BlockPosHelperGapple.Tracked tracked : this.glwChgTrackedMap.values()) {
-         if (!tracked.glwChgActive && !canTimeFlag(tracked, time) && !(Vec3d.ofCenter(tracked.blockPos).distanceTo(vec3d) > 8.5)) {
+         if (!tracked.glwChgActive && !canTimeFlag(tracked, time) && !(Vec3.atCenterOf(tracked.blockPos).distanceTo(vec3d) > 8.5)) {
             arrayList.add(tracked);
          }
       }
@@ -256,8 +256,8 @@ public final class BlockPosHelperGapple {
       if (arrayList.isEmpty()) {
          this.updateInstancePos();
       } else {
-         arrayList.sort(Comparator.comparingDouble(feet -> Vec3d.ofCenter(((com.matrix.client.world.BlockPosHelperGapple.Tracked) feet).blockPos).squaredDistanceTo(vec3d)));
-         Vec3d vec3d2 = vecBlockingData == null ? null : (vecBlockingData.serverPos() != null ? vecBlockingData.serverPos() : vecBlockingData.pos());
+         arrayList.sort(Comparator.comparingDouble(feet -> Vec3.atCenterOf(((com.matrix.client.world.BlockPosHelperGapple.Tracked) feet).blockPos).distanceToSqr(vec3d)));
+         Vec3 vec3d2 = vecBlockingData == null ? null : (vecBlockingData.serverPos() != null ? vecBlockingData.serverPos() : vecBlockingData.pos());
          int value = vecBlockingData == null ? Integer.MIN_VALUE : vecBlockingData.id();
          PosBlockUtilsBonus.Armor armor2 = vecBlockingData != null && vecBlockingData.armor() != null ? vecBlockingData.armor() : PosBlockUtilsBonus.Armor.INSTANCE;
          PosBlockUtilsBonus.Window window2 = vecBlockingData == null
@@ -271,7 +271,7 @@ public final class BlockPosHelperGapple {
                break;
             }
 
-            Vec3d center = Vec3d.ofCenter(tracked2.blockPos);
+            Vec3 center = Vec3.atCenterOf(tracked2.blockPos);
             BlockPosHelperGapple.Eye vecFlag = this.getVecFlag(tracked2);
             boolean posFlag = tracked2.blockState >= 1;
             int blockPosBound = vecFlag.eye == null ? 99 : getValue(posFlag, getAmount(vecFlag.eye, tracked2.blockPos), vecFlag.glow);
@@ -380,17 +380,17 @@ public final class BlockPosHelperGapple {
       return tracked != null && !tracked.glwChgActive;
    }
 
-   private void handleChgBlock(World world2, long xancTime) {
+   private void handleChgBlock(Level world2, long xancTime) {
       Iterator iterator = this.glwChgTrackedMap.entrySet().iterator();
 
       while (iterator.hasNext()) {
          BlockPosHelperGapple.Tracked tracked = (BlockPosHelperGapple.Tracked)((Entry)iterator.next()).getValue();
          if (!tracked.glwChgActive) {
-            if (this.floored != null && Vec3d.ofCenter(tracked.blockPos).distanceTo(Vec3d.ofCenter(this.floored)) > 12.0) {
+            if (this.floored != null && Vec3.atCenterOf(tracked.blockPos).distanceTo(Vec3.atCenterOf(this.floored)) > 12.0) {
                iterator.remove();
             } else {
                BlockState blockState = world2.getBlockState(tracked.blockPos);
-               if (!blockState.isOf(Blocks.RESPAWN_ANCHOR)) {
+               if (!blockState.is(Blocks.RESPAWN_ANCHOR)) {
                   tracked.glwChgActive = true;
                   tracked.xancTime = xancTime;
 
@@ -398,7 +398,7 @@ public final class BlockPosHelperGapple {
                      tracked2.posActive = true;
                   }
                } else {
-                  int blockState2 = blockState.get(RespawnAnchorBlock.CHARGES);
+                  int blockState2 = blockState.getValue(RespawnAnchorBlock.CHARGE);
                   if (blockState2 != tracked.blockState) {
                      if (blockState2 > tracked.blockState) {
                         tracked.xancTimeGlwChg = xancTime;
@@ -443,7 +443,7 @@ public final class BlockPosHelperGapple {
       HimEtaData posHimEtaData2 = this.posHimEtaData;
       if (posHimEtaData2 != null && posHimEtaData2.isCell()) {
          StringBuilder stringBuilder = new StringBuilder(64);
-         BlockPos blockPos = this.floored == null ? BlockPos.ORIGIN : this.floored;
+         BlockPos blockPos = this.floored == null ? BlockPos.ZERO : this.floored;
          stringBuilder.append(posHimEtaData2.cell().getX() - blockPos.getX())
             .append(',')
             .append(posHimEtaData2.cell().getY() - blockPos.getY())
@@ -526,8 +526,8 @@ public final class BlockPosHelperGapple {
    void handleGlwChg(BlockPos pos2, BlockPosHelperGapple.Kind kind, int glwChgBound, long time) {
       if (pos2 != null && kind != null) {
          this.latestTick = Math.max(this.latestTick, time);
-         if (this.floored == null || !(Vec3d.ofCenter(pos2).distanceTo(Vec3d.ofCenter(this.floored)) > 12.0)) {
-            BlockPos immutable = pos2.toImmutable();
+         if (this.floored == null || !(Vec3.atCenterOf(pos2).distanceTo(Vec3.atCenterOf(this.floored)) > 12.0)) {
+            BlockPos immutable = pos2.immutable();
             long long2 = immutable.asLong();
 
             for (BlockPosHelperGapple.Tracked tracked : this.glwChgTrackedMap.values()) {
@@ -588,9 +588,9 @@ public final class BlockPosHelperGapple {
       long max, AbsorptionPosData absorptionPosData, List<VecBlockingData> list, VecBlockingData vecBlockingData, int flooredWorldValue, int rocketsBuyBound
    ) {
       this.latestTick = Math.max(this.latestTick, max);
-      MinecraftClient instance = MinecraftClient.getInstance();
-      ClientWorld world = instance.world;
-      ClientPlayerEntity player = instance.player;
+      Minecraft instance = Minecraft.getInstance();
+      ClientLevel world = instance.level;
+      LocalPlayer player = instance.player;
       if (world != null && player != null && absorptionPosData != null && absorptionPosData.pos() != null && absorptionPosData.box() != null) {
          if (world != this.world) {
             this.updateFlooredTime();
@@ -598,7 +598,7 @@ public final class BlockPosHelperGapple {
             this.latestTick = max;
          }
 
-         this.floored = BlockPos.ofFloored(absorptionPosData.pos());
+         this.floored = BlockPos.containing(absorptionPosData.pos());
          this.handleBowGapple(max, list);
          this.handle(max);
          this.handleChgBlock(world, max);
@@ -608,7 +608,7 @@ public final class BlockPosHelperGapple {
          }
 
          this.handleXancDeque(max);
-         if (World.NETHER.equals(world.getRegistryKey())) {
+         if (Level.NETHER.equals(world.dimension())) {
             this.updateInstancePos();
          } else {
             this.handleAmountPos(player, absorptionPosData, vecBlockingData, flooredWorldValue, rocketsBuyBound, max);
@@ -622,18 +622,18 @@ public final class BlockPosHelperGapple {
       return this.posHimEtaData;
    }
 
-   private void handleFlooredImmutable(World world2, long time) {
+   private void handleFlooredImmutable(Level world2, long time) {
       long flooredImmutableValue2 = this.flooredImmutableValue;
       this.flooredImmutableValue = time;
       if (this.floored != null) {
-         Mutable mutable = new Mutable();
+         MutableBlockPos mutable = new MutableBlockPos();
 
          for (int i = -3; i <= 3; i++) {
             for (int j = -6; j <= 6; j++) {
                for (int k = -6; k <= 6; k++) {
                   mutable.set(this.floored.getX() + j, this.floored.getY() + i, this.floored.getZ() + k);
                   BlockState blockState = world2.getBlockState(mutable);
-                  if (blockState.isOf(Blocks.RESPAWN_ANCHOR)) {
+                  if (blockState.is(Blocks.RESPAWN_ANCHOR)) {
                      long long2 = mutable.asLong();
                      BlockPosHelperGapple.Tracked tracked = this.glwChgTrackedMap.get(long2);
                      if (tracked == null || tracked.glwChgActive) {
@@ -642,7 +642,7 @@ public final class BlockPosHelperGapple {
                         }
 
                         long flooredImmutableValue = flooredImmutableValue2 != Long.MIN_VALUE && flooredImmutableValue2 < time ? flooredImmutableValue2 + 1L : time - 4L - 1L;
-                        this.handleAncTime(mutable.toImmutable(), blockState.get(RespawnAnchorBlock.CHARGES), time, flooredImmutableValue, false, this.getTime(long2, time));
+                        this.handleAncTime(mutable.immutable(), blockState.getValue(RespawnAnchorBlock.CHARGE), time, flooredImmutableValue, false, this.getTime(long2, time));
                      }
                   }
                }
@@ -705,7 +705,7 @@ public final class BlockPosHelperGapple {
 
    public void handleImmutable(BlockPos pos, long immutableValue) {
       if (pos != null) {
-         BlockPos immutable = pos.toImmutable();
+         BlockPos immutable = pos.immutable();
          this.flooredPositionMap.put(immutable.asLong(), immutableValue + 200L);
 
          for (BlockPosHelperGapple.Tracked tracked : this.glwChgTrackedMap.values()) {
@@ -746,12 +746,12 @@ public final class BlockPosHelperGapple {
       return long2 != null && long2 >= blockPosValue2 ? long2 - 200L : Long.MIN_VALUE;
    }
 
-   static boolean canCenterDistance(BlockPos pos, long centerDistanceValue, List<Vec3d> list, List<Long> list2) {
+   static boolean canCenterDistance(BlockPos pos, long centerDistanceValue, List<Vec3> list, List<Long> list2) {
       if (pos != null && list != null && list2 != null) {
-         Vec3d center = Vec3d.ofCenter(pos);
+         Vec3 center = Vec3.atCenterOf(pos);
 
          for (int i = 0; i < list.size() && i < list2.size(); i++) {
-            Vec3d vec3d = (Vec3d)list.get(i);
+            Vec3 vec3d = (Vec3)list.get(i);
             long boomtick = (Long)list2.get(i);
             if (vec3d != null && Math.abs(boomtick - centerDistanceValue) <= 1L && vec3d.distanceTo(center) <= 1.5) {
                return true;
@@ -768,7 +768,7 @@ public final class BlockPosHelperGapple {
       return this.copyOf;
    }
 
-   void handleDequeArray(Vec3d vec, float dequeArrayValue, long entityBound) {
+   void handleDequeArray(Vec3 vec, float dequeArrayValue, long entityBound) {
       if (vec != null && canFlag(dequeArrayValue)) {
          this.arrayDeque.addLast(new BlockPosHelperGapple.BoomRec(vec, entityBound));
 
@@ -780,7 +780,7 @@ public final class BlockPosHelperGapple {
 
    static int getSwingCenter(BlockPos pos, long swingCenterLimit, List<BlockPosHelperGapple.Cand> list) {
       if (pos != null && list != null) {
-         Vec3d center = Vec3d.ofCenter(pos);
+         Vec3 center = Vec3.atCenterOf(pos);
          int swingCenterValue = -1;
          double maxValue = Double.MAX_VALUE;
          int swingCenterValue2 = -1;
@@ -865,7 +865,7 @@ public final class BlockPosHelperGapple {
       return blockPosValue != Long.MIN_VALUE && blockPosLimit != Long.MIN_VALUE && blockPosLimit >= blockPosValue && blockPosLimit - blockPosValue <= blockPosLimit2;
    }
 
-   private boolean canVecDistance(BlockPosHelperGapple.Tracked tracked, Vec3d vec, Vec3d vec2, int vecDistanceValue, long vecDistanceValue2) {
+   private boolean canVecDistance(BlockPosHelperGapple.Tracked tracked, Vec3 vec, Vec3 vec2, int vecDistanceValue, long vecDistanceValue2) {
       if (tracked.posActive || Float.isNaN(tracked.creativeSpectator) || tracked.lastPosTick == Long.MIN_VALUE || vecDistanceValue2 - tracked.lastPosTick >= 4L || vecDistanceValue2 < tracked.lastPosTick) {
          return true;
       } else if (tracked.lastTrackedPos == null || tracked.lastTrackedPos.distanceTo(vec) > 0.3) {
@@ -875,7 +875,7 @@ public final class BlockPosHelperGapple {
       }
    }
 
-   static double getAmount(Vec3d vec, BlockPos pos) {
+   static double getAmount(Vec3 vec, BlockPos pos) {
       if (vec != null && pos != null) {
          double blockPosFactor = Math.max(Math.max(pos.getX() - vec.x, 0.0), vec.x - (pos.getX() + 1.0));
          double max2 = Math.max(Math.max(pos.getY() - vec.y, 0.0), vec.y - (pos.getY() + 1.0));
@@ -886,13 +886,13 @@ public final class BlockPosHelperGapple {
       }
    }
 
-   private record BoomRec(Vec3d center, long tick) {
+   private record BoomRec(Vec3 center, long tick) {
    }
 
-   record Cand(int id, Vec3d eye, long lastSwing) {
+   record Cand(int id, Vec3 eye, long lastSwing) {
    }
 
-   private record Eye(Vec3d eye, boolean glow) {
+   private record Eye(Vec3 eye, boolean glow) {
    }
 
    private static final class Foe {
@@ -902,7 +902,7 @@ public final class BlockPosHelperGapple {
       BowGappleType bowGappleType;
       boolean bowGappleActive;
       long bowGappleValue;
-      Vec3d vecVec3d;
+      Vec3 vecVec3d;
       long ancValue;
       BowGappleType bowGappleBowGappleType = BowGappleType.EMPTY;
       double lastXancLimit;
@@ -933,11 +933,11 @@ public final class BlockPosHelperGapple {
       int foeEntityId = -1;
       long lastPosTick;
       float boxBounding;
-      Vec3d vec3d2Pos;
+      Vec3 vec3d2Pos;
       int blockState;
       final List<BlockPos> glwChgBlockPosList;
       long xancTimeGlwChg = Long.MIN_VALUE;
-      Vec3d lastTrackedPos;
+      Vec3 lastTrackedPos;
       int posValue;
       final long xancValue;
       long xancTimeAnc;

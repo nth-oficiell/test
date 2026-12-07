@@ -3,13 +3,13 @@ package com.matrix.client.utils;
 import com.matrix.client.entity.ClientThreadUtils;
 import com.matrix.client.render.CodeCategoryUtils;
 import com.matrix.client.world.AbsorptionPosData;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import com.matrix.client.utils.BotActionType;
 import com.matrix.client.utils.HotbarSlotSwitcher;
 import com.matrix.client.utils.HandswapGate;
@@ -42,10 +42,10 @@ public final class AutoEatController {
       return maxTick != Long.MIN_VALUE && maxTick > cooldownPlayerValue ? maxTick - cooldownPlayerValue : 0L;
    }
 
-   private boolean requestGappleFetch(ClientPlayerEntity player, long inventoryStackValue) {
+   private boolean requestGappleFetch(LocalPlayer player, long inventoryStackValue) {
       if (this.stackInventory != null && this.inventorySelected.findSlotMatching(AutoEatController::isGoldenApple, false) < 0) {
          for (int i = 9; i <= 35; i++) {
-            if (isGoldenApple(player.getInventory().getStack(i))) {
+            if (isGoldenApple(player.getInventory().getItem(i))) {
                this.stackInventory.setKindBlockedUntil(HotbarKitRestocker.Kind.GAPPLE, inventoryStackValue + 60L);
                return true;
             }
@@ -58,7 +58,7 @@ public final class AutoEatController {
    }
 
    static boolean isGoldenApple(ItemStack stack) {
-      return stack != null && (stack.isOf(Items.GOLDEN_APPLE) || stack.isOf(Items.ENCHANTED_GOLDEN_APPLE));
+      return stack != null && (stack.is(Items.GOLDEN_APPLE) || stack.is(Items.ENCHANTED_GOLDEN_APPLE));
    }
 
    static boolean isReleasingWhileHolding(AutoEatController.EatState state, AutoEatController.EatState state2, boolean holdReleaseFlag) {
@@ -69,8 +69,8 @@ public final class AutoEatController {
       return selfPopData != null && selfPopData.cfg() != null && selfPopData.cfg().playstyle() != null ? selfPopData.cfg().playstyle() : CarefulBalancedType.TERMINATOR;
    }
 
-   private void releaseUseKey(MinecraftClient client, ClientPlayerEntity player, boolean optionsReleaseFlag) {
-      ElytraAutoUtils.handleRawPressed(client.options.useKey, CodeCategoryUtils.isKeyPressed(client.options.useKey));
+   private void releaseUseKey(Minecraft client, LocalPlayer player, boolean optionsReleaseFlag) {
+      ElytraAutoUtils.handleRawPressed(client.options.keyUse, CodeCategoryUtils.isKeyPressed(client.options.keyUse));
       this.useKeyHeld = false;
       if (isReleasingWhileHolding(AutoEatController.EatState.HOLD, AutoEatController.EatState.RELEASE, optionsReleaseFlag) && player.isUsingItem()) {
          this.sprintSneak.recordForcedInteract(OutboundPacketKind.RELEASE_USE);
@@ -84,16 +84,16 @@ public final class AutoEatController {
    private static boolean isEdibleFood(ItemStack stack) {
       if (stack == null || stack.isEmpty()) {
          return false;
-      } else if (stack.isOf(Items.GOLDEN_APPLE) || stack.isOf(Items.ENCHANTED_GOLDEN_APPLE)) {
+      } else if (stack.is(Items.GOLDEN_APPLE) || stack.is(Items.ENCHANTED_GOLDEN_APPLE)) {
          return false;
       } else {
-         return !stack.isOf(Items.CHORUS_FRUIT)
-               && !stack.isOf(Items.SUSPICIOUS_STEW)
-               && !stack.isOf(Items.POISONOUS_POTATO)
-               && !stack.isOf(Items.ROTTEN_FLESH)
-               && !stack.isOf(Items.SPIDER_EYE)
-               && !stack.isOf(Items.PUFFERFISH)
-            ? stack.contains(DataComponentTypes.FOOD)
+         return !stack.is(Items.CHORUS_FRUIT)
+               && !stack.is(Items.SUSPICIOUS_STEW)
+               && !stack.is(Items.POISONOUS_POTATO)
+               && !stack.is(Items.ROTTEN_FLESH)
+               && !stack.is(Items.SPIDER_EYE)
+               && !stack.is(Items.PUFFERFISH)
+            ? stack.has(DataComponents.FOOD)
             : false;
       }
    }
@@ -108,9 +108,9 @@ public final class AutoEatController {
          || this.eatState == AutoEatController.EatState.ABORT;
    }
 
-   private int findEatSlot(ClientPlayerEntity player, boolean selectedInventoryFlag, boolean selectedInventoryFlag2) {
+   private int findEatSlot(LocalPlayer player, boolean selectedInventoryFlag, boolean selectedInventoryFlag2) {
       if (selectedInventoryFlag) {
-         int selectedSlot = this.inventorySelected.findSlotMatching(stack -> isEdibleFood(stack) && player.canConsume(false), false);
+         int selectedSlot = this.inventorySelected.findSlotMatching(stack -> isEdibleFood(stack) && player.canEat(false), false);
          if (selectedSlot >= 0 || !selectedInventoryFlag2) {
             return selectedSlot;
          }
@@ -119,8 +119,8 @@ public final class AutoEatController {
       if (!selectedInventoryFlag2) {
          return -1;
       } else {
-         int slotMatching = this.inventorySelected.findSlotMatching(stack2 -> stack2.isOf(Items.ENCHANTED_GOLDEN_APPLE), false);
-         int slotMatching3 = this.inventorySelected.findSlotMatching(stack3 -> stack3.isOf(Items.GOLDEN_APPLE), false);
+         int slotMatching = this.inventorySelected.findSlotMatching(stack2 -> stack2.is(Items.ENCHANTED_GOLDEN_APPLE), false);
+         int slotMatching3 = this.inventorySelected.findSlotMatching(stack3 -> stack3.is(Items.GOLDEN_APPLE), false);
          if (selectedInventoryFlag) {
             return slotMatching3 >= 0 ? slotMatching3 : slotMatching;
          } else {
@@ -144,13 +144,13 @@ public final class AutoEatController {
       return this.eatSlot;
    }
 
-   private static boolean canEatSlot(ClientPlayerEntity player, int appleGoldenLimit) {
+   private static boolean canEatSlot(LocalPlayer player, int appleGoldenLimit) {
       if (appleGoldenLimit >= 0 && appleGoldenLimit < 9) {
-         ItemStack stack = player.getInventory().getStack(appleGoldenLimit);
+         ItemStack stack = player.getInventory().getItem(appleGoldenLimit);
          if (stack.isEmpty()) {
             return false;
          } else {
-            return !stack.isOf(Items.GOLDEN_APPLE) && !stack.isOf(Items.ENCHANTED_GOLDEN_APPLE) ? isEdibleFood(stack) && player.canConsume(false) : true;
+            return !stack.is(Items.GOLDEN_APPLE) && !stack.is(Items.ENCHANTED_GOLDEN_APPLE) ? isEdibleFood(stack) && player.canEat(false) : true;
          }
       } else {
          return false;
@@ -165,8 +165,8 @@ public final class AutoEatController {
       if (this.eatState != AutoEatController.EatState.SELECT
          && this.eatState != AutoEatController.EatState.START
          && this.eatState != AutoEatController.EatState.HOLD) {
-         MinecraftClient instance = MinecraftClient.getInstance();
-         ClientPlayerEntity player = instance.player;
+         Minecraft instance = Minecraft.getInstance();
+         LocalPlayer player = instance.player;
          if (player == null) {
             return false;
          } else {
@@ -174,7 +174,7 @@ public final class AutoEatController {
             if (abortReleaseValue < this.blockedUntilTick) {
                return false;
             } else {
-               boolean gappleAllowed2 = isGappleAllowed(abortReleaseValue, this.gappleCooldownUntilTick, player.getHungerManager().getFoodLevel() <= 6);
+               boolean gappleAllowed2 = isGappleAllowed(abortReleaseValue, this.gappleCooldownUntilTick, player.getFoodData().getFoodLevel() <= 6);
                int value = this.findEatSlot(player, flag, gappleAllowed2);
                if (value < 0) {
                   if (gappleAllowed2) {
@@ -236,9 +236,9 @@ public final class AutoEatController {
    }
 
    public AutoEatController.EatState tickEating(boolean abortReleaseFlag) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      ClientPlayerEntity player = instance.player;
-      if (player != null && instance.interactionManager != null && instance.options != null) {
+      Minecraft instance = Minecraft.getInstance();
+      LocalPlayer player = instance.player;
+      if (player != null && instance.gameMode != null && instance.options != null) {
          long time = ClientThreadUtils.getTime();
          switch (this.eatState) {
             case IDLE:
@@ -282,17 +282,17 @@ public final class AutoEatController {
                      boolean abortReleaseFlag4 = abortReleaseFlag3 && !abortReleaseFlag && this.ledgerHandswap.isSwitchBlockerClear() && this.ledgerHandswap.isRotationSynced();
                      boolean abortReleaseFlag5 = false;
                      if (abortReleaseFlag4) {
-                        ActionResult actionResult;
+                        InteractionResult actionResult;
                         try (HandswapGate.SwitchHandle handler = this.ledgerHandswap.acquireHandle()) {
-                           actionResult = instance.interactionManager.interactItem(player, Hand.MAIN_HAND);
+                           actionResult = instance.gameMode.useItem(player, InteractionHand.MAIN_HAND);
                         }
 
-                        abortReleaseFlag5 = actionResult != null && actionResult.isAccepted() && player.isUsingItem();
+                        abortReleaseFlag5 = actionResult != null && actionResult.consumesAction() && player.isUsingItem();
                         if (abortReleaseFlag5) {
-                           ElytraAutoUtils.handleRawPressed(instance.options.useKey, true);
+                           ElytraAutoUtils.handleRawPressed(instance.options.keyUse, true);
                            this.useKeyHeld = true;
                            this.holdTickCount = 0;
-                           this.eatingGoldenApple = isGoldenApple(player.getInventory().getStack(this.eatSlot));
+                           this.eatingGoldenApple = isGoldenApple(player.getInventory().getItem(this.eatSlot));
                            this.trackFlick.requestHold(BotActionType.EAT, 50);
                         }
                      }
@@ -321,7 +321,7 @@ public final class AutoEatController {
                      this.eatState = AutoEatController.EatState.DONE;
                      return AutoEatController.EatState.RELEASE;
                   } else {
-                     ElytraAutoUtils.handleRawPressed(instance.options.useKey, true);
+                     ElytraAutoUtils.handleRawPressed(instance.options.keyUse, true);
                      this.useKeyHeld = true;
                      this.trackFlick.requestHold(BotActionType.EAT, 50);
                      return AutoEatController.EatState.HOLD;
@@ -345,9 +345,9 @@ public final class AutoEatController {
    }
 
    private AutoEatController.EatState abortEating(long abortOptionsValue) {
-      MinecraftClient instance = MinecraftClient.getInstance();
+      Minecraft instance = Minecraft.getInstance();
       if (this.useKeyHeld && instance.options != null) {
-         ElytraAutoUtils.handleRawPressed(instance.options.useKey, CodeCategoryUtils.isKeyPressed(instance.options.useKey));
+         ElytraAutoUtils.handleRawPressed(instance.options.keyUse, CodeCategoryUtils.isKeyPressed(instance.options.keyUse));
       }
 
       this.useKeyHeld = false;
@@ -361,8 +361,8 @@ public final class AutoEatController {
    }
 
    public CaseMaxData getEatOption(SelfPopData selfPopData) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      ClientPlayerEntity player = instance.player;
+      Minecraft instance = Minecraft.getInstance();
+      LocalPlayer player = instance.player;
       if (player == null) {
          return CaseMaxData.getCaseMaxData(SurroundKitType.EAT, "no player");
       } else if (this.eatState != AutoEatController.EatState.SELECT
@@ -397,11 +397,11 @@ public final class AutoEatController {
    }
 
    public void cancelEating() {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      ClientPlayerEntity player = instance.player;
+      Minecraft instance = Minecraft.getInstance();
+      LocalPlayer player = instance.player;
       boolean abortReleaseFlag = this.eatState == AutoEatController.EatState.HOLD || this.eatState == AutoEatController.EatState.START || this.useKeyHeld;
       if (abortReleaseFlag && instance.options != null) {
-         ElytraAutoUtils.handleRawPressed(instance.options.useKey, CodeCategoryUtils.isKeyPressed(instance.options.useKey));
+         ElytraAutoUtils.handleRawPressed(instance.options.keyUse, CodeCategoryUtils.isKeyPressed(instance.options.keyUse));
          if (player != null && player.isUsingItem() && this.eatState == AutoEatController.EatState.HOLD) {
             this.sprintSneak.recordForcedInteract(OutboundPacketKind.RELEASE_USE);
          }

@@ -7,52 +7,52 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
-import net.minecraft.block.BlockRenderType;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.BlockRenderLayers;
-import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.RenderLayers;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.VertexConsumerProvider.Immediate;
-import net.minecraft.client.render.block.BlockRenderManager;
-import net.minecraft.client.util.BufferAllocator;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.fluid.FluidState;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.BlockPos.Mutable;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Direction.Axis;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.math.random.Random;
-import net.minecraft.util.shape.VoxelShape;
-import net.minecraft.world.BlockRenderView;
-import net.minecraft.world.LightType;
-import net.minecraft.world.biome.ColorResolver;
-import net.minecraft.world.chunk.light.LightingProvider;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.ItemBlockRenderTypes;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.MultiBufferSource.BufferSource;
+import net.minecraft.client.renderer.block.BlockRenderDispatcher;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.BlockPos.MutableBlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Direction.Axis;
+import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.BlockAndTintGetter;
+import net.minecraft.world.level.ColorResolver;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.lighting.LevelLightEngine;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import com.matrix.client.utils.BlockWaveMath;
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 
 public final class BlockWaveRenderer {
-   private final Random random;
+   private final RandomSource random;
    private long frameBudgetDeadlineNanos;
    private int[] statesBlockTable;
    private final BlockWaveRenderer.MeshRecorder meshRecorder;
    private double collisionMaxY;
    private final Vector3f vectorTransformVector3f;
    private int[] statesFloorTable;
-   private static Immediate immediate;
+   private static BufferSource immediate;
    private int currentStateId;
    private BlockState blockState;
    private final BlockWaveRenderer.SurfaceView surfaceView;
-   private ClientWorld world;
+   private ClientLevel world;
    private BlockState blockState2Block;
    private BlockState[] blockStates;
    private boolean empty;
@@ -60,23 +60,23 @@ public final class BlockWaveRenderer {
    private BlockState blockStateMutable;
    private int[] blockWaveTable;
    private float[] table;
-   private final MatrixStack matrixStack;
+   private final PoseStack matrixStack;
    private final Long2ObjectOpenHashMap<BlockWaveRenderer.Slot> long2ObjectOpenHashMap;
    private int blockWaveCount;
-   private final Mutable mutable;
+   private final MutableBlockPos mutable;
    private final ArrayList<BlockWaveRenderer.Slot> slotsHashSlotList = new ArrayList<>();
    private final ArrayDeque<BlockWaveRenderer.Wave> arrayDeque;
    private double mutableAmount;
    private int[] blockStateIds;
-   private final Mutable mutableMutable;
+   private final MutableBlockPos mutableMutable;
 
-   private boolean canMatrixStack(BlockRenderManager blockRenderManager, BlockState blockStateBlock, BlockPos pos2, float y) {
-      this.random.setSeed(blockStateBlock.getRenderingSeed(pos2));
-      List parts = blockRenderManager.getModel(blockStateBlock).getParts(this.random);
+   private boolean canMatrixStack(BlockRenderDispatcher blockRenderManager, BlockState blockStateBlock, BlockPos pos2, float y) {
+      this.random.setSeed(blockStateBlock.getSeed(pos2));
+      List parts = blockRenderManager.getBlockModel(blockStateBlock).collectParts(this.random);
       if (parts.isEmpty()) {
          return false;
       } else {
-         this.matrixStack.push();
+         this.matrixStack.pushPose();
 
          boolean matrixStack;
          try {
@@ -84,19 +84,19 @@ public final class BlockWaveRenderer {
                this.matrixStack.translate(0.0F, y, 0.0F);
             }
 
-            blockRenderManager.getModelRenderer().render(this.surfaceView, parts, blockStateBlock, pos2, this.matrixStack, this.meshRecorder, false, OverlayTexture.DEFAULT_UV);
+            blockRenderManager.getModelRenderer().tesselateBlock(this.surfaceView, parts, blockStateBlock, pos2, this.matrixStack, this.meshRecorder, false, OverlayTexture.NO_OVERLAY);
             return true;
          } catch (RuntimeException e) {
             matrixStack = false;
          } finally {
-            this.matrixStack.pop();
+            this.matrixStack.popPose();
          }
 
          return matrixStack;
       }
    }
 
-   public void handleDequeFlag(ClientWorld world, long dequeValue, double blockWaveValue, double blockWaveBound) {
+   public void handleDequeFlag(ClientLevel world, long dequeValue, double blockWaveValue, double blockWaveBound) {
       if (!this.arrayDeque.isEmpty() || !this.slotsHashSlotList.isEmpty()) {
          if (world != null && world == this.world) {
             this.handleDequeArray(dequeValue, blockWaveValue, blockWaveBound);
@@ -115,10 +115,10 @@ public final class BlockWaveRenderer {
    }
 
    private static boolean canMinMax(VoxelShape voxelShape) {
-      return voxelShape.getMin(Axis.X) <= 0.0625 && voxelShape.getMax(Axis.X) >= 0.9375 && voxelShape.getMin(Axis.Z) <= 0.0625 && voxelShape.getMax(Axis.Z) >= 0.9375;
+      return voxelShape.min(Axis.X) <= 0.0625 && voxelShape.max(Axis.X) >= 0.9375 && voxelShape.min(Axis.Z) <= 0.0625 && voxelShape.max(Axis.Z) >= 0.9375;
    }
 
-   private void handleAmountFlag(Matrix4f matrix, Vec3d vec, int blockWaveValue, boolean blockWaveFlag, float blockWaveValue2) {
+   private void handleAmountFlag(Matrix4f matrix, Vec3 vec, int blockWaveValue, boolean blockWaveFlag, float blockWaveValue2) {
       VertexConsumer vertexConsumer = null;
       int blockWaveCounter = 0;
 
@@ -147,7 +147,7 @@ public final class BlockWaveRenderer {
       }
    }
 
-   private boolean canStateBlock(ClientWorld world, int blockValue, int blockValue2, int blockValue3, double blockValue4) {
+   private boolean canStateBlock(ClientLevel world, int blockValue, int blockValue2, int blockValue3, double blockValue4) {
       int blockValue5 = blockValue3 + 1;
       int blockValue6 = blockValue3 - 1 - 4;
       double naN = Double.NaN;
@@ -183,18 +183,18 @@ public final class BlockWaveRenderer {
       }
    }
 
-   private static Immediate getImmediateCutout() {
+   private static BufferSource getImmediateCutout() {
       if (immediate == null) {
          LinkedHashMap linkedHashMap = new LinkedHashMap();
-         linkedHashMap.put(RenderLayers.solid(), new BufferAllocator(262144));
-         linkedHashMap.put(RenderLayers.cutout(), new BufferAllocator(262144));
-         immediate = VertexConsumerProvider.immediate(linkedHashMap, new BufferAllocator(16384));
+         linkedHashMap.put(RenderTypes.solidMovingBlock(), new ByteBufferBuilder(262144));
+         linkedHashMap.put(RenderTypes.cutoutMovingBlock(), new ByteBufferBuilder(262144));
+         immediate = MultiBufferSource.immediateWithBuffers(linkedHashMap, new ByteBufferBuilder(16384));
       }
 
       return immediate;
    }
 
-   private boolean canMutableState(ClientWorld world, BlockWaveRenderer.Slot slot) {
+   private boolean canMutableState(ClientLevel world, BlockWaveRenderer.Slot slot) {
       if (world.getBlockState(this.mutableMutable.set(slot.blockX, slot.mutableValue, slot.recorderMeshValue)) != slot.blockStateBlock) {
          return false;
       } else {
@@ -207,12 +207,12 @@ public final class BlockWaveRenderer {
       }
    }
 
-   public ClientWorld getWorld() {
+   public ClientLevel getWorld() {
       return this.world;
    }
 
    public void handleAmountFlag(
-      MatrixStack matrices2, Vec3d vec, long blockWaveValue, double blockWaveBound, double blockWaveValue2, double blockWaveValue3, boolean blockWaveFlag, int layerValue, boolean hsvRgbFlag, float blockWaveValue5
+      PoseStack matrices2, Vec3 vec, long blockWaveValue, double blockWaveBound, double blockWaveValue2, double blockWaveValue3, boolean blockWaveFlag, int layerValue, boolean hsvRgbFlag, float blockWaveValue5
    ) {
       this.handleDequeArray(blockWaveValue, blockWaveValue2, blockWaveValue3);
       if (!this.arrayDeque.isEmpty() && this.world != null) {
@@ -273,11 +273,11 @@ public final class BlockWaveRenderer {
          }
 
          if (blockWaveCounter2 != 0) {
-            Matrix4f positionMatrix = matrices2.peek().getPositionMatrix();
-            Immediate immediateCutout = getImmediateCutout();
-            this.handleLayerAmount(immediateCutout, RenderLayers.solid(), positionMatrix, vec, blockWaveFlag, layerValue, hsvRgbFlag, blockWaveValue5);
-            this.handleLayerAmount(immediateCutout, RenderLayers.cutout(), positionMatrix, vec, blockWaveFlag, layerValue, hsvRgbFlag, blockWaveValue5);
-            immediateCutout.draw();
+            Matrix4f positionMatrix = matrices2.last().pose();
+            BufferSource immediateCutout = getImmediateCutout();
+            this.handleLayerAmount(immediateCutout, RenderTypes.solidMovingBlock(), positionMatrix, vec, blockWaveFlag, layerValue, hsvRgbFlag, blockWaveValue5);
+            this.handleLayerAmount(immediateCutout, RenderTypes.cutoutMovingBlock(), positionMatrix, vec, blockWaveFlag, layerValue, hsvRgbFlag, blockWaveValue5);
+            immediateCutout.endBatch();
             if (blockWaveFlag) {
                this.handleAmountFlag(positionMatrix, vec, layerValue, hsvRgbFlag, blockWaveValue5);
             }
@@ -285,8 +285,8 @@ public final class BlockWaveRenderer {
       }
    }
 
-   private boolean canRecorderMesh(ClientWorld world, BlockWaveRenderer.Slot slot) {
-      BlockRenderManager blockRenderManager = MinecraftClient.getInstance().getBlockRenderManager();
+   private boolean canRecorderMesh(ClientLevel world, BlockWaveRenderer.Slot slot) {
+      BlockRenderDispatcher blockRenderManager = Minecraft.getInstance().getBlockRenderer();
       if (blockRenderManager == null) {
          return false;
       } else {
@@ -316,19 +316,19 @@ public final class BlockWaveRenderer {
 
                   slot.layerTable = this.meshRecorder.getValues(0.002F, slot.layerTable);
                   slot.slotValue = this.meshRecorder.quadCount;
-                  slot.blockLayer = BlockRenderLayers.getMovingBlockLayer(blockState);
+                  slot.blockLayer = ItemBlockRenderTypes.getMovingBlockRenderType(blockState);
                }
             } finally {
                this.surfaceView.updateStateDefault();
             }
 
-            slot.movingBlockLayer = BlockRenderLayers.getMovingBlockLayer(blockStateBlock);
-            VoxelShape outlineShape = blockStateBlock.getOutlineShape(world, this.mutableMutable.set(slot.blockX, slot.mutableValue, slot.recorderMeshValue));
-            double recorderMeshValue = outlineShape.isEmpty() ? 1.0 : outlineShape.getMax(Axis.Y);
+            slot.movingBlockLayer = ItemBlockRenderTypes.getMovingBlockRenderType(blockStateBlock);
+            VoxelShape outlineShape = blockStateBlock.getShape(world, this.mutableMutable.set(slot.blockX, slot.mutableValue, slot.recorderMeshValue));
+            double recorderMeshValue = outlineShape.isEmpty() ? 1.0 : outlineShape.max(Axis.Y);
             double blockWaveLimit = 0.0;
             if (blockState != null) {
-               VoxelShape outlineShape2 = blockState.getOutlineShape(world, this.mutable.set(slot.blockX, slot.mutableValue + 1, slot.recorderMeshValue));
-               blockWaveLimit = outlineShape2.isEmpty() ? 0.0 : outlineShape2.getMax(Axis.Y);
+               VoxelShape outlineShape2 = blockState.getShape(world, this.mutable.set(slot.blockX, slot.mutableValue + 1, slot.recorderMeshValue));
+               blockWaveLimit = outlineShape2.isEmpty() ? 0.0 : outlineShape2.max(Axis.Y);
             }
 
             slot.surfaceOffset = BlockWaveMath.getAmount(recorderMeshValue, blockState != null, blockWaveLimit);
@@ -386,11 +386,11 @@ public final class BlockWaveRenderer {
       } else {
          float hashRegistryValue = hsvRgbValue2 + slot.hsvRgbAmount * 0.6F;
          float hsvRgbValue4 = hashRegistryValue - (float)Math.floor(hashRegistryValue);
-         return MathHelper.hsvToRgb(hsvRgbValue4, 0.75F, 1.0F) & 16777215;
+         return Mth.hsvToRgb(hsvRgbValue4, 0.75F, 1.0F) & 16777215;
       }
    }
 
-   private void handleLayerAmount(Immediate immediate, RenderLayer renderLayer, Matrix4f matrix, Vec3d vec, boolean layerFlag, int layerValue, boolean hsvRgbFlag, float layerValue2) {
+   private void handleLayerAmount(BufferSource immediate, RenderType renderLayer, Matrix4f matrix, Vec3 vec, boolean layerFlag, int layerValue, boolean hsvRgbFlag, float layerValue2) {
       VertexConsumer vertexConsumer = null;
       int layerCounter = 0;
 
@@ -421,16 +421,16 @@ public final class BlockWaveRenderer {
       }
    }
 
-   public boolean canStatesFloor(ClientWorld world, double statesFloorValue, double statesFloorValue2, double statesFloorValue3, double coverageValue, int dequeArrayBound, double statesFloorLimit, long statesFloorValue6) {
+   public boolean canStatesFloor(ClientLevel world, double statesFloorValue, double statesFloorValue2, double statesFloorValue3, double coverageValue, int dequeArrayBound, double statesFloorLimit, long statesFloorValue6) {
       if (world != null && statesFloorLimit > 0.0) {
          if (world != this.world) {
             this.updateClearDeque();
             this.world = world;
          }
 
-         int floor = MathHelper.floor(statesFloorValue2 + 0.001);
-         int floorMaxWaves = MathHelper.floor(statesFloorValue);
-         int floorGain = MathHelper.floor(statesFloorValue3);
+         int floor = Mth.floor(statesFloorValue2 + 0.001);
+         int floorMaxWaves = Mth.floor(statesFloorValue);
+         int floorGain = Mth.floor(statesFloorValue3);
          int ceilRadius = (int)Math.ceil(coverageValue);
          int statesBlockSize = (2 * ceilRadius + 1) * (2 * ceilRadius + 1);
          this.handleStatesBlock(statesBlockSize);
@@ -487,15 +487,15 @@ public final class BlockWaveRenderer {
       }
    }
 
-   private boolean canEmptyMax(ClientWorld world, BlockState state2, BlockPos pos2) {
+   private boolean canEmptyMax(ClientLevel world, BlockState state2, BlockPos pos2) {
       if (!canCutoutMoving(state2)) {
          return false;
       } else {
-         VoxelShape outlineShape = state2.getOutlineShape(world, pos2);
+         VoxelShape outlineShape = state2.getShape(world, pos2);
          VoxelShape collisionShape = state2.getCollisionShape(world, pos2);
          boolean varEmpty = outlineShape.isEmpty();
          this.empty = collisionShape.isEmpty();
-         this.collisionMaxY = this.empty ? 0.0 : collisionShape.getMax(Axis.Y);
+         this.collisionMaxY = this.empty ? 0.0 : collisionShape.max(Axis.Y);
          return BlockWaveMath.canFlag(
             false,
             true,
@@ -503,8 +503,8 @@ public final class BlockWaveRenderer {
             false,
             false,
             varEmpty,
-            varEmpty ? 0.0 : outlineShape.getMin(Axis.Y),
-            varEmpty ? 0.0 : outlineShape.getMax(Axis.Y),
+            varEmpty ? 0.0 : outlineShape.min(Axis.Y),
+            varEmpty ? 0.0 : outlineShape.max(Axis.Y),
             !varEmpty && canMinMax(outlineShape),
             this.empty,
             this.collisionMaxY
@@ -538,18 +538,18 @@ public final class BlockWaveRenderer {
       }
    }
 
-   private static boolean canEmptyCollision(ClientWorld world, BlockState state2, BlockPos pos2) {
+   private static boolean canEmptyCollision(ClientLevel world, BlockState state2, BlockPos pos2) {
       return state2.isAir() || state2.getFluidState().isEmpty() && state2.getCollisionShape(world, pos2).isEmpty();
    }
 
-   private boolean canMutableMax(ClientWorld world, int mutableValue, int i, int mutableValue3, BlockState state2, BlockState blockState, BlockState state3) {
+   private boolean canMutableMax(ClientLevel world, int mutableValue, int i, int mutableValue3, BlockState state2, BlockState blockState, BlockState state3) {
       if (!canCutoutMoving(state2)) {
          return false;
       } else {
          this.mutable.set(mutableValue, i, mutableValue3);
          VoxelShape collisionShape = state2.getCollisionShape(world, this.mutable);
          boolean varEmpty = collisionShape.isEmpty();
-         double max = varEmpty ? 0.0 : collisionShape.getMax(Axis.Y);
+         double max = varEmpty ? 0.0 : collisionShape.max(Axis.Y);
          boolean mutableFlag = !varEmpty && canMinMax(collisionShape);
          if (!BlockWaveMath.canFlag(false, true, false, false, false, varEmpty, max, mutableFlag, true, false)) {
             return false;
@@ -588,14 +588,14 @@ public final class BlockWaveRenderer {
          );
          int vectorTransformValue5 = blockWaveLimit > 0.0F ? BlockWaveMath.getValue(vectorTransformValues[i + 3], vectorTransformValue4, blockWaveLimit) : vectorTransformValues[i + 3];
          int vectorTransformValue6 = vectorTransformValues[i + 7];
-         vertexConsumer.vertex(
+         vertexConsumer.addVertex(
             this.vectorTransformVector3f.x,
             this.vectorTransformVector3f.y,
             this.vectorTransformVector3f.z,
             vectorTransformValue5,
             Float.intBitsToFloat(vectorTransformValues[i + 4]),
             Float.intBitsToFloat(vectorTransformValues[i + 5]),
-            OverlayTexture.DEFAULT_UV,
+            OverlayTexture.NO_OVERLAY,
             vectorTransformValues[i + 6],
             (byte)vectorTransformValue6 / 127.0F,
             (byte)(vectorTransformValue6 >> 8) / 127.0F,
@@ -606,9 +606,9 @@ public final class BlockWaveRenderer {
    }
 
    private static boolean canCutoutMoving(BlockState state2) {
-      if (!state2.isAir() && state2.getRenderType() == BlockRenderType.MODEL && !state2.hasBlockEntity() && state2.getFluidState().isEmpty()) {
-         RenderLayer movingBlockLayer = BlockRenderLayers.getMovingBlockLayer(state2);
-         return movingBlockLayer == RenderLayers.solid() || movingBlockLayer == RenderLayers.cutout();
+      if (!state2.isAir() && state2.getRenderShape() == RenderShape.MODEL && !state2.hasBlockEntity() && state2.getFluidState().isEmpty()) {
+         RenderType movingBlockLayer = ItemBlockRenderTypes.getMovingBlockRenderType(state2);
+         return movingBlockLayer == RenderTypes.solidMovingBlock() || movingBlockLayer == RenderTypes.cutoutMovingBlock();
       } else {
          return false;
       }
@@ -623,10 +623,10 @@ public final class BlockWaveRenderer {
       this.arrayDeque = new ArrayDeque<>();
       this.meshRecorder = new BlockWaveRenderer.MeshRecorder();
       this.surfaceView = new BlockWaveRenderer.SurfaceView();
-      this.mutableMutable = new Mutable();
-      this.mutable = new Mutable();
-      this.matrixStack = new MatrixStack();
-      this.random = Random.create();
+      this.mutableMutable = new MutableBlockPos();
+      this.mutable = new MutableBlockPos();
+      this.matrixStack = new PoseStack();
+      this.random = RandomSource.create();
       this.vectorTransformVector3f = new Vector3f();
       this.blockWaveTable = new int[0];
       this.blockStateIds = new int[0];
@@ -695,7 +695,7 @@ public final class BlockWaveRenderer {
       private int vertexValue = -8;
 
       @Override
-      public VertexConsumer color(int colorValue, int colorValue2, int colorValue3, int colorValue4) {
+      public VertexConsumer setColor(int colorValue, int colorValue2, int colorValue3, int colorValue4) {
          if (this.isFlag()) {
             this.vertexTable[this.vertexValue + 3] = (colorValue4 & 0xFF) << 24 | (colorValue & 0xFF) << 16 | (colorValue2 & 0xFF) << 8 | colorValue3 & 0xFF;
          }
@@ -708,18 +708,18 @@ public final class BlockWaveRenderer {
       }
 
       @Override
-      public VertexConsumer vertex(float vertexValue, float vertexValue2, float quadUnfinishedValue) {
+      public VertexConsumer addVertex(float vertexValue, float vertexValue2, float quadUnfinishedValue) {
          this.handle(vertexValue, vertexValue2, quadUnfinishedValue);
          return this;
       }
 
       @Override
-      public VertexConsumer lineWidth(float lineWidthValue) {
+      public VertexConsumer setLineWidth(float lineWidthValue) {
          return this;
       }
 
       @Override
-      public VertexConsumer texture(float textureValue, float quadUnfinishedValue) {
+      public VertexConsumer setUv(float textureValue, float quadUnfinishedValue) {
          if (this.isFlag()) {
             this.vertexTable[this.vertexValue + 4] = Float.floatToRawIntBits(textureValue);
             this.vertexTable[this.vertexValue + 5] = Float.floatToRawIntBits(quadUnfinishedValue);
@@ -729,7 +729,7 @@ public final class BlockWaveRenderer {
       }
 
       @Override
-      public VertexConsumer color(int colorValue) {
+      public VertexConsumer setColor(int colorValue) {
          if (this.isFlag()) {
             this.vertexTable[this.vertexValue + 3] = colorValue;
          }
@@ -757,7 +757,7 @@ public final class BlockWaveRenderer {
       }
 
       @Override
-      public VertexConsumer normal(float normalValue, float meshRecorderLimit, float normalValue3) {
+      public VertexConsumer setNormal(float normalValue, float meshRecorderLimit, float normalValue3) {
          if (this.isFlag()) {
             this.vertexTable[this.vertexValue + 7] = getValue(normalValue, meshRecorderLimit, normalValue3);
          }
@@ -766,7 +766,7 @@ public final class BlockWaveRenderer {
       }
 
       @Override
-      public void vertex(float vertexValue, float vertexValue2, float vertexValue3, int vertexValue4, float quadUnfinishedValue, float vertexValue6, int vertexValue7, int vertexValue8, float meshRecorderValue, float meshRecorderLimit, float vertexValue11) {
+      public void addVertex(float vertexValue, float vertexValue2, float vertexValue3, int vertexValue4, float quadUnfinishedValue, float vertexValue6, int vertexValue7, int vertexValue8, float meshRecorderValue, float meshRecorderLimit, float vertexValue11) {
          this.handle(vertexValue, vertexValue2, vertexValue3);
          this.vertexTable[this.vertexValue + 3] = vertexValue4;
          this.vertexTable[this.vertexValue + 4] = Float.floatToRawIntBits(quadUnfinishedValue);
@@ -804,12 +804,12 @@ public final class BlockWaveRenderer {
       }
 
       @Override
-      public VertexConsumer overlay(int overlayValue, int overlayValue2) {
+      public VertexConsumer setUv1(int overlayValue, int overlayValue2) {
          return this;
       }
 
       @Override
-      public VertexConsumer light(int lightValue, int lightValue2) {
+      public VertexConsumer setUv2(int lightValue, int lightValue2) {
          if (this.isFlag()) {
             this.vertexTable[this.vertexValue + 6] = lightValue & 65535 | (lightValue2 & 65535) << 16;
          }
@@ -829,9 +829,9 @@ public final class BlockWaveRenderer {
       boolean recorderMeshActive;
       BlockState blockState;
       int layerValue;
-      RenderLayer blockLayer;
+      RenderType blockLayer;
       float surfaceOffset;
-      RenderLayer movingBlockLayer;
+      RenderType movingBlockLayer;
       float layerAmount;
       float blockWaveFactor;
       int slotValue;
@@ -848,13 +848,13 @@ public final class BlockWaveRenderer {
       }
    }
 
-   static final class SurfaceView implements BlockRenderView {
-      final Mutable mutable = new Mutable();
+   static final class SurfaceView implements BlockAndTintGetter {
+      final MutableBlockPos mutable = new MutableBlockPos();
       private BlockState blockState;
-      private static final BlockState defaultState = Blocks.AIR.getDefaultState();
-      private ClientWorld clientWorld;
-      private final Mutable lightLevelMutable;
-      final Mutable recorderMeshMutable = new Mutable();
+      private static final BlockState defaultState = Blocks.AIR.defaultBlockState();
+      private ClientLevel clientWorld;
+      private final MutableBlockPos lightLevelMutable;
+      final MutableBlockPos recorderMeshMutable = new MutableBlockPos();
       private BlockState defaultStateMutable;
       private int minLightY;
 
@@ -873,8 +873,8 @@ public final class BlockWaveRenderer {
       }
 
       @Override
-      public int getColor(BlockPos pos2, ColorResolver colorResolver) {
-         return this.clientWorld.getColor(this.mutable, colorResolver);
+      public int getBlockTint(BlockPos pos2, ColorResolver colorResolver) {
+         return this.clientWorld.getBlockTint(this.mutable, colorResolver);
       }
 
       @Override
@@ -882,7 +882,7 @@ public final class BlockWaveRenderer {
          return this.clientWorld.getHeight();
       }
 
-      void handleMutableState(ClientWorld clientWorld, int mutableValue, int mutableValue2, int mutableValue3, BlockState blockState, BlockState state2) {
+      void handleMutableState(ClientLevel clientWorld, int mutableValue, int mutableValue2, int mutableValue3, BlockState blockState, BlockState state2) {
          this.clientWorld = clientWorld;
          this.defaultStateMutable = blockState;
          this.blockState = state2 == null ? defaultState : state2;
@@ -892,13 +892,13 @@ public final class BlockWaveRenderer {
       }
 
       @Override
-      public float getBrightness(Direction direction, boolean brightnessFlag) {
-         return this.clientWorld.getBrightness(direction, brightnessFlag);
+      public float getShade(Direction direction, boolean brightnessFlag) {
+         return this.clientWorld.getShade(direction, brightnessFlag);
       }
 
       @Override
-      public LightingProvider getLightingProvider() {
-         return this.clientWorld.getLightingProvider();
+      public LevelLightEngine getLightEngine() {
+         return this.clientWorld.getLightEngine();
       }
 
       @Override
@@ -907,20 +907,20 @@ public final class BlockWaveRenderer {
       }
 
       SurfaceView() {
-         this.lightLevelMutable = new Mutable();
+         this.lightLevelMutable = new MutableBlockPos();
          this.defaultStateMutable = defaultState;
          this.blockState = defaultState;
       }
 
       @Override
-      public int getBottomY() {
-         return this.clientWorld.getBottomY();
+      public int getMinY() {
+         return this.clientWorld.getMinY();
       }
 
       @Override
-      public int getLightLevel(LightType lightType, BlockPos pos2) {
+      public int getBrightness(LightLayer lightType, BlockPos pos2) {
          this.lightLevelMutable.set(pos2.getX(), Math.max(pos2.getY(), this.minLightY), pos2.getZ());
-         return this.clientWorld.getLightLevel(lightType, this.lightLevelMutable);
+         return this.clientWorld.getBrightness(lightType, this.lightLevelMutable);
       }
 
       void updateStateDefault() {

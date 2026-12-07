@@ -4,12 +4,12 @@ import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.BooleanSetting;
 import com.matrix.client.config.IntegerSetting;
 import java.util.concurrent.ThreadLocalRandom;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.item.RangedWeaponItem;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.ProjectileWeaponItem;
 import ai.auth.Module;
 import com.matrix.client.utils.Cooldown;
 import com.matrix.client.utils.IconsPngType;
@@ -23,11 +23,11 @@ public class FastPlace extends Module {
 
    @Override
    public void onPostItemUse(Cooldown cooldown) {
-      ItemStack mainHandStack = mc.player.getMainHandStack();
-      ItemStack offHandStack = mc.player.getOffHandStack();
+      ItemStack mainHandStack = mc.player.getMainHandItem();
+      ItemStack offHandStack = mc.player.getOffhandItem();
       Item item = mainHandStack.getItem();
-      Item item2 = mc.player.getOffHandStack().getItem();
-      if (mainHandStack.isOf(Items.EXPERIENCE_BOTTLE) || offHandStack.isOf(Items.EXPERIENCE_BOTTLE) || !this.onlyXp.isEnabled()) {
+      Item item2 = mc.player.getOffhandItem().getItem();
+      if (mainHandStack.is(Items.EXPERIENCE_BOTTLE) || offHandStack.is(Items.EXPERIENCE_BOTTLE) || !this.onlyXp.isEnabled()) {
          if (!this.onlyXp.isEnabled()) {
             if (!(item instanceof BlockItem) && !(item2 instanceof BlockItem)) {
                if (!this.fastPlaceBooleanBase.isEnabled()) {
@@ -38,10 +38,10 @@ public class FastPlace extends Module {
             }
          }
 
-         if (item.getComponents().get(DataComponentTypes.FOOD) == null) {
-            if (item2.getComponents().get(DataComponentTypes.FOOD) == null) {
-               if (!mainHandStack.isOf(Items.RESPAWN_ANCHOR) && !mainHandStack.isOf(Items.GLOWSTONE) && !offHandStack.isOf(Items.RESPAWN_ANCHOR) && !offHandStack.isOf(Items.GLOWSTONE)) {
-                  if (!(item instanceof RangedWeaponItem) && !(item2 instanceof RangedWeaponItem)) {
+         if (item.components().get(DataComponents.FOOD) == null) {
+            if (item2.components().get(DataComponents.FOOD) == null) {
+               if (!mainHandStack.is(Items.RESPAWN_ANCHOR) && !mainHandStack.is(Items.GLOWSTONE) && !offHandStack.is(Items.RESPAWN_ANCHOR) && !offHandStack.is(Items.GLOWSTONE)) {
+                  if (!(item instanceof ProjectileWeaponItem) && !(item2 instanceof ProjectileWeaponItem)) {
                      int useCooldown = this.integerHelper.getValue();
                      if (this.anticheatSafe.isEnabled() && useCooldown < 2) {
                         double randomDouble = ThreadLocalRandom.current().nextDouble();

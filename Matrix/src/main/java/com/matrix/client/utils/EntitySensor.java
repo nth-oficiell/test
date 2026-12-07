@@ -7,26 +7,26 @@ import java.util.List;
 import java.util.Map.Entry;
 import java.util.Set;
 import java.util.UUID;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.Leashable;
-import net.minecraft.entity.decoration.ArmorStandEntity;
-import net.minecraft.entity.decoration.ItemFrameEntity;
-import net.minecraft.entity.mob.MobEntity;
-import net.minecraft.entity.passive.AbstractHorseEntity;
-import net.minecraft.entity.passive.AnimalEntity;
-import net.minecraft.entity.passive.IronGolemEntity;
-import net.minecraft.entity.passive.TameableEntity;
-import net.minecraft.entity.passive.VillagerEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.vehicle.AbstractChestBoatEntity;
-import net.minecraft.entity.vehicle.ChestMinecartEntity;
-import net.minecraft.entity.vehicle.StorageMinecartEntity;
-import net.minecraft.item.Items;
-import net.minecraft.world.Heightmap.Type;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Leashable;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.TamableAnimal;
+import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.entity.animal.equine.AbstractHorse;
+import net.minecraft.world.entity.animal.golem.IronGolem;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.decoration.ItemFrame;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.vehicle.boat.AbstractChestBoat;
+import net.minecraft.world.entity.vehicle.minecart.AbstractMinecartContainer;
+import net.minecraft.world.entity.vehicle.minecart.MinecartChest;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.levelgen.Heightmap.Types;
 import com.matrix.client.utils.SiteBook;
 import com.matrix.client.utils.Clue;
 
@@ -67,21 +67,21 @@ public final class EntitySensor {
       }
    }
 
-   private static boolean isShowArms(ArmorStandEntity armorStandEntity) {
+   private static boolean isShowArms(ArmorStand armorStandEntity) {
       for (EquipmentSlot equipmentSlot : EquipmentSlot.values()) {
-         if (equipmentSlot != EquipmentSlot.BODY && equipmentSlot != EquipmentSlot.SADDLE && !armorStandEntity.getEquippedStack(equipmentSlot).isEmpty()) {
+         if (equipmentSlot != EquipmentSlot.BODY && equipmentSlot != EquipmentSlot.SADDLE && !armorStandEntity.getItemBySlot(equipmentSlot).isEmpty()) {
             return true;
          }
       }
 
-      return armorStandEntity.shouldShowArms();
+      return armorStandEntity.showArms();
    }
 
-   public void handleFarmLeashed(ClientWorld clientWorld, ClientPlayerEntity player, SiteBook siteBook, boolean farmLeashedFlag, boolean farmLeashedFlag2, long farmLeashedValue) {
+   public void handleFarmLeashed(ClientLevel clientWorld, LocalPlayer player, SiteBook siteBook, boolean farmLeashedFlag, boolean farmLeashedFlag2, long farmLeashedValue) {
       double x = player.getX();
       double z = player.getZ();
       if (player.getVehicle() != null && this.farmLeashedUuidSet.size() < 64) {
-         this.farmLeashedUuidSet.add(player.getVehicle().getUuid());
+         this.farmLeashedUuidSet.add(player.getVehicle().getUUID());
       }
 
       double farmLeashedValue2 = 36864.0;
@@ -89,8 +89,8 @@ public final class EntitySensor {
       var arrayList2 = new ArrayList();
       var hashMap = new HashMap<EntityType<?>, List<EntitySensor.Spot>>();
 
-      for (Entity entity : clientWorld.getEntities()) {
-         if (entity != player && entity.isAlive() && !(entity instanceof PlayerEntity)) {
+      for (Entity entity : clientWorld.entitiesForRendering()) {
+         if (entity != player && entity.isAlive() && !(entity instanceof Player)) {
             double farmLeashedFactor = entity.getX() - x;
             double farmLeashedFactor2 = entity.getZ() - z;
             if (!(farmLeashedFactor * farmLeashedFactor + farmLeashedFactor2 * farmLeashedFactor2 > farmLeashedValue2)) {
@@ -98,9 +98,9 @@ public final class EntitySensor {
                int blockY = entity.getBlockY();
                int blockZ = entity.getBlockZ();
                if (!this.canPassengerHolder(entity, player)) {
-                  String uuidAsString = entity.getUuidAsString();
+                  String uuidAsString = entity.getStringUUID();
                   boolean farmLeashedFlag3 = !farmLeashedFlag2 || canTopMotion(clientWorld, blockX, blockY, blockZ);
-                  if (entity instanceof VillagerEntity villagerEntity) {
+                  if (entity instanceof Villager villagerEntity) {
                      boolean farmLeashedFlag4 = villagerEntity.getVillagerData().level() >= 2;
                      if (farmLeashedFlag3 && canNitwitNone(villagerEntity)) {
                         arrayList.add(new EntitySensor.Spot(blockX, blockY, blockZ, farmLeashedFlag4));
@@ -109,29 +109,29 @@ public final class EntitySensor {
                      if (farmLeashedFlag4) {
                         siteBook.canFlag(Clue.TRADED_VILLAGER, blockX, blockY, blockZ, "vil:" + uuidAsString, farmLeashedValue);
                      }
-                  } else if (entity instanceof IronGolemEntity) {
+                  } else if (entity instanceof IronGolem) {
                      if (farmLeashedFlag3) {
                         arrayList2.add(new EntitySensor.Spot(blockX, blockY, blockZ, false));
                      }
-                  } else if (entity instanceof ItemFrameEntity itemFrameEntity) {
-                     if (itemFrameEntity.getHeldItemStack().isEmpty() || farmLeashedFlag && itemFrameEntity.getHeldItemStack().isOf(Items.ELYTRA)) {
+                  } else if (entity instanceof ItemFrame itemFrameEntity) {
+                     if (itemFrameEntity.getItem().isEmpty() || farmLeashedFlag && itemFrameEntity.getItem().is(Items.ELYTRA)) {
                         continue;
                      }
 
                      siteBook.canFlag(Clue.ITEM_FRAME, blockX, blockY, blockZ, "frame:" + uuidAsString, farmLeashedValue);
-                  } else if (entity instanceof ArmorStandEntity armorStandEntity) {
+                  } else if (entity instanceof ArmorStand armorStandEntity) {
                      if (armorStandEntity.isMarker()) {
                         continue;
                      }
 
                      siteBook.canTimeJoin(Clue.ARMOR_STAND, blockX, blockY, blockZ, "stand:" + uuidAsString, isShowArms(armorStandEntity) ? Clue.ARMOR_STAND.clueWeight : 3, null, farmLeashedValue);
-                  } else if (entity instanceof StorageMinecartEntity && !(entity instanceof ChestMinecartEntity) || entity instanceof AbstractChestBoatEntity) {
+                  } else if (entity instanceof AbstractMinecartContainer && !(entity instanceof MinecartChest) || entity instanceof AbstractChestBoat) {
                      siteBook.canFlag(Clue.STORAGE_CART, blockX, blockY, blockZ, "cart:" + uuidAsString, farmLeashedValue);
                   }
 
-                  if (entity instanceof TameableEntity tameableEntity && tameableEntity.isTamed() || entity instanceof AbstractHorseEntity abstractHorseEntity && abstractHorseEntity.isTame()) {
+                  if (entity instanceof TamableAnimal tameableEntity && tameableEntity.isTame() || entity instanceof AbstractHorse abstractHorseEntity && abstractHorseEntity.isTamed()) {
                      siteBook.canFlag(Clue.PET, blockX, blockY, blockZ, "pet:" + uuidAsString, farmLeashedValue);
-                  } else if (entity instanceof MobEntity mobEntity && mobEntity.hasCustomName() && !(entity instanceof VillagerEntity)) {
+                  } else if (entity instanceof Mob mobEntity && mobEntity.hasCustomName() && !(entity instanceof Villager)) {
                      siteBook.canFlag(Clue.NAMED_MOB, blockX, blockY, blockZ, "name:" + uuidAsString, farmLeashedValue);
                   }
 
@@ -139,7 +139,7 @@ public final class EntitySensor {
                      siteBook.canFlag(Clue.LEASHED, blockX, blockY, blockZ, "leash:" + uuidAsString, farmLeashedValue);
                   }
 
-                  if (entity instanceof AnimalEntity && !(entity instanceof TameableEntity)) {
+                  if (entity instanceof Animal && !(entity instanceof TamableAnimal)) {
                      hashMap.computeIfAbsent(entity.getType(), entityType -> new ArrayList<>()).add(new EntitySensor.Spot(blockX, blockY, blockZ, false));
                   }
                }
@@ -151,14 +151,14 @@ public final class EntitySensor {
       handle(arrayList2, 3, 16, Clue.IRON_FARM, "farm:", siteBook, farmLeashedValue);
 
       for (Entry entry : hashMap.entrySet()) {
-         handle((List<EntitySensor.Spot>)entry.getValue(), 12, 10, Clue.ANIMAL_PEN, "pen:" + EntityType.getId((EntityType<?>)entry.getKey()) + ":", siteBook, farmLeashedValue);
+         handle((List<EntitySensor.Spot>)entry.getValue(), 12, 10, Clue.ANIMAL_PEN, "pen:" + EntityType.getKey((EntityType<?>)entry.getKey()) + ":", siteBook, farmLeashedValue);
       }
    }
 
-   static boolean canTopMotion(ClientWorld clientWorld, int topMotionValue, int blockY, int blockZ) {
-      int topY = clientWorld.getTopY(Type.MOTION_BLOCKING_NO_LEAVES, topMotionValue, blockZ);
-      if (topY <= clientWorld.getBottomY()) {
-         topY = clientWorld.getTopY(Type.MOTION_BLOCKING, topMotionValue, blockZ);
+   static boolean canTopMotion(ClientLevel clientWorld, int topMotionValue, int blockY, int blockZ) {
+      int topY = clientWorld.getHeight(Types.MOTION_BLOCKING_NO_LEAVES, topMotionValue, blockZ);
+      if (topY <= clientWorld.getMinY()) {
+         topY = clientWorld.getHeight(Types.MOTION_BLOCKING, topMotionValue, blockZ);
       }
 
       return blockY <= 0 && topY - blockY >= 4;
@@ -197,9 +197,9 @@ public final class EntitySensor {
       }
    }
 
-   private boolean canPassengerHolder(Entity entity, ClientPlayerEntity player) {
-      if (!entity.hasPassenger(player) && player.getVehicle() != entity && !this.farmLeashedUuidSet.contains(entity.getUuid())) {
-         return entity instanceof TameableEntity tameableEntity && tameableEntity.isTamed() && tameableEntity.isOwner(player)
+   private boolean canPassengerHolder(Entity entity, LocalPlayer player) {
+      if (!entity.hasPassenger(player) && player.getVehicle() != entity && !this.farmLeashedUuidSet.contains(entity.getUUID())) {
+         return entity instanceof TamableAnimal tameableEntity && tameableEntity.isTame() && tameableEntity.isOwnedBy(player)
             ? true
             : entity instanceof Leashable leashable && leashable.isLeashed() && leashable.getLeashHolder() == player;
       } else {
@@ -207,8 +207,8 @@ public final class EntitySensor {
       }
    }
 
-   private static boolean canNitwitNone(VillagerEntity villagerEntity) {
-      String idAsString = villagerEntity.getVillagerData().profession().getIdAsString();
+   private static boolean canNitwitNone(Villager villagerEntity) {
+      String idAsString = villagerEntity.getVillagerData().profession().getRegisteredName();
       return !idAsString.endsWith(":none") && !idAsString.endsWith(":nitwit");
    }
 

@@ -4,10 +4,10 @@ import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.BooleanSetting;
 import com.matrix.client.config.RangeSetting;
 import java.util.concurrent.ThreadLocalRandom;
-import net.minecraft.client.gui.screen.ingame.InventoryScreen;
-import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.item.Items;
-import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.Items;
 import ai.auth.Module;
 import com.matrix.client.utils.RefillPotion;
 import com.matrix.client.utils.EffectStackUtils;
@@ -33,11 +33,11 @@ public class PotionRefill extends Module {
    @Override
    protected void onReset() {
       if (mc.player != null) {
-         if (mc.currentScreen instanceof InventoryScreen inventoryScreen) {
+         if (mc.screen instanceof InventoryScreen inventoryScreen) {
             if (this.getInventoryStack() != -1 && this.iIiRefillPotion.canFlag(this.healthPotAmount)) {
-               int splashPotion = EffectStackUtils.getSplashPotion(9, 36, this.booleanBase.isEnabled() ? StatusEffects.INSTANT_HEALTH : null);
+               int splashPotion = EffectStackUtils.getSplashPotion(9, 36, this.booleanBase.isEnabled() ? MobEffects.INSTANT_HEALTH : null);
                if (splashPotion != -1) {
-                  mc.interactionManager.clickSlot(inventoryScreen.getScreenHandler().syncId, splashPotion, 0, SlotActionType.QUICK_MOVE, mc.player);
+                  mc.gameMode.handleInventoryMouseClick(inventoryScreen.getMenu().containerId, splashPotion, 0, ClickType.QUICK_MOVE, mc.player);
                   this.updateMinmaxPot();
                   this.iIiRefillPotion.updateTime();
                }
@@ -51,7 +51,7 @@ public class PotionRefill extends Module {
 
    private int getInventoryStack() {
       for (int i = 0; i < 9; i++) {
-         if (mc.player.getInventory().getStack(i).getItem() == Items.AIR) {
+         if (mc.player.getInventory().getItem(i).getItem() == Items.AIR) {
             return i;
          }
       }

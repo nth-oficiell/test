@@ -12,18 +12,18 @@ import com.matrix.client.render.VertexBuilderUtils;
 import com.matrix.client.render.VertexTextureFont;
 import java.awt.Color;
 import java.util.Arrays;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 import com.matrix.client.utils.PolylinePathMath;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.matrix.client.categories.visuals.NameTags;
 import com.matrix.client.categories.visuals.ShowHUD;
 
@@ -68,7 +68,7 @@ public final class PilotRender {
    private final int[] beamTipColors;
    private final Vector3f projectedPoint;
    private Camera camera;
-   private MatrixStack matrixStack;
+   private PoseStack matrixStack;
    private float digitWidth;
    private final int[] ringColors;
    private static final Color GRAY = new Color(-7630437, true);
@@ -134,7 +134,7 @@ public final class PilotRender {
       }
    }
 
-   private void renderOffscreenArrow(DrawContext context, VertexTextureFont vertexTextureFont, float pilotRenderValue, float scaledHeight, long nanoTime) {
+   private void renderOffscreenArrow(GuiGraphics context, VertexTextureFont vertexTextureFont, float pilotRenderValue, float scaledHeight, long nanoTime) {
       float angle = Float.isNaN(this.markerAngleRadians) ? (float) (Math.PI / 2) : this.markerAngleRadians;
       float cos = (float)Math.cos(angle);
       float sin = (float)Math.sin(angle);
@@ -240,14 +240,14 @@ public final class PilotRender {
          if (Math.abs(x2 - 1.0F) < 5.0E-4F) {
             vertexTextureFont.handleForStringFloat(pilotRenderText, pilotRenderValue, textBaselineY, color);
          } else {
-            MatrixStack matrixStack = MatrixClient.fontManager.getMatrixStack();
-            matrixStack.push();
+            PoseStack matrixStack = MatrixClient.fontManager.getMatrixStack();
+            matrixStack.pushPose();
 
             try {
                matrixStack.scale(x2, x2, 1.0F);
                vertexTextureFont.handleForStringFloat(pilotRenderText, pilotRenderValue / x2, textBaselineY / x2, color);
             } finally {
-               matrixStack.pop();
+               matrixStack.popPose();
             }
          }
       }
@@ -351,25 +351,25 @@ public final class PilotRender {
       }
    }
 
-   public void renderHud(DrawContext context, float scaledWidthValue, PilotRender.Scene scene) {
+   public void renderHud(GuiGraphics context, float scaledWidthValue, PilotRender.Scene scene) {
       if (!this.hudRenderFailed && context != null && scene != null) {
-         MinecraftClient instance = MinecraftClient.getInstance();
-         if (instance.player != null && instance.world != null && instance.gameRenderer != null) {
-            if (!instance.options.hudHidden && instance.currentScreen == null && MatrixClient.fontManager != null) {
+         Minecraft instance = Minecraft.getInstance();
+         if (instance.player != null && instance.level != null && instance.gameRenderer != null) {
+            if (!instance.options.hideGui && instance.screen == null && MatrixClient.fontManager != null) {
                boolean scaledWidthFlag = false;
 
                try {
                   MatrixClient.fontManager.setMatrixStack(this.matrixStack);
                   MatrixPeekUtilsRender.handleMatrixStack(this.matrixStack);
-                  double scaleFactor = instance.getWindow().getScaleFactor();
-                  int calculateScaleFactor = instance.getWindow().calculateScaleFactor(ShowHUD.getMax(instance), instance.forcesUnicodeFont());
+                  double scaleFactor = instance.getWindow().getGuiScale();
+                  int calculateScaleFactor = instance.getWindow().calculateScale(ShowHUD.getMax(instance), instance.isEnforceUnicode());
                   float scaledWidthDivisor = (float)(calculateScaleFactor / scaleFactor);
                   if (!(scaledWidthDivisor > 0.05F) || !Float.isFinite(scaledWidthDivisor)) {
                      scaledWidthDivisor = 1.0F;
                   }
 
-                  float scaledWidth = instance.getWindow().getScaledWidth();
-                  float scaledHeight = instance.getWindow().getScaledHeight();
+                  float scaledWidth = instance.getWindow().getGuiScaledWidth();
+                  float scaledHeight = instance.getWindow().getGuiScaledHeight();
                   if (Math.abs(scaledWidthDivisor - 1.0F) > 1.0E-4F) {
                      scaledWidth = Math.round(scaledWidth / scaledWidthDivisor);
                      scaledHeight = Math.round(scaledHeight / scaledWidthDivisor);
@@ -381,7 +381,7 @@ public final class PilotRender {
                   this.renderDestinationHud(context, instance, scene, scaledWidthDivisor, scaledWidth, scaledHeight);
                } catch (Throwable e) {
                   this.hudRenderFailed = true;
-                  this.matrixStack = new MatrixStack();
+                  this.matrixStack = new PoseStack();
                } finally {
                   if (scaledWidthFlag) {
                      MatrixRoundedUtils.scaledWidth = 0.0F;
@@ -421,7 +421,7 @@ public final class PilotRender {
       this.cameraRelativeVec = new Vector3f();
       this.projectionMatrix = new Matrix4f();
       this.charWidthCache = new float[256];
-      this.matrixStack = new MatrixStack();
+      this.matrixStack = new PoseStack();
       this.markerAngleRadians = Float.NaN;
       this.destinationText = "";
       this.distanceText = "";
@@ -454,7 +454,7 @@ public final class PilotRender {
    }
 
    private void renderOnscreenMarker(
-      DrawContext context, VertexTextureFont vertexTextureFont, float colorValue, float colorValue2, float clamp, float pilotRenderLimit, float pilotRenderValue, float scaledHeight, boolean colorFlag, long nanoTime
+      GuiGraphics context, VertexTextureFont vertexTextureFont, float colorValue, float colorValue2, float clamp, float pilotRenderLimit, float pilotRenderValue, float scaledHeight, boolean colorFlag, long nanoTime
    ) {
       float colorFactor = 0.9F * clamp;
       float pilotRenderFactor = 0.8F * clamp;
@@ -629,7 +629,7 @@ public final class PilotRender {
       }
    }
 
-   private void renderDestinationHud(DrawContext context, MinecraftClient client, PilotRender.Scene scene, float pilotRenderDivisor, float pilotRenderValue, float scaledHeight) {
+   private void renderDestinationHud(GuiGraphics context, Minecraft client, PilotRender.Scene scene, float pilotRenderDivisor, float pilotRenderValue, float scaledHeight) {
       long nanoTime = System.nanoTime();
       float pilotRenderValue3 = this.lastHudNanoTime == 0L ? 0.016F : Math.min(0.1F, (float)(nanoTime - this.lastHudNanoTime) / 1.0E9F);
       this.lastHudNanoTime = nanoTime;
@@ -639,9 +639,9 @@ public final class PilotRender {
          this.markerAngleRadians = Float.NaN;
          this.markerFadeProgress = 0.0F;
       } else if (isFiniteDouble(scene.destinationX) && isFiniteDouble(scene.destinationZ)) {
-         Camera camera = client.gameRenderer.getCamera();
+         Camera camera = client.gameRenderer.getMainCamera();
          if (camera != null) {
-            Vec3d cameraPos = camera.getCameraPos();
+            Vec3 cameraPos = camera.position();
             this.cameraX = cameraPos.x;
             this.cameraY = cameraPos.y;
             this.cameraZ = cameraPos.z;
@@ -686,7 +686,7 @@ public final class PilotRender {
                this.markerAngleRadians = wrapAngleRadians(this.markerAngleRadians + wrapAngleRadians(screenDirectionAngle - this.markerAngleRadians) * (1.0F - (float)Math.exp(-pilotRenderValue3 / 0.07F)));
             }
 
-            ClientPlayerEntity player = client.player;
+            LocalPlayer player = client.player;
             double destinationPitValue = isFiniteDouble(scene.distanceToDestination) && scene.distanceToDestination >= 0.0
                ? scene.distanceToDestination
                : Math.sqrt(square(scene.destinationX - player.getX()) + square(scene.destinationZ - player.getZ()));
@@ -697,7 +697,7 @@ public final class PilotRender {
                float amountForFloat = MatrixAmountUtils.getAmountForFloat(this.markerFadeProgress);
                float amountForFloat7 = MatrixAmountUtils.getAmountForFloat(1.0F - this.markerFadeProgress);
                if (amountForFloat * pilotRenderFactor > 0.01F) {
-                  float clamp = MathHelper.clamp(1.12F - (float)distance / 56.0F, 0.8F, 1.0F);
+                  float clamp = Mth.clamp(1.12F - (float)distance / 56.0F, 0.8F, 1.0F);
                   float panelOverlay = MatrixRoundedUtils.getPanelOverlay(amountForFloat * pilotRenderFactor);
 
                   try {
@@ -766,9 +766,9 @@ public final class PilotRender {
       }
    }
 
-   private boolean projectWorldPoint(MinecraftClient client, double vectorWindowValue, double vectorWindowValue2, double vectorWindowValue3) {
-      int framebufferWidth = client.getWindow().getFramebufferWidth();
-      int framebufferHeight = client.getWindow().getFramebufferHeight();
+   private boolean projectWorldPoint(Minecraft client, double vectorWindowValue, double vectorWindowValue2, double vectorWindowValue3) {
+      int framebufferWidth = client.getWindow().getWidth();
+      int framebufferHeight = client.getWindow().getHeight();
       if (framebufferWidth > 0 && framebufferHeight > 0) {
          this.viewportRect[0] = 0;
          this.viewportRect[1] = 0;
@@ -776,7 +776,7 @@ public final class PilotRender {
          this.viewportRect[3] = framebufferHeight;
          this.viewSpacePoint.set((float)(vectorWindowValue - this.cameraX), (float)(vectorWindowValue2 - this.cameraY), (float)(vectorWindowValue3 - this.cameraZ), 1.0F).mul(NameTags.MATRIX4F3);
          this.projectionMatrix.set(NameTags.MATRIX4F).mul(NameTags.MATRIX4_FMATRIX4F).project(this.viewSpacePoint.x, this.viewSpacePoint.y, this.viewSpacePoint.z, this.viewportRect, this.projectedPoint);
-         double scaleFactor = client.getWindow().getScaleFactor();
+         double scaleFactor = client.getWindow().getGuiScale();
          if (!(scaleFactor > 0.0)) {
             return false;
          } else {
@@ -853,8 +853,8 @@ public final class PilotRender {
       }
    }
 
-   private static double getMaxRenderDistance(MinecraftClient client) {
-      return Math.max(64.0, client.options.getClampedViewDistance() * 16.0 - 8.0);
+   private static double getMaxRenderDistance(Minecraft client) {
+      return Math.max(64.0, client.options.getEffectiveRenderDistance() * 16.0 - 8.0);
    }
 
    private void renderRouteLine(int cameraValue, double pilotValue, double cameraValue3, double cameraValue4, float cameraFactor, double seconds) {
@@ -927,9 +927,9 @@ public final class PilotRender {
    }
 
    private void renderWorldOverlay(QueueCommand queueCommand, PilotRender.Scene scene) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      ClientPlayerEntity player = instance.player;
-      if (player != null && instance.world != null && instance.gameRenderer != null) {
+      Minecraft instance = Minecraft.getInstance();
+      LocalPlayer player = instance.player;
+      if (player != null && instance.level != null && instance.gameRenderer != null) {
          long nanoTime = System.nanoTime();
          float cameraLerpValue = this.lastNanoTime == 0L ? 0.0F : Math.min(0.1F, (float)(nanoTime - this.lastNanoTime) / 1.0E9F);
          this.lastNanoTime = nanoTime;
@@ -937,24 +937,24 @@ public final class PilotRender {
          this.worldFadeProgress = cameraLerpFlag ? Math.min(1.0F, this.worldFadeProgress + cameraLerpValue / 0.26F) : Math.max(0.0F, this.worldFadeProgress - cameraLerpValue / 0.32F);
          if (!(this.worldFadeProgress <= 0.0F)) {
             float amountForFloat = MatrixAmountUtils.getAmountForFloat(this.worldFadeProgress);
-            this.camera = instance.gameRenderer.getCamera();
+            this.camera = instance.gameRenderer.getMainCamera();
             if (this.camera != null) {
-               Vec3d cameraPos = this.camera.getCameraPos();
+               Vec3 cameraPos = this.camera.position();
                this.cameraX = cameraPos.x;
                this.cameraY = cameraPos.y;
                this.cameraZ = cameraPos.z;
                this.worldMatrix = VertexBuilderUtils.getMatrix();
                this.framebufferHeight = VectorPlaneUtils.getFramebufferHeight();
                if (this.framebufferHeight > 0.001F) {
-                  this.resolutionScale = instance.getWindow().getFramebufferHeight() / 1080.0F;
+                  this.resolutionScale = instance.getWindow().getHeight() / 1080.0F;
                   this.lineWidthScale = Math.max(1.0F, this.resolutionScale);
                   this.maxRenderDistance = getMaxRenderDistance(instance);
                   this.accentColor = 0xFF000000 | MatrixEspUtils.releaseRightValue;
                   this.accentTintColor = CardMatrixUtils.getValue(this.accentColor, -1, 0.55);
                   double delta = queueCommand == null ? 1.0 : queueCommand.tickProgress;
-                  double lerp = MathHelper.lerp(delta, player.lastX, player.getX());
-                  double lerp2 = MathHelper.lerp(delta, player.lastY, player.getY());
-                  double lerp3 = MathHelper.lerp(delta, player.lastZ, player.getZ());
+                  double lerp = Mth.lerp(delta, player.xo, player.getX());
+                  double lerp2 = Mth.lerp(delta, player.yo, player.getY());
+                  double lerp3 = Mth.lerp(delta, player.zo, player.getZ());
                   double seconds = nanoTime / 1.0E9;
                   double sin = Math.sin(seconds * Math.PI * 2.0 / 2.6);
                   int amountsDestination = this.collectRoutePoints(scene, lerp, lerp2, lerp3);

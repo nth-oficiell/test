@@ -1,15 +1,15 @@
 package com.matrix.client.utils;
 
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Direction.Axis;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Direction.Axis;
+import net.minecraft.util.Mth;
 
 public final class MathDegreesUtils {
    private MathDegreesUtils() {
    }
 
    public static float[] getWrapDegrees(float wrapDegreesValue, float wrapDegreesValue2, float yawPitchValue, float f2, float wrapDegreesFactor, float wrapDegreesBound, float pilotStatusBound, float wrapDegreesDivisor) {
-      float wrapDegrees = MathHelper.wrapDegrees(yawPitchValue - wrapDegreesValue);
+      float wrapDegrees = Mth.wrapDegrees(yawPitchValue - wrapDegreesValue);
       float wrapDegreesFactor2 = f2 - wrapDegreesValue2;
       float distance = (float)Math.sqrt(wrapDegrees * wrapDegrees + wrapDegreesFactor2 * wrapDegreesFactor2);
       if (distance < 0.001F) {
@@ -23,17 +23,17 @@ public final class MathDegreesUtils {
             wrapDegreesValue6 = Math.round(wrapDegreesValue6 / wrapDegreesDivisor) * wrapDegreesDivisor;
          }
 
-         return new float[]{wrapDegreesValue + wrapDegreesValue5, MathHelper.clamp(wrapDegreesValue2 + wrapDegreesValue6, -90.0F, 90.0F)};
+         return new float[]{wrapDegreesValue + wrapDegreesValue5, Mth.clamp(wrapDegreesValue2 + wrapDegreesValue6, -90.0F, 90.0F)};
       }
    }
 
    public static Direction getCosSin(float cosSinValue, float cosSinFactor) {
       float angle = cosSinFactor * (float) (Math.PI / 180.0);
       float angle2 = -cosSinValue * (float) (Math.PI / 180.0);
-      float sin = MathHelper.sin(angle);
-      float cos = MathHelper.cos(angle);
-      float sin2 = MathHelper.sin(angle2);
-      float cos2 = MathHelper.cos(angle2);
+      float sin = Mth.sin(angle);
+      float cos = Mth.cos(angle);
+      float sin2 = Mth.sin(angle2);
+      float cos2 = Mth.cos(angle2);
       boolean cosSinFlag = sin2 > 0.0F;
       boolean cosSinFlag2 = sin < 0.0F;
       boolean cosSinFlag3 = cos2 > 0.0F;
@@ -57,27 +57,27 @@ public final class MathDegreesUtils {
       float degreesThrowValue5;
       if (direction.getAxis() == Axis.Y) {
          float degreesThrowFactor = direction == Direction.UP ? -1.0F : 1.0F;
-         degreesThrowValue5 = degreesThrowFactor * MathHelper.clamp(degreesThrowFactor * value, 51.0F + 5.0F * degreesThrowValue2, 87.0F - 3.0F * degreesThrowValue3);
+         degreesThrowValue5 = degreesThrowFactor * Mth.clamp(degreesThrowFactor * value, 51.0F + 5.0F * degreesThrowValue2, 87.0F - 3.0F * degreesThrowValue3);
          if (direction2 != null) {
-            degreesThrowValue22 = getWrapDegrees(degreesThrowValue, Direction.getHorizontalDegreesOrThrow(direction2), 33.0F + 5.0F * degreesThrowValue4);
+            degreesThrowValue22 = getWrapDegrees(degreesThrowValue, Direction.getYRot(direction2), 33.0F + 5.0F * degreesThrowValue4);
          }
       } else {
-         float horizontalDegreesOrThrow = Direction.getHorizontalDegreesOrThrow(direction);
+         float horizontalDegreesOrThrow = Direction.getYRot(direction);
          degreesThrowValue22 = getWrapDegrees(degreesThrowValue, horizontalDegreesOrThrow, 32.0F + 5.0F * degreesThrowValue3);
-         float degrees = Math.abs(MathHelper.wrapDegrees(degreesThrowValue22 - horizontalDegreesOrThrow));
+         float degrees = Math.abs(Mth.wrapDegrees(degreesThrowValue22 - horizontalDegreesOrThrow));
          float max = (float)Math.toDegrees(Math.atan(Math.cos(Math.toRadians(degrees)))) - (6.0F + 4.0F * degreesThrowValue4);
-         degreesThrowValue5 = MathHelper.clamp(value, -max, max);
+         degreesThrowValue5 = Mth.clamp(value, -max, max);
       }
 
       return new float[]{degreesThrowValue22, degreesThrowValue5};
    }
 
    public static boolean canDegreesHorizontal(Direction direction, Direction direction2, float degreesHorizontalValue, float cosSinFactor) {
-      return getCosSin(degreesHorizontalValue, cosSinFactor) != direction ? false : direction2 == null || Direction.fromHorizontalDegrees(degreesHorizontalValue) == direction2;
+      return getCosSin(degreesHorizontalValue, cosSinFactor) != direction ? false : direction2 == null || Direction.fromYRot(degreesHorizontalValue) == direction2;
    }
 
    static float getWrapDegrees(float wrapDegreesValue, float horizontalDegreesOrThrow, float max) {
-      float wrapDegrees = MathHelper.wrapDegrees(wrapDegreesValue - horizontalDegreesOrThrow);
-      return wrapDegreesValue + (MathHelper.clamp(wrapDegrees, -max, max) - wrapDegrees);
+      float wrapDegrees = Mth.wrapDegrees(wrapDegreesValue - horizontalDegreesOrThrow);
+      return wrapDegreesValue + (Mth.clamp(wrapDegrees, -max, max) - wrapDegrees);
    }
 }

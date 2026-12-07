@@ -5,14 +5,14 @@ import com.matrix.client.config.BooleanSetting;
 import com.matrix.client.config.DoubleSetting;
 import com.matrix.client.config.EnumSetting;
 import com.matrix.client.entity.EntityEyeUtils;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.Arm;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.RotationAxis;
 import ai.auth.Module;
 import com.matrix.client.utils.IconsPngType;
 import com.matrix.client.utils.QuintBounceType;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+import net.minecraft.client.Minecraft;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.HumanoidArm;
 
 public class HandCustomer extends Module {
    private final EnumSetting enumHelper;
@@ -49,14 +49,14 @@ public class HandCustomer extends Module {
       }
    }
 
-   private void handleMultiplyDegrees(MatrixStack matrixStack, Arm arm, float multiplyDegreesFactor, float multiplyDegreesFactor2) {
-      int multiplyDegreesFactor3 = arm == Arm.RIGHT ? 1 : -1;
-      float sin = MathHelper.sin(multiplyDegreesFactor * multiplyDegreesFactor * (float) Math.PI);
-      matrixStack.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(multiplyDegreesFactor3 * (45.0F + sin * -20.0F * multiplyDegreesFactor2)));
-      float sin2 = MathHelper.sin(MathHelper.sqrt(multiplyDegreesFactor) * (float) Math.PI);
-      matrixStack.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(multiplyDegreesFactor3 * sin2 * -20.0F * multiplyDegreesFactor2));
-      matrixStack.multiply(RotationAxis.POSITIVE_X.rotationDegrees(sin2 * -80.0F * multiplyDegreesFactor2));
-      matrixStack.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(multiplyDegreesFactor3 * -45.0F));
+   private void handleMultiplyDegrees(PoseStack matrixStack, HumanoidArm arm, float multiplyDegreesFactor, float multiplyDegreesFactor2) {
+      int multiplyDegreesFactor3 = arm == HumanoidArm.RIGHT ? 1 : -1;
+      float sin = Mth.sin(multiplyDegreesFactor * multiplyDegreesFactor * (float) Math.PI);
+      matrixStack.mulPose(Axis.YP.rotationDegrees(multiplyDegreesFactor3 * (45.0F + sin * -20.0F * multiplyDegreesFactor2)));
+      float sin2 = Mth.sin(Mth.sqrt(multiplyDegreesFactor) * (float) Math.PI);
+      matrixStack.mulPose(Axis.ZP.rotationDegrees(multiplyDegreesFactor3 * sin2 * -20.0F * multiplyDegreesFactor2));
+      matrixStack.mulPose(Axis.XP.rotationDegrees(sin2 * -80.0F * multiplyDegreesFactor2));
+      matrixStack.mulPose(Axis.YP.rotationDegrees(multiplyDegreesFactor3 * -45.0F));
    }
 
    public HandCustomer() {
@@ -147,9 +147,9 @@ public class HandCustomer extends Module {
       );
    }
 
-   public void handleTranslateRight(MatrixStack matrixStack, Arm arm) {
+   public void handleTranslateRight(PoseStack matrixStack, HumanoidArm arm) {
       if (this.isBase() && this.multiplyDegreesBooleanBase.isEnabled()) {
-         if (arm == Arm.RIGHT) {
+         if (arm == HumanoidArm.RIGHT) {
             matrixStack.translate((float)this.rightXHelper.getValue(), (float)this.translateRightDoubleHelper.getValue(), (float)this.rightZHelper.getValue());
          } else {
             matrixStack.translate(-((float)this.leftXHelper.getValue()), (float)this.leftYHelper.getValue(), (float)this.leftZHelper.getValue());
@@ -157,7 +157,7 @@ public class HandCustomer extends Module {
       }
    }
 
-   public boolean canMultiplyDegrees(float multiplyDegreesValue, float multiplyDegreesFactor, MatrixStack matrixStack, float side, Arm arm) {
+   public boolean canMultiplyDegrees(float multiplyDegreesValue, float multiplyDegreesFactor, PoseStack matrixStack, float side, HumanoidArm arm) {
       if (!this.isBase()) {
          return false;
       } else {
@@ -176,9 +176,9 @@ public class HandCustomer extends Module {
             }
          } else {
             boolean multiplyDegrees = true;
-            boolean multiplyDegreesFlag3 = arm == Arm.RIGHT;
+            boolean multiplyDegreesFlag3 = arm == HumanoidArm.RIGHT;
             int multiplyDegreesFactor2 = multiplyDegreesFlag3 ? 1 : -1;
-            Arm arm3 = MinecraftClient.getInstance().options.getMainArm().getValue();
+            HumanoidArm arm3 = Minecraft.getInstance().options.mainHand().get();
             boolean multiplyDegreesFlag4 = arm == arm3;
             matrixStack.translate(multiplyDegreesFactor2 * 0.56F, -0.52F, -0.72F);
             if (this.spinToggle.isEnabled()) {
@@ -195,7 +195,7 @@ public class HandCustomer extends Module {
                   float seconds = (float)(System.currentTimeMillis() % 360000L) / 1000.0F;
                   float multiplyDegreesFactor3 = this.multiplyDegreesEnumHelper.getCurrentOption().equals("Backward") ? 1.0F : -1.0F;
                   float multiplyDegreesValue3 = seconds * ((float)this.spinSpeedHelper.getValue() / 5.0F) * multiplyDegreesFactor3;
-                  matrixStack.multiply(RotationAxis.POSITIVE_X.rotationDegrees(360.0F * multiplyDegreesValue3));
+                  matrixStack.mulPose(Axis.XP.rotationDegrees(360.0F * multiplyDegreesValue3));
                }
             }
 
@@ -208,131 +208,131 @@ public class HandCustomer extends Module {
                   default:
                      break;
                   case "Block":
-                     matrixStack.multiply(RotationAxis.POSITIVE_X.rotationDegrees(multiplyDegreesFactor2 * -45));
-                     matrixStack.multiply(RotationAxis.POSITIVE_Z.rotationDegrees((float)(multiplyDegreesFactor2 * 45 + 90.0F * multiplyDegreesFactor4 * Math.sin(unaryOperator * Math.PI))));
-                     matrixStack.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(multiplyDegreesFactor2 * -90.0F));
+                     matrixStack.mulPose(Axis.XP.rotationDegrees(multiplyDegreesFactor2 * -45));
+                     matrixStack.mulPose(Axis.ZP.rotationDegrees((float)(multiplyDegreesFactor2 * 45 + 90.0F * multiplyDegreesFactor4 * Math.sin(unaryOperator * Math.PI))));
+                     matrixStack.mulPose(Axis.YP.rotationDegrees(multiplyDegreesFactor2 * -90.0F));
                      break;
                   case "Smooth":
                      this.handleMultiplyDegrees(matrixStack, arm, unaryOperator, multiplyDegreesFactor4);
                      break;
                   case "Akrien":
                      if (unaryOperator > 0.0F) {
-                        float sin = MathHelper.sin(MathHelper.sqrt(unaryOperator) * (float) Math.PI);
+                        float sin = Mth.sin(Mth.sqrt(unaryOperator) * (float) Math.PI);
                         matrixStack.translate(0.0F, multiplyDegreesFactor * -0.2F + 0.02F, 0.02F);
-                        matrixStack.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(45 * multiplyDegreesFactor2));
-                        matrixStack.multiply(RotationAxis.POSITIVE_X.rotationDegrees(sin * -85.0F * multiplyDegreesFactor4));
+                        matrixStack.mulPose(Axis.YP.rotationDegrees(45 * multiplyDegreesFactor2));
+                        matrixStack.mulPose(Axis.XP.rotationDegrees(sin * -85.0F * multiplyDegreesFactor4));
                         matrixStack.translate(-0.1F * multiplyDegreesFactor2, 0.28F, 0.2F);
-                        matrixStack.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-85.0F));
+                        matrixStack.mulPose(Axis.XP.rotationDegrees(-85.0F));
                      } else {
                         this.handleMultiplyDegrees(matrixStack, arm, unaryOperator, multiplyDegreesFactor4);
                      }
                      break;
                   case "Stab":
                      float sin2 = (float)Math.sin(unaryOperator * (Math.PI / 2) * 2.0);
-                     matrixStack.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(90 * multiplyDegreesFactor2));
-                     matrixStack.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(-70 * multiplyDegreesFactor2));
-                     matrixStack.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-100.0F - 60.0F * multiplyDegreesFactor4 * sin2));
+                     matrixStack.mulPose(Axis.YP.rotationDegrees(90 * multiplyDegreesFactor2));
+                     matrixStack.mulPose(Axis.ZP.rotationDegrees(-70 * multiplyDegreesFactor2));
+                     matrixStack.mulPose(Axis.XP.rotationDegrees(-100.0F - 60.0F * multiplyDegreesFactor4 * sin2));
                      break;
                   case "Spin":
-                     matrixStack.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-unaryOperator * 360.0F * multiplyDegreesFactor4 * 3.3F));
+                     matrixStack.mulPose(Axis.XP.rotationDegrees(-unaryOperator * 360.0F * multiplyDegreesFactor4 * 3.3F));
                      break;
                   case "Punch":
                      float sin3 = (float)Math.sin(unaryOperator * (Math.PI / 2) * 2.0);
-                     matrixStack.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(45.0F));
-                     matrixStack.multiply(RotationAxis.POSITIVE_X.rotationDegrees(sin3 * -40.0F * multiplyDegreesFactor4));
-                     matrixStack.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(30.0F));
-                     matrixStack.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-80.0F));
-                     matrixStack.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(60.0F));
+                     matrixStack.mulPose(Axis.YP.rotationDegrees(45.0F));
+                     matrixStack.mulPose(Axis.XP.rotationDegrees(sin3 * -40.0F * multiplyDegreesFactor4));
+                     matrixStack.mulPose(Axis.YP.rotationDegrees(30.0F));
+                     matrixStack.mulPose(Axis.XP.rotationDegrees(-80.0F));
+                     matrixStack.mulPose(Axis.YP.rotationDegrees(60.0F));
                      break;
                   case "Down":
-                     float sin4 = MathHelper.sin(unaryOperator * (float) Math.PI);
+                     float sin4 = Mth.sin(unaryOperator * (float) Math.PI);
                      matrixStack.translate(0.0F, -sin4 * 0.8F * multiplyDegreesFactor4, 0.0F);
                      break;
                   case "Custom":
-                     float sin5 = MathHelper.sin(MathHelper.sqrt(unaryOperator) * (float) Math.PI);
+                     float sin5 = Mth.sin(Mth.sqrt(unaryOperator) * (float) Math.PI);
                      float multiplyDegreesFactor5 = (float)this.customSwingXHelper.getValue();
                      float multiplyDegreesFactor6 = (float)this.customSwingYHelper.getValue();
                      float multiplyDegreesFactor7 = (float)this.handCustomerDoubleHelper.getValue();
                      float multiplyDegreesValue4 = (float)this.multiplyDegreesDoubleHelper.getValue();
                      if (multiplyDegreesValue4 != 0.0F) {
-                        matrixStack.multiply(RotationAxis.POSITIVE_X.rotationDegrees(multiplyDegreesValue4));
+                        matrixStack.mulPose(Axis.XP.rotationDegrees(multiplyDegreesValue4));
                      }
 
-                     matrixStack.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(multiplyDegreesFactor2 * (45.0F + sin5 * -20.0F * multiplyDegreesFactor5)));
-                     matrixStack.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(multiplyDegreesFactor2 * sin5 * -20.0F * multiplyDegreesFactor6));
-                     matrixStack.multiply(RotationAxis.POSITIVE_X.rotationDegrees(sin5 * -80.0F * multiplyDegreesFactor7));
-                     matrixStack.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(multiplyDegreesFactor2 * -45.0F));
+                     matrixStack.mulPose(Axis.YP.rotationDegrees(multiplyDegreesFactor2 * (45.0F + sin5 * -20.0F * multiplyDegreesFactor5)));
+                     matrixStack.mulPose(Axis.ZP.rotationDegrees(multiplyDegreesFactor2 * sin5 * -20.0F * multiplyDegreesFactor6));
+                     matrixStack.mulPose(Axis.XP.rotationDegrees(sin5 * -80.0F * multiplyDegreesFactor7));
+                     matrixStack.mulPose(Axis.YP.rotationDegrees(multiplyDegreesFactor2 * -45.0F));
                      break;
                   case "Smooth2":
                      float multiplyDegreesValue5 = (float)this.strengthHelper.getValue() * 10.0F;
-                     float sin6 = MathHelper.sin(unaryOperator * unaryOperator * (float) Math.PI);
-                     float sin7 = MathHelper.sin(MathHelper.sqrt(unaryOperator) * (float) Math.PI);
-                     matrixStack.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(45.0F + sin6 * (-multiplyDegreesValue5 / 4.0F)));
-                     matrixStack.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(sin7 * -(multiplyDegreesValue5 / 4.0F)));
-                     matrixStack.multiply(RotationAxis.POSITIVE_X.rotationDegrees(sin7 * -multiplyDegreesValue5));
-                     matrixStack.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-45.0F));
+                     float sin6 = Mth.sin(unaryOperator * unaryOperator * (float) Math.PI);
+                     float sin7 = Mth.sin(Mth.sqrt(unaryOperator) * (float) Math.PI);
+                     matrixStack.mulPose(Axis.YP.rotationDegrees(45.0F + sin6 * (-multiplyDegreesValue5 / 4.0F)));
+                     matrixStack.mulPose(Axis.ZP.rotationDegrees(sin7 * -(multiplyDegreesValue5 / 4.0F)));
+                     matrixStack.mulPose(Axis.XP.rotationDegrees(sin7 * -multiplyDegreesValue5));
+                     matrixStack.mulPose(Axis.YP.rotationDegrees(-45.0F));
                      break;
                   case "Self":
-                     float sin8 = MathHelper.sin(unaryOperator * (float) Math.PI);
-                     matrixStack.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(90.0F));
-                     matrixStack.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(-30.0F));
-                     matrixStack.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-45.0F - (float)this.strengthHelper.getValue() * 10.0F * sin8));
+                     float sin8 = Mth.sin(unaryOperator * (float) Math.PI);
+                     matrixStack.mulPose(Axis.YP.rotationDegrees(90.0F));
+                     matrixStack.mulPose(Axis.ZP.rotationDegrees(-30.0F));
+                     matrixStack.mulPose(Axis.XP.rotationDegrees(-45.0F - (float)this.strengthHelper.getValue() * 10.0F * sin8));
                      break;
                   case "Forward":
-                     float sin9 = MathHelper.sin(MathHelper.sqrt(unaryOperator) * (float) Math.PI);
+                     float sin9 = Mth.sin(Mth.sqrt(unaryOperator) * (float) Math.PI);
                      matrixStack.translate(0.0, 0.0, -0.3 * sin9);
-                     matrixStack.multiply(RotationAxis.POSITIVE_X.rotationDegrees(sin9 * -35.0F));
-                     matrixStack.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(sin9 * 35.0F));
+                     matrixStack.mulPose(Axis.XP.rotationDegrees(sin9 * -35.0F));
+                     matrixStack.mulPose(Axis.ZP.rotationDegrees(sin9 * 35.0F));
                      break;
                   case "Self2":
-                     float sin10 = MathHelper.sin(unaryOperator * (float) Math.PI);
-                     matrixStack.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(90.0F));
-                     matrixStack.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(-60.0F));
-                     matrixStack.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-45.0F - (float)this.strengthHelper.getValue() * 10.0F * sin10));
+                     float sin10 = Mth.sin(unaryOperator * (float) Math.PI);
+                     matrixStack.mulPose(Axis.YP.rotationDegrees(90.0F));
+                     matrixStack.mulPose(Axis.ZP.rotationDegrees(-60.0F));
+                     matrixStack.mulPose(Axis.XP.rotationDegrees(-45.0F - (float)this.strengthHelper.getValue() * 10.0F * sin10));
                      break;
                   case "Down2":
-                     float sin11 = MathHelper.sin(unaryOperator * (float) Math.PI);
+                     float sin11 = Mth.sin(unaryOperator * (float) Math.PI);
                      matrixStack.translate(0.0F, -(sin11 * (float)this.strengthHelper.getValue() / 24.0F), 0.0F);
-                     matrixStack.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(90.0F));
-                     matrixStack.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(-30.0F));
-                     matrixStack.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-90.0F));
+                     matrixStack.mulPose(Axis.YP.rotationDegrees(90.0F));
+                     matrixStack.mulPose(Axis.ZP.rotationDegrees(-30.0F));
+                     matrixStack.mulPose(Axis.XP.rotationDegrees(-90.0F));
                      break;
                   case "Touch":
-                     float sin12 = MathHelper.sin(unaryOperator * (float) Math.PI);
+                     float sin12 = Mth.sin(unaryOperator * (float) Math.PI);
                      matrixStack.scale(1.0F, 1.0F, (float)(1.0 + sin12 * this.strengthHelper.getValue() / 4.0));
                      matrixStack.translate(0.0F, 0.0F, -0.265F);
-                     matrixStack.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-100.0F));
+                     matrixStack.mulPose(Axis.XP.rotationDegrees(-100.0F));
                      break;
                   case "Curt":
-                     float sqrt = MathHelper.sqrt(unaryOperator);
-                     float sin13 = MathHelper.sin(sqrt * (float) Math.PI);
-                     float sin14 = MathHelper.sin(unaryOperator * (float) Math.PI);
+                     float sqrt = Mth.sqrt(unaryOperator);
+                     float sin13 = Mth.sin(sqrt * (float) Math.PI);
+                     float sin14 = Mth.sin(unaryOperator * (float) Math.PI);
                      matrixStack.translate(0.4F - sin13 * 0.2F, -0.2F + sin13 * 0.3F, -0.5F - sin14 * 0.2F);
-                     matrixStack.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(91.0F));
-                     matrixStack.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(-40.0F + sin13 * -100.0F));
-                     matrixStack.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-60.0F));
+                     matrixStack.mulPose(Axis.YP.rotationDegrees(91.0F));
+                     matrixStack.mulPose(Axis.ZP.rotationDegrees(-40.0F + sin13 * -100.0F));
+                     matrixStack.mulPose(Axis.XP.rotationDegrees(-60.0F));
                      break;
                   case "Pander":
                      matrixStack.scale(0.8F, 0.8F, 0.8F);
                      float multiplyDegreesValue6 = 1.0F - multiplyDegreesFactor;
-                     float sin15 = MathHelper.sin(unaryOperator * (float) Math.PI);
+                     float sin15 = Mth.sin(unaryOperator * (float) Math.PI);
                      matrixStack.translate(0.3 - sin15 * 0.15F, (double)(0.2F - multiplyDegreesValue6 * 0.12F), (double)(-0.15F - sin15 * 0.13F));
-                     matrixStack.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(76.0F - 10.0F * sin15));
-                     matrixStack.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(-16.0F - 8.0F * sin15));
-                     matrixStack.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-83.0F - 26.0F * sin15));
+                     matrixStack.mulPose(Axis.YP.rotationDegrees(76.0F - 10.0F * sin15));
+                     matrixStack.mulPose(Axis.ZP.rotationDegrees(-16.0F - 8.0F * sin15));
+                     matrixStack.mulPose(Axis.XP.rotationDegrees(-83.0F - 26.0F * sin15));
                      break;
                   case "BlockHit":
-                     float sin16 = MathHelper.sin((float)(unaryOperator * unaryOperator * Math.PI));
-                     matrixStack.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(45.0F));
-                     float sin17 = MathHelper.sin((float)(MathHelper.sqrt(unaryOperator) * Math.PI));
-                     matrixStack.multiply(RotationAxis.POSITIVE_X.rotationDegrees(sin16 * -20.0F));
-                     matrixStack.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(sin17 * -20.0F));
-                     matrixStack.multiply(RotationAxis.POSITIVE_X.rotationDegrees(sin17 * -80.0F));
+                     float sin16 = Mth.sin((float)(unaryOperator * unaryOperator * Math.PI));
+                     matrixStack.mulPose(Axis.YP.rotationDegrees(45.0F));
+                     float sin17 = Mth.sin((float)(Mth.sqrt(unaryOperator) * Math.PI));
+                     matrixStack.mulPose(Axis.XP.rotationDegrees(sin16 * -20.0F));
+                     matrixStack.mulPose(Axis.ZP.rotationDegrees(sin17 * -20.0F));
+                     matrixStack.mulPose(Axis.XP.rotationDegrees(sin17 * -80.0F));
                      matrixStack.translate(0.4F, 0.2F, 0.2F);
                      matrixStack.translate(-0.5F, 0.08F, 0.0F);
-                     matrixStack.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(20.0F));
-                     matrixStack.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-80.0F));
-                     matrixStack.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(20.0F));
+                     matrixStack.mulPose(Axis.YP.rotationDegrees(20.0F));
+                     matrixStack.mulPose(Axis.XP.rotationDegrees(-80.0F));
+                     matrixStack.mulPose(Axis.YP.rotationDegrees(20.0F));
                }
             } else {
                this.handleMultiplyDegrees(matrixStack, arm, multiplyDegreesValue, 1.0F);

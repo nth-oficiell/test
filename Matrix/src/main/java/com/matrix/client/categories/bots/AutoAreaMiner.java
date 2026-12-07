@@ -14,12 +14,12 @@ import com.matrix.client.render.QueueCommand;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
-import net.minecraft.text.Text;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult.Type;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Direction.Axis;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Direction.Axis;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult.Type;
 import com.matrix.client.utils.BuildGuideOverlay;
 import com.matrix.client.utils.AreaMinerController;
 import com.matrix.client.utils.MinerPathNavigator;
@@ -126,7 +126,7 @@ public class AutoAreaMiner extends Module {
       this.blockSetPositions.clear();
       if (collection != null) {
          for (BlockPos blockPos : collection) {
-            this.blockSetPositions.add(blockPos.toImmutable());
+            this.blockSetPositions.add(blockPos.immutable());
          }
       }
 
@@ -146,7 +146,7 @@ public class AutoAreaMiner extends Module {
    private void runMinerTick() {
       this.syncDrillSettings();
       AreaMinerController posBlock = this.getOrCreateEngine();
-      if (!posBlock.isActive() || mc.world == this.startWorld && mc.player == this.startPlayer && mc.player.isAlive()) {
+      if (!posBlock.isActive() || mc.level == this.startWorld && mc.player == this.startPlayer && mc.player.isAlive()) {
          if (!posBlock.isActive()) {
             if (this.wasMining) {
                this.wasMining = false;
@@ -174,11 +174,11 @@ public class AutoAreaMiner extends Module {
                   this.setEnabled(false);
                } else {
                   this.wasMining = true;
-                  this.startWorld = mc.world;
+                  this.startWorld = mc.level;
                   this.startPlayer = mc.player;
                }
             }
-         } else if (this.pauseInGui.isEnabled() && mc.currentScreen != null) {
+         } else if (this.pauseInGui.isEnabled() && mc.screen != null) {
             posBlock.neutralizeInput();
          } else {
             posBlock.onTick();
@@ -389,16 +389,16 @@ public class AutoAreaMiner extends Module {
    }
 
    private void releaseMovementKeys() {
-      mc.options.forwardKey.setPressed(false);
-      ElytraAutoUtils.handleRawPressed(mc.options.sprintKey, false);
-      ElytraAutoUtils.handleRawPressed(mc.options.sneakKey, false);
-      mc.options.jumpKey.setPressed(false);
-      mc.options.useKey.setPressed(false);
+      mc.options.keyUp.setDown(false);
+      ElytraAutoUtils.handleRawPressed(mc.options.keySprint, false);
+      ElytraAutoUtils.handleRawPressed(mc.options.keyShift, false);
+      mc.options.keyJump.setDown(false);
+      mc.options.keyUse.setDown(false);
    }
 
    @Override
    protected void onReset() {
-      if (mc.player != null && mc.world != null && mc.interactionManager != null) {
+      if (mc.player != null && mc.level != null && mc.gameMode != null) {
          if (!this.blockSetMode || !this.blockSetFinished) {
             this.runMinerTick();
          }
@@ -407,9 +407,9 @@ public class AutoAreaMiner extends Module {
 
    private void setCornerFromPlayer(int minerAreaValue, boolean minerAreaFlag) {
       if (mc.player != null) {
-         BlockPos blockPos = mc.player.getBlockPos();
+         BlockPos blockPos = mc.player.blockPosition();
          if (minerAreaFlag) {
-            if (!(mc.crosshairTarget instanceof BlockHitResult blockHitResult) || blockHitResult.getType() != Type.BLOCK) {
+            if (!(mc.hitResult instanceof BlockHitResult blockHitResult) || blockHitResult.getType() != Type.BLOCK) {
                DisabledEnabled.getInstance().handleDisabledEnabled("Auto Area Miner", "Look at a block first", false);
                return;
             }
@@ -469,26 +469,26 @@ public class AutoAreaMiner extends Module {
    protected void onDisable() {
       this.abortEngineRun();
       this.releaseMovementKeys();
-      if (mc.interactionManager != null) {
-         mc.interactionManager.cancelBlockBreaking();
+      if (mc.gameMode != null) {
+         mc.gameMode.stopDestroyBlock();
       }
    }
 
    private void fillPreviewPathFrame(Frame frame) {
       if (mc.player != null) {
          if (this.previewPathBlocks == null) {
-            BlockPos blockPos = mc.player.getBlockPos();
-            Direction horizontalFacing = mc.player.getHorizontalFacing();
-            Direction rotateYClockwise = horizontalFacing.rotateYClockwise();
+            BlockPos blockPos = mc.player.blockPosition();
+            Direction horizontalFacing = mc.player.getDirection();
+            Direction rotateYClockwise = horizontalFacing.getClockWise();
             var items = new ArrayList();
             BlockPos blockPos2 = blockPos;
 
             for (int i = 0; i < 6; i++) {
-               items.add(blockPos2 = blockPos2.offset(horizontalFacing));
+               items.add(blockPos2 = blockPos2.relative(horizontalFacing));
             }
 
             for (int j = 0; j < 4; j++) {
-               items.add(blockPos2 = blockPos2.offset(rotateYClockwise));
+               items.add(blockPos2 = blockPos2.relative(rotateYClockwise));
             }
 
             this.previewPathBlocks = items;
@@ -534,7 +534,7 @@ public class AutoAreaMiner extends Module {
 
    private void sendMinerMessage(String messageLiteralText) {
       if (mc.player != null) {
-         mc.player.sendMessage(Text.literal(messageLiteralText), false);
+         mc.player.displayClientMessage(Component.literal(messageLiteralText), false);
       }
    }
 
@@ -550,7 +550,7 @@ public class AutoAreaMiner extends Module {
       if (ModuleRegistry.getModule(AutoAreaMiner.class) instanceof AutoAreaMiner autoAreaMiner && mc.player != null) {
          String[] split = minerText.trim().split("\\s+");
          if (split.length == 6) {
-            BlockPos blockPos = mc.player.getBlockPos();
+            BlockPos blockPos = mc.player.blockPosition();
             int[] ints = new int[]{blockPos.getX(), blockPos.getY(), blockPos.getZ(), blockPos.getX(), blockPos.getY(), blockPos.getZ()};
             int[] ints2 = new int[6];
 

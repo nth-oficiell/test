@@ -7,9 +7,9 @@ import com.matrix.client.config.IntegerSetting;
 import com.matrix.client.config.StringBase;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.network.PlayerListEntry;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.text.Text;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
 import com.matrix.client.categories.misc.FakeCoordinates;
 import ai.auth.Module;
 import ai.auth.ModuleRegistry;
@@ -68,8 +68,8 @@ public class FakePay extends Module {
    }
 
    private String resolvePlayerName(String name) {
-      if (mc.getNetworkHandler() != null) {
-         for (PlayerListEntry playerListEntry : mc.getNetworkHandler().getPlayerList()) {
+      if (mc.getConnection() != null) {
+         for (PlayerInfo playerListEntry : mc.getConnection().getOnlinePlayers()) {
             if (playerListEntry.getProfile() != null) {
                String name2 = playerListEntry.getProfile().name();
                if (name2 != null && name2.equalsIgnoreCase(name)) {
@@ -197,15 +197,15 @@ public class FakePay extends Module {
    }
 
    private void showFakeLine(String hudGameText) {
-      if (mc.inGameHud != null) {
-         Text literal = FakeCoordinates.getLiteral(Text.literal(hudGameText));
-         mc.inGameHud.getChatHud().addMessage(literal);
+      if (mc.gui != null) {
+         Component literal = FakeCoordinates.getLiteral(Component.literal(hudGameText));
+         mc.gui.getChat().addMessage(literal);
          if (this.showOverHotbar.isEnabled()) {
-            mc.inGameHud.setOverlayMessage(literal, false);
+            mc.gui.setOverlayMessage(literal, false);
          }
 
          if (this.playSound.isEnabled() && mc.player != null) {
-            mc.player.playSound(SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, 1.0F, 1.0F);
+            mc.player.playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.0F, 1.0F);
          }
       }
    }

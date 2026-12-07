@@ -10,32 +10,32 @@ import java.util.Map;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.EndTick;
-import net.minecraft.block.FallingBlock;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.input.Input;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.ExperienceOrbEntity;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.fluid.FluidState;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.text.Text;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult.Type;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.BlockPos.Mutable;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Direction.Axis;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.RaycastContext;
-import net.minecraft.world.RaycastContext.FluidHandling;
-import net.minecraft.world.RaycastContext.ShapeType;
-import net.minecraft.world.World;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.ClientInput;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.BlockPos.MutableBlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Direction.Axis;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.ClipContext.Block;
+import net.minecraft.world.level.ClipContext.Fluid;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.FallingBlock;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult.Type;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.BlockStateUtilsFluid;
 import com.matrix.client.utils.Drill;
 import com.matrix.client.utils.HotbarFoodEater;
@@ -70,7 +70,7 @@ public final class AreaMinerController {
    private int unsafeSpotFailCount;
    private double lastDistanceToStandSpot;
    private final Set<BlockPos> unreachableBlockSet;
-   private Input savedPlayerInput;
+   private ClientInput savedPlayerInput;
    private long lastSkipMessageMs;
    private boolean noHotbarBlocksWarned;
    private BlockPos sweepTargetBlock;
@@ -80,7 +80,7 @@ public final class AreaMinerController {
    private int idleStuckTicks;
    private int repairNoProgressTicks;
    private int trackedSwapSlot;
-   private final MinecraftClient minecraftClient;
+   private final Minecraft minecraftClient;
    private int skippedBlockCount;
    private BlockPos currentBreakTarget;
    private int lastToolDamage;
@@ -106,7 +106,7 @@ public final class AreaMinerController {
    private boolean repairingTool;
    private boolean inCentreColumn;
    private AreaMinerController.State state;
-   private ClientPlayerEntity swapPlayer;
+   private LocalPlayer swapPlayer;
    private int bottleThrowTicks;
    private final BlockAimController blockAimer;
    private int breakAttemptTicks;
@@ -160,7 +160,7 @@ public final class AreaMinerController {
       return this.blockAimer.getCurrentTarget();
    }
 
-   private boolean tickStraightCuts(World world, ClientPlayerEntity player) {
+   private boolean tickStraightCuts(Level world, LocalPlayer player) {
       while (!this.straightCutQueue.isEmpty() && !this.isBreakableTarget(world, this.straightCutQueue.peek())) {
          BlockPos arraydeque = this.straightCutQueue.poll();
          if (arraydeque.equals(this.currentStraightCut)) {
@@ -192,7 +192,7 @@ public final class AreaMinerController {
             this.sendChatMessage("\u00a7ea straight cut won't break \u2014 back to the normal route");
             return false;
          } else {
-            double maxSpotStandAmount = Math.max(this.drill.reachDistance, player.getBlockInteractionRange());
+            double maxSpotStandAmount = Math.max(this.drill.reachDistance, player.blockInteractionRange());
             int wonCutValueOffset = this.straightCutsDone + 1;
             if (this.blockAimer.canReachBlock(peek, maxSpotStandAmount)) {
                this.currentStraightCut = peek;
@@ -209,7 +209,7 @@ public final class AreaMinerController {
 
                this.statusText = "walking to straight cut " + wonCutValueOffset + "/3";
                if (!cornerNear.equals(this.straightCutStandSpot)) {
-                  this.straightCutStandSpot = cornerNear.toImmutable();
+                  this.straightCutStandSpot = cornerNear.immutable();
                   this.navigator.resetNavigation();
                }
 
@@ -223,7 +223,7 @@ public final class AreaMinerController {
                   }
                } else {
                   if (this.navigator.moveToward(cornerNear) == MinerPathNavigator.Result.BLOCKED) {
-                     this.rejectedStandSpots.add(cornerNear.toImmutable());
+                     this.rejectedStandSpots.add(cornerNear.immutable());
                      this.straightCutStandSpot = null;
                      this.navigator.resetNavigation();
                   }
@@ -241,7 +241,7 @@ public final class AreaMinerController {
          : List.of();
    }
 
-   private boolean isBreakableTarget(World world, BlockPos pos2) {
+   private boolean isBreakableTarget(Level world, BlockPos pos2) {
       if (!this.areaBounds.canFlag(pos2) || !this.isInsideMineableArea(pos2) || world.getBlockState(pos2).isAir() || this.isPlugHoldingFluid(world, pos2)) {
          return false;
       } else {
@@ -250,18 +250,18 @@ public final class AreaMinerController {
    }
 
    private boolean isSupportBlockBelowPlayer(BlockPos pos2) {
-      ClientPlayerEntity player = this.minecraftClient.player;
+      LocalPlayer player = this.minecraftClient.player;
       if (player == null) {
          return false;
       } else {
-         BlockPos blockPos = player.getBlockPos();
-         return pos2.equals(blockPos.down())
+         BlockPos blockPos = player.blockPosition();
+         return pos2.equals(blockPos.below())
             ? true
-            : pos2.getY() < blockPos.getY() && pos2.getSquaredDistance(blockPos) <= 4.0 && this.navigator.getPlacedBlocks().contains(pos2);
+            : pos2.getY() < blockPos.getY() && pos2.distSqr(blockPos) <= 4.0 && this.navigator.getPlacedBlocks().contains(pos2);
       }
    }
 
-   private int countBreakableBlocksUpTo(World world, int cornerNearValue) {
+   private int countBreakableBlocksUpTo(Level world, int cornerNearValue) {
       int cornerNear = 0;
 
       for (int i = this.layerCursor.getCurrentLayerTopY(); i >= this.layerCursor.getSliceBottomY(); i--) {
@@ -279,7 +279,7 @@ public final class AreaMinerController {
       return cornerNear;
    }
 
-   private boolean tickPillarBack(ClientPlayerEntity player) {
+   private boolean tickPillarBack(LocalPlayer player) {
       if (!this.drill.placeBlocks) {
          this.fellBelowLayer = false;
          return false;
@@ -307,7 +307,7 @@ public final class AreaMinerController {
             boolean fellBackFlag3 = player.getBlockY() < this.layerCursor.getSliceBottomY();
             if (!this.fellBelowLayer && !fellBackFlag3) {
                return false;
-            } else if (this.fellBelowLayer && !fellBackFlag3 && player.isOnGround()) {
+            } else if (this.fellBelowLayer && !fellBackFlag3 && player.onGround()) {
                this.fellBelowLayer = false;
                this.pillarBackTicks = 0;
                this.setTask(AreaMinerController.MiningTask.AIM_LOCK);
@@ -352,7 +352,7 @@ public final class AreaMinerController {
       for (int i = -1; i <= 1; i++) {
          for (int j = -1; j <= 1; j++) {
             for (int k = -1; k <= 1; k++) {
-               this.settleCooldownTicks.put(pos2.add(i, j, k), 8);
+               this.settleCooldownTicks.put(pos2.offset(i, j, k), 8);
             }
          }
       }
@@ -366,10 +366,10 @@ public final class AreaMinerController {
       }
    }
 
-   private boolean tickBreakTarget(World world, ClientPlayerEntity player) {
+   private boolean tickBreakTarget(Level world, LocalPlayer player) {
       BlockPos immutable = this.blockAimer.getCurrentTarget();
       if (immutable != null && this.currentBreakTarget != null && immutable.equals(this.currentBreakTarget)) {
-         double maxSpotStandAmount = Math.max(this.drill.reachDistance, player.getBlockInteractionRange());
+         double maxSpotStandAmount = Math.max(this.drill.reachDistance, player.blockInteractionRange());
          if (this.isBreakableTarget(world, immutable) && this.blockAimer.canReachBlock(immutable, maxSpotStandAmount)) {
             this.syntheticInput.jumpBlocked = true;
             this.crosshairMissTicks = this.isCrosshairOnBlock(immutable) ? 0 : this.crosshairMissTicks + 1;
@@ -380,18 +380,18 @@ public final class AreaMinerController {
             } else {
                this.breakAttemptTicks = 0;
                this.crosshairMissTicks = 0;
-               this.skippedBlockCooldowns.put(immutable.toImmutable(), 600);
+               this.skippedBlockCooldowns.put(immutable.immutable(), 600);
                this.blockAimer.clearTargetAndCancelBreaking();
                this.currentBreakTarget = null;
                this.stuckEscalationCount++;
                this.syntheticInput.jumpBlocked = false;
-               int merge = this.breakAttemptCounts.merge(immutable.toImmutable(), 1, Integer::sum);
+               int merge = this.breakAttemptCounts.merge(immutable.immutable(), 1, Integer::sum);
                if (immutableInputFlag) {
                   this.blockAimer.invalidateAimPoint(immutable);
                }
 
                if (this.drill.drillActive && merge >= 3) {
-                  this.unreachableBlockSet.add(immutable.toImmutable());
+                  this.unreachableBlockSet.add(immutable.immutable());
                   this.sendChatMessage(
                      "\u00a7egave up on the block at " + immutable.toShortString() + " after " + merge + " tries \u2014 it stays as a leftover"
                   );
@@ -424,13 +424,13 @@ public final class AreaMinerController {
       }
    }
 
-   private boolean isPlugHoldingFluid(World world, BlockPos pos2) {
+   private boolean isPlugHoldingFluid(Level world, BlockPos pos2) {
       return !this.plugCandidatePositions.contains(pos2) && !this.placedPlugPositions.contains(pos2)
          ? false
          : !world.getBlockState(pos2).isAir() && BlockStateUtilsFluid.hasAdjacentFluid(world, pos2, this.lavaPlugPositions.contains(pos2), this.areaBounds::canFlag);
    }
 
-   private boolean tickLayerRetry(ClientPlayerEntity player, World world) {
+   private boolean tickLayerRetry(LocalPlayer player, Level world) {
       if (!this.drill.scanLeftovers) {
          return false;
       } else if (this.tickLeftoverSweep(player, world, this.layerCursor.getSliceBottomY(), this.layerCursor.getCurrentLayerTopY(), false)) {
@@ -467,8 +467,8 @@ public final class AreaMinerController {
       }
    }
 
-   private void findStandSpotSeeingCentre(World world, BlockPos pos2) {
-      ClientPlayerEntity player = this.minecraftClient.player;
+   private void findStandSpotSeeingCentre(Level world, BlockPos pos2) {
+      LocalPlayer player = this.minecraftClient.player;
       if (player != null) {
          if (this.blockAimer.canReachBlock(pos2, this.drill.reachDistance)) {
             if (this.navigator.isBridging()) {
@@ -515,8 +515,8 @@ public final class AreaMinerController {
    }
 
    private boolean allowsBreakingBlock(BlockPos pos2, boolean lavaBehindFlag) {
-      ClientPlayerEntity player = this.minecraftClient.player;
-      ClientWorld world = this.minecraftClient.world;
+      LocalPlayer player = this.minecraftClient.player;
+      ClientLevel world = this.minecraftClient.level;
       if (player == null || world == null) {
          return true;
       } else if (this.isPlugHoldingFluid(world, pos2)) {
@@ -534,8 +534,8 @@ public final class AreaMinerController {
       }
    }
 
-   private boolean tickCentreAlignment(ClientPlayerEntity player) {
-      if (player.isOnGround() && this.layerCursor != null) {
+   private boolean tickCentreAlignment(LocalPlayer player) {
+      if (player.onGround() && this.layerCursor != null) {
          double cornerNearValue = this.layerCursor.getTargetRowCoord() + 0.5;
          double cornerNearValue2 = this.layerCursor.faceAxis == Axis.X ? player.getZ() : player.getX();
          double deltaVar = cornerNearValue2 - cornerNearValue;
@@ -545,7 +545,7 @@ public final class AreaMinerController {
          } else {
             double cornerNearFactor = this.layerCursor.faceAxis == Axis.X ? 0.0 : -deltaVar;
             double spotValue = this.layerCursor.faceAxis == Axis.X ? -deltaVar : 0.0;
-            ClientWorld world = this.minecraftClient.world;
+            ClientLevel world = this.minecraftClient.level;
             if (world != null) {
                int x = (int)Math.floor(player.getX() + Math.signum(cornerNearFactor) * 0.35);
                int z = (int)Math.floor(player.getZ() + Math.signum(spotValue) * 0.35);
@@ -561,7 +561,7 @@ public final class AreaMinerController {
                }
             }
 
-            double angle = Math.toRadians(player.getYaw());
+            double angle = Math.toRadians(player.getYRot());
             double sin = Math.sin(angle);
             double cos = Math.cos(angle);
             double cornerNearValue4 = spotValue * cos - cornerNearFactor * sin;
@@ -581,13 +581,13 @@ public final class AreaMinerController {
             flag = false;
          }
 
-         ClientPlayerEntity player = this.minecraftClient.player;
+         LocalPlayer player = this.minecraftClient.player;
          if (player != null) {
             this.nudgeTowardBlock(player, pos2);
          }
 
          if (!pos2.equals(this.currentBreakTarget)) {
-            this.currentBreakTarget = pos2.toImmutable();
+            this.currentBreakTarget = pos2.immutable();
          }
 
          this.preferDrill = flag;
@@ -598,7 +598,7 @@ public final class AreaMinerController {
       }
    }
 
-   private void tickDigLocked(World world, BlockPos pos2) {
+   private void tickDigLocked(Level world, BlockPos pos2) {
       this.syntheticInput.clearInput();
       if (!this.isBreakableTarget(world, pos2)) {
          this.blockAimer.clearTarget();
@@ -608,8 +608,8 @@ public final class AreaMinerController {
          this.currentBreakTarget = null;
          this.setTask(AreaMinerController.MiningTask.AIM_LOCK);
       } else {
-         ClientPlayerEntity player = this.minecraftClient.player;
-         this.aimAndBreakBlock(pos2, Math.max(this.drill.reachDistance, player != null ? player.getBlockInteractionRange() : this.drill.reachDistance), true);
+         LocalPlayer player = this.minecraftClient.player;
+         this.aimAndBreakBlock(pos2, Math.max(this.drill.reachDistance, player != null ? player.blockInteractionRange() : this.drill.reachDistance), true);
          if (this.currentBreakTarget == null) {
             this.statusText = "lost line of sight \u2014 finding another stand spot";
             this.setTask(AreaMinerController.MiningTask.REPOSITION);
@@ -625,8 +625,8 @@ public final class AreaMinerController {
       return !this.unreachableBlockSet.contains(pos2) && (this.areaBounds.isPositionAllowed(pos2) || this.navigator != null && this.navigator.getPlacedBlocks().contains(pos2));
    }
 
-   private BlockPos findLeftoverStandSpot(World world, ClientPlayerEntity player, BlockPos pos2) {
-      BlockPos blockPos = player.getBlockPos();
+   private BlockPos findLeftoverStandSpot(Level world, LocalPlayer player, BlockPos pos2) {
+      BlockPos blockPos = player.blockPosition();
 
       for (int i = 1; i <= 3; i++) {
          BlockPos posBlock = null;
@@ -636,12 +636,12 @@ public final class AreaMinerController {
             for (int k = -i; k <= i; k++) {
                if (Math.max(Math.abs(j), Math.abs(k)) == i) {
                   for (int m = -3; m <= 1; m++) {
-                     BlockPos add = pos2.add(j, m, k);
+                     BlockPos add = pos2.offset(j, m, k);
                      if (this.areaBounds.canFlag(add)
                         && !this.rejectedStandSpots.contains(add)
                         && StateBlockUtilsCenter.canDown(world, add)
                         && this.blockAimer.canSeeBlockFromStandSpot(add, pos2, this.drill.reachDistance)) {
-                        double posBlockValue = add.getSquaredDistance(blockPos) + Math.abs(add.getY() - blockPos.getY()) * 25;
+                        double posBlockValue = add.distSqr(blockPos) + Math.abs(add.getY() - blockPos.getY()) * 25;
                         if (posBlockValue < posBlockLimit) {
                            posBlockLimit = posBlockValue;
                            posBlock = add;
@@ -658,7 +658,7 @@ public final class AreaMinerController {
       }
 
       for (int q = -4; q <= -2; q++) {
-         BlockPos pos2Above = pos2.up(q);
+         BlockPos pos2Above = pos2.above(q);
          if (this.areaBounds.canFlag(pos2Above)
             && !this.rejectedStandSpots.contains(pos2Above)
             && StateBlockUtilsCenter.canDown(world, pos2Above)
@@ -670,7 +670,7 @@ public final class AreaMinerController {
       return null;
    }
 
-   private void planShaftToCentreColumn(ClientPlayerEntity player) {
+   private void planShaftToCentreColumn(LocalPlayer player) {
       this.resetShaftState();
       if (player != null) {
          BlockPos blockPos = this.layerCursor.getSliceCenterPos();
@@ -680,7 +680,7 @@ public final class AreaMinerController {
          }
 
          BlockPos blockPos2 = this.layerCursor.toBlockPos(face, this.layerCursor.getTargetRowCoord(), blockPos.getY());
-         ClientWorld world = this.minecraftClient.world;
+         ClientLevel world = this.minecraftClient.level;
          BlockPos pos3 = null;
          if (world != null) {
             for (int i = this.layerCursor.getCurrentLayerTopY() + 3; i >= this.layerCursor.getCurrentLayerTopY(); i--) {
@@ -696,7 +696,7 @@ public final class AreaMinerController {
             pos3 = new BlockPos(blockPos2.getX(), this.layerCursor.getCurrentLayerTopY() + 1, blockPos2.getZ());
          }
 
-         this.shaftAlignPos = pos3.toImmutable();
+         this.shaftAlignPos = pos3.immutable();
          this.shaftApproachTarget = this.shaftAlignPos;
          this.shaftTargetY = pos3.getY();
       }
@@ -706,13 +706,13 @@ public final class AreaMinerController {
       return this.syntheticInput;
    }
 
-   private boolean tickToolRepair(ClientPlayerEntity player) {
+   private boolean tickToolRepair(LocalPlayer player) {
       if (!this.drill.replaceDamagedTool) {
          this.repairingTool = false;
          return false;
       } else if (this.collectingXpOrbs) {
-         boolean erepairDamageFlag = this.minecraftClient.world != null
-            && !this.minecraftClient.world.getEntitiesByClass(ExperienceOrbEntity.class, player.getBoundingBox().expand(4.0), experienceOrbEntity -> true).isEmpty();
+         boolean erepairDamageFlag = this.minecraftClient.level != null
+            && !this.minecraftClient.level.getEntitiesOfClass(ExperienceOrb.class, player.getBoundingBox().inflate(4.0), experienceOrbEntity -> true).isEmpty();
          if (erepairDamageFlag && ++this.xpOrbWaitTicks <= 200) {
             this.syntheticInput.clearInput();
             this.blockAimer.clearTargetAndCancelBreaking();
@@ -724,15 +724,15 @@ public final class AreaMinerController {
             return false;
          }
       } else {
-         PlayerInventory inventory = player.getInventory();
+         Inventory inventory = player.getInventory();
          if (!this.repairingTool) {
             if (this.navigator.isPillaring() || this.fellBelowLayer) {
                return false;
             }
 
             int selectedSlot = inventory.getSelectedSlot();
-            ItemStack stack = inventory.getStack(selectedSlot);
-            if (!stack.isDamageable() || stack.getMaxDamage() - stack.getDamage() > this.drill.minToolDurability) {
+            ItemStack stack = inventory.getItem(selectedSlot);
+            if (!stack.isDamageableItem() || stack.getMaxDamage() - stack.getDamageValue() > this.drill.minToolDurability) {
                return false;
             }
 
@@ -750,12 +750,12 @@ public final class AreaMinerController {
             this.repairNoProgressTicks = 0;
             this.lastToolDamage = Integer.MAX_VALUE;
             this.sendChatMessage(
-               "tool has " + (stack.getMaxDamage() - stack.getDamage()) + " durability left \u2014 pausing to throw XP bottles and repair it"
+               "tool has " + (stack.getMaxDamage() - stack.getDamageValue()) + " durability left \u2014 pausing to throw XP bottles and repair it"
             );
          }
 
-         ItemStack stack2 = inventory.getStack(this.savedHotbarSlot);
-         int erepairDamageLimit = stack2.isEmpty() ? -1 : stack2.getDamage();
+         ItemStack stack2 = inventory.getItem(this.savedHotbarSlot);
+         int erepairDamageLimit = stack2.isEmpty() ? -1 : stack2.getDamageValue();
          if (erepairDamageLimit >= 0 && erepairDamageLimit < this.lastToolDamage) {
             this.repairNoProgressTicks = 0;
          } else if (++this.repairNoProgressTicks > 1200) {
@@ -769,7 +769,7 @@ public final class AreaMinerController {
          }
 
          this.lastToolDamage = erepairDamageLimit < 0 ? Integer.MAX_VALUE : erepairDamageLimit;
-         if (!stack2.isEmpty() && stack2.isDamageable() && stack2.getDamage() != 0) {
+         if (!stack2.isEmpty() && stack2.isDamageableItem() && stack2.getDamageValue() != 0) {
             this.syntheticInput.clearInput();
             this.blockAimer.clearTargetAndCancelBreaking();
             this.currentBreakTarget = null;
@@ -777,7 +777,7 @@ public final class AreaMinerController {
                inventory.setSelectedSlot(this.savedHotbarSlot);
             }
 
-            if (player.getOffHandStack().getItem() != Items.EXPERIENCE_BOTTLE) {
+            if (player.getOffhandItem().getItem() != Items.EXPERIENCE_BOTTLE) {
                int itemInHotbar = findItemInHotbar(inventory, Items.EXPERIENCE_BOTTLE);
                int erepairDamageLimit2 = itemInHotbar >= 0 ? 36 + itemInHotbar : findItemInMainInventory(inventory, Items.EXPERIENCE_BOTTLE);
                if (erepairDamageLimit2 >= 0) {
@@ -790,7 +790,7 @@ public final class AreaMinerController {
                   return true;
                } else {
                   this.inventorySyncWaitTicks = 0;
-                  this.sendChatMessage("\u00a7eout of XP bottles \u2014 tool has " + (stack2.getMaxDamage() - stack2.getDamage()) + " durability left.");
+                  this.sendChatMessage("\u00a7eout of XP bottles \u2014 tool has " + (stack2.getMaxDamage() - stack2.getDamageValue()) + " durability left.");
                   this.repairGivenUp = true;
                   this.restorePendingSwap(player);
                   this.repairingTool = false;
@@ -799,16 +799,16 @@ public final class AreaMinerController {
                   return true;
                }
             } else {
-               player.setPitch(Math.min(90.0F, player.getPitch() + 30.0F));
+               player.setXRot(Math.min(90.0F, player.getXRot() + 30.0F));
                if (++this.bottleThrowTicks >= 4) {
                   this.bottleThrowTicks = 0;
-                  ActionResult interactItem = this.minecraftClient.interactionManager.interactItem(player, Hand.OFF_HAND);
-                  if (interactItem.isAccepted()) {
-                     player.swingHand(Hand.OFF_HAND);
+                  InteractionResult interactItem = this.minecraftClient.gameMode.useItem(player, InteractionHand.OFF_HAND);
+                  if (interactItem.consumesAction()) {
+                     player.swing(InteractionHand.OFF_HAND);
                   }
                }
 
-               this.statusText = "throwing XP to repair \u2014 durability " + (stack2.getMaxDamage() - stack2.getDamage()) + "/" + stack2.getMaxDamage();
+               this.statusText = "throwing XP to repair \u2014 durability " + (stack2.getMaxDamage() - stack2.getDamageValue()) + "/" + stack2.getMaxDamage();
                return true;
             }
          } else {
@@ -816,7 +816,7 @@ public final class AreaMinerController {
             this.restorePendingSwap(player);
             this.repairingTool = false;
             this.inventorySyncWaitTicks = 0;
-            if (!stack2.isEmpty() && stack2.isDamageable() && stack2.getDamage() == 0) {
+            if (!stack2.isEmpty() && stack2.isDamageableItem() && stack2.getDamageValue() == 0) {
                this.sendChatMessage("tool fully repaired \u2014 collecting the last XP, then mining on");
             }
 
@@ -833,8 +833,8 @@ public final class AreaMinerController {
          : null;
    }
 
-   private BlockPos findBestBreakableBlock(World world, ClientPlayerEntity player) {
-      BlockPos blockPos = player.getBlockPos();
+   private BlockPos findBestBreakableBlock(Level world, LocalPlayer player) {
+      BlockPos blockPos = player.blockPosition();
       int y = this.layerCursor.getSliceCenterPos().getY();
       BlockPos cornerNear = null;
       int cornerNearValue = -1;
@@ -846,11 +846,11 @@ public final class AreaMinerController {
                BlockPos pos2 = this.layerCursor.toBlockPos(j, k, i);
                if (this.isRemainingBlock(world, pos2) && !this.skippedBlockCooldowns.containsKey(pos2) && !this.settleCooldownTicks.containsKey(pos2)) {
                   int cornerNearLimit2 = this.countBreakableNeighbours(world, pos2) + (i == y ? 100 : 0);
-                  double squaredDistance = pos2.getSquaredDistance(blockPos);
+                  double squaredDistance = pos2.distSqr(blockPos);
                   if (cornerNearLimit2 > cornerNearValue || cornerNearLimit2 == cornerNearValue && squaredDistance < cornerNearLimit) {
                      cornerNearValue = cornerNearLimit2;
                      cornerNearLimit = squaredDistance;
-                     cornerNear = pos2.toImmutable();
+                     cornerNear = pos2.immutable();
                   }
                }
             }
@@ -860,16 +860,16 @@ public final class AreaMinerController {
       return cornerNear;
    }
 
-   private boolean isBreakableNonSupport(World world, BlockPos pos2) {
+   private boolean isBreakableNonSupport(Level world, BlockPos pos2) {
       return this.isRemainingBlock(world, pos2) && !this.isSupportBlockBelowPlayer(pos2);
    }
 
-   private void tickAimLock(World world, BlockPos pos2) {
+   private void tickAimLock(Level world, BlockPos pos2) {
       this.syntheticInput.clearInput();
       this.currentBreakTarget = null;
       if (this.isBreakableTarget(world, pos2)) {
-         ClientPlayerEntity player = this.minecraftClient.player;
-         double aimingDigValue = player != null ? Math.max(this.drill.reachDistance, player.getBlockInteractionRange()) : this.drill.reachDistance;
+         LocalPlayer player = this.minecraftClient.player;
+         double aimingDigValue = player != null ? Math.max(this.drill.reachDistance, player.blockInteractionRange()) : this.drill.reachDistance;
          if (!this.blockAimer.aimAtBlock(pos2, aimingDigValue)) {
             this.setTask(AreaMinerController.MiningTask.REPOSITION);
          } else if (player == null || this.isAlignedAndFarFromCell(player, pos2) || !this.tickCentreAlignment(player)) {
@@ -918,14 +918,14 @@ public final class AreaMinerController {
       this.rejectedStandSpots.clear();
    }
 
-   private boolean isAlignedAndFarFromCell(ClientPlayerEntity player, BlockPos pos2) {
+   private boolean isAlignedAndFarFromCell(LocalPlayer player, BlockPos pos2) {
       int cornerNearValue = this.layerCursor.getTargetRowCoord();
       double spotValue = this.layerCursor.faceAxis == Axis.X ? player.getZ() - (cornerNearValue + 0.5) : player.getX() - (cornerNearValue + 0.5);
       return Math.abs(spotValue) > 0.22 ? false : Math.abs(this.getCentreAxisOffset(player, pos2)) >= 0.7;
    }
 
    private void restorePlayerInput() {
-      ClientPlayerEntity player = this.minecraftClient.player;
+      LocalPlayer player = this.minecraftClient.player;
       if (player != null && this.savedPlayerInput != null && player.input == this.syntheticInput) {
          player.input = this.savedPlayerInput;
       }
@@ -936,8 +936,8 @@ public final class AreaMinerController {
    }
 
    public String startMining() {
-      ClientPlayerEntity player = this.minecraftClient.player;
-      if (player == null || this.minecraftClient.world == null) {
+      LocalPlayer player = this.minecraftClient.player;
+      if (player == null || this.minecraftClient.level == null) {
          return "not in a world";
       } else if (this.state == AreaMinerController.State.RUNNING) {
          return "already mining";
@@ -963,7 +963,7 @@ public final class AreaMinerController {
          } else {
             this.stopMining();
             boolean posBlockFlag2 = this.areaBounds.getSizeX() >= this.areaBounds.getSizeZ();
-            BlockPos blockPos = player.getBlockPos();
+            BlockPos blockPos = player.blockPosition();
             int posBlockValue = posBlockFlag2 ? blockPos.getX() : blockPos.getZ();
             int posBlockValue2 = posBlockFlag2 ? blockPos.getZ() : blockPos.getX();
             int posBlockValue3 = posBlockFlag2 ? this.areaBounds.getMinX() : this.areaBounds.getMinZ();
@@ -1050,12 +1050,12 @@ public final class AreaMinerController {
    }
 
    private boolean isCrosshairOnBlock(BlockPos pos2) {
-      return this.minecraftClient.crosshairTarget instanceof BlockHitResult blockHitResult && blockHitResult.getType() == Type.BLOCK && blockHitResult.getBlockPos().equals(pos2);
+      return this.minecraftClient.hitResult instanceof BlockHitResult blockHitResult && blockHitResult.getType() == Type.BLOCK && blockHitResult.getBlockPos().equals(pos2);
    }
 
-   private void tickApproach(World world, BlockPos pos) {
-      ClientPlayerEntity player = this.minecraftClient.player;
-      boolean spotStandFlag = player != null && StateBlockUtilsCenter.canSquareState(world, player.getBlockPos().down());
+   private void tickApproach(Level world, BlockPos pos) {
+      LocalPlayer player = this.minecraftClient.player;
+      boolean spotStandFlag = player != null && StateBlockUtilsCenter.canSquareState(world, player.blockPosition().below());
       double spotStandValue = 0.0;
       if (player != null && this.layerCursor != null) {
          double spotStandValue2 = this.layerCursor.getTargetRowCoord() + 0.5;
@@ -1107,7 +1107,7 @@ public final class AreaMinerController {
          }
 
          if (player == null || !this.tickClearPlugAtStandSpot(world, player, blockPos)) {
-            if (player == null || !StateBlockUtilsCenter.canStateBlock(world, blockPos.down()) && !this.isStuckApproaching(player, blockPos)) {
+            if (player == null || !StateBlockUtilsCenter.canStateBlock(world, blockPos.below()) && !this.isStuckApproaching(player, blockPos)) {
                MinerPathNavigator.Result movingImmutable = this.navigator.moveToward(blockPos);
                if (movingImmutable == MinerPathNavigator.Result.MOVING) {
                   this.statusText = this.navigator.isPillaring()
@@ -1115,7 +1115,7 @@ public final class AreaMinerController {
                      : (this.navigator.isBridging() ? "bridging" : (this.boringIntoFace ? "boring into the face" : "walking to the stand spot"));
                   this.currentBreakTarget = null;
                } else if (movingImmutable == MinerPathNavigator.Result.BLOCKED) {
-                  if (player == null || !this.tryClearObstacle(world, player, pos, Math.max(this.drill.reachDistance, player.getBlockInteractionRange()))) {
+                  if (player == null || !this.tryClearObstacle(world, player, pos, Math.max(this.drill.reachDistance, player.blockInteractionRange()))) {
                      if (this.boreRowsRemaining == 0 && !this.boringIntoFace) {
                         this.boreRowsRemaining = 3;
                         this.boringIntoFace = true;
@@ -1132,16 +1132,16 @@ public final class AreaMinerController {
                   this.setTask(AreaMinerController.MiningTask.AIM_LOCK);
                }
             } else {
-               this.rejectedStandSpots.add(blockPos.toImmutable());
+               this.rejectedStandSpots.add(blockPos.immutable());
                this.navigator.resetNavigation();
                this.progressTrackedSpot = null;
                if (++this.unsafeSpotFailCount >= 3) {
                   this.unsafeSpotFailCount = 0;
-                  this.skippedBlockCooldowns.put(pos.toImmutable(), 1200);
+                  this.skippedBlockCooldowns.put(pos.immutable(), 1200);
                   this.statusText = "no safe spot to mine this cut from \u2014 leaving it for the leftover sweep";
                } else {
                   this.setTask(AreaMinerController.MiningTask.REPOSITION);
-                  this.statusText = StateBlockUtilsCenter.canStateBlock(world, blockPos.down())
+                  this.statusText = StateBlockUtilsCenter.canStateBlock(world, blockPos.below())
                      ? "the stand spot is over lava \u2014 mining from the side instead"
                      : "can't get to the stand spot \u2014 trying another";
                }
@@ -1150,7 +1150,7 @@ public final class AreaMinerController {
       }
    }
 
-   private void tickLayerPhase(ClientPlayerEntity player, World world) {
+   private void tickLayerPhase(LocalPlayer player, Level world) {
       if (this.finalCheckPhaseActive) {
          this.tickFinalCheck(player, world);
       } else if (!this.layerCursor.isCheckingLeftovers()) {
@@ -1197,7 +1197,7 @@ public final class AreaMinerController {
       this.autoPaused = false;
       this.inventoryFood.resetEating();
       this.playerEntityHelper.resetState();
-      ClientPlayerEntity player = this.minecraftClient.player;
+      LocalPlayer player = this.minecraftClient.player;
       if (player != null) {
          this.restorePendingSwap(player);
       }
@@ -1206,7 +1206,7 @@ public final class AreaMinerController {
       this.state = this.layerCursor != null && this.layerCursor.isFinished() ? AreaMinerController.State.DONE : AreaMinerController.State.IDLE;
    }
 
-   public AreaMinerController(MinecraftClient minecraftClient, Drill drill, BlockRegionSelection posBlock) {
+   public AreaMinerController(Minecraft minecraftClient, Drill drill, BlockRegionSelection posBlock) {
       this.state = AreaMinerController.State.IDLE;
       this.plugCandidatePositions = new HashSet<>();
       this.placedPlugPositions = new HashSet<>();
@@ -1238,14 +1238,14 @@ public final class AreaMinerController {
       ClientTickEvents.END_CLIENT_TICK.register((EndTick)client -> this.restoreSwappedItem());
    }
 
-   private BlockPos getNextFinalCheckBlock(ClientPlayerEntity player) {
-      BlockPos blockPos = player.getBlockPos();
+   private BlockPos getNextFinalCheckBlock(LocalPlayer player) {
+      BlockPos blockPos = player.blockPosition();
       BlockPos next = null;
       double blockPosLimit = Double.MAX_VALUE;
 
       for (BlockPos obsidianIdleValue : this.finalCheckBlocks) {
          if (!this.skippedBlockCooldowns.containsKey(obsidianIdleValue) && !this.settleCooldownTicks.containsKey(obsidianIdleValue)) {
-            double blockPosValue = obsidianIdleValue.getSquaredDistance(blockPos) - obsidianIdleValue.getY() * 0.5;
+            double blockPosValue = obsidianIdleValue.distSqr(blockPos) - obsidianIdleValue.getY() * 0.5;
             if (blockPosValue < blockPosLimit) {
                blockPosLimit = blockPosValue;
                next = obsidianIdleValue;
@@ -1260,7 +1260,7 @@ public final class AreaMinerController {
       return this.state;
    }
 
-   private double getCentreAxisOffset(ClientPlayerEntity player, BlockPos pos2) {
+   private double getCentreAxisOffset(LocalPlayer player, BlockPos pos2) {
       return this.layerCursor.faceAxis == Axis.X ? player.getX() - (pos2.getX() + 0.5) : player.getZ() - (pos2.getZ() + 0.5);
    }
 
@@ -1272,8 +1272,8 @@ public final class AreaMinerController {
       }
    }
 
-   private static boolean isWithinPitchLimit(ClientPlayerEntity player, BlockPos pos2, double eyePosLimit) {
-      Vec3d eyePos = player.getEyePos();
+   private static boolean isWithinPitchLimit(LocalPlayer player, BlockPos pos2, double eyePosLimit) {
+      Vec3 eyePos = player.getEyePosition();
       double y = pos2.getY() + 0.5 - eyePos.y;
       double hypot = Math.hypot(pos2.getX() + 0.5 - eyePos.x, pos2.getZ() + 0.5 - eyePos.z);
       return Math.abs(Math.toDegrees(Math.atan2(y, hypot))) <= eyePosLimit;
@@ -1283,9 +1283,9 @@ public final class AreaMinerController {
       return this.state == AreaMinerController.State.RUNNING || this.state == AreaMinerController.State.PAUSED;
    }
 
-   private static int findItemInMainInventory(PlayerInventory playerInventory, Item item2) {
+   private static int findItemInMainInventory(Inventory playerInventory, Item item2) {
       for (int i = 9; i < 36; i++) {
-         if (playerInventory.getStack(i).getItem() == item2) {
+         if (playerInventory.getItem(i).getItem() == item2) {
             return i;
          }
       }
@@ -1305,7 +1305,7 @@ public final class AreaMinerController {
       this.statusText = spotStandText;
    }
 
-   private BlockPos findStandSpotFor(World world, ClientPlayerEntity player, BlockPos pos2) {
+   private BlockPos findStandSpotFor(Level world, LocalPlayer player, BlockPos pos2) {
       if (this.layerCursor != null) {
          BlockPos cornerNear = !this.straightCutQueue.isEmpty()
             ? this.layerCursor.toBlockPos(this.getRowCutColumn(), this.layerCursor.getTargetRowCoord(), this.layerCursor.getSliceBottomY())
@@ -1324,12 +1324,12 @@ public final class AreaMinerController {
       for (int i = 0; i <= 2; i++) {
          if (i == 0) {
             for (int j = -4; j <= -1; j++) {
-               BlockPos up = pos2.up(j);
+               BlockPos up = pos2.above(j);
                if (this.areaBounds.canFlag(up)
                   && !this.rejectedStandSpots.contains(up)
                   && StateBlockUtilsCenter.canDown(world, up)
                   && this.blockAimer.canSeeBlockFromStandSpot(up, pos2, this.drill.reachDistance)) {
-                  double cornerNearValue2 = up.getSquaredDistance(player.getBlockPos()) + Math.abs(up.getY() - player.getBlockY()) * 25;
+                  double cornerNearValue2 = up.distSqr(player.blockPosition()) + Math.abs(up.getY() - player.getBlockY()) * 25;
                   if (cornerNearValue2 < cornerNearLimit) {
                      cornerNearLimit = cornerNearValue2;
                      cornerNear2 = up;
@@ -1337,9 +1337,9 @@ public final class AreaMinerController {
                }
             }
          } else {
-            for (Direction direction : net.minecraft.util.math.Direction.Type.HORIZONTAL) {
+            for (Direction direction : net.minecraft.core.Direction.Plane.HORIZONTAL) {
                for (int k = -4; k <= 1; k++) {
-                  BlockPos up2 = pos2.offset(direction, i).up(k);
+                  BlockPos up2 = pos2.relative(direction, i).above(k);
                   if (this.areaBounds.canFlag(up2)
                      && !this.rejectedStandSpots.contains(up2)
                      && StateBlockUtilsCenter.canDown(world, up2)
@@ -1347,7 +1347,7 @@ public final class AreaMinerController {
                      int cornerNearValue3 = this.layerCursor != null && this.layerCursor.faceAxis == Axis.X ? up2.getZ() : up2.getX();
                      int cornerNearValue4 = cornerNearValue != -1 ? Math.abs(cornerNearValue3 - cornerNearValue) : 0;
                      if (cornerNearValue4 <= 1) {
-                        double cornerNearValue5 = up2.getSquaredDistance(player.getBlockPos()) + Math.abs(up2.getY() - player.getBlockY()) * 25 + cornerNearValue4 * 500;
+                        double cornerNearValue5 = up2.distSqr(player.blockPosition()) + Math.abs(up2.getY() - player.getBlockY()) * 25 + cornerNearValue4 * 500;
                         if (cornerNearValue5 < cornerNearLimit) {
                            cornerNearLimit = cornerNearValue5;
                            cornerNear2 = up2;
@@ -1363,14 +1363,14 @@ public final class AreaMinerController {
          }
       }
 
-      BlockPos up3 = pos2.up();
+      BlockPos up3 = pos2.above();
       return !this.rejectedStandSpots.contains(up3) && StateBlockUtilsCenter.canDown(world, up3) ? up3 : null;
    }
 
    private void tickMining() {
       if (this.state == AreaMinerController.State.RUNNING) {
-         ClientPlayerEntity player = this.minecraftClient.player;
-         ClientWorld world = this.minecraftClient.world;
+         LocalPlayer player = this.minecraftClient.player;
+         ClientLevel world = this.minecraftClient.level;
          if (player != null && world != null) {
             if (player.input != this.syntheticInput) {
                this.savedPlayerInput = player.input;
@@ -1382,7 +1382,7 @@ public final class AreaMinerController {
                if (this.currentBreakTarget != null && world.getBlockState(this.currentBreakTarget).isAir()) {
                   this.minedBlockCount++;
                   this.markNeighboursSettling(this.currentBreakTarget);
-                  BlockPos immutable = this.currentBreakTarget.toImmutable();
+                  BlockPos immutable = this.currentBreakTarget.immutable();
                   int merge = this.serverRestoreCounts.merge(immutable, 1, Integer::sum);
                   if (merge >= 3) {
                      this.skippedBlockCooldowns.put(immutable, 2400);
@@ -1426,7 +1426,7 @@ public final class AreaMinerController {
                this.lastPlayerZ = player.getZ();
                if (this.initialScanDelayTicks <= 0) {
                   this.navigator.setOverrideY(this.layerCursor.getSliceCenterPos().getY());
-                  this.navigator.setMaxReach(player.getBlockInteractionRange());
+                  this.navigator.setMaxReach(player.blockInteractionRange());
                   if (!this.tickToolRepair(player)) {
                      if (!this.tickPillarBack(player)) {
                         if (this.pillaringUp && !this.navigator.isPillaring()) {
@@ -1514,12 +1514,12 @@ public final class AreaMinerController {
    }
 
    private void recordAirAround(BlockPos pos) {
-      ClientWorld world = this.minecraftClient.world;
+      ClientLevel world = this.minecraftClient.level;
       if (world != null) {
          for (int i = -1; i <= 1; i++) {
             for (int j = -1; j <= 1; j++) {
                for (int k = -1; k <= 1; k++) {
-                  BlockPos add = pos.add(i, j, k);
+                  BlockPos add = pos.offset(i, j, k);
                   if (world.getBlockState(add).isAir()) {
                      this.minedAirPositions.add(add);
                   }
@@ -1529,9 +1529,9 @@ public final class AreaMinerController {
       }
    }
 
-   private static int findItemInHotbar(PlayerInventory playerInventory, Item item2) {
+   private static int findItemInHotbar(Inventory playerInventory, Item item2) {
       for (int i = 0; i < 9; i++) {
-         if (playerInventory.getStack(i).getItem() == item2) {
+         if (playerInventory.getItem(i).getItem() == item2) {
             return i;
          }
       }
@@ -1540,7 +1540,7 @@ public final class AreaMinerController {
    }
 
    public String describeFluidAndPlugStats() {
-      ClientWorld world = this.minecraftClient.world;
+      ClientLevel world = this.minecraftClient.level;
       if (world != null && this.areaBounds.hasSelection()) {
          int posBlockCounter = 0;
          int posBlockCounter2 = 0;
@@ -1549,7 +1549,7 @@ public final class AreaMinerController {
          int posBlockCounter5 = 0;
          int posBlockCounter6 = 0;
          int posBlockCounter7 = 0;
-         Mutable mutable = new Mutable();
+         MutableBlockPos mutable = new MutableBlockPos();
 
          for (int i = this.areaBounds.getMinX() - 1; i <= this.areaBounds.getMaxX() + 1; i++) {
             for (int j = this.areaBounds.getMinY() - 1; j <= this.areaBounds.getMaxY() + 1; j++) {
@@ -1562,9 +1562,9 @@ public final class AreaMinerController {
                         posBlockCounter7++;
                      }
                   } else {
-                     boolean posBlockFlag = fluidState.isStill() && BlockStateUtilsFluid.hasReplaceableNeighbor(world, mutable, fluidState);
+                     boolean posBlockFlag = fluidState.isSource() && BlockStateUtilsFluid.hasReplaceableNeighbor(world, mutable, fluidState);
                      if (fluid) {
-                        if (fluidState.isStill()) {
+                        if (fluidState.isSource()) {
                            posBlockCounter++;
                         } else {
                            posBlockCounter2++;
@@ -1574,7 +1574,7 @@ public final class AreaMinerController {
                            posBlockCounter5++;
                         }
                      } else {
-                        if (fluidState.isStill()) {
+                        if (fluidState.isSource()) {
                            posBlockCounter3++;
                         } else {
                            posBlockCounter4++;
@@ -1612,9 +1612,9 @@ public final class AreaMinerController {
       }
    }
 
-   private void nudgeTowardBlock(ClientPlayerEntity player, BlockPos pos2) {
-      if (this.layerCursor != null && !this.layerCursor.isCheckingLeftovers() && player.isOnGround()) {
-         Vec3d eyePos = player.getEyePos();
+   private void nudgeTowardBlock(LocalPlayer player, BlockPos pos2) {
+      if (this.layerCursor != null && !this.layerCursor.isCheckingLeftovers() && player.onGround()) {
+         Vec3 eyePos = player.getEyePosition();
          double drillCornerFactor = pos2.getX() + 0.5 - player.getX();
          double deltaZ = pos2.getZ() + 0.5 - player.getZ();
          double hypot = Math.hypot(drillCornerFactor, deltaZ);
@@ -1622,19 +1622,19 @@ public final class AreaMinerController {
          if (!(Math.abs(drillCornerValue) > 1.6)) {
             boolean drillCornerFlag = pos2.getY() >= player.getBlockY();
             if (drillCornerFlag || !(hypot < 1.1)) {
-               ClientWorld world = this.minecraftClient.world;
+               ClientLevel world = this.minecraftClient.level;
                if (world != null) {
                   int drillCornerValue2 = drillCornerFactor > 0.2 ? 1 : (drillCornerFactor < -0.2 ? -1 : 0);
                   int drillCornerValue3 = deltaZ > 0.2 ? 1 : (deltaZ < -0.2 ? -1 : 0);
-                  BlockPos blockPos = player.getBlockPos();
-                  if (drillCornerValue2 != 0 && !StateBlockUtilsCenter.canSquareState(world, blockPos.add(drillCornerValue2, -1, 0))
-                     || drillCornerValue3 != 0 && !StateBlockUtilsCenter.canSquareState(world, blockPos.add(0, -1, drillCornerValue3))
-                     || drillCornerValue2 != 0 && drillCornerValue3 != 0 && !StateBlockUtilsCenter.canSquareState(world, blockPos.add(drillCornerValue2, -1, drillCornerValue3))) {
+                  BlockPos blockPos = player.blockPosition();
+                  if (drillCornerValue2 != 0 && !StateBlockUtilsCenter.canSquareState(world, blockPos.offset(drillCornerValue2, -1, 0))
+                     || drillCornerValue3 != 0 && !StateBlockUtilsCenter.canSquareState(world, blockPos.offset(0, -1, drillCornerValue3))
+                     || drillCornerValue2 != 0 && drillCornerValue3 != 0 && !StateBlockUtilsCenter.canSquareState(world, blockPos.offset(drillCornerValue2, -1, drillCornerValue3))) {
                      return;
                   }
                }
 
-               double angle = Math.toRadians(player.getYaw());
+               double angle = Math.toRadians(player.getYRot());
                double sin = Math.sin(angle);
                double cos = Math.cos(angle);
                double blockPosLimit = deltaZ * cos - drillCornerFactor * sin;
@@ -1647,8 +1647,8 @@ public final class AreaMinerController {
       }
    }
 
-   private boolean tryClearObstacle(World world, ClientPlayerEntity player, BlockPos pos2, double obstacleClearingValue) {
-      BlockHitResult raycast = world.raycast(new RaycastContext(player.getEyePos(), Vec3d.ofCenter(pos2), ShapeType.OUTLINE, FluidHandling.NONE, player));
+   private boolean tryClearObstacle(Level world, LocalPlayer player, BlockPos pos2, double obstacleClearingValue) {
+      BlockHitResult raycast = world.clip(new ClipContext(player.getEyePosition(), Vec3.atCenterOf(pos2), Block.OUTLINE, Fluid.NONE, player));
       if (raycast.getType() == Type.BLOCK && !raycast.getBlockPos().equals(pos2)) {
          BlockPos blockPos = raycast.getBlockPos();
          if (this.areaBounds.canFlag(blockPos)
@@ -1669,11 +1669,11 @@ public final class AreaMinerController {
       }
    }
 
-   private boolean canSeeCellFromHere(ClientPlayerEntity player, BlockPos pos2) {
+   private boolean canSeeCellFromHere(LocalPlayer player, BlockPos pos2) {
       return player.getBlockY() == this.layerCursor.getSliceBottomY() || isWithinPitchLimit(player, pos2, 30.0);
    }
 
-   private void restorePendingSwap(ClientPlayerEntity player) {
+   private void restorePendingSwap(LocalPlayer player) {
       if (this.queuedSwapSlot >= 0) {
          this.trackedSwapSlot = this.queuedSwapSlot;
          this.pendingRestoreItem = this.offhandItemBeforeSwap;
@@ -1713,7 +1713,7 @@ public final class AreaMinerController {
          plugBlockText = "";
       }
 
-      int plugBlockLimit = this.minecraftClient.world == null ? 0 : this.countHeldPlugs(this.minecraftClient.world);
+      int plugBlockLimit = this.minecraftClient.level == null ? 0 : this.countHeldPlugs(this.minecraftClient.level);
       if (plugBlockLimit > 0) {
          plugBlockText = plugBlockText + " \u2014 \u00a7e" + plugBlockLimit + " plug block" + (plugBlockLimit == 1 ? " was" : "s were") + " left in place to hold back water/lava\u00a7r";
       }
@@ -1725,25 +1725,25 @@ public final class AreaMinerController {
       this.state = AreaMinerController.State.DONE;
    }
 
-   private boolean isRemainingBlock(World world, BlockPos pos2) {
+   private boolean isRemainingBlock(Level world, BlockPos pos2) {
       return this.areaBounds.canFlag(pos2) && this.isInsideMineableArea(pos2) && !world.getBlockState(pos2).isAir() && !this.isPlugHoldingFluid(world, pos2)
          ? StateBlockUtilsCenter.canHardnessState(world, pos2)
          : false;
    }
 
-   private boolean isStuckApproaching(ClientPlayerEntity player, BlockPos pos) {
-      double distanceTo = player.squaredDistanceTo(Vec3d.ofBottomCenter(pos));
+   private boolean isStuckApproaching(LocalPlayer player, BlockPos pos) {
+      double distanceTo = player.distanceToSqr(Vec3.atBottomCenterOf(pos));
       if (pos.equals(this.progressTrackedSpot) && !(distanceTo < this.lastDistanceToStandSpot - 1.0)) {
          return ++this.noProgressTicks > 200;
       } else {
-         this.progressTrackedSpot = pos.toImmutable();
+         this.progressTrackedSpot = pos.immutable();
          this.lastDistanceToStandSpot = distanceTo;
          this.noProgressTicks = 0;
          return false;
       }
    }
 
-   private BlockPos getCentreBlockIfBreakable(World world) {
+   private BlockPos getCentreBlockIfBreakable(Level world) {
       BlockPos blockPos = this.layerCursor.getSliceCenterPos();
       return this.isBreakableTarget(world, blockPos) && !this.skippedBlockCooldowns.containsKey(blockPos) ? blockPos : null;
    }
@@ -1759,7 +1759,7 @@ public final class AreaMinerController {
       }
    }
 
-   private int countHeldPlugs(World world) {
+   private int countHeldPlugs(Level world) {
       int posBlock = 0;
 
       for (BlockPos blockPos : this.placedPlugPositions) {
@@ -1806,8 +1806,8 @@ public final class AreaMinerController {
       return false;
    }
 
-   private boolean tickLeftoverSweep(ClientPlayerEntity player, World world, int leftoverBlockValue, int leftoverBlockValue2, boolean leftoverBlockFlag) {
-      double maxSpotStandAmount = Math.max(this.drill.reachDistance, player.getBlockInteractionRange());
+   private boolean tickLeftoverSweep(LocalPlayer player, Level world, int leftoverBlockValue, int leftoverBlockValue2, boolean leftoverBlockFlag) {
+      double maxSpotStandAmount = Math.max(this.drill.reachDistance, player.blockInteractionRange());
       if (this.sweepBreakTarget != null
          && (!this.isBreakableNonSupport(world, this.sweepBreakTarget) || !this.areaBounds.canFlag(this.sweepBreakTarget) || !this.blockAimer.canReachBlock(this.sweepBreakTarget, maxSpotStandAmount))) {
          this.sweepBreakTarget = null;
@@ -1823,7 +1823,7 @@ public final class AreaMinerController {
 
       if (this.sweepBreakTarget != null) {
          if (++this.leftoverStuckTicks > 70) {
-            this.skippedBlockCooldowns.put(this.sweepBreakTarget.toImmutable(), 1200);
+            this.skippedBlockCooldowns.put(this.sweepBreakTarget.immutable(), 1200);
             this.sweepBreakTarget = null;
             this.leftoverStuckTicks = 0;
             this.statusText = "skipping a stuck leftover";
@@ -1854,14 +1854,14 @@ public final class AreaMinerController {
             }
 
             if (this.sweepStandSpot == null) {
-               this.skippedBlockCooldowns.put(blockPos.toImmutable(), 2400);
+               this.skippedBlockCooldowns.put(blockPos.immutable(), 2400);
                this.sweepTargetBlock = null;
                return true;
             } else {
                this.statusText = leftoverBlockFlag ? "final check \u2014 walking to a leftover block" : "sweeping leftovers \u2014 walking to a leftover block";
                MinerPathNavigator.Result movingImmutable = this.navigator.moveToward(this.sweepStandSpot);
                if (movingImmutable == MinerPathNavigator.Result.BLOCKED) {
-                  this.skippedBlockCooldowns.put(blockPos.toImmutable(), 1200);
+                  this.skippedBlockCooldowns.put(blockPos.immutable(), 1200);
                   this.rejectedStandSpots.add(this.sweepStandSpot);
                   this.sweepStandSpot = null;
                   this.sweepTargetBlock = null;
@@ -1878,9 +1878,9 @@ public final class AreaMinerController {
       }
    }
 
-   private BlockPos findVisibleBlockNearby(World world, ClientPlayerEntity player, double cornerNearValue, int leftoverBlockValue, int cornerNearValue3, boolean cornerNearFlag) {
-      BlockPos blockPos = player.getBlockPos();
-      Vec3d eyePos = player.getEyePos();
+   private BlockPos findVisibleBlockNearby(Level world, LocalPlayer player, double cornerNearValue, int leftoverBlockValue, int cornerNearValue3, boolean cornerNearFlag) {
+      BlockPos blockPos = player.blockPosition();
+      Vec3 eyePos = player.getEyePosition();
       int cornerNearValue4 = cornerNearFlag ? Integer.MIN_VALUE : this.layerCursor.getSliceCenterPos().getY();
       int cornerNearValue5 = (int)Math.sqrt(100.0) + 1;
       boolean cornerNearFlag2 = this.layerCursor.faceAxis == Axis.X;
@@ -1899,19 +1899,19 @@ public final class AreaMinerController {
             for (int k = max9; k <= min2; k++) {
                BlockPos pos = this.layerCursor.toBlockPos(j, k, i);
                if (this.areaBounds.canFlag(pos)) {
-                  double squaredDistance = pos.getSquaredDistance(blockPos);
+                  double squaredDistance = pos.distSqr(blockPos);
                   if (!(squaredDistance > 100.0)
                      && this.isBreakableNonSupport(world, pos)
                      && !this.skippedBlockCooldowns.containsKey(pos)
                      && !this.settleCooldownTicks.containsKey(pos)
                      && this.blockAimer.canReachBlock(pos, cornerNearValue)) {
-                     BlockHitResult raycast = world.raycast(new RaycastContext(eyePos, Vec3d.ofCenter(pos), ShapeType.OUTLINE, FluidHandling.NONE, player));
+                     BlockHitResult raycast = world.clip(new ClipContext(eyePos, Vec3.atCenterOf(pos), Block.OUTLINE, Fluid.NONE, player));
                      if (raycast.getType() != Type.BLOCK || raycast.getBlockPos().equals(pos)) {
                         int cornerNearLimit4 = this.countBreakableNeighbours(world, pos) + (i == cornerNearValue4 ? 100 : 0);
                         if (cornerNearLimit4 > cornerNearValue10 || cornerNearLimit4 == cornerNearValue10 && squaredDistance < maxValue) {
                            cornerNearValue10 = cornerNearLimit4;
                            maxValue = squaredDistance;
-                           cornerNear = pos.toImmutable();
+                           cornerNear = pos.immutable();
                         }
                      }
                   }
@@ -1923,7 +1923,7 @@ public final class AreaMinerController {
       return cornerNear;
    }
 
-   private void tickFinalCheck(ClientPlayerEntity player, World world) {
+   private void tickFinalCheck(LocalPlayer player, Level world) {
       if (!this.finalScanActive) {
          this.finalCheckBlocks.removeIf(pos -> !this.isRemainingBlock(world, pos));
          if (!this.tickLeftoverSweep(player, world, this.areaBounds.getMinY(), this.areaBounds.getMaxY(), true)) {
@@ -1985,7 +1985,7 @@ public final class AreaMinerController {
       }
    }
 
-   private boolean tickShaftDescent(World world, ClientPlayerEntity player) {
+   private boolean tickShaftDescent(Level world, LocalPlayer player) {
       if (this.shaftApproachTarget != null) {
          if (this.shaftPhaseTicks > 600) {
             if (++this.shaftRouteRetries <= 2) {
@@ -2009,7 +2009,7 @@ public final class AreaMinerController {
                this.shaftPhaseTicks = 0;
                return true;
             } else if (movingImmutable == MinerPathNavigator.Result.BLOCKED) {
-               double maxSpotStandAmount = Math.max(this.drill.reachDistance, player.getBlockInteractionRange());
+               double maxSpotStandAmount = Math.max(this.drill.reachDistance, player.blockInteractionRange());
                if (this.tryClearObstacle(world, player, this.shaftApproachTarget, maxSpotStandAmount)) {
                   return true;
                } else if (++this.shaftRouteRetries <= 2) {
@@ -2037,12 +2037,12 @@ public final class AreaMinerController {
             this.shaftPhaseTicks = 0;
          }
 
-         if (this.shaftAlignPos == null || !player.isOnGround() || player.getBlockX() == this.shaftAlignPos.getX() && player.getBlockZ() == this.shaftAlignPos.getZ()) {
+         if (this.shaftAlignPos == null || !player.onGround() || player.getBlockX() == this.shaftAlignPos.getX() && player.getBlockZ() == this.shaftAlignPos.getZ()) {
             boolean movingDownFlag = this.shaftCutsDone >= 3 || this.shaftTargetY - player.getBlockY() >= 4 || player.getBlockY() <= this.layerCursor.getSliceBottomY();
             if (movingDownFlag) {
                if (this.shaftPhaseTicks > 600) {
                   return this.resetShaftState();
-               } else if (!player.isOnGround()) {
+               } else if (!player.onGround()) {
                   this.syntheticInput.clearInput();
                   this.statusText = "moving down \u2014 waiting to land at the bottom of the shaft";
                   return true;
@@ -2062,7 +2062,7 @@ public final class AreaMinerController {
                }
             } else if (this.shaftPhaseTicks > 600) {
                return this.resetShaftState();
-            } else if (!player.isOnGround()) {
+            } else if (!player.onGround()) {
                this.syntheticInput.clearInput();
                this.statusText = "moving down \u2014 waiting to land, then cut " + (this.shaftCutsDone + 1) + "/3";
                return true;
@@ -2079,7 +2079,7 @@ public final class AreaMinerController {
                      if (maxAbs <= 0.15) {
                         this.alignedWithShaft = true;
                      } else if (++this.shaftAlignTicks <= 60) {
-                        double angle = Math.toRadians(player.getYaw());
+                        double angle = Math.toRadians(player.getYRot());
                         double sin = Math.sin(angle);
                         double cos = Math.cos(angle);
                         this.syntheticInput.setMovementInput(toInputAxisFine(-spotValue * cos - -movingDownValue * sin), toInputAxisFine(-spotValue * sin + -movingDownValue * cos), false, false);
@@ -2091,15 +2091,15 @@ public final class AreaMinerController {
 
                if (this.shaftCutsDone == 0 && this.downCutTarget == null) {
                   Direction north = this.getDigDirection();
-                  if (SmoothAimRotator.stepYawToward(player, SmoothAimRotator.computeYawToward(north.getOffsetX(), north.getOffsetZ()), 20.0F)) {
+                  if (SmoothAimRotator.stepYawToward(player, SmoothAimRotator.computeYawToward(north.getStepX(), north.getStepZ()), 20.0F)) {
                      this.syntheticInput.clearInput();
                      this.statusText = "moving down \u2014 turning to the dig direction";
                      return true;
                   }
                }
 
-               BlockPos down = player.getBlockPos().down();
-               double minecraftClientValue = Math.max(this.drill.reachDistance, player.getBlockInteractionRange());
+               BlockPos down = player.blockPosition().below();
+               double minecraftClientValue = Math.max(this.drill.reachDistance, player.blockInteractionRange());
                if (!this.areaBounds.canFlag(down)) {
                   return this.resetShaftState();
                } else if (!world.getBlockState(down).isAir()) {
@@ -2109,7 +2109,7 @@ public final class AreaMinerController {
                   } else if (this.navigator.getPlacedBlocks().contains(down)) {
                      return this.resetShaftState();
                   } else if (this.isBreakableTarget(world, down) && this.blockAimer.canReachBlock(down, minecraftClientValue)) {
-                     this.downCutTarget = down.toImmutable();
+                     this.downCutTarget = down.immutable();
                      this.syntheticInput.clearInput();
                      this.aimAndBreakBlock(down, minecraftClientValue, true);
                      this.statusText = "moving down \u2014 cutting down " + (this.shaftCutsDone + 1) + "/3";
@@ -2135,7 +2135,7 @@ public final class AreaMinerController {
       }
    }
 
-   private boolean isCentreColumnClear(World world) {
+   private boolean isCentreColumnClear(Level world) {
       BlockPos blockPos = this.layerCursor.getSliceCenterPos();
 
       for (int i = 0; i < 3; i++) {
@@ -2156,17 +2156,17 @@ public final class AreaMinerController {
       if (!ExtUtils.isAction() && this.trackedSwapSlot < 0) {
          ExtUtils.handleExt(
             () -> {
-               ClientPlayerEntity player = this.minecraftClient.player;
+               LocalPlayer player = this.minecraftClient.player;
                if (player != null
-                  && this.minecraftClient.interactionManager != null
+                  && this.minecraftClient.gameMode != null
                   && this.state == AreaMinerController.State.RUNNING
                   && this.repairingTool) {
-                  if (player.currentScreenHandler == player.playerScreenHandler) {
-                     if (player.getOffHandStack().getItem() != Items.EXPERIENCE_BOTTLE) {
+                  if (player.containerMenu == player.inventoryMenu) {
+                     if (player.getOffhandItem().getItem() != Items.EXPERIENCE_BOTTLE) {
                         int blockPosValue = value >= 36 ? value - 36 : value;
-                        if (player.getInventory().getStack(blockPosValue).getItem() == Items.EXPERIENCE_BOTTLE) {
-                           Item item = player.getOffHandStack().getItem();
-                           this.minecraftClient.interactionManager.clickSlot(player.playerScreenHandler.syncId, value, 40, SlotActionType.SWAP, player);
+                        if (player.getInventory().getItem(blockPosValue).getItem() == Items.EXPERIENCE_BOTTLE) {
+                           Item item = player.getOffhandItem().getItem();
+                           this.minecraftClient.gameMode.handleInventoryMouseClick(player.inventoryMenu.containerId, value, 40, ClickType.SWAP, player);
                            if (this.queuedSwapSlot < 0) {
                               this.queuedSwapSlot = value;
                               this.offhandItemBeforeSwap = item;
@@ -2185,11 +2185,11 @@ public final class AreaMinerController {
       BlockPos blockPos = this.layerCursor != null && !this.layerCursor.isCheckingLeftovers() ? this.layerCursor.getSliceCenterPos() : null;
       BlockPos blockPos2 = this.navigator == null ? null : this.navigator.getGoalPos();
       StringBuilder stringBuilder = new StringBuilder();
-      ClientWorld world = this.minecraftClient.world;
-      ClientPlayerEntity player = this.minecraftClient.player;
+      ClientLevel world = this.minecraftClient.level;
+      LocalPlayer player = this.minecraftClient.player;
       if (world != null && player != null) {
          for (BlockPos pos2 : this.placedPlugPositions) {
-            if (!(pos2.getSquaredDistance(player.getBlockPos()) > 16.0)) {
+            if (!(pos2.distSqr(player.blockPosition()) > 16.0)) {
                stringBuilder.append(pos2.toShortString().replace(" ", ""))
                   .append(world.getBlockState(pos2).isAir() ? "(air)" : (this.isPlugHoldingFluid(world, pos2) ? "(held)" : "(free)"))
                   .append(';');
@@ -2229,7 +2229,7 @@ public final class AreaMinerController {
          + stringBuilder;
    }
 
-   private boolean hasCentreBlockToMine(World world) {
+   private boolean hasCentreBlockToMine(Level world) {
       return !this.layerCursor.isCheckingLeftovers() && this.getCentreBlockIfBreakable(world) != null;
    }
 
@@ -2239,7 +2239,7 @@ public final class AreaMinerController {
       this.straightCutsDone = 0;
       this.currentStraightCut = null;
       this.straightCutStandSpot = null;
-      ClientPlayerEntity player = this.minecraftClient.player;
+      LocalPlayer player = this.minecraftClient.player;
       int cornerNear = this.getRowCutColumn();
       int cornerNearValue = this.layerCursor.getTargetRowCoord();
       int y = this.layerCursor.getSliceCenterPos().getY();
@@ -2256,23 +2256,23 @@ public final class AreaMinerController {
          BlockPos blockPos2 = this.layerCursor.toBlockPos(cornerNear, cornerNearValue, y);
          BlockPos blockPos3 = this.layerCursor.toBlockPos(cornerNear, cornerNearValue + signum, y);
          if (this.areaBounds.canFlag(blockPos)) {
-            this.straightCutQueue.add(blockPos.toImmutable());
+            this.straightCutQueue.add(blockPos.immutable());
          }
 
          if (this.areaBounds.canFlag(blockPos2)) {
-            this.straightCutQueue.add(blockPos2.toImmutable());
+            this.straightCutQueue.add(blockPos2.immutable());
          }
 
          if (this.areaBounds.canFlag(blockPos3)) {
-            this.straightCutQueue.add(blockPos3.toImmutable());
+            this.straightCutQueue.add(blockPos3.immutable());
          }
       } else {
          Direction north = this.getDigDirection();
 
          for (int i = 0; i < 3; i++) {
-            BlockPos offset = pos.offset(north, i);
+            BlockPos offset = pos.relative(north, i);
             if (this.areaBounds.canFlag(offset)) {
-               this.straightCutQueue.add(offset.toImmutable());
+               this.straightCutQueue.add(offset.immutable());
             }
          }
       }
@@ -2292,7 +2292,7 @@ public final class AreaMinerController {
    }
 
    public void neutralizeInput() {
-      ClientPlayerEntity player = this.minecraftClient.player;
+      LocalPlayer player = this.minecraftClient.player;
       if (this.state == AreaMinerController.State.RUNNING && player != null && player.input != this.syntheticInput) {
          this.savedPlayerInput = player.input;
          player.input = this.syntheticInput;
@@ -2303,7 +2303,7 @@ public final class AreaMinerController {
       this.currentBreakTarget = null;
    }
 
-   private void tickCentreColumnPhase(World world) {
+   private void tickCentreColumnPhase(Level world) {
       int estuckCentreCounter = 0;
 
       while (!this.hasCentreBlockToMine(world) && !this.layerCursor.isCheckingLeftovers() && estuckCentreCounter++ < 4096) {
@@ -2325,7 +2325,7 @@ public final class AreaMinerController {
 
             this.resetCentreApproach();
             this.resetNavigationTargets();
-            this.lastCentreCell = blockPos.toImmutable();
+            this.lastCentreCell = blockPos.immutable();
             this.stuckEscalationCount = 0;
             this.unsafeSpotFailCount = 0;
             this.progressTrackedSpot = null;
@@ -2341,7 +2341,7 @@ public final class AreaMinerController {
             this.statusText = "new row \u2014 three straight cuts to open it";
          }
 
-         ClientPlayerEntity player = this.minecraftClient.player;
+         LocalPlayer player = this.minecraftClient.player;
          if (player == null || !this.tickStraightCuts(world, player)) {
             this.taskTicks++;
             boolean estuckCentreFlag = this.currentBreakTarget != null
@@ -2381,7 +2381,7 @@ public final class AreaMinerController {
                      this.sendChatMessage("\u00a7estuck \u2014 recalculating the route to the face");
                }
             } else {
-               boolean estuckCentreFlag2 = player != null && blockPos.getSquaredDistance(player.getBlockPos()) <= 36.0;
+               boolean estuckCentreFlag2 = player != null && blockPos.distSqr(player.blockPosition()) <= 36.0;
                if (estuckCentreFlag2 && this.idleStuckTicks > 60 && this.straightCutQueue.isEmpty() && !this.navigator.isBridging()) {
                   this.queueStraightCuts(blockPos);
                   this.straightCutQueue.removeIf(pos -> !this.isBreakableTarget(world, pos));
@@ -2416,13 +2416,13 @@ public final class AreaMinerController {
       }
    }
 
-   private int countBreakableNeighbours(World world, BlockPos pos2) {
+   private int countBreakableNeighbours(Level world, BlockPos pos2) {
       int blockPosCounter = 0;
 
       for (int i = -1; i <= 1; i++) {
          for (int j = -1; j <= 1; j++) {
             for (int k = -1; k <= 1; k++) {
-               if ((i | j | k) != 0 && this.isBreakableTarget(world, pos2.add(i, j, k))) {
+               if ((i | j | k) != 0 && this.isBreakableTarget(world, pos2.offset(i, j, k))) {
                   blockPosCounter++;
                }
             }
@@ -2439,11 +2439,11 @@ public final class AreaMinerController {
       }
    }
 
-   private boolean tickClearPlugAtStandSpot(World world, ClientPlayerEntity player, BlockPos pos) {
-      for (BlockPos blockPos : new BlockPos[]{pos, pos.up()}) {
+   private boolean tickClearPlugAtStandSpot(Level world, LocalPlayer player, BlockPos pos) {
+      for (BlockPos blockPos : new BlockPos[]{pos, pos.above()}) {
          if (this.placedPlugPositions.contains(blockPos) && !world.getBlockState(blockPos).isAir()) {
             if (!this.isPlugHoldingFluid(world, blockPos) && this.areaBounds.canFlag(blockPos)) {
-               double maxSpotStandAmount = Math.max(this.drill.reachDistance, player.getBlockInteractionRange());
+               double maxSpotStandAmount = Math.max(this.drill.reachDistance, player.blockInteractionRange());
                if (!this.blockAimer.canReachBlock(blockPos, maxSpotStandAmount)) {
                   return false;
                }
@@ -2454,7 +2454,7 @@ public final class AreaMinerController {
                return true;
             }
 
-            this.rejectedStandSpots.add(pos.toImmutable());
+            this.rejectedStandSpots.add(pos.immutable());
             this.navigator.resetNavigation();
             this.setTask(AreaMinerController.MiningTask.REPOSITION);
             this.statusText = "a plug holding back water/lava is in the stand spot \u2014 finding another";
@@ -2465,7 +2465,7 @@ public final class AreaMinerController {
       return false;
    }
 
-   private boolean isCellFullyBreakable(World world) {
+   private boolean isCellFullyBreakable(Level world) {
       int cornerNearCounter = 0;
 
       for (BlockPos blockPos : this.layerCursor.getSurroundingPositions()) {
@@ -2489,12 +2489,12 @@ public final class AreaMinerController {
 
    void sendChatMessage(String minecraftClientText) {
       if (this.minecraftClient.player != null) {
-         this.minecraftClient.player.sendMessage(Text.literal("\u00a7b[Miner] \u00a7r" + minecraftClientText), false);
+         this.minecraftClient.player.displayClientMessage(Component.literal("\u00a7b[Miner] \u00a7r" + minecraftClientText), false);
       }
    }
 
    private void skipBlockWithReason(BlockPos pos2, String leftoverShortText) {
-      BlockPos immutable = pos2.toImmutable();
+      BlockPos immutable = pos2.immutable();
       if (!this.skippedBlockCooldowns.containsKey(immutable)) {
          long timeMillis = System.currentTimeMillis();
          if (timeMillis - this.lastSkipMessageMs > 10000L) {
@@ -2522,7 +2522,7 @@ public final class AreaMinerController {
    }
 
    public void onTick() {
-      boolean airSubmerged = this.playerEntityHelper.isInLavaOrDrowning(this.minecraftClient.player, this.minecraftClient.world);
+      boolean airSubmerged = this.playerEntityHelper.isInLavaOrDrowning(this.minecraftClient.player, this.minecraftClient.level);
       if (airSubmerged && (this.state == AreaMinerController.State.RUNNING || this.autoPaused)) {
          this.inventoryFood.resetEating();
          this.resumeIfAutoPaused();
@@ -2569,7 +2569,7 @@ public final class AreaMinerController {
       }
    }
 
-   private int countRemainingBlocksInLayers(World world, int cornerNearValue, int cornerNearValue2) {
+   private int countRemainingBlocksInLayers(Level world, int cornerNearValue, int cornerNearValue2) {
       int cornerNear = 0;
 
       for (int i = cornerNearValue2; i >= cornerNearValue; i--) {
@@ -2587,8 +2587,8 @@ public final class AreaMinerController {
 
    private void restoreSwappedItem() {
       if (this.trackedSwapSlot >= 0) {
-         ClientPlayerEntity player = this.minecraftClient.player;
-         if (player == null || player != this.swapPlayer || this.minecraftClient.interactionManager == null) {
+         LocalPlayer player = this.minecraftClient.player;
+         if (player == null || player != this.swapPlayer || this.minecraftClient.gameMode == null) {
             this.trackedSwapSlot = -1;
             this.pendingRestoreItem = null;
             this.swapPlayer = null;
@@ -2597,16 +2597,16 @@ public final class AreaMinerController {
             Item item = this.pendingRestoreItem;
             ExtUtils.handleExt(
                () -> {
-                  ClientPlayerEntity var3x = this.minecraftClient.player;
-                  if (var3x != null && this.minecraftClient.interactionManager != null && this.trackedSwapSlot == trackedSwapSlot2) {
-                     if (var3x.currentScreenHandler == var3x.playerScreenHandler) {
+                  LocalPlayer var3x = this.minecraftClient.player;
+                  if (var3x != null && this.minecraftClient.gameMode != null && this.trackedSwapSlot == trackedSwapSlot2) {
+                     if (var3x.containerMenu == var3x.inventoryMenu) {
                         int minecraftClientValue = trackedSwapSlot2 >= 36 ? trackedSwapSlot2 - 36 : trackedSwapSlot2;
-                        ItemStack stack = var3x.getInventory().getStack(minecraftClientValue);
+                        ItemStack stack = var3x.getInventory().getItem(minecraftClientValue);
                         boolean minecraftClientFlag = item != null && item != Items.AIR
-                           ? stack.getItem() == item && var3x.getOffHandStack().getItem() != item
-                           : var3x.getOffHandStack().getItem() == Items.EXPERIENCE_BOTTLE && stack.isEmpty();
+                           ? stack.getItem() == item && var3x.getOffhandItem().getItem() != item
+                           : var3x.getOffhandItem().getItem() == Items.EXPERIENCE_BOTTLE && stack.isEmpty();
                         if (minecraftClientFlag) {
-                           this.minecraftClient.interactionManager.clickSlot(var3x.playerScreenHandler.syncId, trackedSwapSlot2, 40, SlotActionType.SWAP, var3x);
+                           this.minecraftClient.gameMode.handleInventoryMouseClick(var3x.inventoryMenu.containerId, trackedSwapSlot2, 40, ClickType.SWAP, var3x);
                         }
 
                         this.trackedSwapSlot = -1;

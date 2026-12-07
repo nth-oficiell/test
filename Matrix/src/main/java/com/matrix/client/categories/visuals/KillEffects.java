@@ -7,12 +7,12 @@ import com.matrix.client.config.DoubleSetting;
 import com.matrix.client.gui.TickProgress;
 import com.matrix.client.utils.IconsPngType;
 import com.matrix.client.utils.KillTracker;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.RandomSource;
 import ai.auth.Module;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.particle.DustParticleEffect;
-import net.minecraft.particle.ParticleTypes;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.util.math.random.Random;
 
 /**
  * A signature burst on every kill, with a combo counter that climbs while the kills
@@ -43,7 +43,7 @@ public class KillEffects extends Module {
 
    @Override
    protected void onReset() {
-      if (mc.player == null || mc.world == null) {
+      if (mc.player == null || mc.level == null) {
          this.combo = 0;
          return;
       }
@@ -70,15 +70,15 @@ public class KillEffects extends Module {
       this.lastKill = now;
       this.comboUntil = now + window;
 
-      if (this.burst.isEnabled() && mc.world != null && mc.player != null) {
-         Random random = mc.player.getRandom();
+      if (this.burst.isEnabled() && mc.level != null && mc.player != null) {
+         RandomSource random = mc.player.getRandom();
          int rgb = this.color.getColor() & 16777215;
 
          for (int i = 0; i < 26; i++) {
             double angle = random.nextDouble() * Math.PI * 2.0;
             double radius = 0.2 + random.nextDouble() * 0.7;
-            mc.world.addParticleClient(
-               new DustParticleEffect(rgb, 1.4F),
+            mc.level.addParticle(
+               new DustParticleOptions(rgb, 1.4F),
                x + Math.cos(angle) * radius,
                y + 0.9 + random.nextDouble() * 0.6,
                z + Math.sin(angle) * radius,
@@ -89,7 +89,7 @@ public class KillEffects extends Module {
          }
 
          for (int i = 0; i < 6; i++) {
-            mc.world.addParticleClient(
+            mc.level.addParticle(
                ParticleTypes.CRIT,
                x + (random.nextDouble() - 0.5) * 0.8,
                y + 1.0 + random.nextDouble() * 0.5,
@@ -102,7 +102,7 @@ public class KillEffects extends Module {
       }
 
       if (this.sound.isEnabled() && mc.player != null) {
-         mc.player.playSound(SoundEvents.ENTITY_PLAYER_LEVELUP, 0.55F, Math.min(2.0F, 0.9F + this.combo * 0.07F));
+         mc.player.playSound(SoundEvents.PLAYER_LEVELUP, 0.55F, Math.min(2.0F, 0.9F + this.combo * 0.07F));
       }
    }
 
@@ -118,11 +118,11 @@ public class KillEffects extends Module {
       }
 
       float fade = Math.min(1.0F, remaining / 450.0F);
-      DrawContext context = tickProgress.drawContext;
-      int screenWidth = mc.getWindow().getScaledWidth();
-      int screenHeight = mc.getWindow().getScaledHeight();
+      GuiGraphics context = tickProgress.drawContext;
+      int screenWidth = mc.getWindow().getGuiScaledWidth();
+      int screenHeight = mc.getWindow().getGuiScaledHeight();
       String label = this.combo > 1 ? "KILL x" + this.combo : "KILL";
-      int textWidth = mc.textRenderer.getWidth(label);
+      int textWidth = mc.font.width(label);
       int centerX = screenWidth / 2;
       int centerY = screenHeight / 2 - 52;
       int alpha = (int)(fade * 235.0F);
@@ -131,8 +131,8 @@ public class KillEffects extends Module {
       context.fill(
          centerX - textWidth / 2 - 8, centerY - 2, centerX + textWidth / 2 + 8, centerY + 16, (alpha << 24) | 1118481
       );
-      context.drawText(
-         mc.textRenderer,
+      context.drawString(
+         mc.font,
          label,
          centerX - textWidth / 2,
          centerY + 2,

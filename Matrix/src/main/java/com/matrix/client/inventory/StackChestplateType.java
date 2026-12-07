@@ -1,9 +1,9 @@
 package com.matrix.client.inventory;
 
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.tag.ItemTags;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 public enum StackChestplateType {
    SWORD(null),
@@ -34,34 +34,34 @@ public enum StackChestplateType {
    }
 
    public static StackChestplateType getArmorCrossbow(ItemStack stack) {
-      if (stack == null || stack.isEmpty() || stack.getMaxCount() != 1) {
+      if (stack == null || stack.isEmpty() || stack.getMaxStackSize() != 1) {
          return null;
-      } else if (stack.isIn(ItemTags.SWORDS)) {
+      } else if (stack.is(ItemTags.SWORDS)) {
          return SWORD;
-      } else if (stack.isIn(ItemTags.AXES)) {
+      } else if (stack.is(ItemTags.AXES)) {
          return AXE;
-      } else if (stack.isOf(Items.MACE)) {
+      } else if (stack.is(Items.MACE)) {
          return MACE;
-      } else if (stack.isOf(Items.TRIDENT)) {
+      } else if (stack.is(Items.TRIDENT)) {
          return TRIDENT;
-      } else if (stack.isIn(ItemTags.SPEARS)) {
+      } else if (stack.is(ItemTags.SPEARS)) {
          return SPEAR;
-      } else if (stack.isIn(ItemTags.PICKAXES)) {
+      } else if (stack.is(ItemTags.PICKAXES)) {
          return PICKAXE;
-      } else if (stack.isIn(ItemTags.SHOVELS)) {
+      } else if (stack.is(ItemTags.SHOVELS)) {
          return SHOVEL;
-      } else if (stack.isOf(Items.BOW)) {
+      } else if (stack.is(Items.BOW)) {
          return BOW;
-      } else if (stack.isOf(Items.CROSSBOW)) {
+      } else if (stack.is(Items.CROSSBOW)) {
          return CROSSBOW;
-      } else if (stack.isIn(ItemTags.HEAD_ARMOR)) {
+      } else if (stack.is(ItemTags.HEAD_ARMOR)) {
          return HELMET;
-      } else if (stack.isIn(ItemTags.CHEST_ARMOR)) {
+      } else if (stack.is(ItemTags.CHEST_ARMOR)) {
          return CHESTPLATE;
-      } else if (stack.isIn(ItemTags.LEG_ARMOR)) {
+      } else if (stack.is(ItemTags.LEG_ARMOR)) {
          return LEGGINGS;
       } else {
-         return stack.isIn(ItemTags.FOOT_ARMOR) ? BOOTS : null;
+         return stack.is(ItemTags.FOOT_ARMOR) ? BOOTS : null;
       }
    }
 }

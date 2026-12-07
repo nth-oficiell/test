@@ -19,25 +19,25 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.enchantment.Enchantments;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.attribute.EntityAttributes;
-import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.entity.effect.StatusEffectUtil;
-import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.tag.FluidTags;
-import net.minecraft.registry.tag.ItemTags;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffectUtil;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.ServerPacketEventQueue;
 import com.matrix.client.utils.HotbarSlotSwitcher;
 import com.matrix.client.utils.HandswapGate;
@@ -111,7 +111,7 @@ public final class CampBreaching {
       return getThreatLabelExtended(campBreachingValue, campBreachingFlag, false, himEtaData, threat);
    }
 
-   static boolean isTargetStationary(ArrayDeque<long[]> arrayDeque, Vec3d vec) {
+   static boolean isTargetStationary(ArrayDeque<long[]> arrayDeque, Vec3 vec) {
       if (arrayDeque == null || arrayDeque.size() < 10) {
          return false;
       } else if (vec != null && Math.hypot(vec.x, vec.z) < 0.03) {
@@ -158,7 +158,7 @@ public final class CampBreaching {
       }
    }
 
-   private CenterVecData buildFollowUpDecision(SelfPopData selfPopData, long breachingFollowValue, ClientPlayerEntity player) {
+   private CenterVecData buildFollowUpDecision(SelfPopData selfPopData, long breachingFollowValue, LocalPlayer player) {
       CrystalTargetPlanner.Plan centerPosData = this.followPlan;
       VecBlockingData target = selfPopData.target();
       if (centerPosData != null && target != null && target.entity() != null && breachingFollowValue <= this.followDeadlineTick) {
@@ -166,30 +166,30 @@ public final class CampBreaching {
          if (followCell == null) {
             return null;
          } else {
-            Vec3d entityPos = player.getEntityPos();
-            Vec3d serverPos = getTargetPos(target);
-            Box boundingBox = target.entity().getBoundingBox();
+            Vec3 entityPos = player.position();
+            Vec3 serverPos = getTargetPos(target);
+            AABB boundingBox = target.entity().getBoundingBox();
             if (centerPosData.follow() != CrystalTargetPlanner.FollowUpKind.CRYSTAL) {
                if (centerPosData.follow() != CrystalTargetPlanner.FollowUpKind.ANCHOR) {
                   return null;
                } else if (!canAnchorsCfg(selfPopData)) {
                   return null;
                } else {
-                  BlockState blockState = MinecraftClient.getInstance().world.getBlockState(followCell);
-                  if (!blockState.isReplaceable() && !blockState.isOf(Blocks.RESPAWN_ANCHOR)) {
+                  BlockState blockState = Minecraft.getInstance().level.getBlockState(followCell);
+                  if (!blockState.canBeReplaced() && !blockState.is(Blocks.RESPAWN_ANCHOR)) {
                      return null;
                   } else {
                      CenterVecData.AnchorStep anchorStep = new CenterVecData.AnchorStep(followCell, true, serverPos, boundingBox);
-                     return createBreachDecision(SurroundKitType.ANCHOR, null, anchorStep, createHoldStand(entityPos), Vec3d.ofCenter(followCell), Math.max(centerPosData.damage(), 1.0), "Breaching");
+                     return createBreachDecision(SurroundKitType.ANCHOR, null, anchorStep, createHoldStand(entityPos), Vec3.atCenterOf(followCell), Math.max(centerPosData.damage(), 1.0), "Breaching");
                   }
                }
             } else if (!this.blockStateCache.isBedrockOrObsidian(followCell)) {
                return null;
-            } else if (!this.blockStateCache.isFreeToPlaceAt(followCell.up()) && BlockEntityUtils.getNext(followCell) == null) {
+            } else if (!this.blockStateCache.isFreeToPlaceAt(followCell.above()) && BlockEntityUtils.getNext(followCell) == null) {
                return null;
             } else {
                CenterVecData.CrystalStep crystalStep = new CenterVecData.CrystalStep(followCell, null, Direction.UP, false, true, true, serverPos, boundingBox);
-               Vec3d vec3d = new Vec3d(followCell.getX() + 0.5, followCell.getY() + 1.0, followCell.getZ() + 0.5);
+               Vec3 vec3d = new Vec3(followCell.getX() + 0.5, followCell.getY() + 1.0, followCell.getZ() + 0.5);
                return createBreachDecision(SurroundKitType.CRYSTAL, crystalStep, null, createHoldStand(entityPos), vec3d, Math.max(centerPosData.damage(), 1.0), "Breaching");
             }
          }
@@ -236,27 +236,27 @@ public final class CampBreaching {
       this.breachStatusText = "-";
    }
 
-   static Vec3d getImpactCenter(CrystalTargetPlanner.PlanKind planKind, BlockPos pos) {
-      return planKind == CrystalTargetPlanner.PlanKind.CITY_CRYSTAL ? new Vec3d(pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5) : Vec3d.ofCenter(pos);
+   static Vec3 getImpactCenter(CrystalTargetPlanner.PlanKind planKind, BlockPos pos) {
+      return planKind == CrystalTargetPlanner.PlanKind.CITY_CRYSTAL ? new Vec3(pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5) : Vec3.atCenterOf(pos);
    }
 
    static boolean hasLineOfSight(PocketAnalyzer.Result result) {
       return result != null && (result.isSealedVerdict() || result.los() != null);
    }
 
-   private static CrystalTargetPlanner.DamageFn createDamageFn(SelfPopData selfPopData, ClientPlayerEntity player, VecBlockingData vecBlockingData) {
+   private static CrystalTargetPlanner.DamageFn createDamageFn(SelfPopData selfPopData, LocalPlayer player, VecBlockingData vecBlockingData) {
       final LivingEntity entity = vecBlockingData.entity();
-      final Vec3d serverPos = getTargetPos(vecBlockingData);
-      final Box boundingBox = entity.getBoundingBox();
+      final Vec3 serverPos = getTargetPos(vecBlockingData);
+      final AABB boundingBox = entity.getBoundingBox();
       final PosBlockUtilsBonus.Armor armor = vecBlockingData.armor();
       final PosBlockUtilsBonus.Armor armor2 = selfPopData.self().armor();
       return new CrystalTargetPlanner.DamageFn() {
          @Override
          public float getSelfDamage(CrystalTargetPlanner.PlanKind planKind, BlockPos pos, BlockPos pos2, BlockPos pos3) {
             if (pos3 != null && pos != null) {
-               Vec3d var5x = CampBreaching.getImpactCenter(planKind, pos3);
-               Vec3d var6x = new Vec3d(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
-               Box var7x = new Box(pos.getX() + 0.2, pos.getY(), pos.getZ() + 0.2, pos.getX() + 0.8, pos.getY() + 1.8, pos.getZ() + 0.8);
+               Vec3 var5x = CampBreaching.getImpactCenter(planKind, pos3);
+               Vec3 var6x = new Vec3(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+               AABB var7x = new AABB(pos.getX() + 0.2, pos.getY(), pos.getZ() + 0.2, pos.getX() + 0.8, pos.getY() + 1.8, pos.getZ() + 0.8);
                float creativeSpectator = BlockEntityUtils.getCreativeSpectator(player, var5x, var6x, var7x, null, pos2, CampBreaching.getExplosionPower(planKind));
                return PosBlockUtilsBonus.getToughnessEpf(creativeSpectator, armor2);
             } else {
@@ -269,7 +269,7 @@ public final class CampBreaching {
             if (pos5 == null) {
                return CrystalTargetPlanner.getDefaultDamage(entry);
             } else {
-               Vec3d var4x = CampBreaching.getImpactCenter(entry, pos5);
+               Vec3 var4x = CampBreaching.getImpactCenter(entry, pos5);
                float var5x = BlockEntityUtils.getCreativeSpectator(entity, var4x, serverPos, boundingBox, null, pos4, CampBreaching.getExplosionPower(entry));
                return PosBlockUtilsBonus.getToughnessEpf(var5x, armor);
             }
@@ -365,7 +365,7 @@ public final class CampBreaching {
    }
 
    private BlockPos trackTargetFeetPos(VecBlockingData vecBlockingData, long dequeArrayValue) {
-      Vec3d serverPos = getTargetPos(vecBlockingData);
+      Vec3 serverPos = getTargetPos(vecBlockingData);
       int x = (int)Math.floor(serverPos.x);
       int floor2 = (int)Math.floor(serverPos.y + 0.001);
       int z = (int)Math.floor(serverPos.z);
@@ -412,7 +412,7 @@ public final class CampBreaching {
          if (this.digTracker.tryRecordOpened(blockChange.pos(), immutablePosFlag, time)) {
             this.appendLog("open@" + formatPos(blockChange.pos()));
             if (this.phase == CampBreaching.BreachPhase.CAMP) {
-               this.openedBlockPos = blockChange.pos().toImmutable();
+               this.openedBlockPos = blockChange.pos().immutable();
                this.punishStartTick = time;
                this.punishHoleAnalysis = this.holeAnalysis;
                this.phase = CampBreaching.BreachPhase.PUNISH;
@@ -445,20 +445,20 @@ public final class CampBreaching {
       return this.holeAnalysis;
    }
 
-   private CaseMaxData planPunish(SelfPopData selfPopData, long campingPunishValue, ClientPlayerEntity player) {
+   private CaseMaxData planPunish(SelfPopData selfPopData, long campingPunishValue, LocalPlayer player) {
       long cityDownLimit = campingPunishValue - this.punishStartTick;
       VecBlockingData target = selfPopData.target();
       if (this.openedBlockPos != null && target != null && cityDownLimit <= 10L) {
          boolean campingPunishFlag = this.currentSide != null && BlockEntityUtils.getNext(this.currentSide.base()) != null;
          CampPlanner.PunishPlan cityDown = CampPlanner.getPunishPlan(this.blockStateCache, this.punishHoleAnalysis, this.openedBlockPos, cityDownLimit, this.currentSide, campingPunishFlag);
-         Vec3d entityPos = player.getEntityPos();
-         Vec3d serverPos = getTargetPos(target);
-         Box boundingBox = target.entity().getBoundingBox();
+         Vec3 entityPos = player.position();
+         Vec3 serverPos = getTargetPos(target);
+         AABB boundingBox = target.entity().getBoundingBox();
          switch (cityDown.act()) {
             case BREAK_PRE:
             case CITY_CRYSTAL:
                CenterVecData.CrystalStep crystalStep = new CenterVecData.CrystalStep(cityDown.cell(), null, Direction.UP, false, true, true, serverPos, boundingBox);
-               Vec3d vec3d = new Vec3d(cityDown.cell().getX() + 0.5, cityDown.cell().getY() + 1.5, cityDown.cell().getZ() + 0.5);
+               Vec3 vec3d = new Vec3(cityDown.cell().getX() + 0.5, cityDown.cell().getY() + 1.5, cityDown.cell().getZ() + 0.5);
                this.breachDecision = createBreachDecision(SurroundKitType.CRYSTAL, crystalStep, null, createHoldStand(entityPos), vec3d, 8.0, "Camping");
                break;
             case CITY_ANCHOR:
@@ -469,7 +469,7 @@ public final class CampBreaching {
                }
 
                CenterVecData.AnchorStep anchorStep = new CenterVecData.AnchorStep(cityDown.cell(), true, serverPos, boundingBox);
-               this.breachDecision = createBreachDecision(SurroundKitType.ANCHOR, null, anchorStep, createHoldStand(entityPos), Vec3d.ofCenter(cityDown.cell()), 8.0, "Camping");
+               this.breachDecision = createBreachDecision(SurroundKitType.ANCHOR, null, anchorStep, createHoldStand(entityPos), Vec3.atCenterOf(cityDown.cell()), 8.0, "Camping");
                break;
             default:
                this.finishPunish();
@@ -487,13 +487,13 @@ public final class CampBreaching {
       }
    }
 
-   private int findPickaxeSlot(ClientPlayerEntity player) {
+   private int findPickaxeSlot(LocalPlayer player) {
       if (this.noplan.toolSlot() == -1) {
          return -1;
       } else {
-         PlayerInventory inventory = player.getInventory();
+         Inventory inventory = player.getInventory();
          int toolSlot = this.noplan.toolSlot();
-         if (toolSlot >= 0 && toolSlot < 9 && inventory.getStack(toolSlot).isIn(ItemTags.PICKAXES)) {
+         if (toolSlot >= 0 && toolSlot < 9 && inventory.getItem(toolSlot).is(ItemTags.PICKAXES)) {
             return toolSlot;
          } else {
             PickaxeToolbox hasteMining = getMiningTools(player);
@@ -516,16 +516,16 @@ public final class CampBreaching {
 
    private int getMineTicksFor(LivingEntity entity, BlockPos pos2) {
       if (entity != null && pos2 != null) {
-         ItemStack mainHandStack = entity.getMainHandStack();
-         BlockState defaultState = Blocks.OBSIDIAN.getDefaultState();
-         boolean suitableMultiplierFlag = !mainHandStack.isEmpty() && mainHandStack.isIn(ItemTags.PICKAXES);
+         ItemStack mainHandStack = entity.getMainHandItem();
+         BlockState defaultState = Blocks.OBSIDIAN.defaultBlockState();
+         boolean suitableMultiplierFlag = !mainHandStack.isEmpty() && mainHandStack.is(ItemTags.PICKAXES);
          PickaxeToolbox.Tool tool = suitableMultiplierFlag
             ? new PickaxeToolbox.Tool(
                0,
-               mainHandStack.getMiningSpeedMultiplier(defaultState),
+               mainHandStack.getDestroySpeed(defaultState),
                InventoryStackUtilsEmpty.getEnchantmentsDefault(mainHandStack, Enchantments.EFFICIENCY),
                true,
-               mainHandStack.isSuitableFor(defaultState)
+               mainHandStack.isCorrectToolForDrops(defaultState)
             )
             : PickaxeToolbox.NO_TOOL;
          return PickaxeToolbox.ofTools(tool).getBreakTicks(tool, this.blockStateCache, pos2, true);
@@ -550,9 +550,9 @@ public final class CampBreaching {
       this.breachDecision = CenterVecData.INSTANCE;
       this.watching = false;
       this.logDigStatus();
-      MinecraftClient instance = MinecraftClient.getInstance();
-      ClientPlayerEntity player = instance.player;
-      if (player != null && instance.world != null && selfPopData != null && selfPopData.self() != null) {
+      Minecraft instance = Minecraft.getInstance();
+      LocalPlayer player = instance.player;
+      if (player != null && instance.level != null && selfPopData != null && selfPopData.self() != null) {
          VecBlockingData target = selfPopData.target();
          if (target != null && target.entity() != null) {
             long time = selfPopData.tick();
@@ -574,7 +574,7 @@ public final class CampBreaching {
                this.lastTargetId = target.id();
             }
 
-            this.blockStateCache.bindWorld(instance.world);
+            this.blockStateCache.bindWorld(instance.level);
             BlockPos dequeArray = this.trackTargetFeetPos(target, time);
             this.unreachableTicks = this.routedBreachingApi == null
                   || this.routedBreachingApi.getRouteMode() != AnchorRoutePlanner.Mode.UNREACHABLE && this.routedBreachingApi.getRouteMode() != AnchorRoutePlanner.Mode.PARTIAL
@@ -595,7 +595,7 @@ public final class CampBreaching {
                   campCampingFlag = true;
                   this.miningTools = getMiningTools(player);
                   this.holeAnalysis = PocketAnalyzer.analyzePocket(
-                     this.blockStateCache, dequeArray, this.miningTools, this.unreachableTicks >= 6, player.getEyePos(), getTargetAimPoint(target)
+                     this.blockStateCache, dequeArray, this.miningTools, this.unreachableTicks >= 6, player.getEyePosition(), getTargetAimPoint(target)
                   );
                   this.lastBreachTick = time;
                   this.far = false;
@@ -662,13 +662,13 @@ public final class CampBreaching {
                            return this.planCamp(selfPopData, time, player, target, campCampingFlag);
                         } else {
                            this.campCounted = false;
-                           Vec3d entityPos = player.getEntityPos();
+                           Vec3 entityPos = player.position();
                            boolean standingOnCell = isStandingOnCell(entityPos, this.noplan.stand());
                            String noplanBreachingText = "mine:" + this.noplan.entry().name();
                            if (this.noplan.hasMineTarget()) {
-                              if (noplanBreachingFlag3 || standingOnCell && player.isOnGround()) {
+                              if (noplanBreachingFlag3 || standingOnCell && player.onGround()) {
                                  this.phase = CampBreaching.BreachPhase.MINE;
-                                 Vec3d vec3d = this.digxDug.getLos() != null ? this.digxDug.getLos() : this.noplan.aim();
+                                 Vec3 vec3d = this.digxDug.getLos() != null ? this.digxDug.getLos() : this.noplan.aim();
                                  this.breachDecision = createBreachDecision(SurroundKitType.BREACH, null, null, createHoldStand(entityPos), vec3d, this.noplan.value(), "Breaching");
                               } else {
                                  this.phase = CampBreaching.BreachPhase.WALK;
@@ -692,26 +692,26 @@ public final class CampBreaching {
                                     null,
                                     null,
                                     createFollowStand(this.noplan.stand(), entityPos),
-                                    Vec3d.ofCenter(this.noplan.followCell()),
+                                    Vec3.atCenterOf(this.noplan.followCell()),
                                     this.noplan.value(),
                                     "Breaching"
                                  );
                               } else {
                                  this.phase = CampBreaching.BreachPhase.BUILD;
                                  this.breachDecision = createBreachDecision(
-                                    SurroundKitType.BREACH, null, null, createHoldStand(entityPos), Vec3d.ofCenter(this.noplan.build()), this.noplan.value(), "Breaching"
+                                    SurroundKitType.BREACH, null, null, createHoldStand(entityPos), Vec3.atCenterOf(this.noplan.build()), this.noplan.value(), "Breaching"
                                  );
                               }
 
                               return this.getTextBreach(this.noplan.value(), this.noplan.eta(), noplanBreachingText);
-                           } else if (!standingOnCell && player.getEyePos().distanceTo(Vec3d.ofCenter(this.noplan.followCell())) > 4.4) {
+                           } else if (!standingOnCell && player.getEyePosition().distanceTo(Vec3.atCenterOf(this.noplan.followCell())) > 4.4) {
                               this.phase = CampBreaching.BreachPhase.WALK;
                               this.breachDecision = createBreachDecision(
                                  SurroundKitType.BREACH,
                                  null,
                                  null,
                                  createFollowStand(this.noplan.stand(), entityPos),
-                                 Vec3d.ofCenter(this.noplan.followCell()),
+                                 Vec3.atCenterOf(this.noplan.followCell()),
                                  this.noplan.value(),
                                  "Breaching"
                               );
@@ -758,7 +758,7 @@ public final class CampBreaching {
       CenterVecData.CrystalStep crystalStep,
       CenterVecData.AnchorStep anchorStep,
       CenterVecData.Stand stand,
-      Vec3d vec,
+      Vec3 vec,
       double breachNoneValue,
       String breachNoneText
    ) {
@@ -805,14 +805,14 @@ public final class CampBreaching {
       return !aimingWaitingFlag && (result == DigxDug.Result.AIMING || result == DigxDug.Result.WAITING);
    }
 
-   private CaseMaxData planCamp(SelfPopData selfPopData, long campCampingValue, ClientPlayerEntity player, VecBlockingData vecBlockingData, boolean campCampingFlag) {
+   private CaseMaxData planCamp(SelfPopData selfPopData, long campCampingValue, LocalPlayer player, VecBlockingData vecBlockingData, boolean campCampingFlag) {
       if (!this.campCounted) {
          this.campCount++;
          this.campCounted = true;
       }
 
       this.phase = CampBreaching.BreachPhase.CAMP;
-      Vec3d entityPos = player.getEntityPos();
+      Vec3 entityPos = player.position();
       BlockBreakTracker.Dig next = this.digTracker.getLatestTrackedDig();
       boolean immutableFlag = selfPopData.self().obsidian() > 0;
       BlockPos blockPos = next == null ? null : next.pos();
@@ -822,8 +822,8 @@ public final class CampBreaching {
          this.needsCampRecalc = false;
       }
 
-      Vec3d serverPos = getTargetPos(vecBlockingData);
-      Box boundingBox = vecBlockingData.entity().getBoundingBox();
+      Vec3 serverPos = getTargetPos(vecBlockingData);
+      AABB boundingBox = vecBlockingData.entity().getBoundingBox();
       if (this.campPlan == null) {
          this.breachDecision = createBreachDecision(SurroundKitType.NONE, null, null, createHoldStand(entityPos), getTargetAimPoint(vecBlockingData), 1.0, "Camping");
          this.watching = next == null;
@@ -849,10 +849,10 @@ public final class CampBreaching {
                      true,
                      serverPos,
                      boundingBox,
-                     next2.buildBase() ? next2.base().down() : null,
+                     next2.buildBase() ? next2.base().below() : null,
                      next2.buildBase() ? Direction.UP : null
                   );
-                  Vec3d vec3d = new Vec3d(next2.base().getX() + 0.5, next2.base().getY() + 1.0, next2.base().getZ() + 0.5);
+                  Vec3 vec3d = new Vec3(next2.base().getX() + 0.5, next2.base().getY() + 1.0, next2.base().getZ() + 0.5);
                   this.breachDecision = createBreachDecision(SurroundKitType.CRYSTAL, crystalStep, null, createHoldStand(entityPos), vec3d, 1.0, "Camping");
                   return this.getTextBreach(1.0, 1, "camp:place");
                }
@@ -879,8 +879,8 @@ public final class CampBreaching {
       }
    }
 
-   private static CenterVecData.Stand createFollowStand(BlockPos pos, Vec3d vec) {
-      Vec3d vec3d = new Vec3d(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+   private static CenterVecData.Stand createFollowStand(BlockPos pos, Vec3 vec) {
+      Vec3 vec3d = new Vec3(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
       boolean followDistanceFlag = vec != null && vec.distanceTo(vec3d) > 3.0;
       return new CenterVecData.Stand(CenterVecData.StandKind.FOLLOW, vec3d, 0.3, followDistanceFlag, false, Long.MIN_VALUE, vec3d, PreferAnchorData.Kind.CELL);
    }
@@ -889,7 +889,7 @@ public final class CampBreaching {
       return planKind == CrystalTargetPlanner.PlanKind.CITY_CRYSTAL ? 6.0F : 5.0F;
    }
 
-   private DigxDug.Result runBuildStep(SelfPopData selfPopData, ClientPlayerEntity player) {
+   private DigxDug.Result runBuildStep(SelfPopData selfPopData, LocalPlayer player) {
       if (this.noplan == null || this.noplan.build() == null) {
          return DigxDug.Result.IDLE;
       } else if (!this.obsidianPlacer.isFlag() && FloorMathUtilsBlock.canInstanceWorld(this.noplan.build())) {
@@ -897,14 +897,14 @@ public final class CampBreaching {
          return DigxDug.Result.WAITING;
       } else {
          if (!this.obsidianPlacer.isFlag()) {
-            int selectedSlot = this.inventorySelected.findSlotMatching(stack -> stack.isOf(Items.OBSIDIAN), false);
+            int selectedSlot = this.inventorySelected.findSlotMatching(stack -> stack.is(Items.OBSIDIAN), false);
             if (selectedSlot < 0) {
                this.noplan = null;
                this.phase = CampBreaching.BreachPhase.IDLE;
                return DigxDug.Result.FAILED;
             }
 
-            if (!this.obsidianPlacer.canImmutableFlag(this.noplan.build(), selectedSlot, Blocks.OBSIDIAN.getDefaultState(), null, 4)) {
+            if (!this.obsidianPlacer.canImmutableFlag(this.noplan.build(), selectedSlot, Blocks.OBSIDIAN.defaultBlockState(), null, 4)) {
                return DigxDug.Result.WAITING;
             }
          }
@@ -958,19 +958,19 @@ public final class CampBreaching {
       }
    }
 
-   private CrystalTargetPlanner.PlanInput createCenterInput(SelfPopData selfPopData, ClientPlayerEntity player, VecBlockingData vecBlockingData) {
+   private CrystalTargetPlanner.PlanInput createCenterInput(SelfPopData selfPopData, LocalPlayer player, VecBlockingData vecBlockingData) {
       boolean selfPosFlag = selfPopData.self().crystals() > 0;
       boolean anchorsCfg = canAnchorsCfg(selfPopData);
       boolean selfPosFlag2 = selfPopData.self().obsidian() > 0;
       CrystalTargetPlanner.DamageFn armorBounding = createDamageFn(selfPopData, player, vecBlockingData);
       return new CrystalTargetPlanner.PlanInput(
-         this.blockStateCache, this.holeAnalysis, this.miningTools, player.getEntityPos(), selfPosFlag, anchorsCfg, selfPosFlag2, selfPopData.self().getAbsorptionHealth(), armorBounding, null
+         this.blockStateCache, this.holeAnalysis, this.miningTools, player.position(), selfPosFlag, anchorsCfg, selfPosFlag2, selfPopData.self().getAbsorptionHealth(), armorBounding, null
       );
    }
 
-   private static Vec3d getTargetAimPoint(VecBlockingData vecBlockingData) {
-      Box boundingBox = vecBlockingData.entity().getBoundingBox();
-      return new Vec3d((boundingBox.minX + boundingBox.maxX) * 0.5, boundingBox.minY + 0.4, (boundingBox.minZ + boundingBox.maxZ) * 0.5);
+   private static Vec3 getTargetAimPoint(VecBlockingData vecBlockingData) {
+      AABB boundingBox = vecBlockingData.entity().getBoundingBox();
+      return new Vec3((boundingBox.minX + boundingBox.maxX) * 0.5, boundingBox.minY + 0.4, (boundingBox.minZ + boundingBox.maxZ) * 0.5);
    }
 
    static List<BlockPos> collectHoleBlocks(PocketAnalyzer.Result result) {
@@ -984,7 +984,7 @@ public final class CampBreaching {
             arrayList.add(result.roof().pos());
          }
 
-         arrayList.add(result.feet().down());
+         arrayList.add(result.feet().below());
          return arrayList;
       } else {
          return arrayList;
@@ -997,7 +997,7 @@ public final class CampBreaching {
       }
    }
 
-   private DigxDug.Result runMineStep(SelfPopData selfPopData, ClientPlayerEntity player) {
+   private DigxDug.Result runMineStep(SelfPopData selfPopData, LocalPlayer player) {
       if (this.noplan != null && this.noplan.hasMineTarget()) {
          long digxNoplanValue = selfPopData == null ? this.clientInstance.getTime() : selfPopData.tick();
          if (!this.digxDug.hasActiveTarget() && !this.digxDug.isHoldingOrCancelling()) {
@@ -1078,15 +1078,15 @@ public final class CampBreaching {
       return plan != null && plan.mined() != null && plan.entry() != CrystalTargetPlanner.PlanKind.LOS_MINE ? this.holeAnalysis.getWallAt(plan.mined()) == null : false;
    }
 
-   private static Vec3d getTargetPos(VecBlockingData vecBlockingData) {
+   private static Vec3 getTargetPos(VecBlockingData vecBlockingData) {
       return vecBlockingData.serverPos() != null ? vecBlockingData.serverPos() : vecBlockingData.pos();
    }
 
    public DigxDug.Result runDigStep(SelfPopData selfPopData) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      ClientPlayerEntity player = instance.player;
+      Minecraft instance = Minecraft.getInstance();
+      LocalPlayer player = instance.player;
       this.currentTick = selfPopData == null ? this.clientInstance.getTime() : selfPopData.tick();
-      if (player != null && instance.world != null) {
+      if (player != null && instance.level != null) {
          DigxDug.Result dugDigx = switch (this.phase) {
             case WALK -> {
                this.requestPickaxeInventory();
@@ -1107,29 +1107,29 @@ public final class CampBreaching {
       return this.followCount;
    }
 
-   static PickaxeToolbox getMiningTools(ClientPlayerEntity player) {
-      PlayerInventory inventory = player.getInventory();
-      BlockState defaultState = Blocks.OBSIDIAN.getDefaultState();
+   static PickaxeToolbox getMiningTools(LocalPlayer player) {
+      Inventory inventory = player.getInventory();
+      BlockState defaultState = Blocks.OBSIDIAN.defaultBlockState();
       ArrayList arrayList = new ArrayList();
 
       for (int i = 0; i < 36; i++) {
-         ItemStack stack = inventory.getStack(i);
-         if (!stack.isEmpty() && stack.isIn(ItemTags.PICKAXES)) {
+         ItemStack stack = inventory.getItem(i);
+         if (!stack.isEmpty() && stack.is(ItemTags.PICKAXES)) {
             arrayList.add(
                new PickaxeToolbox.Tool(
                   i,
-                  stack.getMiningSpeedMultiplier(defaultState),
+                  stack.getDestroySpeed(defaultState),
                   InventoryStackUtilsEmpty.getEnchantmentsDefault(stack, Enchantments.EFFICIENCY),
                   true,
-                  stack.isSuitableFor(defaultState)
+                  stack.isCorrectToolForDrops(defaultState)
                )
             );
          }
       }
 
-      int hasteMiningValue = StatusEffectUtil.hasHaste(player) ? StatusEffectUtil.getHasteAmplifier(player) : -1;
-      StatusEffectInstance statusEffect = player.getStatusEffect(StatusEffects.MINING_FATIGUE);
-      boolean hasteMiningFlag = player.isSubmergedIn(FluidTags.WATER) && player.getAttributeValue(EntityAttributes.SUBMERGED_MINING_SPEED) < 0.99;
+      int hasteMiningValue = MobEffectUtil.hasDigSpeed(player) ? MobEffectUtil.getDigSpeedAmplification(player) : -1;
+      MobEffectInstance statusEffect = player.getEffect(MobEffects.MINING_FATIGUE);
+      boolean hasteMiningFlag = player.isEyeInFluid(FluidTags.WATER) && player.getAttributeValue(Attributes.SUBMERGED_MINING_SPEED) < 0.99;
       return new PickaxeToolbox(arrayList, hasteMiningValue, statusEffect == null ? -1 : statusEffect.getAmplifier(), hasteMiningFlag);
    }
 
@@ -1142,7 +1142,7 @@ public final class CampBreaching {
       return replaceText == null ? "ok" : replaceText.replace(' ', '_');
    }
 
-   private static CenterVecData.Stand createHoldStand(Vec3d vec) {
+   private static CenterVecData.Stand createHoldStand(Vec3 vec) {
       return new CenterVecData.Stand(CenterVecData.StandKind.HOLD, vec, 0.3, false, true, Long.MIN_VALUE);
    }
 
@@ -1169,7 +1169,7 @@ public final class CampBreaching {
       return this.phase == CampBreaching.BreachPhase.CAMP && this.watching;
    }
 
-   private static boolean isStandingOnCell(Vec3d vec, BlockPos pos) {
+   private static boolean isStandingOnCell(Vec3 vec, BlockPos pos) {
       if (vec != null && pos != null) {
          double campBreachingFactor = vec.x - (pos.getX() + 0.5);
          double campBreachingFactor2 = vec.z - (pos.getZ() + 0.5);

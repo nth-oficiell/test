@@ -8,20 +8,20 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.entity.player.PlayerSkinType;
-import net.minecraft.entity.player.SkinTextures;
-import net.minecraft.util.AssetInfo.TextureAsset;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.player.PlayerModelType;
+import net.minecraft.world.entity.player.PlayerSkin;
+import net.minecraft.core.ClientAsset;
 import ai.auth.Module;
 import ai.auth.ModuleRegistry;
 import com.matrix.client.utils.QuaternionfRotateMatrixclient;
 import com.matrix.client.utils.IconsPngType;
 
 public class SkinProtect extends Module implements RotateQuaternionfApi {
-   private static final Map<Identifier, SkinTextures> MATRIXCLIENT_PONK_MAP;
+   private static final Map<Identifier, PlayerSkin> MATRIXCLIENT_PONK_MAP;
    private final ButtonBase buttonBase;
    public static int matrixclientValue;
    private static final List<Identifier> TECHNOBLADE_MATRIXCLIENT_ITEMS = new ArrayList<>();
@@ -38,9 +38,9 @@ public class SkinProtect extends Module implements RotateQuaternionfApi {
       }
    }
 
-   private SkinTextures getIfAbsent(int ifAbsentValue) {
+   private PlayerSkin getIfAbsent(int ifAbsentValue) {
       Identifier identifier = TECHNOBLADE_MATRIXCLIENT_ITEMS.get(Math.floorMod(ifAbsentValue, TECHNOBLADE_MATRIXCLIENT_ITEMS.size()));
-      return MATRIXCLIENT_PONK_MAP.computeIfAbsent(identifier, id -> SkinTextures.create(new SkinProtect.SkinAsset(id), null, null, PlayerSkinType.WIDE));
+      return MATRIXCLIENT_PONK_MAP.computeIfAbsent(identifier, id -> PlayerSkin.insecure(new SkinProtect.SkinAsset(id), null, null, PlayerModelType.WIDE));
    }
 
    static {
@@ -79,7 +79,7 @@ public class SkinProtect extends Module implements RotateQuaternionfApi {
          "slimecicle",
          "ponk"
       }) {
-         TECHNOBLADE_MATRIXCLIENT_ITEMS.add(Identifier.of("matrixclient", "textures/skinprotect/" + skinProtectText + ".png"));
+         TECHNOBLADE_MATRIXCLIENT_ITEMS.add(Identifier.fromNamespaceAndPath("matrixclient", "textures/skinprotect/" + skinProtectText + ".png"));
       }
 
       MATRIXCLIENT_PONK_MAP = new HashMap<>();
@@ -92,7 +92,7 @@ public class SkinProtect extends Module implements RotateQuaternionfApi {
    }
 
    @Override
-   public void renderQuaternionfRotate(DrawContext context, int quaternionfRotateValue, int editValue, int releaseRightLimit, int n4) {
+   public void renderQuaternionfRotate(GuiGraphics context, int quaternionfRotateValue, int editValue, int releaseRightLimit, int n4) {
       this.quaternionfRotateQuaternionf.renderMatrixclientScale(context, quaternionfRotateValue, editValue, releaseRightLimit, n4, this.skinShuffleValue);
    }
 
@@ -105,12 +105,12 @@ public class SkinProtect extends Module implements RotateQuaternionfApi {
       this.quaternionfRotateQuaternionf.handleAmountFlag(quaternionfRotateValue, quaternionfRotateValue2);
    }
 
-   public SkinTextures getShuffleSkin() {
+   public PlayerSkin getShuffleSkin() {
       return this.getIfAbsent(this.skinShuffleValue);
    }
 
-   public static SkinTextures getMatrixclientInstance(AbstractClientPlayerEntity abstractClientPlayerEntity) {
-      if (MinecraftClient.getInstance().player != abstractClientPlayerEntity) {
+   public static PlayerSkin getMatrixclientInstance(AbstractClientPlayer abstractClientPlayerEntity) {
+      if (Minecraft.getInstance().player != abstractClientPlayerEntity) {
          return null;
       } else if (ModuleRegistry.getModule(SkinProtect.class) instanceof SkinProtect skinProtect) {
          if (matrixclientValue >= 0) {
@@ -144,7 +144,7 @@ public class SkinProtect extends Module implements RotateQuaternionfApi {
       return this.quaternionfRotateQuaternionf.canAmountFlag(quaternionfRotateValue, quaternionfRotateValue2, quaternionfRotateValue3, quaternionfRotateValue4, quaternionfRotateValue5, quaternionfRotateValue6, quaternionfRotateValue7);
    }
 
-   private record SkinAsset(Identifier tex) implements TextureAsset {
+   private record SkinAsset(Identifier tex) implements ClientAsset.Texture {
       @Override
       public Identifier id() {
          return this.tex;

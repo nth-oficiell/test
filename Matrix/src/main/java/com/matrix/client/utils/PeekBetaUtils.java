@@ -1,22 +1,22 @@
 package com.matrix.client.utils;
 
 import com.matrix.client.render.MatrixRoundedUtils;
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.awt.Color;
-import net.minecraft.client.util.math.MatrixStack;
 import org.joml.Matrix4f;
 
 public class PeekBetaUtils {
-   public static void handle(float peekBetaValue, float editValue, float releaseRightLimit, float n4, float iconSize, Color color, MatrixStack matrixStack) {
+   public static void handle(float peekBetaValue, float editValue, float releaseRightLimit, float n4, float iconSize, Color color, PoseStack matrixStack) {
       handlePeekPosition(peekBetaValue, editValue, releaseRightLimit, n4, iconSize, 0.0F, color, matrixStack);
    }
 
-   private static void handlePeekPosition(float peekPositionValue, float editValue, float releaseRightLimit, float n4, float iconSize, float peekPositionValue6, Color color, MatrixStack matrixStack) {
+   private static void handlePeekPosition(float peekPositionValue, float editValue, float releaseRightLimit, float n4, float iconSize, float peekPositionValue6, Color color, PoseStack matrixStack) {
       int peekPositionValue3 = (int)peekPositionValue;
       int editValue3 = (int)editValue;
       int peekPositionValue7 = (int)(peekPositionValue + releaseRightLimit);
       int peekPositionValue8 = (int)(editValue + n4);
       float framebufferHeight = MatrixRoundedUtils.getFramebufferHeight();
-      Matrix4f positionMatrix = matrixStack.peek().getPositionMatrix();
+      Matrix4f positionMatrix = matrixStack.last().pose();
       MatrixRoundedUtils.handleRectRounded(
          positionMatrix,
          peekPositionValue3 - 1,
@@ -36,7 +36,7 @@ public class PeekBetaUtils {
       );
    }
 
-   public static void handle(float peekBetaValue, float editValue, float releaseRightLimit, float n4, float iconSize, float peekBetaValue6, Color color, MatrixStack matrixStack) {
+   public static void handle(float peekBetaValue, float editValue, float releaseRightLimit, float n4, float iconSize, float peekBetaValue6, Color color, PoseStack matrixStack) {
       handlePeekPosition(peekBetaValue, editValue, releaseRightLimit, n4, iconSize, peekBetaValue6, color, matrixStack);
    }
 }

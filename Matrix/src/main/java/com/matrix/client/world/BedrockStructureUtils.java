@@ -11,11 +11,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.zip.InflaterInputStream;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.Identifier;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * Reader for the Bedrock structure format (.mcstructure). The file is NBT in
@@ -91,7 +91,7 @@ public final class BedrockStructureUtils {
          }
       }
 
-      HashMap<Integer, NbtCompound> blockEntities = new HashMap<>();
+      HashMap<Integer, CompoundTag> blockEntities = new HashMap<>();
       Object rawPositionData = defaultPalette.get("block_position_data");
       if (rawPositionData instanceof Map<?, ?>) {
          Map<String, Object> positionData = StructureNbtUtils.asCompound(rawPositionData, "block_position_data");
@@ -113,7 +113,7 @@ public final class BedrockStructureUtils {
                continue;
             }
 
-            NbtCompound blockEntity;
+            CompoundTag blockEntity;
             try {
                blockEntity = StructureNbtUtils.toCompound(rawBlockEntity);
             } catch (IOException e) {
@@ -127,7 +127,7 @@ public final class BedrockStructureUtils {
                blockEntity.remove("id");
                blockEntity.remove("Id");
                StructureNbtUtils.addItemSlots(blockEntity);
-               if (!blockEntity.getKeys().isEmpty()) {
+               if (!blockEntity.keySet().isEmpty()) {
                   blockEntities.put(toRegionIndex(cell, sizeX, sizeY, sizeZ), blockEntity);
                }
             }
@@ -215,7 +215,7 @@ public final class BedrockStructureUtils {
          return null;
       }
 
-      Optional<Block> block = Registries.BLOCK.getOptionalValue(identifier);
+      Optional<Block> block = BuiltInRegistries.BLOCK.getOptional(identifier);
       return block.isEmpty() ? null : UnparseableSuchUtils.getPropertyUnparseable(block.get(), stateText, (prop, blk, reason, val) -> {});
    }
 

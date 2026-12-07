@@ -5,7 +5,7 @@ import com.matrix.client.config.ModuleConfigAutosave;
 import com.matrix.client.config.KeybindSetting;
 import com.matrix.client.gui.MatrixPeekUtilsRender;
 import java.awt.Color;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.GuiGraphics;
 import org.lwjgl.glfw.GLFW;
 import com.matrix.client.utils.GlfwListeningApi;
 import com.matrix.client.utils.PageRaltUtils;
@@ -95,7 +95,7 @@ public class ListeningGlfw {
       ModuleConfigAutosave.updateFlag2();
    }
 
-   public void renderListeningRelease(DrawContext context, int listeningReleaseLimit, int mouseY) {
+   public void renderListeningRelease(GuiGraphics context, int listeningReleaseLimit, int mouseY) {
       VertexTextureFont fontRenderer = MatrixClient.fontRenderer();
       int listeningReleaseValue = (int)fontRenderer.getAbcdefghijklmnopqrstuvwxyzBrown();
       fontRenderer.handleForStringFloat(

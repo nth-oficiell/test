@@ -5,7 +5,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.PriorityQueue;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 import com.matrix.client.utils.Cells;
 
 public final class AirPlan {
@@ -99,9 +99,9 @@ public final class AirPlan {
             int unpackPutValue2 = long2IntOpenHashMap.get(unpackPutValue);
             if (unpackPutValues[1] == unpackPutValue2) {
                unpackPutCounter++;
-               int unpackLongX = BlockPos.unpackLongX(unpackPutValue);
-               int unpackLongY = BlockPos.unpackLongY(unpackPutValue);
-               int unpackLongZ = BlockPos.unpackLongZ(unpackPutValue);
+               int unpackLongX = BlockPos.getX(unpackPutValue);
+               int unpackLongY = BlockPos.getY(unpackPutValue);
+               int unpackLongZ = BlockPos.getZ(unpackPutValue);
                if (isBreathableSpot(cells, unpackLongX, unpackLongY, unpackLongZ)) {
                   return buildPathFromParents(unpackPutValue, long2IntOpenHashMap2, arrayList);
                }
@@ -175,7 +175,7 @@ public final class AirPlan {
       long airPlanValue2 = airPlanValue;
 
       for (int i = 0; i < 4096; i++) {
-         arrayList.add(BlockPos.fromLong(airPlanValue2));
+         arrayList.add(BlockPos.of(airPlanValue2));
          int from2 = long2IntOpenHashMap.get(airPlanValue2);
          if (from2 < 0) {
             break;

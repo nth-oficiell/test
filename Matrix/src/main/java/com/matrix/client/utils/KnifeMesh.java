@@ -4,21 +4,21 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
-import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.RenderLayers;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.util.math.MatrixStack.Entry;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.Identifier;
 import com.matrix.client.utils.KnifeFinishMesh;
 import com.matrix.client.utils.KnifeFinish;
 import com.matrix.client.utils.KnifeRig;
+import com.mojang.blaze3d.vertex.PoseStack.Pose;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 
 public final class KnifeMesh {
    final float[] lightTable;
    final int[] knifeMeshTable;
-   public static final Identifier identifier = Identifier.of("matrixclient", "textures/knife/knife.png");
-   private static RenderLayer noCull;
+   public static final Identifier identifier = Identifier.fromNamespaceAndPath("matrixclient", "textures/knife/knife.png");
+   private static RenderType noCull;
    final int[] table;
    private static final Map<String, KnifeMesh> KNIFE_TEXTURES_MAP = new ConcurrentHashMap<>();
    final int[] quadIndices;
@@ -27,19 +27,19 @@ public final class KnifeMesh {
    final KnifeFinishMesh knifeFinishMesh;
    final float[] vertexNormals;
 
-   public static RenderLayer getNoCull(Identifier id) {
-      return RenderLayers.entityCutoutNoCull(id);
+   public static RenderType getNoCull(Identifier id) {
+      return RenderTypes.entityCutoutNoCull(id);
    }
 
-   public void handleAmountsLight(Entry entry, VertexConsumer vertices, int lightValue, int lightValue2) {
+   public void handleAmountsLight(Pose entry, VertexConsumer vertices, int lightValue, int lightValue2) {
       for (int i = 0; i < this.quadIndices.length; i++) {
          int index = this.quadIndices[i];
-         vertices.vertex(entry, this.modelTable[index * 3], this.modelTable[index * 3 + 1], this.modelTable[index * 3 + 2])
-            .color(this.knifeMeshTable[index])
-            .texture(this.lightTable[index * 2], this.lightTable[index * 2 + 1])
-            .overlay(lightValue2)
-            .light(lightValue)
-            .normal(entry, this.vertexNormals[index * 3], this.vertexNormals[index * 3 + 1], this.vertexNormals[index * 3 + 2]);
+         vertices.addVertex(entry, this.modelTable[index * 3], this.modelTable[index * 3 + 1], this.modelTable[index * 3 + 2])
+            .setColor(this.knifeMeshTable[index])
+            .setUv(this.lightTable[index * 2], this.lightTable[index * 2 + 1])
+            .setOverlay(lightValue2)
+            .setLight(lightValue)
+            .setNormal(entry, this.vertexNormals[index * 3], this.vertexNormals[index * 3 + 1], this.vertexNormals[index * 3 + 2]);
       }
    }
 
@@ -69,19 +69,19 @@ public final class KnifeMesh {
       this.quadIndices = knifeFinishMesh.copyOf;
    }
 
-   public static RenderLayer getEyes(Identifier id) {
-      return RenderLayers.eyes(id);
+   public static RenderType getEyes(Identifier id) {
+      return RenderTypes.eyes(id);
    }
 
-   public static RenderLayer getCullCutout() {
+   public static RenderType getCullCutout() {
       if (noCull == null) {
-         noCull = RenderLayers.entityCutoutNoCull(identifier);
+         noCull = RenderTypes.entityCutoutNoCull(identifier);
       }
 
       return noCull;
    }
 
-   public void handleAmounts(Entry entry, VertexConsumer vertices, KnifeFinish.Skin skin) {
+   public void handleAmounts(Pose entry, VertexConsumer vertices, KnifeFinish.Skin skin) {
       if (skin != null) {
          int[] knifeMeshValues = skin.skinTable;
          float[] skinVertexData = skin.skinVertexData;
@@ -155,20 +155,20 @@ public final class KnifeMesh {
       return this.knifeFinishMesh;
    }
 
-   private void handleAmountsLight(Entry entry, VertexConsumer vertices, int lightValue, float[] lightValues, int index) {
-      vertices.vertex(entry, this.modelTable[lightValue * 3], this.modelTable[lightValue * 3 + 1], this.modelTable[lightValue * 3 + 2])
-         .color(-1)
-         .texture(lightValues[index], lightValues[index + 1])
-         .overlay(OverlayTexture.DEFAULT_UV)
-         .light(15728880)
-         .normal(entry, this.vertexNormals[lightValue * 3], this.vertexNormals[lightValue * 3 + 1], this.vertexNormals[lightValue * 3 + 2]);
+   private void handleAmountsLight(Pose entry, VertexConsumer vertices, int lightValue, float[] lightValues, int index) {
+      vertices.addVertex(entry, this.modelTable[lightValue * 3], this.modelTable[lightValue * 3 + 1], this.modelTable[lightValue * 3 + 2])
+         .setColor(-1)
+         .setUv(lightValues[index], lightValues[index + 1])
+         .setOverlay(OverlayTexture.NO_OVERLAY)
+         .setLight(15728880)
+         .setNormal(entry, this.vertexNormals[lightValue * 3], this.vertexNormals[lightValue * 3 + 1], this.vertexNormals[lightValue * 3 + 2]);
    }
 
    static KnifeMesh getKnifeMesh(byte[] knifeMeshBytes) {
       return new KnifeMesh(KnifeFinishMesh.getMeshKnife(knifeMeshBytes));
    }
 
-   public void handleAmountsLight(Entry entry, VertexConsumer vertices, int lightValue, int lightValue2, KnifeFinish.Skin skin) {
+   public void handleAmountsLight(Pose entry, VertexConsumer vertices, int lightValue, int lightValue2, KnifeFinish.Skin skin) {
       if (!this.canAmounts(skin)) {
          this.handleAmountsLight(entry, vertices, lightValue, lightValue2);
       } else {
@@ -177,12 +177,12 @@ public final class KnifeMesh {
 
          for (int i = 0; i < this.quadIndices.length; i++) {
             int lightValue3 = this.quadIndices[i];
-            vertices.vertex(entry, this.modelTable[lightValue3 * 3], this.modelTable[lightValue3 * 3 + 1], this.modelTable[lightValue3 * 3 + 2])
-               .color(lightTable2[i])
-               .texture(lightValues[i * 2], lightValues[i * 2 + 1])
-               .overlay(lightValue2)
-               .light(lightValue)
-               .normal(entry, this.vertexNormals[lightValue3 * 3], this.vertexNormals[lightValue3 * 3 + 1], this.vertexNormals[lightValue3 * 3 + 2]);
+            vertices.addVertex(entry, this.modelTable[lightValue3 * 3], this.modelTable[lightValue3 * 3 + 1], this.modelTable[lightValue3 * 3 + 2])
+               .setColor(lightTable2[i])
+               .setUv(lightValues[i * 2], lightValues[i * 2 + 1])
+               .setOverlay(lightValue2)
+               .setLight(lightValue)
+               .setNormal(entry, this.vertexNormals[lightValue3 * 3], this.vertexNormals[lightValue3 * 3 + 1], this.vertexNormals[lightValue3 * 3 + 2]);
          }
       }
    }

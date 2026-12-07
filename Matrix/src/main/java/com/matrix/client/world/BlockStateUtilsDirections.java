@@ -3,23 +3,23 @@ package com.matrix.client.world;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.ShapeContext;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.shapes.CollisionContext;
 
 public final class BlockStateUtilsDirections {
    private static final Direction[] directions = new Direction[]{Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST};
 
-   public static int getOffsetDirections(World world, BlockPos pos) {
-      if (world != null && pos != null && canEmptyState(world, pos) && canEmptyState(world, pos.up())) {
+   public static int getOffsetDirections(Level world, BlockPos pos) {
+      if (world != null && pos != null && canEmptyState(world, pos) && canEmptyState(world, pos.above())) {
          int offsetDirections = 0;
 
          for (Direction direction : directions) {
-            BlockPos offset = pos.offset(direction);
-            if (!world.getBlockState(offset).isOf(Blocks.RESPAWN_ANCHOR) && !canEmptyState(world, offset) && (canEmptyState(world, offset.up()) || canEmptyState(world, offset.up(2)))) {
+            BlockPos offset = pos.relative(direction);
+            if (!world.getBlockState(offset).is(Blocks.RESPAWN_ANCHOR) && !canEmptyState(world, offset) && (canEmptyState(world, offset.above()) || canEmptyState(world, offset.above(2)))) {
                offsetDirections++;
             }
          }
@@ -30,20 +30,20 @@ public final class BlockStateUtilsDirections {
       }
    }
 
-   private static boolean canEmptyState(World world, BlockPos pos) {
+   private static boolean canEmptyState(Level world, BlockPos pos) {
       BlockState blockState = world.getBlockState(pos);
       return blockState.getCollisionShape(world, pos).isEmpty() && blockState.getFluidState().isEmpty();
    }
 
-   public static List<BlockPos> getStateAbsent(World world, BlockPos pos) {
+   public static List<BlockPos> getStateAbsent(Level world, BlockPos pos) {
       ArrayList arrayList = new ArrayList(4);
       if (world != null && pos != null) {
-         BlockState defaultState = Blocks.OBSIDIAN.getDefaultState();
+         BlockState defaultState = Blocks.OBSIDIAN.defaultBlockState();
 
          for (Direction direction : directions) {
-            BlockPos offset = pos.offset(direction);
+            BlockPos offset = pos.relative(direction);
             BlockState blockState = world.getBlockState(offset);
-            if (blockState.isReplaceable() && world.canPlace(defaultState, offset, ShapeContext.absent())) {
+            if (blockState.canBeReplaced() && world.isUnobstructed(defaultState, offset, CollisionContext.empty())) {
                arrayList.add(offset);
             }
          }
@@ -54,7 +54,7 @@ public final class BlockStateUtilsDirections {
       }
    }
 
-   public static List<BlockStateUtilsDirections.Hole> getDownSides(World world, BlockPos pos, int downSidesBound, int downSidesLimit) {
+   public static List<BlockStateUtilsDirections.Hole> getDownSides(Level world, BlockPos pos, int downSidesBound, int downSidesLimit) {
       ArrayList arrayList = new ArrayList();
       if (world != null && pos != null && downSidesLimit > 0) {
          int maxCenter = Math.max(0, downSidesBound);
@@ -64,8 +64,8 @@ public final class BlockStateUtilsDirections {
             for (int j = -maxCenter; j <= maxCenter; j++) {
                for (int k = -maxCenter; k <= maxCenter; k++) {
                   if (!(j * j + k * k + i * i > downSidesValue)) {
-                     BlockPos add = pos.add(j, i, k);
-                     if (canBlastResistance(world.getBlockState(add.down())) && canEmptyState(world, add)) {
+                     BlockPos add = pos.offset(j, i, k);
+                     if (canBlastResistance(world.getBlockState(add.below())) && canEmptyState(world, add)) {
                         BlockStateUtilsDirections.Hole bedrockState = getBedrockState(world, add);
                         if (bedrockState != null && bedrockState.type() != BlockStateUtilsDirections.Type.NONE && bedrockState.openSides() <= 2) {
                            arrayList.add(bedrockState);
@@ -77,7 +77,7 @@ public final class BlockStateUtilsDirections {
          }
 
          arrayList.sort(
-            Comparator.<BlockStateUtilsDirections.Hole>comparingDouble(hole -> hole.feet().getSquaredDistance(pos))
+            Comparator.<BlockStateUtilsDirections.Hole>comparingDouble(hole -> hole.feet().distSqr(pos))
                .thenComparingInt(BlockStateUtilsDirections.Hole::openSides)
          );
          return arrayList.size() > downSidesLimit ? new ArrayList<>(arrayList.subList(0, downSidesLimit)) : arrayList;
@@ -87,27 +87,27 @@ public final class BlockStateUtilsDirections {
    }
 
    public static boolean canBlastResistance(BlockState state) {
-      return state != null && state.getBlock().getBlastResistance() >= 600.0F;
+      return state != null && state.getBlock().getExplosionResistance() >= 600.0F;
    }
 
-   public static BlockStateUtilsDirections.Hole getBedrockState(World world, BlockPos pos) {
+   public static BlockStateUtilsDirections.Hole getBedrockState(Level world, BlockPos pos) {
       if (world != null && pos != null) {
-         BlockPos down = pos.down();
+         BlockPos down = pos.below();
          BlockState blockState = world.getBlockState(down);
          ArrayList arrayList = new ArrayList(4);
 
          for (Direction direction : directions) {
-            arrayList.add(pos.offset(direction));
+            arrayList.add(pos.relative(direction));
          }
 
-         if (canEmptyState(world, pos) && canEmptyState(world, pos.up()) && canBlastResistance(blockState)) {
-            boolean of = blockState.isOf(Blocks.BEDROCK);
+         if (canEmptyState(world, pos) && canEmptyState(world, pos.above()) && canBlastResistance(blockState)) {
+            boolean of = blockState.is(Blocks.BEDROCK);
             ArrayList arrayList2 = new ArrayList(4);
 
-            for (BlockPos blockPos : (Iterable<net.minecraft.util.math.BlockPos>) (arrayList)) {
+            for (BlockPos blockPos : (Iterable<net.minecraft.core.BlockPos>) (arrayList)) {
                BlockState blockState2 = world.getBlockState(blockPos);
                if (canBlastResistance(blockState2)) {
-                  if (!blockState2.isOf(Blocks.BEDROCK)) {
+                  if (!blockState2.is(Blocks.BEDROCK)) {
                      of = false;
                   }
                } else {

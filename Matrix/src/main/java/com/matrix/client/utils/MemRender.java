@@ -39,7 +39,7 @@ public class MemRender {
          radiansFramebuffer.handleAmountRadians(this.memAlloc);
          this.memAlloc.position(0).limit(144);
          commandEncoder.writeToBuffer(buffer.slice(), this.memAlloc);
-         GpuBufferSlice write = RenderSystem.getDynamicUniforms().write(RenderSystem.getModelViewMatrix(), VECTOR4F, VECTOR3F, MATRIX4F);
+         GpuBufferSlice write = RenderSystem.getDynamicUniforms().writeTransform(RenderSystem.getModelViewMatrix(), VECTOR4F, VECTOR3F, MATRIX4F);
 
          try (RenderPass renderPass = commandEncoder.createRenderPass(() -> "matrixclient:sky", gpuTextureView, OptionalInt.empty())) {
             renderPass.setPipeline(renderPipeline);

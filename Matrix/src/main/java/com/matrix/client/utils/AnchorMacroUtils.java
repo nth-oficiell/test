@@ -1,6 +1,6 @@
 package com.matrix.client.utils;
 
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class AnchorMacroUtils {
    private static long lastRecordedTimeMs = Long.MIN_VALUE;
@@ -46,7 +46,7 @@ public final class AnchorMacroUtils {
             return false;
          } else {
             if (!pos.equals(this.trackedPos)) {
-               this.trackedPos = pos.toImmutable();
+               this.trackedPos = pos.immutable();
                this.refusalCount = 0;
                this.limitReported = false;
             }

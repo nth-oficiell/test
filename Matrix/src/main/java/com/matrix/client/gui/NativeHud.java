@@ -8,26 +8,26 @@ import com.matrix.client.render.MatrixAmountUtils;
 import com.matrix.client.render.MatrixEspUtils;
 import com.matrix.client.render.MatrixPeekUtilsIdentifier;
 import com.matrix.client.render.VertexTextureFont;
-import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
 import java.awt.Color;
 import java.util.Arrays;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.texture.NativeImageBackedTexture;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.player.SkinTextures;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.player.PlayerSkin;
+import net.minecraft.world.item.ItemStack;
 import org.joml.Matrix3x2fStack;
 import org.joml.Matrix4f;
 import com.matrix.client.utils.QuintBounceType;
 import com.matrix.client.utils.QuintScissor;
+import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat.Mode;
 
 public final class NativeHud {
    public static final int topbarCloudValue = TwoDidUtils.getValue(3, 1);
@@ -127,12 +127,12 @@ public final class NativeHud {
                for (int j = 0; j < identifierLimit2; j++) {
                   float identifierFactor2 = j < identifierLimit ? j - identifierLimit : (j > identifierLimit2 - 1 - identifierLimit ? j - (identifierLimit2 - 1 - identifierLimit) : 0.0F);
                   int round = Math.round(getMax(identifierValue2 + 0.5F - (float)Math.sqrt(identifierFactor2 * identifierFactor2 + identifierFactor * identifierFactor)) * 255.0F);
-                  nativeImage.setColorArgb(j, i, round << 24 | 16777215);
+                  nativeImage.setPixel(j, i, round << 24 | 16777215);
                }
             }
 
-            of2 = Identifier.of("matrixclient", "gen/hud_ring_" + index);
-            MinecraftClient.getInstance().getTextureManager().registerTexture(of2, new NativeImageBackedTexture(() -> "matrix_hud_ring_" + identifierValue, nativeImage));
+            of2 = Identifier.fromNamespaceAndPath("matrixclient", "gen/hud_ring_" + index);
+            Minecraft.getInstance().getTextureManager().register(of2, new DynamicTexture(() -> "matrix_hud_ring_" + identifierValue, nativeImage));
          } catch (Throwable e) {
             return null;
          }
@@ -146,7 +146,7 @@ public final class NativeHud {
       handlePanelOverlay(nativeHudValue, peekPositionValue, glfwLimit, panelOverlayBound, regionmapRegionTotal, 8.0F * nativeHudValue6, nativeHudValue6, panelOverlayFactor);
    }
 
-   public static void render(DrawContext context, float nativeHudValue, float y, float crossLimit, int nativeHudValue4) {
+   public static void render(GuiGraphics context, float nativeHudValue, float y, float crossLimit, int nativeHudValue4) {
       handlePeekPosition(nativeHudValue - crossLimit / 2.0F, y - crossLimit / 2.0F, crossLimit, crossLimit, crossLimit / 2.0F, 0.0F, nativeHudValue4);
    }
 
@@ -156,27 +156,27 @@ public final class NativeHud {
          if (Math.abs(x2 - 1.0F) < 5.0E-4F) {
             fontRenderer.handleForStringFloat(scaleText, scaleValue, f13, color);
          } else {
-            MatrixStack matrixStack = MatrixClient.fontManager.getMatrixStack();
-            matrixStack.push();
+            PoseStack matrixStack = MatrixClient.fontManager.getMatrixStack();
+            matrixStack.pushPose();
             matrixStack.scale(x2, x2, 1.0F);
             fontRenderer.handleForStringFloat(scaleText, scaleValue / x2, f13 / x2, color);
-            matrixStack.pop();
+            matrixStack.popPose();
          }
       }
    }
 
-   public static boolean canTranslateMatrices(DrawContext context, float translateMatricesValue, float y, float x2) {
+   public static boolean canTranslateMatrices(GuiGraphics context, float translateMatricesValue, float y, float x2) {
       if (Math.abs(x2 - 1.0F) <= 5.0E-4F) {
          return false;
       } else {
-         MatrixStack matrixStack = MatrixClient.fontManager.getMatrixStack();
-         MatrixStack matrixStack2 = MatrixPeekUtilsRender.getMatrixStack();
+         PoseStack matrixStack = MatrixClient.fontManager.getMatrixStack();
+         PoseStack matrixStack2 = MatrixPeekUtilsRender.getMatrixStack();
          handleTranslatePush(matrixStack, translateMatricesValue, y, x2);
          if (matrixStack2 != matrixStack) {
             handleTranslatePush(matrixStack2, translateMatricesValue, y, x2);
          }
 
-         Matrix3x2fStack matrices = context.getMatrices();
+         Matrix3x2fStack matrices = context.pose();
          matrices.pushMatrix();
          matrices.translate(translateMatricesValue, y);
          matrices.scale(x2, x2);
@@ -216,15 +216,15 @@ public final class NativeHud {
       float vertexTextureValue14 = (cardMatrixValue >> 8 & 0xFF) / 255.0F;
       float vertexTextureValue15 = (cardMatrixValue & 0xFF) / 255.0F;
       float vertexTextureValue16 = (cardMatrixValue >>> 24 & 0xFF) / 255.0F * panelOverlayAmount;
-      buffer.vertex(matrix, vertexTextureValue, vertexTextureValue4, 0.0F).texture(vertexTextureValue5, 1.0F).color(vertexTextureValue9, vertexTextureValue10, vertexTextureValue11, vertexTextureValue12);
-      buffer.vertex(matrix, positionBeginBound, vertexTextureValue4, 0.0F).texture(vertexTextureValue6, 1.0F).color(vertexTextureValue13, vertexTextureValue14, vertexTextureValue15, vertexTextureValue16);
-      buffer.vertex(matrix, positionBeginBound, vertexTextureValue3, 0.0F).texture(vertexTextureValue6, 0.0F).color(vertexTextureValue13, vertexTextureValue14, vertexTextureValue15, vertexTextureValue16);
-      buffer.vertex(matrix, vertexTextureValue, vertexTextureValue3, 0.0F).texture(vertexTextureValue5, 0.0F).color(vertexTextureValue9, vertexTextureValue10, vertexTextureValue11, vertexTextureValue12);
+      buffer.addVertex(matrix, vertexTextureValue, vertexTextureValue4, 0.0F).setUv(vertexTextureValue5, 1.0F).setColor(vertexTextureValue9, vertexTextureValue10, vertexTextureValue11, vertexTextureValue12);
+      buffer.addVertex(matrix, positionBeginBound, vertexTextureValue4, 0.0F).setUv(vertexTextureValue6, 1.0F).setColor(vertexTextureValue13, vertexTextureValue14, vertexTextureValue15, vertexTextureValue16);
+      buffer.addVertex(matrix, positionBeginBound, vertexTextureValue3, 0.0F).setUv(vertexTextureValue6, 0.0F).setColor(vertexTextureValue13, vertexTextureValue14, vertexTextureValue15, vertexTextureValue16);
+      buffer.addVertex(matrix, vertexTextureValue, vertexTextureValue3, 0.0F).setUv(vertexTextureValue5, 0.0F).setColor(vertexTextureValue9, vertexTextureValue10, vertexTextureValue11, vertexTextureValue12);
    }
 
-   public static void renderMatrixMatrices(DrawContext context, ItemStack itemStack, float matrixMatricesValue, float matrixMatricesValue2, float topbarBackpackAmount) {
+   public static void renderMatrixMatrices(GuiGraphics context, ItemStack itemStack, float matrixMatricesValue, float matrixMatricesValue2, float topbarBackpackAmount) {
       if (itemStack != null && !itemStack.isEmpty()) {
-         Matrix3x2fStack matrices = context.getMatrices();
+         Matrix3x2fStack matrices = context.pose();
          matrices.pushMatrix();
          matrices.translate(matrixMatricesValue, matrixMatricesValue2);
          matrices.scale(topbarBackpackAmount / 16.0F, topbarBackpackAmount / 16.0F);
@@ -238,12 +238,12 @@ public final class NativeHud {
       handlePeekPosition(nativeHudValue, matrixStackValue, nativeHudValue3, crossLimit, lerpUuidFactor, MatrixPeekUtilsRender.getAmount(), getValue(318767103, nativeHudLimit));
    }
 
-   public static boolean canFlag(SkinTextures skinTextures, float nativeHudValue, float randomValue, float crossLimit) {
+   public static boolean canFlag(PlayerSkin skinTextures, float nativeHudValue, float randomValue, float crossLimit) {
       return canPeekBody(skinTextures, nativeHudValue, randomValue, crossLimit, 2.0F * MatrixPeekUtilsRender.getAmount());
    }
 
    public static float getAmount(
-      DrawContext context, float nativeHudValue, float hudScaleValue, float bottomFactor, Identifier id, String nativeHudText, NativeHud.Field field, NativeHud.Pulse pulse, float colorLimit
+      GuiGraphics context, float nativeHudValue, float hudScaleValue, float bottomFactor, Identifier id, String nativeHudText, NativeHud.Field field, NativeHud.Pulse pulse, float colorLimit
    ) {
       return getColorAmount(context, nativeHudValue, hudScaleValue, bottomFactor, id, null, nativeHudText, field, pulse, colorLimit);
    }
@@ -270,8 +270,8 @@ public final class NativeHud {
       }
    }
 
-   private static void handleTranslatePush(MatrixStack matrices, float x, float y, float x2) {
-      matrices.push();
+   private static void handleTranslatePush(PoseStack matrices, float x, float y, float x2) {
+      matrices.pushPose();
       matrices.translate(x, y, 0.0F);
       matrices.scale(x2, x2, 1.0F);
       matrices.translate(-x, -y, 0.0F);
@@ -282,7 +282,7 @@ public final class NativeHud {
    }
 
    public static float getColorAmount(
-      DrawContext context, float colorValue, float hudScaleValue, float bottomFactor, Identifier id, Color color, String colorText, NativeHud.Field field, NativeHud.Pulse pulse, float colorLimit
+      GuiGraphics context, float colorValue, float hudScaleValue, float bottomFactor, Identifier id, Color color, String colorText, NativeHud.Field field, NativeHud.Pulse pulse, float colorLimit
    ) {
       float matrixStackValue = hudScaleValue + 6.0F;
       handleColor(colorValue + 6.0F, matrixStackValue, 14.0F, 4.5F, 8.0F, id, color, 1.0F);
@@ -314,7 +314,7 @@ public final class NativeHud {
       if (!(crossLimit <= 0.0F) && !(peekPositionValue4 <= 0.0F) && peekPositionValue7 >>> 24 != 0) {
          float peekPositionDivisor = MatrixPeekUtilsRender.getAmount();
          MatrixRoundedUtils.handleRectRounded(
-            MatrixPeekUtilsRender.getMatrixStack().peek().getPositionMatrix(),
+            MatrixPeekUtilsRender.getMatrixStack().last().pose(),
             peekPositionValue - 1.0F,
             matrixStackValue - 1.0F,
             peekPositionValue + crossLimit + 1.0F,
@@ -374,44 +374,44 @@ public final class NativeHud {
                   float textureVertexValue14 = (textureVertexValue5 >> 8 & 0xFF) / 255.0F;
                   float textureVertexValue15 = (textureVertexValue5 & 0xFF) / 255.0F;
                   float textureVertexValue16 = (textureVertexValue5 >>> 24 & 0xFF) / 255.0F * MatrixRoundedUtils.panelOverlayAmount;
-                  Matrix4f positionMatrix = MatrixPeekUtilsRender.getMatrixStack().peek().getPositionMatrix();
-                  BufferBuilder begin = Tessellator.getInstance().begin(DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
+                  Matrix4f positionMatrix = MatrixPeekUtilsRender.getMatrixStack().last().pose();
+                  BufferBuilder begin = Tesselator.getInstance().begin(Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
                   float cos = (float)Math.cos(angle);
                   float sin = (float)Math.sin(angle);
                   float textureVertexValue17 = sin * textureVertexFactor6;
                   float textureVertexValue18 = -cos * textureVertexFactor6;
-                  begin.vertex(positionMatrix, textureVertexValue + cos * textureVertexFactor3 + textureVertexValue17, textureVertexValue2 + sin * textureVertexFactor3 + textureVertexValue18, 0.0F)
-                     .texture(textureVertexValue7, 1.0F)
-                     .color(textureVertexValue13, textureVertexValue14, textureVertexValue15, textureVertexValue16);
-                  begin.vertex(positionMatrix, textureVertexValue + cos * textureVertexFactor3, textureVertexValue2 + sin * textureVertexFactor3, 0.0F).texture(textureVertexValue8, 1.0F).color(textureVertexValue13, textureVertexValue14, textureVertexValue15, textureVertexValue16);
-                  begin.vertex(positionMatrix, textureVertexValue + cos * textureVertexFactor4, textureVertexValue2 + sin * textureVertexFactor4, 0.0F).texture(textureVertexValue8, 0.0F).color(textureVertexValue13, textureVertexValue14, textureVertexValue15, textureVertexValue16);
-                  begin.vertex(positionMatrix, textureVertexValue + cos * textureVertexFactor4 + textureVertexValue17, textureVertexValue2 + sin * textureVertexFactor4 + textureVertexValue18, 0.0F)
-                     .texture(textureVertexValue7, 0.0F)
-                     .color(textureVertexValue13, textureVertexValue14, textureVertexValue15, textureVertexValue16);
+                  begin.addVertex(positionMatrix, textureVertexValue + cos * textureVertexFactor3 + textureVertexValue17, textureVertexValue2 + sin * textureVertexFactor3 + textureVertexValue18, 0.0F)
+                     .setUv(textureVertexValue7, 1.0F)
+                     .setColor(textureVertexValue13, textureVertexValue14, textureVertexValue15, textureVertexValue16);
+                  begin.addVertex(positionMatrix, textureVertexValue + cos * textureVertexFactor3, textureVertexValue2 + sin * textureVertexFactor3, 0.0F).setUv(textureVertexValue8, 1.0F).setColor(textureVertexValue13, textureVertexValue14, textureVertexValue15, textureVertexValue16);
+                  begin.addVertex(positionMatrix, textureVertexValue + cos * textureVertexFactor4, textureVertexValue2 + sin * textureVertexFactor4, 0.0F).setUv(textureVertexValue8, 0.0F).setColor(textureVertexValue13, textureVertexValue14, textureVertexValue15, textureVertexValue16);
+                  begin.addVertex(positionMatrix, textureVertexValue + cos * textureVertexFactor4 + textureVertexValue17, textureVertexValue2 + sin * textureVertexFactor4 + textureVertexValue18, 0.0F)
+                     .setUv(textureVertexValue7, 0.0F)
+                     .setColor(textureVertexValue13, textureVertexValue14, textureVertexValue15, textureVertexValue16);
 
                   for (int i = 1; i <= textureVertexLimit3; i++) {
                      float angle2 = angle + (textureVertexLimit2 - angle) * i / textureVertexLimit3;
                      float cos2 = (float)Math.cos(angle2);
                      float sin2 = (float)Math.sin(angle2);
-                     begin.vertex(positionMatrix, textureVertexValue + cos * textureVertexFactor3, textureVertexValue2 + sin * textureVertexFactor3, 0.0F).texture(0.5F, 1.0F).color(textureVertexValue13, textureVertexValue14, textureVertexValue15, textureVertexValue16);
-                     begin.vertex(positionMatrix, textureVertexValue + cos2 * textureVertexFactor3, textureVertexValue2 + sin2 * textureVertexFactor3, 0.0F).texture(0.5F, 1.0F).color(textureVertexValue13, textureVertexValue14, textureVertexValue15, textureVertexValue16);
-                     begin.vertex(positionMatrix, textureVertexValue + cos2 * textureVertexFactor4, textureVertexValue2 + sin2 * textureVertexFactor4, 0.0F).texture(0.5F, 0.0F).color(textureVertexValue13, textureVertexValue14, textureVertexValue15, textureVertexValue16);
-                     begin.vertex(positionMatrix, textureVertexValue + cos * textureVertexFactor4, textureVertexValue2 + sin * textureVertexFactor4, 0.0F).texture(0.5F, 0.0F).color(textureVertexValue13, textureVertexValue14, textureVertexValue15, textureVertexValue16);
+                     begin.addVertex(positionMatrix, textureVertexValue + cos * textureVertexFactor3, textureVertexValue2 + sin * textureVertexFactor3, 0.0F).setUv(0.5F, 1.0F).setColor(textureVertexValue13, textureVertexValue14, textureVertexValue15, textureVertexValue16);
+                     begin.addVertex(positionMatrix, textureVertexValue + cos2 * textureVertexFactor3, textureVertexValue2 + sin2 * textureVertexFactor3, 0.0F).setUv(0.5F, 1.0F).setColor(textureVertexValue13, textureVertexValue14, textureVertexValue15, textureVertexValue16);
+                     begin.addVertex(positionMatrix, textureVertexValue + cos2 * textureVertexFactor4, textureVertexValue2 + sin2 * textureVertexFactor4, 0.0F).setUv(0.5F, 0.0F).setColor(textureVertexValue13, textureVertexValue14, textureVertexValue15, textureVertexValue16);
+                     begin.addVertex(positionMatrix, textureVertexValue + cos * textureVertexFactor4, textureVertexValue2 + sin * textureVertexFactor4, 0.0F).setUv(0.5F, 0.0F).setColor(textureVertexValue13, textureVertexValue14, textureVertexValue15, textureVertexValue16);
                      cos = cos2;
                      sin = sin2;
                   }
 
                   float textureVertexValue19 = -sin * textureVertexFactor6;
                   float textureVertexValue20 = cos * textureVertexFactor6;
-                  begin.vertex(positionMatrix, textureVertexValue + cos * textureVertexFactor3, textureVertexValue2 + sin * textureVertexFactor3, 0.0F).texture(textureVertexValue9, 1.0F).color(textureVertexValue13, textureVertexValue14, textureVertexValue15, textureVertexValue16);
-                  begin.vertex(positionMatrix, textureVertexValue + cos * textureVertexFactor3 + textureVertexValue19, textureVertexValue2 + sin * textureVertexFactor3 + textureVertexValue20, 0.0F)
-                     .texture(textureVertexValue10, 1.0F)
-                     .color(textureVertexValue13, textureVertexValue14, textureVertexValue15, textureVertexValue16);
-                  begin.vertex(positionMatrix, textureVertexValue + cos * textureVertexFactor4 + textureVertexValue19, textureVertexValue2 + sin * textureVertexFactor4 + textureVertexValue20, 0.0F)
-                     .texture(textureVertexValue10, 0.0F)
-                     .color(textureVertexValue13, textureVertexValue14, textureVertexValue15, textureVertexValue16);
-                  begin.vertex(positionMatrix, textureVertexValue + cos * textureVertexFactor4, textureVertexValue2 + sin * textureVertexFactor4, 0.0F).texture(textureVertexValue9, 0.0F).color(textureVertexValue13, textureVertexValue14, textureVertexValue15, textureVertexValue16);
-                  MatrixRoundedUtils.handleTextureTextured(begin.end(), identifier);
+                  begin.addVertex(positionMatrix, textureVertexValue + cos * textureVertexFactor3, textureVertexValue2 + sin * textureVertexFactor3, 0.0F).setUv(textureVertexValue9, 1.0F).setColor(textureVertexValue13, textureVertexValue14, textureVertexValue15, textureVertexValue16);
+                  begin.addVertex(positionMatrix, textureVertexValue + cos * textureVertexFactor3 + textureVertexValue19, textureVertexValue2 + sin * textureVertexFactor3 + textureVertexValue20, 0.0F)
+                     .setUv(textureVertexValue10, 1.0F)
+                     .setColor(textureVertexValue13, textureVertexValue14, textureVertexValue15, textureVertexValue16);
+                  begin.addVertex(positionMatrix, textureVertexValue + cos * textureVertexFactor4 + textureVertexValue19, textureVertexValue2 + sin * textureVertexFactor4 + textureVertexValue20, 0.0F)
+                     .setUv(textureVertexValue10, 0.0F)
+                     .setColor(textureVertexValue13, textureVertexValue14, textureVertexValue15, textureVertexValue16);
+                  begin.addVertex(positionMatrix, textureVertexValue + cos * textureVertexFactor4, textureVertexValue2 + sin * textureVertexFactor4, 0.0F).setUv(textureVertexValue9, 0.0F).setColor(textureVertexValue13, textureVertexValue14, textureVertexValue15, textureVertexValue16);
+                  MatrixRoundedUtils.handleTextureTextured(begin.buildOrThrow(), identifier);
                }
             }
          }
@@ -457,7 +457,7 @@ public final class NativeHud {
          float peekPositionDivisor = MatrixPeekUtilsRender.getAmount();
          float argbOffset = peekPositionValue7 + 2.0F;
          MatrixRoundedUtils.handle(
-            MatrixPeekUtilsRender.getMatrixStack().peek().getPositionMatrix(),
+            MatrixPeekUtilsRender.getMatrixStack().last().pose(),
             peekPositionValue - argbOffset,
             matrixStackValue - argbOffset,
             peekPositionValue + peekPositionValue3 + argbOffset,
@@ -513,15 +513,15 @@ public final class NativeHud {
       handleAmount(field, nativeHudValue, getAmount2(nativeHudValue2, peekPositionFactor, 0.9F), 0.9F, color);
    }
 
-   public static void renderMatrixMatrices(DrawContext context, String text, float matrixMatricesValue, float matrixMatricesValue2, float matrixMatricesValue3) {
+   public static void renderMatrixMatrices(GuiGraphics context, String text, float matrixMatricesValue, float matrixMatricesValue2, float matrixMatricesValue3) {
       if (text != null && !text.isEmpty() && !(MatrixRoundedUtils.getPanelOverlay() < 0.55F)) {
          int panelOverlay = MatrixRoundedUtils.getPanelOverlay(-1);
-         TextRenderer textRenderer = MinecraftClient.getInstance().textRenderer;
-         Matrix3x2fStack matrices = context.getMatrices();
+         Font textRenderer = Minecraft.getInstance().font;
+         Matrix3x2fStack matrices = context.pose();
          matrices.pushMatrix();
          matrices.translate(matrixMatricesValue, matrixMatricesValue2);
          matrices.scale(matrixMatricesValue3 / 16.0F, matrixMatricesValue3 / 16.0F);
-         context.drawText(textRenderer, text, 17 - textRenderer.getWidth(text), 9, panelOverlay, true);
+         context.drawString(textRenderer, text, 17 - textRenderer.width(text), 9, panelOverlay, true);
          matrices.popMatrix();
       }
    }
@@ -566,15 +566,15 @@ public final class NativeHud {
             float positionBeginValue11 = ceil3 * positionBeginFactor;
             float positionBeginBound = positionBeginValue + positionBeginValue7;
             float positionBeginLimit = Math.max(positionBeginBound, positionBeginValue + crossLimit - positionBeginValue7);
-            Matrix4f positionMatrix = MatrixPeekUtilsRender.getMatrixStack().peek().getPositionMatrix();
-            BufferBuilder begin = Tessellator.getInstance().begin(DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
+            Matrix4f positionMatrix = MatrixPeekUtilsRender.getMatrixStack().last().pose();
+            BufferBuilder begin = Tesselator.getInstance().begin(Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
             handleVertexTexture(begin, positionMatrix, positionBeginBound - positionBeginValue11, positionBeginBound, positionBeginValue9, positionBeginValue10, 0.5F / positionBeginDivisor, (ceil3 + 0.5F) / positionBeginDivisor, positionBeginValue6, positionBeginValue6);
             if (positionBeginLimit > positionBeginBound) {
                handleVertexTexture(begin, positionMatrix, positionBeginBound, positionBeginLimit, positionBeginValue9, positionBeginValue10, 0.5F, 0.5F, positionBeginValue6, cardMatrixValue);
             }
 
             handleVertexTexture(begin, positionMatrix, positionBeginLimit, positionBeginLimit + positionBeginValue11, positionBeginValue9, positionBeginValue10, (ceil3 + 1.5F) / positionBeginDivisor, (positionBeginDivisor - 0.5F) / positionBeginDivisor, cardMatrixValue, cardMatrixValue);
-            MatrixRoundedUtils.handleTextureTextured(begin.end(), identifier);
+            MatrixRoundedUtils.handleTextureTextured(begin.buildOrThrow(), identifier);
          }
       }
    }
@@ -590,7 +590,7 @@ public final class NativeHud {
       return nativeHudTable[index];
    }
 
-   public static void renderForDrawContextFloat(DrawContext context, float nativeHudValue, float nativeHudValue2, float nativeHudValue3, int nativeHudValue4) {
+   public static void renderForDrawContextFloat(GuiGraphics context, float nativeHudValue, float nativeHudValue2, float nativeHudValue3, int nativeHudValue4) {
       handlePeekPosition(getAmount4(nativeHudValue), getAmount4(nativeHudValue2), MatrixPeekUtilsRender.getAmount(), getAmount4(nativeHudValue3), 0.0F, 0.0F, nativeHudValue4);
    }
 
@@ -610,16 +610,16 @@ public final class NativeHud {
       }
    }
 
-   public static void renderPopMatrices(DrawContext context, boolean matricesFlag) {
+   public static void renderPopMatrices(GuiGraphics context, boolean matricesFlag) {
       if (matricesFlag) {
-         context.getMatrices().popMatrix();
-         MatrixStack matrixStack = MatrixClient.fontManager.getMatrixStack();
-         MatrixStack matrixStack2 = MatrixPeekUtilsRender.getMatrixStack();
+         context.pose().popMatrix();
+         PoseStack matrixStack = MatrixClient.fontManager.getMatrixStack();
+         PoseStack matrixStack2 = MatrixPeekUtilsRender.getMatrixStack();
          if (matrixStack2 != matrixStack) {
-            matrixStack2.pop();
+            matrixStack2.popPose();
          }
 
-         matrixStack.pop();
+         matrixStack.popPose();
       }
    }
 
@@ -647,7 +647,7 @@ public final class NativeHud {
       handleColor(nativeHudValue, matrixStackValue, 14.0F, 4.5F, 8.0F, id, null, panelOverlayLimit);
    }
 
-   public static boolean canPeekBody(SkinTextures skinTextures, float peekBodyValue, float randomValue, float crossLimit, float matrixLicenseLimit) {
+   public static boolean canPeekBody(PlayerSkin skinTextures, float peekBodyValue, float randomValue, float crossLimit, float matrixLicenseLimit) {
       if (skinTextures != null && !(crossLimit <= 0.0F)) {
          Identifier identifier;
          try {
@@ -659,7 +659,7 @@ public final class NativeHud {
          if (identifier == null) {
             return false;
          } else {
-            Matrix4f positionMatrix = MatrixPeekUtilsRender.getMatrixStack().peek().getPositionMatrix();
+            Matrix4f positionMatrix = MatrixPeekUtilsRender.getMatrixStack().last().pose();
             MatrixRoundedUtils.handleTextureRounded(positionMatrix, peekBodyValue, randomValue, peekBodyValue + crossLimit, randomValue + crossLimit, 0.125F, 0.125F, 0.25F, 0.25F, identifier, matrixLicenseLimit);
             MatrixRoundedUtils.handleTextureRounded(positionMatrix, peekBodyValue, randomValue, peekBodyValue + crossLimit, randomValue + crossLimit, 0.625F, 0.125F, 0.75F, 0.25F, identifier, matrixLicenseLimit);
             return true;
@@ -712,15 +712,15 @@ public final class NativeHud {
       return 1.0F - nativeHudFactor * nativeHudFactor * nativeHudFactor;
    }
 
-   public static void renderGuiMatrix(DrawContext context, Identifier id, float guiMatrixValue, float guiMatrixValue2, float guiMatrixValue3) {
+   public static void renderGuiMatrix(GuiGraphics context, Identifier id, float guiMatrixValue, float guiMatrixValue2, float guiMatrixValue3) {
       if (id != null) {
          int panelOverlay = MatrixRoundedUtils.getPanelOverlay(-1);
          if (panelOverlay >>> 24 >= 8) {
-            Matrix3x2fStack matrices = context.getMatrices();
+            Matrix3x2fStack matrices = context.pose();
             matrices.pushMatrix();
             matrices.translate(guiMatrixValue, guiMatrixValue2);
             matrices.scale(guiMatrixValue3 / 18.0F, guiMatrixValue3 / 18.0F);
-            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, id, 0, 0, 18, 18, panelOverlay);
+            context.blitSprite(RenderPipelines.GUI_TEXTURED, id, 0, 0, 18, 18, panelOverlay);
             matrices.popMatrix();
          }
       }
@@ -735,8 +735,8 @@ public final class NativeHud {
             float textureColorValue5 = (textureColorValue >> 8 & 0xFF) / 255.0F;
             float textureColorValue6 = (textureColorValue & 0xFF) / 255.0F;
             float textureColorDivisor = textureColorBound - textureColorLimit2;
-            Matrix4f positionMatrix = MatrixPeekUtilsRender.getMatrixStack().peek().getPositionMatrix();
-            BufferBuilder begin = Tessellator.getInstance().begin(DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
+            Matrix4f positionMatrix = MatrixPeekUtilsRender.getMatrixStack().last().pose();
+            BufferBuilder begin = Tesselator.getInstance().begin(Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
 
             for (int i = 0; i + 1 < textureColorLimit; i++) {
                float textureColorValue7 = textureColorValues[i];
@@ -745,13 +745,13 @@ public final class NativeHud {
                float min2 = Math.min(textureColorBound, textureColorValues2[i + 1]);
                float textureColorValue9 = textureColorFactor2 * textureColorFactor * getMax((textureColorBound - minBase) / textureColorDivisor) * getAmount(textureColorValue7, styleHudValue, nativeHudDivisor);
                float textureColorValue10 = textureColorFactor2 * textureColorFactor * getMax((textureColorBound - min2) / textureColorDivisor) * getAmount(textureColorValue8, styleHudValue, nativeHudDivisor);
-               begin.vertex(positionMatrix, textureColorValue7, textureColorBound, 0.0F).texture(0.5F, 0.5F).color(textureColorValue4, textureColorValue5, textureColorValue6, 0.0F);
-               begin.vertex(positionMatrix, textureColorValue8, textureColorBound, 0.0F).texture(0.5F, 0.5F).color(textureColorValue4, textureColorValue5, textureColorValue6, 0.0F);
-               begin.vertex(positionMatrix, textureColorValue8, min2, 0.0F).texture(0.5F, 0.5F).color(textureColorValue4, textureColorValue5, textureColorValue6, textureColorValue10);
-               begin.vertex(positionMatrix, textureColorValue7, minBase, 0.0F).texture(0.5F, 0.5F).color(textureColorValue4, textureColorValue5, textureColorValue6, textureColorValue9);
+               begin.addVertex(positionMatrix, textureColorValue7, textureColorBound, 0.0F).setUv(0.5F, 0.5F).setColor(textureColorValue4, textureColorValue5, textureColorValue6, 0.0F);
+               begin.addVertex(positionMatrix, textureColorValue8, textureColorBound, 0.0F).setUv(0.5F, 0.5F).setColor(textureColorValue4, textureColorValue5, textureColorValue6, 0.0F);
+               begin.addVertex(positionMatrix, textureColorValue8, min2, 0.0F).setUv(0.5F, 0.5F).setColor(textureColorValue4, textureColorValue5, textureColorValue6, textureColorValue10);
+               begin.addVertex(positionMatrix, textureColorValue7, minBase, 0.0F).setUv(0.5F, 0.5F).setColor(textureColorValue4, textureColorValue5, textureColorValue6, textureColorValue9);
             }
 
-            MatrixRoundedUtils.handleTextureTextured(begin.end(), identifier);
+            MatrixRoundedUtils.handleTextureTextured(begin.buildOrThrow(), identifier);
          }
       }
    }
@@ -790,8 +790,8 @@ public final class NativeHud {
             float textureColorValue6 = (releaseRight >> 16 & 0xFF) / 255.0F;
             float textureColorValue7 = (releaseRight >> 8 & 0xFF) / 255.0F;
             float textureColorValue8 = (releaseRight & 0xFF) / 255.0F;
-            Matrix4f positionMatrix = MatrixPeekUtilsRender.getMatrixStack().peek().getPositionMatrix();
-            BufferBuilder begin = Tessellator.getInstance().begin(DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
+            Matrix4f positionMatrix = MatrixPeekUtilsRender.getMatrixStack().last().pose();
+            BufferBuilder begin = Tesselator.getInstance().begin(Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
             float textureColorValue9 = 0.0F;
             float textureColorValue10 = 0.0F;
             float textureColorValue11 = 0.0F;
@@ -824,10 +824,10 @@ public final class NativeHud {
                float textureColorValue13 = textureColorFactor13 * textureColorFactor15;
                float textureColorValue14 = textureColorFactor14 * textureColorFactor15;
                if (i > 0) {
-                  begin.vertex(positionMatrix, textureColorValues[i - 1] - textureColorValue10, textureColorValues2[i - 1] - textureColorValue11, 0.0F).texture(0.5F, 1.0F).color(textureColorValue6, textureColorValue7, textureColorValue8, textureColorValue9);
-                  begin.vertex(positionMatrix, textureColorValues[i] - textureColorValue13, textureColorValues2[i] - textureColorValue14, 0.0F).texture(0.5F, 1.0F).color(textureColorValue6, textureColorValue7, textureColorValue8, textureColorValue12);
-                  begin.vertex(positionMatrix, textureColorValues[i] + textureColorValue13, textureColorValues2[i] + textureColorValue14, 0.0F).texture(0.5F, 0.0F).color(textureColorValue6, textureColorValue7, textureColorValue8, textureColorValue12);
-                  begin.vertex(positionMatrix, textureColorValues[i - 1] + textureColorValue10, textureColorValues2[i - 1] + textureColorValue11, 0.0F).texture(0.5F, 0.0F).color(textureColorValue6, textureColorValue7, textureColorValue8, textureColorValue9);
+                  begin.addVertex(positionMatrix, textureColorValues[i - 1] - textureColorValue10, textureColorValues2[i - 1] - textureColorValue11, 0.0F).setUv(0.5F, 1.0F).setColor(textureColorValue6, textureColorValue7, textureColorValue8, textureColorValue9);
+                  begin.addVertex(positionMatrix, textureColorValues[i] - textureColorValue13, textureColorValues2[i] - textureColorValue14, 0.0F).setUv(0.5F, 1.0F).setColor(textureColorValue6, textureColorValue7, textureColorValue8, textureColorValue12);
+                  begin.addVertex(positionMatrix, textureColorValues[i] + textureColorValue13, textureColorValues2[i] + textureColorValue14, 0.0F).setUv(0.5F, 0.0F).setColor(textureColorValue6, textureColorValue7, textureColorValue8, textureColorValue12);
+                  begin.addVertex(positionMatrix, textureColorValues[i - 1] + textureColorValue10, textureColorValues2[i - 1] + textureColorValue11, 0.0F).setUv(0.5F, 0.0F).setColor(textureColorValue6, textureColorValue7, textureColorValue8, textureColorValue9);
                }
 
                textureColorValue10 = textureColorValue13;
@@ -835,7 +835,7 @@ public final class NativeHud {
                textureColorValue9 = textureColorValue12;
             }
 
-            MatrixRoundedUtils.handleTextureTextured(begin.end(), identifier);
+            MatrixRoundedUtils.handleTextureTextured(begin.buildOrThrow(), identifier);
          }
       }
    }
@@ -852,8 +852,8 @@ public final class NativeHud {
    public static void handleTextsAmounts(NativeHud.Caps caps, float nativeHudValue, float nativeHudValue2, float x2, Color color) {
       if (caps != null && caps.capsTexts.length != 0) {
          VertexTextureFont fontRenderer = getFontRenderer();
-         MatrixStack matrixStack = MatrixClient.fontManager.getMatrixStack();
-         matrixStack.push();
+         PoseStack matrixStack = MatrixClient.fontManager.getMatrixStack();
+         matrixStack.pushPose();
          matrixStack.scale(x2, x2, 1.0F);
 
          for (int i = 0; i < caps.capsTexts.length; i++) {
@@ -861,7 +861,7 @@ public final class NativeHud {
          }
 
          fontRenderer.handleFlag(caps.capsTexts, caps.capsTable, caps.capsTexts.length, nativeHudValue2 / x2, color);
-         matrixStack.pop();
+         matrixStack.popPose();
       }
    }
 
@@ -873,7 +873,7 @@ public final class NativeHud {
       return nativeHudText != null && !nativeHudText.isEmpty() ? getFontRenderer().getAbcdefghijklmnopqrstuvwxyzMatrixfont(nativeHudText) * nativeHudFactor : 0.0F;
    }
 
-   public static void renderForDrawContextFloatInt(DrawContext context, float nativeHudValue, float nativeHudValue2, float nativeHudValue3, int nativeHudValue4) {
+   public static void renderForDrawContextFloatInt(GuiGraphics context, float nativeHudValue, float nativeHudValue2, float nativeHudValue3, int nativeHudValue4) {
       handlePeekPosition(getAmount4(nativeHudValue), getAmount4(nativeHudValue2), getAmount4(nativeHudValue3), MatrixPeekUtilsRender.getAmount(), 0.0F, 0.0F, nativeHudValue4);
    }
 

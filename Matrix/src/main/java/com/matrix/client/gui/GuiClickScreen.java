@@ -2,38 +2,38 @@ package com.matrix.client.gui;
 
 import com.matrix.client.MatrixClient;
 import com.matrix.client.render.MatrixRoundedUtils;
+import com.mojang.blaze3d.platform.Window;
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.matrix.client.render.MatrixEspUtils;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.render.state.GuiRenderState;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.input.CharInput;
-import net.minecraft.client.input.KeyInput;
-import net.minecraft.client.util.Window;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
 import com.matrix.client.categories.settings.ClientSounds;
 
 public abstract class GuiClickScreen extends Screen implements ScreenGuiApi, GuiClickApi, ButtonInspectsApi {
    private boolean guiClickActive;
    private boolean guiActive;
    private boolean screenClientActive;
-   private DrawContext drawContext;
+   private GuiGraphics drawContext;
    private boolean hasInitialized;
    protected final PreviewRail previewRail;
    private final GuiRenderState guiRenderState;
    private final String guiClickText;
    private static boolean contextDrawActive;
    protected final Screen currentScreen;
-   private final MatrixStack matrixStack = new MatrixStack();
+   private final PoseStack matrixStack = new PoseStack();
 
    protected Screen getJoinFlag() {
       return this.currentScreen;
    }
 
    @Override
-   public void render(DrawContext context, int guiClickValue, int guiClickValue2, float guiValue) {
+   public void render(GuiGraphics context, int guiClickValue, int guiClickValue2, float guiValue) {
       if (!this.screenClientActive && !this.guiActive) {
          this.handleRenderGui(guiValue);
          MatrixClient.fontManager.setMatrixStack(this.matrixStack);
@@ -61,7 +61,7 @@ public abstract class GuiClickScreen extends Screen implements ScreenGuiApi, Gui
    }
 
    @Override
-   public boolean keyPressed(KeyInput keyInput) {
+   public boolean keyPressed(KeyEvent keyInput) {
       return this.previewRail.canNonFlag(keyInput.key(), keyInput.modifiers()) ? true : super.keyPressed(keyInput);
    }
 
@@ -70,18 +70,18 @@ public abstract class GuiClickScreen extends Screen implements ScreenGuiApi, Gui
    }
 
    @Override
-   public boolean mouseClicked(Click click, boolean mouseClickedFlag) {
+   public boolean mouseClicked(MouseButtonEvent click, boolean mouseClickedFlag) {
       this.previewRail.canButtonMin(click.x(), click.y(), click.button());
       return true;
    }
 
    @Override
-   public void close() {
+   public void onClose() {
       this.previewRail.updateFlagAmount();
    }
 
    @Override
-   public boolean charTyped(CharInput charInput) {
+   public boolean charTyped(CharacterEvent charInput) {
       return this.previewRail.isFlag() && this.canMatrixStack(charInput.codepoint(), charInput.modifiers()) ? true : super.charTyped(charInput);
    }
 
@@ -98,8 +98,8 @@ public abstract class GuiClickScreen extends Screen implements ScreenGuiApi, Gui
    }
 
    private int getScaleFactor() {
-      Window window = this.client.getWindow();
-      return window.calculateScaleFactor(this.client.options.getGuiScale().getValue(), this.client.forcesUnicodeFont());
+      Window window = this.minecraft.getWindow();
+      return window.calculateScale(this.minecraft.options.guiScale().get(), this.minecraft.isEnforceUnicode());
    }
 
    private void handleRenderGui(float guiValue) {
@@ -108,23 +108,23 @@ public abstract class GuiClickScreen extends Screen implements ScreenGuiApi, Gui
 
          try {
             if (this.drawContext == null) {
-               this.drawContext = new DrawContext(this.client, this.guiRenderState, -10000, -10000);
+               this.drawContext = new GuiGraphics(this.minecraft, this.guiRenderState, -10000, -10000);
             }
 
-            this.guiRenderState.clear();
+            this.guiRenderState.reset();
             this.currentScreen.render(this.drawContext, -10000, -10000, guiValue);
          } catch (Throwable e) {
             this.handleContextDraw(e);
          } finally {
             this.guiActive = false;
-            this.guiRenderState.clear();
+            this.guiRenderState.reset();
             MatrixRoundedUtils.panelOverlayAmount = 1.0F;
          }
       }
    }
 
    @Override
-   public void renderBackground(DrawContext context, int backgroundValue, int backgroundValue2, float backgroundValue3) {
+   public void renderBackground(GuiGraphics context, int backgroundValue, int backgroundValue2, float backgroundValue3) {
    }
 
    private void updateScreenClient() {
@@ -139,14 +139,14 @@ public abstract class GuiClickScreen extends Screen implements ScreenGuiApi, Gui
                matrixMatricesScreen.updateFlag();
             }
 
-            this.client.setScreen(joinFlag);
-            handleScaleFactor(this.client);
+            this.minecraft.setScreen(joinFlag);
+            handleScaleFactor(this.minecraft);
          }
       }
    }
 
    @Override
-   public boolean mouseDragged(Click click, double mouseDraggedValue, double mouseDraggedValue2) {
+   public boolean mouseDragged(MouseButtonEvent click, double mouseDraggedValue, double mouseDraggedValue2) {
       return this.previewRail.canCloseFlag(click.x(), click.y(), click.button(), mouseDraggedValue, mouseDraggedValue2);
    }
 
@@ -154,8 +154,8 @@ public abstract class GuiClickScreen extends Screen implements ScreenGuiApi, Gui
    public void removed() {
       super.removed();
       if (!this.screenClientActive) {
-         MinecraftClient client = this.client;
-         client.send(() -> handleScaleFactor(client));
+         Minecraft client = this.minecraft;
+         client.schedule(() -> handleScaleFactor(client));
       }
    }
 
@@ -164,13 +164,13 @@ public abstract class GuiClickScreen extends Screen implements ScreenGuiApi, Gui
    }
 
    @Override
-   public boolean mouseReleased(Click click) {
+   public boolean mouseReleased(MouseButtonEvent click) {
       this.previewRail.canPreviewClose(click.x(), click.y(), click.button());
       return true;
    }
 
    protected GuiClickScreen(Screen currentScreen, String guiClickText) {
-      super(Text.literal(guiClickText == null ? "" : guiClickText));
+      super(Component.literal(guiClickText == null ? "" : guiClickText));
       this.guiRenderState = new GuiRenderState();
       this.currentScreen = currentScreen;
       this.guiClickText = guiClickText == null ? "" : guiClickText;
@@ -182,18 +182,18 @@ public abstract class GuiClickScreen extends Screen implements ScreenGuiApi, Gui
       return this.previewRail.canMaxAmount(mouseScrolledValue, amountMaxForDouble, consumerLimit);
    }
 
-   private static void handleScaleFactor(MinecraftClient client) {
-      if (!(client.currentScreen instanceof ScreenGuiApi)) {
+   private static void handleScaleFactor(Minecraft client) {
+      if (!(client.screen instanceof ScreenGuiApi)) {
          Window window = client.getWindow();
-         int calculateScaleFactor = window.calculateScaleFactor(client.options.getGuiScale().getValue(), client.forcesUnicodeFont());
-         if (calculateScaleFactor != window.getScaleFactor()) {
-            client.onResolutionChanged();
+         int calculateScaleFactor = window.calculateScale(client.options.guiScale().get(), client.isEnforceUnicode());
+         if (calculateScaleFactor != window.getGuiScale()) {
+            client.resizeDisplay();
          }
       }
    }
 
    @Override
-   public boolean shouldPause() {
+   public boolean isPauseScreen() {
       return false;
    }
 
@@ -204,8 +204,8 @@ public abstract class GuiClickScreen extends Screen implements ScreenGuiApi, Gui
    protected void init() {
       if (!this.hasInitialized) {
          this.hasInitialized = true;
-         if (this.getScaleFactor() != this.client.getWindow().getScaleFactor()) {
-            this.client.onResolutionChanged();
+         if (this.getScaleFactor() != this.minecraft.getWindow().getGuiScale()) {
+            this.minecraft.resizeDisplay();
             return;
          }
       }

@@ -11,41 +11,41 @@ import com.matrix.client.render.ClampMatrixUtils;
 import com.matrix.client.render.MatrixEspUtils;
 import com.matrix.client.render.QueueCommand;
 import com.matrix.client.render.TexBuilderUtils;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.VertexConsumerProvider.Immediate;
-import net.minecraft.client.util.BufferAllocator;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.RotationAxis;
-import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix4f;
 import ai.auth.Module;
 import com.matrix.client.utils.IconsPngType;
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.MultiBufferSource.BufferSource;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
 
 public class TargetESP extends Module {
    private final BooleanSetting booleanBase;
-   private static final Identifier identifier = Identifier.of("matrixclient", "textures/world/targetesp/target.png");
+   private static final Identifier identifier = Identifier.fromNamespaceAndPath("matrixclient", "textures/world/targetesp/target.png");
    private final DoubleSetting doubleHelper;
    private final DoubleSetting spinSpeed;
    private long timeMillis;
    private final BooleanSetting playersOnly;
-   private static final Identifier identifierAimbotIdentifier = Identifier.of("matrixclient", "textures/world/targetesp/targetn.png");
+   private static final Identifier identifierAimbotIdentifier = Identifier.fromNamespaceAndPath("matrixclient", "textures/world/targetesp/targetn.png");
    private final DoubleSetting range;
    private final BooleanSetting customColor;
-   private static final Identifier targetEspIdentifier = Identifier.of("matrixclient", "textures/world/targetesp/nur.png");
-   private BufferAllocator bufferAllocator;
+   private static final Identifier targetEspIdentifier = Identifier.fromNamespaceAndPath("matrixclient", "textures/world/targetesp/nur.png");
+   private ByteBufferBuilder bufferAllocator;
    private final DoubleSetting pulseSpeed;
-   private Immediate immediate;
+   private BufferSource immediate;
    private final BooleanSetting pulse;
    private final EnumSetting enumHelper = new EnumSetting("Style", "Which marker texture to draw", "Target", "Target", "Ring", "Nurik", "Delta", "Aimbot");
-   private static final Identifier DELTA_TEXTURE = Identifier.of("matrixclient", "textures/world/targetesp/target1.png");
+   private static final Identifier DELTA_TEXTURE = Identifier.fromNamespaceAndPath("matrixclient", "textures/world/targetesp/target1.png");
    private LivingEntity livingEntity;
    private final ColorSetting colorBase;
-   private static final Identifier AIMBOT_TEXTURE = Identifier.of("matrixclient", "textures/world/targetesp/aimbot.png");
+   private static final Identifier AIMBOT_TEXTURE = Identifier.fromNamespaceAndPath("matrixclient", "textures/world/targetesp/aimbot.png");
    private final DoubleSetting brightness;
    private float fadeProgress;
 
@@ -61,7 +61,7 @@ public class TargetESP extends Module {
          double playerValue = this.range.getValue();
          return (LivingEntity)(this.playersOnly.isEnabled()
             ? EntityEyeUtils.getNext(playerValue)
-            : EntityEyeUtils.getInstanceEye(playerValue, entity -> !(entity instanceof PlayerEntity var1x) ? true : !var1x.isSpectator() && !FriendNameStore.canFlag(var1x)));
+            : EntityEyeUtils.getInstanceEye(playerValue, entity -> !(entity instanceof Player var1x) ? true : !var1x.isSpectator() && !FriendNameStore.canFlag(var1x)));
       }
    }
 
@@ -91,7 +91,7 @@ public class TargetESP extends Module {
 
    @Override
    public void onRender3D(QueueCommand queueCommand) {
-      if (this.isEnabled() && mc.player != null && mc.world != null) {
+      if (this.isEnabled() && mc.player != null && mc.level != null) {
          LivingEntity livingEntity = this.getPlayer();
          if (livingEntity != null) {
             this.livingEntity = livingEntity;
@@ -111,16 +111,16 @@ public class TargetESP extends Module {
          if (livingEntity2 != null && !(this.fadeProgress <= 0.01F)) {
             float targetEspFactor = this.fadeProgress * this.fadeProgress * (3.0F - 2.0F * this.fadeProgress);
             if (this.bufferAllocator == null) {
-               this.bufferAllocator = new BufferAllocator(524288);
-               this.immediate = VertexConsumerProvider.immediate(this.bufferAllocator);
+               this.bufferAllocator = new ByteBufferBuilder(524288);
+               this.immediate = MultiBufferSource.immediate(this.bufferAllocator);
             }
 
-            RenderLayer apply = TexBuilderUtils.texBuilderFunction.apply(this.getIdentifierAimbot());
+            RenderType apply = TexBuilderUtils.texBuilderFunction.apply(this.getIdentifierAimbot());
             VertexConsumer buffer = this.immediate.getBuffer(apply);
-            MatrixStack matrices = queueCommand.matrices;
-            Vec3d cameraPos = mc.gameRenderer.getCamera().getCameraPos();
-            float tickProgress = mc.getRenderTickCounter().getTickProgress(true);
-            Vec3d lerpedPos = livingEntity2.getLerpedPos(tickProgress);
+            PoseStack matrices = queueCommand.matrices;
+            Vec3 cameraPos = mc.gameRenderer.getMainCamera().position();
+            float tickProgress = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
+            Vec3 lerpedPos = livingEntity2.getPosition(tickProgress);
             int targetEspValue2 = this.customColor.isEnabled() ? this.colorBase.getColor() : MatrixEspUtils.releaseRightValue;
             int targetEspValue3 = this.customColor.isEnabled() ? this.colorBase.getColor() : MatrixEspUtils.releaseRightAccentColor;
             float targetEspValue4 = (float)this.brightness.getValue();
@@ -134,20 +134,20 @@ public class TargetESP extends Module {
                float x = targetEspFactor2 * (i == 0 ? 1.0F : 1.05F) * targetEspFactor3;
                int targetEspValue6 = getValue(targetEspValue2, targetEspValue4, targetEspFactor * targetEspFactor4);
                int targetEspValue7 = getValue(targetEspValue3, targetEspValue4, targetEspFactor * targetEspFactor4);
-               matrices.push();
-               matrices.translate(lerpedPos.x - cameraPos.x, lerpedPos.y - cameraPos.y + livingEntity2.getHeight() / 2.0F, lerpedPos.z - cameraPos.z);
-               matrices.multiply(mc.gameRenderer.getCamera().getRotation());
-               matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(targetEspValue5));
+               matrices.pushPose();
+               matrices.translate(lerpedPos.x - cameraPos.x, lerpedPos.y - cameraPos.y + livingEntity2.getBbHeight() / 2.0F, lerpedPos.z - cameraPos.z);
+               matrices.mulPose(mc.gameRenderer.getMainCamera().rotation());
+               matrices.mulPose(Axis.ZP.rotationDegrees(targetEspValue5));
                matrices.scale(x, x, 1.0F);
-               Matrix4f positionMatrix = matrices.peek().getPositionMatrix();
-               buffer.vertex(positionMatrix, -1.0F, -1.0F, 0.0F).texture(0.0F, 0.0F).color(targetEspValue7);
-               buffer.vertex(positionMatrix, -1.0F, 1.0F, 0.0F).texture(0.0F, 1.0F).color(targetEspValue6);
-               buffer.vertex(positionMatrix, 1.0F, 1.0F, 0.0F).texture(1.0F, 1.0F).color(targetEspValue7);
-               buffer.vertex(positionMatrix, 1.0F, -1.0F, 0.0F).texture(1.0F, 0.0F).color(targetEspValue6);
-               matrices.pop();
+               Matrix4f positionMatrix = matrices.last().pose();
+               buffer.addVertex(positionMatrix, -1.0F, -1.0F, 0.0F).setUv(0.0F, 0.0F).setColor(targetEspValue7);
+               buffer.addVertex(positionMatrix, -1.0F, 1.0F, 0.0F).setUv(0.0F, 1.0F).setColor(targetEspValue6);
+               buffer.addVertex(positionMatrix, 1.0F, 1.0F, 0.0F).setUv(1.0F, 1.0F).setColor(targetEspValue7);
+               buffer.addVertex(positionMatrix, 1.0F, -1.0F, 0.0F).setUv(1.0F, 0.0F).setColor(targetEspValue6);
+               matrices.popPose();
             }
 
-            this.immediate.draw();
+            this.immediate.endBatch();
          } else {
             if (this.fadeProgress <= 0.01F) {
                this.livingEntity = null;

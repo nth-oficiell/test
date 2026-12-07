@@ -5,43 +5,43 @@ import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderPipeline.Builder;
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.platform.DepthTestFunction;
+import com.mojang.blaze3d.shaders.UniformType;
 import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.GpuDevice;
 import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.systems.RenderSystem.ShapeIndexBuffer;
+import com.mojang.blaze3d.systems.RenderSystem.AutoStorageIndexBuffer;
 import com.mojang.blaze3d.textures.AddressMode;
 import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.blaze3d.textures.GpuSampler;
 import com.mojang.blaze3d.textures.GpuTextureView;
-import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat.IndexType;
+import com.mojang.blaze3d.vertex.VertexFormat.Mode;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.Framebuffer;
-import net.minecraft.client.gl.GpuSampler;
-import net.minecraft.client.gl.SimpleFramebuffer;
-import net.minecraft.client.gl.UniformType;
-import net.minecraft.client.render.TexturedRenderLayers;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.texture.AbstractTexture;
-import net.minecraft.client.texture.SpriteAtlasTexture;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.Sheets;
+import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.resources.Identifier;
 import org.joml.Matrix4f;
 
 public final class SchemMatrixUtils {
    public static final RenderPipeline build = getTestFunction("schem_preview_solid").withDepthWrite(true).build();
    private static GpuBufferHelper gpuBufferHelper;
-   private static SimpleFramebuffer simpleFramebuffer;
+   private static TextureTarget simpleFramebuffer;
    public static final RenderPipeline pipelinePipelinesCompile = getTestFunction("schem_preview_translucent").withBlend(BlendFunction.TRANSLUCENT).withDepthWrite(false).build();
    public static final RenderPipeline pipelineOrderFramebuffer = RenderPipeline.builder()
-      .withLocation(Identifier.of("matrixclient", "pipeline/schem_preview_composite"))
-      .withVertexShader(Identifier.of("matrixclient", "core/matrix_schem_composite"))
-      .withFragmentShader(Identifier.of("matrixclient", "core/matrix_schem_composite"))
-      .withVertexFormat(VertexFormats.POSITION_TEXTURE, DrawMode.QUADS)
+      .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/schem_preview_composite"))
+      .withVertexShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_schem_composite"))
+      .withFragmentShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_schem_composite"))
+      .withVertexFormat(DefaultVertexFormat.POSITION_TEX, Mode.QUADS)
       .withUniform("MatrixSchemComposite", UniformType.UNIFORM_BUFFER)
       .withSampler("Sampler0")
       .withBlend(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA)
@@ -71,12 +71,12 @@ public final class SchemMatrixUtils {
 
    public static void handleOrderFramebuffer(Matrix4f matrix, float orderFramebufferFactor, float orderFramebufferFactor2, float orderFramebufferValue, float orderFramebufferValue2, float orderFramebufferFactor3, float orderFramebufferBound) {
       if (simpleFramebuffer != null && !(orderFramebufferBound <= 0.002F) && !(orderFramebufferValue <= 0.0F) && !(orderFramebufferValue2 <= 0.0F)) {
-         MinecraftClient instance = MinecraftClient.getInstance();
+         Minecraft instance = Minecraft.getInstance();
          float orderFramebufferFactor4 = 1.0F / MatrixRoundedUtils.getFramebufferHeight();
-         int framebufferWidth = instance.getWindow().getFramebufferWidth();
-         int framebufferHeight = instance.getWindow().getFramebufferHeight();
-         float panelSamplerValue = MatrixRoundedUtils.scaledWidth > 0.0F ? MatrixRoundedUtils.scaledWidth : (float)framebufferWidth / instance.getWindow().getScaleFactor();
-         float orderFramebufferValue4 = MatrixRoundedUtils.scaledHeight > 0.0F ? MatrixRoundedUtils.scaledHeight : (float)framebufferHeight / instance.getWindow().getScaleFactor();
+         int framebufferWidth = instance.getWindow().getWidth();
+         int framebufferHeight = instance.getWindow().getHeight();
+         float panelSamplerValue = MatrixRoundedUtils.scaledWidth > 0.0F ? MatrixRoundedUtils.scaledWidth : (float)framebufferWidth / instance.getWindow().getGuiScale();
+         float orderFramebufferValue4 = MatrixRoundedUtils.scaledHeight > 0.0F ? MatrixRoundedUtils.scaledHeight : (float)framebufferHeight / instance.getWindow().getGuiScale();
          float orderFramebufferBound2 = matrix.m00() * orderFramebufferFactor + matrix.m10() * orderFramebufferFactor2 + matrix.m30();
          float allocMemValue = matrix.m01() * orderFramebufferFactor + matrix.m11() * orderFramebufferFactor2 + matrix.m31();
          float orderFramebufferBound4 = matrix.m00() * (orderFramebufferFactor + orderFramebufferValue) + matrix.m10() * (orderFramebufferFactor2 + orderFramebufferValue2) + matrix.m30();
@@ -102,26 +102,26 @@ public final class SchemMatrixUtils {
          byteBuffer.putFloat(40, 0.0F);
          byteBuffer.putFloat(44, 0.0F);
          GpuBufferSlice slice = DynMappableUtils.getSlice(byteBuffer);
-         ShapeIndexBuffer sequentialBuffer = RenderSystem.getSequentialBuffer(DrawMode.QUADS);
-         GpuBuffer indexBuffer = sequentialBuffer.getIndexBuffer(6);
-         Framebuffer framebuffer = instance.getFramebuffer();
+         AutoStorageIndexBuffer sequentialBuffer = RenderSystem.getSequentialBuffer(Mode.QUADS);
+         GpuBuffer indexBuffer = sequentialBuffer.getBuffer(6);
+         RenderTarget framebuffer = instance.getMainRenderTarget();
 
          try (RenderPass renderPass = RenderSystem.getDevice()
                .createCommandEncoder()
                .createRenderPass(
                   () -> "matrix_schem_preview_composite",
-                  framebuffer.getColorAttachmentView(),
+                  framebuffer.getColorTextureView(),
                   OptionalInt.empty(),
-                  framebuffer.getDepthAttachmentView(),
+                  framebuffer.getDepthTextureView(),
                   OptionalDouble.empty()
                )) {
             DynMappableUtils.samplerMatrixCount++;
             renderPass.setPipeline(pipelineOrderFramebuffer);
             MatrixWindowUtils.handleDequeScissor(renderPass);
             renderPass.setUniform("MatrixSchemComposite", slice);
-            renderPass.bindTexture("Sampler0", simpleFramebuffer.getColorAttachmentView(), getSamplerLinear());
+            renderPass.bindTexture("Sampler0", simpleFramebuffer.getColorTextureView(), getSamplerLinear());
             renderPass.setVertexBuffer(0, mappableRing.buffer());
-            renderPass.setIndexBuffer(indexBuffer, sequentialBuffer.getIndexType());
+            renderPass.setIndexBuffer(indexBuffer, sequentialBuffer.type());
             renderPass.drawIndexed(mappableRing.baseVertex(), 0, 6, 1);
          }
       }
@@ -152,7 +152,7 @@ public final class SchemMatrixUtils {
       compositeSimpleValue = -1;
       if (simpleFramebuffer != null) {
          try {
-            simpleFramebuffer.delete();
+            simpleFramebuffer.destroyBuffers();
          } catch (Throwable e) {
          }
 
@@ -218,9 +218,9 @@ public final class SchemMatrixUtils {
 
    private static boolean canSimpleFramebuffer(int simpleFramebufferValue, int simpleFramebufferValue2) {
       if (simpleFramebuffer == null) {
-         simpleFramebuffer = new SimpleFramebuffer("matrix_schem_preview", simpleFramebufferValue, simpleFramebufferValue2, true);
+         simpleFramebuffer = new TextureTarget("matrix_schem_preview", simpleFramebufferValue, simpleFramebufferValue2, true);
          return true;
-      } else if (simpleFramebuffer.textureWidth == simpleFramebufferValue && simpleFramebuffer.textureHeight == simpleFramebufferValue2) {
+      } else if (simpleFramebuffer.width == simpleFramebufferValue && simpleFramebuffer.height == simpleFramebufferValue2) {
          return false;
       } else {
          simpleFramebuffer.resize(simpleFramebufferValue, simpleFramebufferValue2);
@@ -230,10 +230,10 @@ public final class SchemMatrixUtils {
 
    private static Builder getTestFunction(String functionText) {
       return RenderPipeline.builder()
-         .withLocation(Identifier.of("matrixclient", "pipeline/" + functionText))
-         .withVertexShader(Identifier.of("matrixclient", "core/matrix_schem_model"))
-         .withFragmentShader(Identifier.of("matrixclient", "core/matrix_schem_model"))
-         .withVertexFormat(VertexFormats.POSITION_TEXTURE_COLOR, DrawMode.QUADS)
+         .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/" + functionText))
+         .withVertexShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_schem_model"))
+         .withFragmentShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_schem_model"))
+         .withVertexFormat(DefaultVertexFormat.POSITION_TEX_COLOR, Mode.QUADS)
          .withUniform("MatrixSchemModel", UniformType.UNIFORM_BUFFER)
          .withSampler("Sampler0")
          .withCull(true)
@@ -288,7 +288,7 @@ public final class SchemMatrixUtils {
          MATRIX4F.set(matrix);
          GpuDevice device = RenderSystem.getDevice();
          CommandEncoder commandEncoder = device.createCommandEncoder();
-         commandEncoder.clearColorAndDepthTextures(simpleFramebuffer.getColorAttachment(), 0, simpleFramebuffer.getDepthAttachment(), 1.0);
+         commandEncoder.clearColorAndDepthTextures(simpleFramebuffer.getColorTexture(), 0, simpleFramebuffer.getDepthTexture(), 1.0);
          GpuBuffer gpuBuffer = gpuBufferHelper3 == null ? null : gpuBufferHelper3.getGpuBuffer();
          GpuBuffer gpuBuffer2 = gpuBufferHelper3 == null ? null : gpuBufferHelper3.getGpuBuffer3();
          GpuBuffer gpuBuffer3 = gpuBufferHelper4 == null ? null : gpuBufferHelper4.getGpuBuffer();
@@ -303,8 +303,8 @@ public final class SchemMatrixUtils {
          GpuSampler gpuSampler = null;
          if (schemSamplerLimit > 0) {
             try {
-               AbstractTexture texture = MinecraftClient.getInstance().getTextureManager().getTexture(TexturedRenderLayers.CHEST_ATLAS_TEXTURE);
-               gpuTextureView = texture.getGlTextureView();
+               AbstractTexture texture = Minecraft.getInstance().getTextureManager().getTexture(Sheets.CHEST_SHEET);
+               gpuTextureView = texture.getTextureView();
                gpuSampler = texture.getSampler() != null ? texture.getSampler() : getSamplerLinear();
             } catch (Throwable e) {
                gpuTextureView = null;
@@ -316,8 +316,8 @@ public final class SchemMatrixUtils {
          }
 
          if (schemSamplerBound3 + spotBound + schemSamplerLimit + aggroPreemptBound + schemSamplerBound6 != 0) {
-            AbstractTexture texture2 = MinecraftClient.getInstance().getTextureManager().getTexture(SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE);
-            GpuTextureView glTextureView = texture2.getGlTextureView();
+            AbstractTexture texture2 = Minecraft.getInstance().getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
+            GpuTextureView glTextureView = texture2.getTextureView();
             GpuSampler gpuSampler2 = texture2.getSampler() != null ? texture2.getSampler() : getSamplerLinear();
             int max2 = Math.max(0, Math.min(compositeValue3, schemSamplerBound3));
             int max3 = Math.max(0, Math.min(compositeValue4, spotBound));
@@ -327,15 +327,15 @@ public final class SchemMatrixUtils {
             GpuBufferSlice gpuBufferSlice3 = getGpuBufferSlice(matrix, 0.004F, 0.0F, 1.0F);
             GpuBufferSlice gpuBufferSlice4 = max3 > 0 ? getGpuBufferSlice(matrix, 0.004F, 0.0F, 0.5F) : null;
             int schemSamplerValue = Math.max(Math.max(Math.max(schemSamplerBound3, spotBound), schemSamplerLimit), Math.max(aggroPreemptBound, schemSamplerBound6));
-            ShapeIndexBuffer sequentialBuffer = RenderSystem.getSequentialBuffer(DrawMode.QUADS);
-            GpuBuffer indexBuffer = sequentialBuffer.getIndexBuffer(schemSamplerValue * 6);
-            IndexType indexType = sequentialBuffer.getIndexType();
+            AutoStorageIndexBuffer sequentialBuffer = RenderSystem.getSequentialBuffer(Mode.QUADS);
+            GpuBuffer indexBuffer = sequentialBuffer.getBuffer(schemSamplerValue * 6);
+            IndexType indexType = sequentialBuffer.type();
 
             try (RenderPass renderPass = commandEncoder.createRenderPass(
                   () -> "matrix_schem_preview",
-                  simpleFramebuffer.getColorAttachmentView(),
+                  simpleFramebuffer.getColorTextureView(),
                   OptionalInt.empty(),
-                  simpleFramebuffer.getDepthAttachmentView(),
+                  simpleFramebuffer.getDepthTextureView(),
                   OptionalDouble.empty()
                )) {
                DynMappableUtils.samplerMatrixCount++;

@@ -11,15 +11,15 @@ import com.matrix.client.render.VertexBuilderUtils;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.Iterator;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.particle.DustParticleEffect;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.math.random.Random;
+import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import ai.auth.Module;
 import com.matrix.client.utils.BlockWaveRenderer;
 import com.matrix.client.utils.JumpCircleRules;
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.matrix.client.utils.IconsPngType;
 
 public class JumpCircles extends Module {
@@ -115,7 +115,7 @@ public class JumpCircles extends Module {
 
    @Override
    protected void onRender3D(QueueCommand queueCommand) {
-      if (mc.player != null && mc.world != null) {
+      if (mc.player != null && mc.level != null) {
          if (!this.blockWaveRenderer.isEmpty()) {
             this.handleWaveRenderer(queueCommand, System.nanoTime());
          }
@@ -132,11 +132,11 @@ public class JumpCircles extends Module {
             }
 
             if (!this.deque.isEmpty()) {
-               Vec3d cameraPos = mc.gameRenderer.getCamera().getCameraPos();
-               MatrixStack matrices = queueCommand.matrices;
-               matrices.push();
+               Vec3 cameraPos = mc.gameRenderer.getMainCamera().position();
+               PoseStack matrices = queueCommand.matrices;
+               matrices.pushPose();
                matrices.translate(-cameraPos.x, -cameraPos.y, -cameraPos.z);
-               Matrix4f positionMatrix = matrices.peek().getPositionMatrix();
+               Matrix4f positionMatrix = matrices.last().pose();
                float jumpCirclesFactor = (float)this.jumpCirclesDoubleHelper.getValue();
                int hsvRgb = this.getHsvRgb();
 
@@ -147,7 +147,7 @@ public class JumpCircles extends Module {
                   }
                }
 
-               matrices.pop();
+               matrices.popPose();
                VertexBuilderUtils.updateDrawImmediate();
             }
          }
@@ -156,14 +156,14 @@ public class JumpCircles extends Module {
 
    private void updatePlayerParticle() {
       int colorBase = this.getColorBase();
-      Random random = mc.player.getRandom();
+      RandomSource random = mc.player.getRandom();
 
       for (int i = 0; i < 10; i++) {
          double angle = random.nextDouble() * Math.PI * 2.0;
          double playerParticleFactor = 0.15 + random.nextDouble() * 0.45;
-         mc.world
-            .addParticleClient(
-               new DustParticleEffect(colorBase, 0.9F),
+         mc.level
+            .addParticle(
+               new DustParticleOptions(colorBase, 0.9F),
                mc.player.getX() + Math.cos(angle) * playerParticleFactor,
                mc.player.getY() + 0.05,
                mc.player.getZ() + Math.sin(angle) * playerParticleFactor,
@@ -186,10 +186,10 @@ public class JumpCircles extends Module {
    }
 
    private void handleWaveRenderer(QueueCommand queueCommand, long waveRendererValue) {
-      if (mc.world != this.blockWaveRenderer.getWorld()) {
+      if (mc.level != this.blockWaveRenderer.getWorld()) {
          this.blockWaveRenderer.updateClearDeque();
       } else {
-         Vec3d cameraPos = mc.gameRenderer.getCamera().getCameraPos();
+         Vec3 cameraPos = mc.gameRenderer.getMainCamera().position();
          float waveRendererValue2 = (float)(System.currentTimeMillis() % 4000L) / 4000.0F;
          this.blockWaveRenderer
             .handleAmountFlag(
@@ -225,7 +225,7 @@ public class JumpCircles extends Module {
                   playerDequeFlag ? this.x : mc.player.getX(),
                   playerDequeFlag ? this.iIiAmount : mc.player.getY(),
                   playerDequeFlag ? this.z : mc.player.getZ(),
-                  mc.player.getYaw(),
+                  mc.player.getYRot(),
                   playerDequeValue2,
                   System.nanoTime()
                )
@@ -258,17 +258,17 @@ public class JumpCircles extends Module {
 
    @Override
    protected void onReset() {
-      if (mc.player != null && mc.world != null) {
+      if (mc.player != null && mc.level != null) {
          if (!JumpCircleRules.canBothWave(this.enumHelper.getCurrentOption())) {
             if (!this.blockWaveRenderer.isEmpty()) {
                this.blockWaveRenderer.updateClearDeque();
             }
          } else {
-            this.blockWaveRenderer.handleDequeFlag(mc.world, System.nanoTime(), this.waveSpeed.getValue(), this.getMax());
+            this.blockWaveRenderer.handleDequeFlag(mc.level, System.nanoTime(), this.waveSpeed.getValue(), this.getMax());
          }
 
-         boolean onGround = mc.player.isOnGround();
-         double y = mc.player.getVelocity().y;
+         boolean onGround = mc.player.onGround();
+         double y = mc.player.getDeltaMovement().y;
          if (onGround) {
             this.x = mc.player.getX();
             this.iIiAmount = mc.player.getY();
@@ -324,7 +324,7 @@ public class JumpCircles extends Module {
    private int getHsvRgb() {
       if (this.rainbow.isEnabled()) {
          float hsvRgbValue = (float)(System.currentTimeMillis() % 4000L) / 4000.0F;
-         return MathHelper.hsvToRgb(hsvRgbValue, 0.75F, 1.0F) & 16777215;
+         return Mth.hsvToRgb(hsvRgbValue, 0.75F, 1.0F) & 16777215;
       } else {
          return this.getColorBase();
       }
@@ -332,12 +332,12 @@ public class JumpCircles extends Module {
 
    private void handlePlayerVehicle(double playerVehicleValue) {
       if (!mc.player.isSpectator()
-         && !mc.player.isTouchingWater()
+         && !mc.player.isInWater()
          && !mc.player.isInLava()
-         && !mc.player.hasVehicle()) {
+         && !mc.player.isPassenger()) {
          if (JumpCircleRules.canFlag(this.x, this.iIiAmount, this.z, mc.player.getX(), mc.player.getY(), mc.player.getZ())) {
             this.blockWaveRenderer
-               .canStatesFloor(mc.world, this.x, this.iIiAmount, this.z, this.radiusPlayerVehicle.getValue(), this.integerHelper.getValue(), playerVehicleValue, System.nanoTime());
+               .canStatesFloor(mc.level, this.x, this.iIiAmount, this.z, this.radiusPlayerVehicle.getValue(), this.integerHelper.getValue(), playerVehicleValue, System.nanoTime());
          }
       }
    }

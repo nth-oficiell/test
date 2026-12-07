@@ -9,8 +9,8 @@ public class TimeChanger extends Module {
 
    @Override
    public void onReset() {
-      if (mc.world != null) {
-         mc.world.getLevelProperties().setTimeOfDay(this.getNoonMidnight());
+      if (mc.level != null) {
+         mc.level.getLevelData().setDayTime(this.getNoonMidnight());
       }
    }
 

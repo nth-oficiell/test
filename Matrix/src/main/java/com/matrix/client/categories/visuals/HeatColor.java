@@ -8,12 +8,12 @@ import com.matrix.client.render.ClampMatrixUtils;
 import com.matrix.client.render.QueueCommand;
 import com.matrix.client.render.VertexBuilderUtils;
 import java.awt.Color;
-import net.minecraft.client.render.Camera;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Camera;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import ai.auth.Module;
 import com.matrix.client.utils.IconsPngType;
@@ -32,30 +32,30 @@ public class HeatColor extends Module {
 
    @Override
    public void onRender3D(QueueCommand queueCommand) {
-      if (mc.world != null && mc.player != null) {
-         Camera camera = mc.gameRenderer.getCamera();
+      if (mc.level != null && mc.player != null) {
+         Camera camera = mc.gameRenderer.getMainCamera();
          if (camera != null) {
-            Vec3d cameraPos = camera.getCameraPos();
-            Vec3d eyePos = mc.player.getEyePos();
+            Vec3 cameraPos = camera.position();
+            Vec3 eyePos = mc.player.getEyePosition();
             double heatColorValue = this.doubleHelper.getValue() * this.doubleHelper.getValue();
             float tickProgress = queueCommand.tickProgress;
-            queueCommand.matrices.push();
+            queueCommand.matrices.pushPose();
             queueCommand.matrices.translate(-cameraPos.x, -cameraPos.y, -cameraPos.z);
-            Matrix4f positionMatrix = queueCommand.matrices.peek().getPositionMatrix();
+            Matrix4f positionMatrix = queueCommand.matrices.last().pose();
             boolean heatColorFlag = false;
 
             for (Entity entity : FrameSnapshot.entities()) {
                if ((entity != mc.player || ClampMatrixUtils.isInstanceScreen())
                   && entity instanceof LivingEntity livingEntity
                   && livingEntity.isAlive()
-                  && (!this.playersOnly.isEnabled() || entity instanceof PlayerEntity)
-                  && !(eyePos.squaredDistanceTo(livingEntity.getEyePos()) > heatColorValue)) {
-                  float heatColorValue2 = livingEntity.getMaxHealth() <= 0.0F ? 1.0F : MathHelper.clamp(livingEntity.getHealth() / livingEntity.getMaxHealth(), 0.0F, 1.0F);
+                  && (!this.playersOnly.isEnabled() || entity instanceof Player)
+                  && !(eyePos.distanceToSqr(livingEntity.getEyePosition()) > heatColorValue)) {
+                  float heatColorValue2 = livingEntity.getMaxHealth() <= 0.0F ? 1.0F : Mth.clamp(livingEntity.getHealth() / livingEntity.getMaxHealth(), 0.0F, 1.0F);
                   Color hsbColor = Color.getHSBColor(heatColorValue2 * 0.333F, 1.0F, 1.0F);
                   int n2 = 0xFF000000 | hsbColor.getRGB() & 16777215;
-                  Vec3d lerpedPos = livingEntity.getLerpedPos(tickProgress);
-                  float widthScaled = livingEntity.getWidth() / 2.0F;
-                  float height = livingEntity.getHeight();
+                  Vec3 lerpedPos = livingEntity.getPosition(tickProgress);
+                  float widthScaled = livingEntity.getBbWidth() / 2.0F;
+                  float height = livingEntity.getBbHeight();
                   float vertexBuilderValue = (float)(lerpedPos.x - widthScaled);
                   float y = (float)lerpedPos.y;
                   float amountForDouble = (float)(lerpedPos.z - widthScaled);
@@ -73,7 +73,7 @@ public class HeatColor extends Module {
                }
             }
 
-            queueCommand.matrices.pop();
+            queueCommand.matrices.popPose();
             if (heatColorFlag) {
                VertexBuilderUtils.updateDrawImmediate();
             }

@@ -11,18 +11,18 @@ import com.matrix.client.render.MatrixStackUtilsAmount;
 import com.matrix.client.render.MatrixStackUtilsAmount.Anims;
 import com.matrix.client.render.MatrixStackUtilsAmount.Hits;
 import com.matrix.client.render.VertexTextureFont;
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.awt.Color;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.input.CharInput;
-import net.minecraft.client.input.KeyInput;
-import net.minecraft.client.sound.PositionedSoundInstance;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.sound.SoundEvent;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvent;
 import ai.auth.LicenseRuntime;
 import ai.auth.DeviceIdentity;
 
@@ -40,12 +40,12 @@ public class MatrixLicense extends Screen implements ScreenGuiApi, GuiClickApi {
    private long lastNanoTimeSecureActivation;
    private final Anims field;
    private static final String MATRIX_CLIENT = "Matrix Client";
-   private static final SoundEvent soundEvent = SoundEvent.of(Identifier.of("matrixclient", "access_granted"));
+   private static final SoundEvent soundEvent = SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("matrixclient", "access_granted"));
    private final ClearEdit xxxxxFocusClearEdit;
    private final long matrixLicenseValue;
    private boolean xxxxxMatrixFlag;
    private final Screen screen;
-   private final MatrixStack matrixStack = new MatrixStack();
+   private final PoseStack matrixStack = new PoseStack();
    private String secureActivationText;
    private long timeMillis;
    private boolean focus;
@@ -54,20 +54,20 @@ public class MatrixLicense extends Screen implements ScreenGuiApi, GuiClickApi {
    private final boolean resolutionRestoreEnabled;
    private final Hits xxxxxFocusHits;
    private volatile boolean activate;
-   private static final Identifier identifier = Identifier.of("matrixclient", "textures/matrix_mark.png");
+   private static final Identifier identifier = Identifier.fromNamespaceAndPath("matrixclient", "textures/matrix_mark.png");
    private int secureRenderValue;
    private String secureText;
 
    private void handleScreenResolution(boolean screenResolutionFlag) {
-      MinecraftClient instance = MinecraftClient.getInstance();
+      Minecraft instance = Minecraft.getInstance();
       if (screenResolutionFlag) {
          instance.setScreen(new MatrixMatricesScreen());
       } else {
          instance.setScreen(this.screen);
       }
 
-      if (!(instance.currentScreen instanceof ScreenGuiApi)) {
-         instance.onResolutionChanged();
+      if (!(instance.screen instanceof ScreenGuiApi)) {
+         instance.resizeDisplay();
       }
    }
 
@@ -75,13 +75,13 @@ public class MatrixLicense extends Screen implements ScreenGuiApi, GuiClickApi {
    protected void init() {
       if (!this.licenseMatrixFlag) {
          this.licenseMatrixFlag = true;
-         MinecraftClient.getInstance().onResolutionChanged();
+         Minecraft.getInstance().resizeDisplay();
       } else {
          super.init();
       }
    }
 
-   private void renderSecureActivation(DrawContext context, float secureActivationValue, float matrixStackValue, long repeatValue) {
+   private void renderSecureActivation(GuiGraphics context, float secureActivationValue, float matrixStackValue, long repeatValue) {
       String secureActivationText;
       int secureActivationValue4;
       if (this.activate) {
@@ -128,7 +128,7 @@ public class MatrixLicense extends Screen implements ScreenGuiApi, GuiClickApi {
       return ".".repeat(repeatValue2);
    }
 
-   private void renderXxxxxFocus(DrawContext context, int xxxxxFocusValue, int brownValue, int releaseRightBound, int matrixStackLimit, int scaledY) {
+   private void renderXxxxxFocus(GuiGraphics context, int xxxxxFocusValue, int brownValue, int releaseRightBound, int matrixStackLimit, int scaledY) {
       VertexTextureFont fontRenderer = MatrixStackUtilsAmount.getFontRenderer();
       boolean xxxxxFocusFlag = !this.activate && MatrixStackUtilsAmount.canFlag(matrixStackLimit, scaledY, xxxxxFocusValue, brownValue, releaseRightBound, 24.0F);
       float releaseRight = MatrixStackUtilsAmount.getReleaseRight(
@@ -179,7 +179,7 @@ public class MatrixLicense extends Screen implements ScreenGuiApi, GuiClickApi {
       this.xxxxxFocusHits.handle(xxxxxFocusValue, brownValue, releaseRightBound, 24.0F, this::updateXxxxxFocus);
    }
 
-   private void renderTime(DrawContext context, int matrixLicenseValue, int matrixStackValue, int matrixLicenseDivisor, long matrixLicenseValue4) {
+   private void renderTime(GuiGraphics context, int matrixLicenseValue, int matrixStackValue, int matrixLicenseDivisor, long matrixLicenseValue4) {
       float matrixLicenseValue5 = (float)(matrixLicenseValue4 - this.timeMillis);
       float nowOffset = matrixLicenseValue + 150.0F;
       float y = matrixStackValue + matrixLicenseDivisor / 2.0F - 24.0F;
@@ -219,7 +219,7 @@ public class MatrixLicense extends Screen implements ScreenGuiApi, GuiClickApi {
    }
 
    @Override
-   public boolean shouldPause() {
+   public boolean isPauseScreen() {
       return false;
    }
 
@@ -246,7 +246,7 @@ public class MatrixLicense extends Screen implements ScreenGuiApi, GuiClickApi {
    }
 
    @Override
-   public boolean keyPressed(KeyInput keyInput) {
+   public boolean keyPressed(KeyEvent keyInput) {
       if (this.timeMillis <= 0L && this.lastNanoTime == 0L) {
          int pressedValue = keyInput.key();
          boolean pressedFlag = (keyInput.modifiers() & 10) != 0;
@@ -266,7 +266,7 @@ public class MatrixLicense extends Screen implements ScreenGuiApi, GuiClickApi {
          } else if (pressedValue != 259 && pressedValue != 261) {
             if (pressedValue == 86 && pressedFlag) {
                try {
-                  String clipboard = MinecraftClient.getInstance().keyboard.getClipboard();
+                  String clipboard = Minecraft.getInstance().keyboardHandler.getClipboard();
                   if (clipboard != null) {
                      if (this.xxxxxMatrixFlag) {
                         this.updateBuilder();
@@ -320,7 +320,7 @@ public class MatrixLicense extends Screen implements ScreenGuiApi, GuiClickApi {
       }
    }
 
-   private void render(DrawContext context, String matrixLicenseText, int matrixLicenseValue, float matrixLicenseValue2, float priceValue, float matrixLicenseLimit, String matrixLicenseText2) {
+   private void render(GuiGraphics context, String matrixLicenseText, int matrixLicenseValue, float matrixLicenseValue2, float priceValue, float matrixLicenseLimit, String matrixLicenseText2) {
       if (!(matrixLicenseLimit <= 0.002F)) {
          if (matrixLicenseValue == -7630437) {
             float scaleValue = MatrixStackUtilsAmount.getAmount(matrixLicenseValue2 - MatrixStackUtilsAmount.getAmount(matrixLicenseText, 0.82F) / 2.0F);
@@ -340,7 +340,7 @@ public class MatrixLicense extends Screen implements ScreenGuiApi, GuiClickApi {
       }
    }
 
-   private void render(DrawContext context, int matrixLicenseValue, int matrixLicenseValue2, boolean matrixLicenseFlag, int matrixStackLimit, int scaledY, long repeatValue) {
+   private void render(GuiGraphics context, int matrixLicenseValue, int matrixLicenseValue2, boolean matrixLicenseFlag, int matrixStackLimit, int scaledY, long repeatValue) {
       int x = matrixLicenseValue + 150;
       int xxxxxFocusValue = matrixLicenseValue + 18;
       short releaseRightBound = 264;
@@ -430,7 +430,7 @@ public class MatrixLicense extends Screen implements ScreenGuiApi, GuiClickApi {
    }
 
    public MatrixLicense(Screen screen, boolean flag, boolean flag2) {
-      super(Text.literal("Matrix License"));
+      super(Component.literal("Matrix License"));
       this.licenseMatrixFlag = false;
       this.stringBuilder = new StringBuilder();
       this.focus = true;
@@ -475,7 +475,7 @@ public class MatrixLicense extends Screen implements ScreenGuiApi, GuiClickApi {
    }
 
    @Override
-   public boolean mouseClicked(Click click, boolean mouseClickedFlag) {
+   public boolean mouseClicked(MouseButtonEvent click, boolean mouseClickedFlag) {
       if (this.timeMillis <= 0L && this.lastNanoTime == 0L) {
          if (this.xxxxxFocusHits.canAnimsPress(this.getMin(click.x(), this.width), this.getMin(click.y(), this.height))) {
             return true;
@@ -492,7 +492,7 @@ public class MatrixLicense extends Screen implements ScreenGuiApi, GuiClickApi {
    }
 
    @Override
-   public void render(DrawContext context, int matrixLicenseValue, int matrixLicenseValue2, float matrixLicenseValue3) {
+   public void render(GuiGraphics context, int matrixLicenseValue, int matrixLicenseValue2, float matrixLicenseValue3) {
       MatrixClearUtils.updateTimeAmount();
       MatrixEspUtils.updateFlagTime();
       MatrixClient.fontManager.setMatrixStack(this.matrixStack);
@@ -507,11 +507,11 @@ public class MatrixLicense extends Screen implements ScreenGuiApi, GuiClickApi {
             this.timeMillis = timeMillis;
             this.activate = false;
             this.updateBuilder();
-            MinecraftClient.getInstance().getSoundManager().play(PositionedSoundInstance.ui(soundEvent, 1.0F, 1.0F));
+            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(soundEvent, 1.0F, 1.0F));
          }
 
          if (this.timeMillis > 0L && timeMillis - this.timeMillis > 1500L) {
-            this.close();
+            this.onClose();
          } else {
             boolean matrixLicenseFlag = this.lastNanoTime != 0L;
             this.translateAmount = (float)(nanoTime - this.matrixLicenseValue) / 1000000.0F;
@@ -574,8 +574,8 @@ public class MatrixLicense extends Screen implements ScreenGuiApi, GuiClickApi {
 
    private void handlePopTranslate(float translateValue, Runnable runnable) {
       if (!(translateValue <= 0.002F)) {
-         MatrixStack matrixStack = MatrixPeekUtilsRender.getMatrixStack();
-         matrixStack.push();
+         PoseStack matrixStack = MatrixPeekUtilsRender.getMatrixStack();
+         matrixStack.pushPose();
          matrixStack.translate(0.0F, (1.0F - translateValue) * 4.0F, 0.0F);
          float panelOverlay = MatrixRoundedUtils.getPanelOverlay(translateValue);
 
@@ -583,7 +583,7 @@ public class MatrixLicense extends Screen implements ScreenGuiApi, GuiClickApi {
             runnable.run();
          } finally {
             MatrixRoundedUtils.handlePanelOverlay(panelOverlay);
-            matrixStack.pop();
+            matrixStack.popPose();
          }
       }
    }
@@ -592,8 +592,8 @@ public class MatrixLicense extends Screen implements ScreenGuiApi, GuiClickApi {
       float translateFactor = MatrixStackUtilsAmount.getAmountForFloat((this.translateAmount - 70.0F - translateValue * 38.0F) / 230.0F);
       float panelOverlayLimit = translateFactor * this.introFadeAlpha;
       if (!(panelOverlayLimit <= 0.002F)) {
-         MatrixStack matrixStack = MatrixPeekUtilsRender.getMatrixStack();
-         matrixStack.push();
+         PoseStack matrixStack = MatrixPeekUtilsRender.getMatrixStack();
+         matrixStack.pushPose();
          matrixStack.translate(0.0F, (1.0F - translateFactor) * 4.0F, 0.0F);
          float panelOverlay = MatrixRoundedUtils.getPanelOverlay(panelOverlayLimit);
 
@@ -601,13 +601,13 @@ public class MatrixLicense extends Screen implements ScreenGuiApi, GuiClickApi {
             runnable.run();
          } finally {
             MatrixRoundedUtils.handlePanelOverlay(panelOverlay);
-            matrixStack.pop();
+            matrixStack.popPose();
          }
       }
    }
 
    @Override
-   public boolean charTyped(CharInput charInput) {
+   public boolean charTyped(CharacterEvent charInput) {
       if (this.timeMillis > 0L || this.pressedActive || this.lastNanoTime != 0L) {
          return true;
       } else if (!this.focus) {
@@ -636,7 +636,7 @@ public class MatrixLicense extends Screen implements ScreenGuiApi, GuiClickApi {
       return matrixLicenseFactor * matrixLicenseFactor * (3.0F - 2.0F * matrixLicenseFactor);
    }
 
-   private void render(DrawContext context, String matrixLicenseText, boolean matrixLicenseFlag, float matrixLicenseValue, float matrixLicenseValue2) {
+   private void render(GuiGraphics context, String matrixLicenseText, boolean matrixLicenseFlag, float matrixLicenseValue, float matrixLicenseValue2) {
       int matrixStackValue = matrixLicenseFlag ? -12922502 : -1750963;
       float materialFactor = 6.0F;
       float matrixLicenseValue5 = 6.0F;
@@ -707,11 +707,11 @@ public class MatrixLicense extends Screen implements ScreenGuiApi, GuiClickApi {
    }
 
    @Override
-   public void renderBackground(DrawContext context, int backgroundValue, int backgroundValue2, float backgroundValue3) {
+   public void renderBackground(GuiGraphics context, int backgroundValue, int backgroundValue2, float backgroundValue3) {
    }
 
    @Override
-   public void close() {
+   public void onClose() {
       this.handleScreenResolution(this.resolutionRestoreEnabled);
    }
 }

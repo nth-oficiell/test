@@ -7,8 +7,8 @@ import com.matrix.client.utils.IconsPngType;
 import ai.auth.Module;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.network.PlayerListEntry;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.multiplayer.PlayerInfo;
 
 /**
  * Sixty seconds of latency, one bar per second, with tick stalls marked at the bottom of the
@@ -70,11 +70,11 @@ public class LagGraph extends Module {
    }
 
    private int ping() {
-      if (mc.getNetworkHandler() == null || mc.player == null) {
+      if (mc.getConnection() == null || mc.player == null) {
          return 0;
       }
 
-      PlayerListEntry entry = mc.getNetworkHandler().getPlayerListEntry(mc.player.getUuid());
+      PlayerInfo entry = mc.getConnection().getPlayerInfo(mc.player.getUUID());
       return entry == null ? 0 : Math.max(0, entry.getLatency());
    }
 
@@ -84,17 +84,17 @@ public class LagGraph extends Module {
          return;
       }
 
-      DrawContext context = tickProgress.drawContext;
+      GuiGraphics context = tickProgress.drawContext;
       int width = 150;
       int height = 54;
-      int x = mc.getWindow().getScaledWidth() - width - 6;
-      int y = mc.getWindow().getScaledHeight() - height - 6;
+      int x = mc.getWindow().getGuiScaledWidth() - width - 6;
+      int y = mc.getWindow().getGuiScaledHeight() - height - 6;
       context.fill(x, y, x + width, y + height, 0xE6160B0B);
       context.fill(x, y, x + width, y + 1, 0xFF8B7CF6);
       int ping = this.pings.get(this.pings.size() - 1);
-      context.drawText(mc.textRenderer, "LAG", x + 6, y + 5, 0xFF8B7CF6, false);
+      context.drawString(mc.font, "LAG", x + 6, y + 5, 0xFF8B7CF6, false);
       String value = ping + "ms · " + this.stallTotal + " stalls";
-      context.drawText(mc.textRenderer, value, x + width - 6 - mc.textRenderer.getWidth(value), y + 5, 0xFF9AA3AD, false);
+      context.drawString(mc.font, value, x + width - 6 - mc.font.width(value), y + 5, 0xFF9AA3AD, false);
 
       int graphY = y + 20;
       int graphHeight = 22;
@@ -115,6 +115,6 @@ public class LagGraph extends Module {
          }
       }
 
-      context.drawText(mc.textRenderer, "60s", x + 6, y + height - 11, 0xFF6E6862, false);
+      context.drawString(mc.font, "60s", x + 6, y + height - 11, 0xFF6E6862, false);
    }
 }

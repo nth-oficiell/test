@@ -3,29 +3,29 @@ package com.matrix.client.entity;
 import com.matrix.client.config.FriendNameStore;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayNetworkHandler;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.network.PlayerListEntry;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.boss.dragon.EnderDragonEntity;
-import net.minecraft.entity.decoration.ArmorStandEntity;
-import net.minecraft.entity.mob.GhastEntity;
-import net.minecraft.entity.mob.Monster;
-import net.minecraft.entity.mob.SlimeEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.scoreboard.Team;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.monster.Ghast;
+import net.minecraft.world.entity.monster.Slime;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.scores.PlayerTeam;
 import com.matrix.client.categories.combat.SilentAim;
 import com.matrix.client.utils.TextStyleUtils;
 
 public final class EntityPlayerUtilsLiving {
-   private static final MinecraftClient entityPlayerMinecraftClient = MinecraftClient.getInstance();
+   private static final Minecraft entityPlayerMinecraftClient = Minecraft.getInstance();
    private static final EquipmentSlot[] equipmentSlots = new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
 
    public static LivingEntity getLivingEntity(double livingEntityValue, double styleLimit, EntityPlayerUtilsLiving.Options options) {
@@ -48,15 +48,15 @@ public final class EntityPlayerUtilsLiving {
       return livingEntity;
    }
 
-   public static boolean canScoreboardTeam(PlayerEntity player) {
-      ClientPlayerEntity player2 = entityPlayerMinecraftClient.player;
-      return player2 != null && player != null && player != player2 ? TextStyleUtils.canFriendlyEqual(player2.getScoreboardTeam(), player.getScoreboardTeam()) : false;
+   public static boolean canScoreboardTeam(Player player) {
+      LocalPlayer player2 = entityPlayerMinecraftClient.player;
+      return player2 != null && player != null && player != player2 ? TextStyleUtils.canFriendlyEqual(player2.getTeam(), player.getTeam()) : false;
    }
 
    public static double getMinMax(Entity entity) {
       if (entityPlayerMinecraftClient.player != null && entity != null) {
-         Vec3d eyePos = entityPlayerMinecraftClient.player.getEyePos();
-         Box boundingBox = entity.getBoundingBox();
+         Vec3 eyePos = entityPlayerMinecraftClient.player.getEyePosition();
+         AABB boundingBox = entity.getBoundingBox();
          return TextStyleUtils.getAmount(eyePos.x, eyePos.y, eyePos.z, boundingBox.minX, boundingBox.minY, boundingBox.minZ, boundingBox.maxX, boundingBox.maxY, boundingBox.maxZ);
       } else {
          return Double.MAX_VALUE;
@@ -64,12 +64,12 @@ public final class EntityPlayerUtilsLiving {
    }
 
    public static boolean canFlag(Entity entity) {
-      return entity instanceof Monster || entity instanceof SlimeEntity || entity instanceof GhastEntity || entity instanceof EnderDragonEntity;
+      return entity instanceof Enemy || entity instanceof Slime || entity instanceof Ghast || entity instanceof EnderDragon;
    }
 
-   public static double getInstanceEye(Vec3d vec) {
+   public static double getInstanceEye(Vec3 vec) {
       if (entityPlayerMinecraftClient.player != null && vec != null) {
-         Vec3d eyePos = entityPlayerMinecraftClient.player.getEyePos();
+         Vec3 eyePos = entityPlayerMinecraftClient.player.getEyePosition();
          return TextStyleUtils.getAmount(SilentAim.getYawSilent(), SilentAim.getSilentPitch(), vec.x - eyePos.x, vec.y - eyePos.y, vec.z - eyePos.z);
       } else {
          return 180.0;
@@ -82,15 +82,15 @@ public final class EntityPlayerUtilsLiving {
 
    public static boolean canSpectatorDead(Entity entity, EntityPlayerUtilsLiving.Options options) {
       if (entity != null && options != null && entityPlayerMinecraftClient.player != null && entity != entityPlayerMinecraftClient.player) {
-         if (!(entity instanceof LivingEntity livingEntity && !(entity instanceof ArmorStandEntity))) {
+         if (!(entity instanceof LivingEntity livingEntity && !(entity instanceof ArmorStand))) {
             return false;
-         } else if (!livingEntity.isAlive() || livingEntity.isRemoved() || livingEntity.isDead() || livingEntity.getHealth() <= 0.0F || entity.isSpectator()) {
+         } else if (!livingEntity.isAlive() || livingEntity.isRemoved() || livingEntity.isDeadOrDying() || livingEntity.getHealth() <= 0.0F || entity.isSpectator()) {
             return false;
          } else if (!options.invisibles() && canStackEmpty(livingEntity)) {
             return false;
          } else if (FriendNameStore.canFlag(entity)) {
             return false;
-         } else if (!(entity instanceof PlayerEntity playerEntity)) {
+         } else if (!(entity instanceof Player playerEntity)) {
             return canFlag(entity) ? options.mobs() : options.animals();
          } else if (!options.players()) {
             return false;
@@ -110,9 +110,9 @@ public final class EntityPlayerUtilsLiving {
    }
 
    public static boolean canStackEmpty(LivingEntity entity) {
-      if (entity.isInvisible() && entity.getMainHandStack().isEmpty()) {
+      if (entity.isInvisible() && entity.getMainHandItem().isEmpty()) {
          for (EquipmentSlot equipmentSlot : equipmentSlots) {
-            if (!entity.getEquippedStack(equipmentSlot).isEmpty()) {
+            if (!entity.getItemBySlot(equipmentSlot).isEmpty()) {
                return false;
             }
          }
@@ -123,59 +123,59 @@ public final class EntityPlayerUtilsLiving {
       }
    }
 
-   private static Integer getColorValue(Team team) {
+   private static Integer getColorValue(PlayerTeam team) {
       if (team == null) {
          return null;
       } else {
-         Formatting color = team.getColor();
-         return color == null ? null : color.getColorValue();
+         ChatFormatting color = team.getColor();
+         return color == null ? null : color.getColor();
       }
    }
 
    public static boolean canSeeBounding(Entity entity) {
-      return entityPlayerMinecraftClient.player != null && entity != null ? entityPlayerMinecraftClient.player.canSee(entity) || EntityEyeUtils.canInstanceSquared(entity.getBoundingBox().getCenter()) : false;
+      return entityPlayerMinecraftClient.player != null && entity != null ? entityPlayerMinecraftClient.player.hasLineOfSight(entity) || EntityEyeUtils.canInstanceSquared(entity.getBoundingBox().getCenter()) : false;
    }
 
-   public static Integer getScoreboardTeam(PlayerEntity player) {
+   public static Integer getScoreboardTeam(Player player) {
       if (player == null) {
          return null;
       } else {
-         ClientPlayNetworkHandler networkHandler = entityPlayerMinecraftClient.getNetworkHandler();
+         ClientPacketListener networkHandler = entityPlayerMinecraftClient.getConnection();
          if (networkHandler != null) {
-            PlayerListEntry playerListEntry = networkHandler.getPlayerListEntry(player.getUuid());
+            PlayerInfo playerListEntry = networkHandler.getPlayerInfo(player.getUUID());
             if (playerListEntry != null) {
-               Text displayName = playerListEntry.getDisplayName();
+               Component displayName = playerListEntry.getTabListDisplayName();
                Integer scoreboardTeam = TextStyleUtils.getNumber(displayName, player.getName().getString());
                if (scoreboardTeam != null) {
                   return scoreboardTeam;
                }
 
-               Integer colorValue = getColorValue(playerListEntry.getScoreboardTeam());
+               Integer colorValue = getColorValue(playerListEntry.getTeam());
                if (colorValue != null) {
                   return colorValue;
                }
             }
          }
 
-         return getColorValue(player.getScoreboardTeam());
+         return getColorValue(player.getTeam());
       }
    }
 
-   public static boolean canUuidNetwork(PlayerEntity player) {
+   public static boolean canUuidNetwork(Player player) {
       if (player == null || player == entityPlayerMinecraftClient.player) {
          return false;
-      } else if (TextStyleUtils.canFlag(player.getUuid())) {
+      } else if (TextStyleUtils.canFlag(player.getUUID())) {
          return true;
       } else {
-         ClientPlayNetworkHandler networkHandler = entityPlayerMinecraftClient.getNetworkHandler();
-         return networkHandler != null && networkHandler.getPlayerListEntry(player.getUuid()) == null;
+         ClientPacketListener networkHandler = entityPlayerMinecraftClient.getConnection();
+         return networkHandler != null && networkHandler.getPlayerInfo(player.getUUID()) == null;
       }
    }
 
    public static List<LivingEntity> getInstanceWorld(double worldLimit, EntityPlayerUtilsLiving.Options options) {
       ArrayList arrayList = new ArrayList();
-      if (entityPlayerMinecraftClient.world != null && entityPlayerMinecraftClient.player != null && options != null) {
-         for (Entity entity : !options.mobs() && !options.animals() ? entityPlayerMinecraftClient.world.getPlayers() : entityPlayerMinecraftClient.world.getEntities()) {
+      if (entityPlayerMinecraftClient.level != null && entityPlayerMinecraftClient.player != null && options != null) {
+         for (Entity entity : !options.mobs() && !options.animals() ? entityPlayerMinecraftClient.level.players() : entityPlayerMinecraftClient.level.entitiesForRendering()) {
             if (canSpectatorDead(entity, options) && getMinMax(entity) <= worldLimit) {
                arrayList.add((LivingEntity)entity);
             }

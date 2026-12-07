@@ -1,13 +1,13 @@
 package com.matrix.client.utils;
 
 import java.util.List;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.entity.Entity;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.chunk.ChunkSection;
-import net.minecraft.world.chunk.WorldChunk;
+import net.minecraft.client.Minecraft;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.GlidePhysics;
 
 public final class LandingPlanner {
@@ -27,10 +27,10 @@ public final class LandingPlanner {
    private final GlidePhysics.Body simBody = new GlidePhysics.Body();
 
    private double simulateLandingCost(
-      MinecraftClient client,
+      Minecraft client,
       float floorBodyValue,
       float coarsePitchAnglesItem,
-      Vec3d vec,
+      Vec3 vec,
       int floorBodyLimit,
       float floorBodyValue3,
       int floorBodyBound,
@@ -61,8 +61,8 @@ public final class LandingPlanner {
          pitchYaw.pitch = GlidePhysics.stepPitchToward(pitchYaw.pitch, floorBodyValue5);
          double hypot2 = Math.hypot(pitchYaw.velocityX, pitchYaw.velocityZ);
          GlidePhysics.applyGlideTick(pitchYaw, sinPitchFactor);
-         Vec3d vec3d = new Vec3d(pitchYaw.velocityX, pitchYaw.velocityY, pitchYaw.velocityZ);
-         Vec3d worldCollide = getCollisionAdjustedMove(client, vec3d, getGlidingHitbox(pitchYaw.x, pitchYaw.y, pitchYaw.positionZ));
+         Vec3 vec3d = new Vec3(pitchYaw.velocityX, pitchYaw.velocityY, pitchYaw.velocityZ);
+         Vec3 worldCollide = getCollisionAdjustedMove(client, vec3d, getGlidingHitbox(pitchYaw.x, pitchYaw.y, pitchYaw.positionZ));
          boolean floorBodyFlag = worldCollide.x != vec3d.x;
          boolean floorBodyFlag2 = worldCollide.z != vec3d.z;
          boolean floorBodyFlag3 = worldCollide.y != vec3d.y;
@@ -104,9 +104,9 @@ public final class LandingPlanner {
 
             double hypot4 = Math.hypot(pitchYaw.velocityX, pitchYaw.velocityZ);
             double hypot5 = Math.hypot(pitchYaw.x - vec.x, pitchYaw.positionZ - vec.z);
-            int floor = MathHelper.floor(pitchYaw.x);
-            int floor7 = MathHelper.floor(pitchYaw.y + 0.01);
-            int floor8 = MathHelper.floor(pitchYaw.positionZ);
+            int floor = Mth.floor(pitchYaw.x);
+            int floor7 = Mth.floor(pitchYaw.y + 0.01);
+            int floor8 = Mth.floor(pitchYaw.positionZ);
             boolean floorBodyFlag4 = floorCheck == null || floorCheck.isSafeLandingBlock(floor, floor7, floor8);
             if (!floorBodyFlag4) {
                return 850.0 + hypot5;
@@ -131,15 +131,15 @@ public final class LandingPlanner {
       return Math.min(280.0, 120.0 + Math.abs(deltaY - hypot6 * 0.22) * 4.0 + hypot6 * 0.4 + Math.max(0.0, hypot7 - 1.15) * 25.0 + max11 * 1.5 + floorBodyTotal);
    }
 
-   public static Box getGlidingHitbox(double boxValue, double minY, double boxValue2) {
-      return new Box(boxValue - 0.3, minY, boxValue2 - 0.3, boxValue + 0.3, minY + 0.6, boxValue2 + 0.3);
+   public static AABB getGlidingHitbox(double boxValue, double minY, double boxValue2) {
+      return new AABB(boxValue - 0.3, minY, boxValue2 - 0.3, boxValue + 0.3, minY + 0.6, boxValue2 + 0.3);
    }
 
-   public void planLanding(MinecraftClient client, GlidePhysics.Body body, Vec3d vec, int yawValue, double sinPitchFactor, LandingPlanner.FloorCheck floorCheck) {
+   public void planLanding(Minecraft client, GlidePhysics.Body body, Vec3 vec, int yawValue, double sinPitchFactor, LandingPlanner.FloorCheck floorCheck) {
       long nanoTime = System.nanoTime();
       this.body.copyFrom(body);
       double hypot = Math.hypot(vec.x - body.x, vec.z - body.positionZ);
-      float yawValue3 = hypot > 2.5 ? body.yaw + MathHelper.wrapDegrees(GlidePhysics.getYawToward(body.x, body.positionZ, vec.x, vec.z) - body.yaw) : body.yaw;
+      float yawValue3 = hypot > 2.5 ? body.yaw + Mth.wrapDegrees(GlidePhysics.getYawToward(body.x, body.positionZ, vec.x, vec.z) - body.yaw) : body.yaw;
       double amount = Double.MAX_VALUE;
       float amount2 = yawValue3;
       float coarsePitchAnglesItem3 = 0.0F;
@@ -184,35 +184,35 @@ public final class LandingPlanner {
       this.planDurationNanos = System.nanoTime() - nanoTime;
    }
 
-   public static Vec3d getCollisionAdjustedMove(MinecraftClient client, Vec3d vec, Box box) {
-      Box stretch = box.stretch(vec);
-      return !client.world.isDebugWorld() && areSectionsEmpty(client, stretch) && !client.world.getWorldBorder().canCollide(client.player, stretch)
+   public static Vec3 getCollisionAdjustedMove(Minecraft client, Vec3 vec, AABB box) {
+      AABB stretch = box.expandTowards(vec);
+      return !client.level.isDebug() && areSectionsEmpty(client, stretch) && !client.level.getWorldBorder().isInsideCloseToBorder(client.player, stretch)
          ? vec
-         : Entity.adjustMovementForCollisions(client.player, vec, box, client.world, List.of());
+         : Entity.collideBoundingBox(client.player, vec, box, client.level, List.of());
    }
 
-   private static boolean areSectionsEmpty(MinecraftClient client, Box box) {
-      int floorSectionLimit = MathHelper.floor(box.minX) - 2;
-      int floorOffset = MathHelper.floor(box.maxX) + 2;
-      int floorSectionLimit2 = MathHelper.floor(box.minY) - 2;
-      int floorOffset2 = MathHelper.floor(box.maxY) + 2;
-      int floorSectionLimit3 = MathHelper.floor(box.minZ) - 2;
-      int floorOffset3 = MathHelper.floor(box.maxZ) + 2;
+   private static boolean areSectionsEmpty(Minecraft client, AABB box) {
+      int floorSectionLimit = Mth.floor(box.minX) - 2;
+      int floorOffset = Mth.floor(box.maxX) + 2;
+      int floorSectionLimit2 = Mth.floor(box.minY) - 2;
+      int floorOffset2 = Mth.floor(box.maxY) + 2;
+      int floorSectionLimit3 = Mth.floor(box.minZ) - 2;
+      int floorOffset3 = Mth.floor(box.maxZ) + 2;
       if (floorOffset < floorSectionLimit || floorOffset2 < floorSectionLimit2 || floorOffset3 < floorSectionLimit3) {
          return false;
-      } else if (floorSectionLimit2 >= client.world.getBottomY() && floorOffset2 <= client.world.getTopYInclusive()) {
+      } else if (floorSectionLimit2 >= client.level.getMinY() && floorOffset2 <= client.level.getMaxY()) {
          for (int i = floorSectionLimit >> 4; i <= floorOffset >> 4; i++) {
             for (int j = floorSectionLimit3 >> 4; j <= floorOffset3 >> 4; j++) {
-               WorldChunk worldChunk = client.world.getChunkManager().getWorldChunk(i, j);
+               LevelChunk worldChunk = client.level.getChunkSource().getChunkNow(i, j);
                if (worldChunk == null) {
                   return false;
                }
 
-               ChunkSection[] sectionArray = worldChunk.getSectionArray();
+               LevelChunkSection[] sectionArray = worldChunk.getSections();
 
                for (int k = floorSectionLimit2 >> 4; k <= floorOffset2 >> 4; k++) {
-                  int sectionCoordToIndex = worldChunk.sectionCoordToIndex(k);
-                  if (sectionCoordToIndex < 0 || sectionCoordToIndex >= sectionArray.length || sectionArray[sectionCoordToIndex] == null || !sectionArray[sectionCoordToIndex].isEmpty()) {
+                  int sectionCoordToIndex = worldChunk.getSectionIndexFromSectionY(k);
+                  if (sectionCoordToIndex < 0 || sectionCoordToIndex >= sectionArray.length || sectionArray[sectionCoordToIndex] == null || !sectionArray[sectionCoordToIndex].hasOnlyAir()) {
                      return false;
                   }
                }
@@ -230,14 +230,14 @@ public final class LandingPlanner {
       this.lastPlanScore = Double.MAX_VALUE;
    }
 
-   private double getLandingRunoffPenalty(MinecraftClient client, double landingPlannerTotal, double minY, double landingPlannerTotal2, double x2, double z2) {
+   private double getLandingRunoffPenalty(Minecraft client, double landingPlannerTotal, double minY, double landingPlannerTotal2, double x2, double z2) {
       double x3 = minY;
       double y2 = 0.0;
 
       for (int i = 0; i < 14; i++) {
          y2 = (y2 - 0.08) * 0.98;
-         Vec3d vec3d = new Vec3d(x2, y2, z2);
-         Vec3d worldCollide = getCollisionAdjustedMove(client, vec3d, new Box(landingPlannerTotal - 0.3, minY, landingPlannerTotal2 - 0.3, landingPlannerTotal + 0.3, minY + 1.8, landingPlannerTotal2 + 0.3));
+         Vec3 vec3d = new Vec3(x2, y2, z2);
+         Vec3 worldCollide = getCollisionAdjustedMove(client, vec3d, new AABB(landingPlannerTotal - 0.3, minY, landingPlannerTotal2 - 0.3, landingPlannerTotal + 0.3, minY + 1.8, landingPlannerTotal2 + 0.3));
          landingPlannerTotal += worldCollide.x;
          minY += worldCollide.y;
          landingPlannerTotal2 += worldCollide.z;

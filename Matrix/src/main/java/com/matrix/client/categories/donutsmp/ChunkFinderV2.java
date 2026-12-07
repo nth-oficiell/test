@@ -24,32 +24,32 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.Predicate;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.entity.BeehiveBlockEntity;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.block.entity.ChestBlockEntity;
-import net.minecraft.block.entity.HopperBlockEntity;
-import net.minecraft.client.sound.PositionedSoundInstance;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.entity.passive.PolarBearEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.registry.tag.BlockTags;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.state.property.Properties;
-import net.minecraft.text.Text;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.BlockPos.Mutable;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Direction.Axis;
-import net.minecraft.world.LightType;
-import net.minecraft.world.World;
-import net.minecraft.world.chunk.ChunkSection;
-import net.minecraft.world.chunk.WorldChunk;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.BlockPos.MutableBlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Direction.Axis;
+import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.animal.polarbear.PolarBear;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BeehiveBlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.entity.HopperBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import org.joml.Matrix4f;
 import com.matrix.client.utils.UnreflectReference;
 import ai.auth.Module;
@@ -58,7 +58,7 @@ import com.matrix.client.utils.IconsPngType;
 
 public class ChunkFinderV2 extends Module {
    private final int[] belowZeroAirRunLengths;
-   private final Mutable scratchPos;
+   private final MutableBlockPos scratchPos;
    private static final int[] NEIGHBOR_OFFSET_Y = new int[]{0, 0, 1, -1, 0, 0};
    private static final byte UNUSED_BYTE_FOUR = 4;
    private final ByteArrayList collectedMarkerTypes;
@@ -258,7 +258,7 @@ public class ChunkFinderV2 extends Module {
       this.oreRunLengths = new int[256];
       this.geodeBlockKindGrid = new byte[28928];
       this.amethystBudPositions = new IntArrayList();
-      this.scratchPos = new Mutable();
+      this.scratchPos = new MutableBlockPos();
       this.paletteReader = new UnreflectReference();
       this.paletteScratchBuffer = new int[64];
       this.lightLevelTable = new byte[9261];
@@ -284,11 +284,11 @@ public class ChunkFinderV2 extends Module {
    }
 
    private static boolean isWaxedCopperMarker(BlockState blockState) {
-      return blockState.isOf(Blocks.WAXED_COPPER_BLOCK) || blockState.isOf(Blocks.WAXED_OXIDIZED_COPPER) || blockState.isOf(Blocks.TUFF_BRICKS);
+      return blockState.is(Blocks.WAXED_COPPER_BLOCK) || blockState.is(Blocks.WAXED_OXIDIZED_COPPER) || blockState.is(Blocks.TUFF_BRICKS);
    }
 
    private static boolean isUprightDeepslate(BlockState blockState) {
-      return blockState.isOf(Blocks.DEEPSLATE) && blockState.contains(Properties.AXIS) ? blockState.get(Properties.AXIS) == Axis.Y : false;
+      return blockState.is(Blocks.DEEPSLATE) && blockState.hasProperty(BlockStateProperties.AXIS) ? blockState.getValue(BlockStateProperties.AXIS) == Axis.Y : false;
    }
 
    private void refreshSettings() {
@@ -380,16 +380,16 @@ public class ChunkFinderV2 extends Module {
       this.settingsSignature = -1;
    }
 
-   private int isStoneLikeAt(WorldChunk worldChunk, int blockMutableValue, int blockMutableValue2, int blockMutableValue3) {
+   private int isStoneLikeAt(LevelChunk worldChunk, int blockMutableValue, int blockMutableValue2, int blockMutableValue3) {
       return BLOCK_CATEGORY_FLAGS.getInt(worldChunk.getBlockState(this.scratchPos.set(blockMutableValue, blockMutableValue2, blockMutableValue3)).getBlock()) >>> 9 & 1;
    }
 
-   private void scanDeepslateMarkers(WorldChunk worldChunk, ChunkFinderV2.ChunkAnalysis chunkAnalysis) {
-      ChunkSection[] sectionArray = worldChunk.getSectionArray();
-      int startX = worldChunk.getPos().getStartX();
-      int startZ = worldChunk.getPos().getStartZ();
-      int bottomY = worldChunk.getBottomY();
-      boolean unreflectDeepslateFlag = mc.world.getRegistryKey() == World.END;
+   private void scanDeepslateMarkers(LevelChunk worldChunk, ChunkFinderV2.ChunkAnalysis chunkAnalysis) {
+      LevelChunkSection[] sectionArray = worldChunk.getSections();
+      int startX = worldChunk.getPos().getMinBlockX();
+      int startZ = worldChunk.getPos().getMinBlockZ();
+      int bottomY = worldChunk.getMinY();
+      boolean unreflectDeepslateFlag = mc.level.dimension() == Level.END;
       boolean deepslateFlag = this.deepslateEnabled;
       boolean rotatedEnabled2 = this.rotatedEnabled;
       boolean deepslateCobbledFlag = this.cobbledEnabled;
@@ -397,15 +397,15 @@ public class ChunkFinderV2 extends Module {
       Predicate<BlockState> predicate = cobbled -> isWaxedCopperMarker(cobbled)
          || deepslateFlag && isUprightDeepslate(cobbled)
          || rotatedEnabled2 && isSidewaysDeepslate(cobbled)
-         || deepslateCobbledFlag && ((net.minecraft.block.BlockState) cobbled).isOf(Blocks.COBBLED_DEEPSLATE)
-         || unreflectDeepslateFlag2 && ((net.minecraft.block.BlockState) cobbled).isOf(Blocks.END_STONE);
+         || deepslateCobbledFlag && ((net.minecraft.world.level.block.state.BlockState) cobbled).is(Blocks.COBBLED_DEEPSLATE)
+         || unreflectDeepslateFlag2 && ((net.minecraft.world.level.block.state.BlockState) cobbled).is(Blocks.END_STONE);
       boolean unreflectDeepslateFlag3 = false;
 
       for (int i = 0; i < sectionArray.length; i++) {
-         ChunkSection chunkSection = sectionArray[i];
-         if (chunkSection != null && !chunkSection.isEmpty()) {
+         LevelChunkSection chunkSection = sectionArray[i];
+         if (chunkSection != null && !chunkSection.hasOnlyAir()) {
             int unreflectDeepslateValue = bottomY + i * 16;
-            if (unreflectDeepslateValue <= 128 && unreflectDeepslateValue + 15 >= 0 && chunkSection.hasAny(predicate)) {
+            if (unreflectDeepslateValue <= 128 && unreflectDeepslateValue + 15 >= 0 && chunkSection.maybeHas(predicate)) {
                if (!unreflectDeepslateFlag3) {
                   this.region.resetAround(worldChunk);
                   unreflectDeepslateFlag3 = true;
@@ -431,11 +431,11 @@ public class ChunkFinderV2 extends Module {
                         unreflectDeepslateValue2 |= 4;
                      }
 
-                     if (deepslateCobbledFlag && blockState.isOf(Blocks.COBBLED_DEEPSLATE)) {
+                     if (deepslateCobbledFlag && blockState.is(Blocks.COBBLED_DEEPSLATE)) {
                         unreflectDeepslateValue2 |= 8;
                      }
 
-                     if (unreflectDeepslateFlag2 && blockState.isOf(Blocks.END_STONE)) {
+                     if (unreflectDeepslateFlag2 && blockState.is(Blocks.END_STONE)) {
                         unreflectDeepslateValue2 |= 16;
                      }
                   }
@@ -482,8 +482,8 @@ public class ChunkFinderV2 extends Module {
 
          for (LongIterator iterator = longOpenHashSet.iterator(); iterator.hasNext(); index++) {
             long randomLong = iterator.nextLong();
-            long packedFactor = ChunkPos.getPackedX(randomLong) - chunkPos.x;
-            long packedFactor2 = ChunkPos.getPackedZ(randomLong) - chunkPos.z;
+            long packedFactor = ChunkPos.getX(randomLong) - chunkPos.x;
+            long packedFactor2 = ChunkPos.getZ(randomLong) - chunkPos.z;
             this.chunkKeyBuffer[index] = randomLong;
             this.distanceSortBuffer[index] = Math.min(packedFactor * packedFactor + packedFactor2 * packedFactor2, 2147483647L) << 32 | index;
          }
@@ -493,19 +493,19 @@ public class ChunkFinderV2 extends Module {
 
          for (int i = 0; i < timesPacked; i++) {
             long packedValue = this.chunkKeyBuffer[(int)this.distanceSortBuffer[i]];
-            packedValues[i << 1] = ChunkPos.getPackedX(packedValue);
-            packedValues[(i << 1) + 1] = ChunkPos.getPackedZ(packedValue);
+            packedValues[i << 1] = ChunkPos.getX(packedValue);
+            packedValues[(i << 1) + 1] = ChunkPos.getZ(packedValue);
          }
 
          return timesPacked;
       }
    }
 
-   private int getCachedBlockLight(World world, int lightLevelValue, int y2, int z2) {
+   private int getCachedBlockLight(Level world, int lightLevelValue, int y2, int z2) {
       int index = ((lightLevelValue - this.lightGridOriginX) * 21 + (y2 - this.lightGridOriginY)) * 21 + (z2 - this.lightGridOriginZ);
       int lightLevel = this.lightLevelTable[index];
       if (lightLevel < 0) {
-         lightLevel = world.getLightLevel(LightType.BLOCK, this.scratchPos.set(lightLevelValue, y2, z2));
+         lightLevel = world.getBrightness(LightLayer.BLOCK, this.scratchPos.set(lightLevelValue, y2, z2));
          this.lightLevelTable[index] = (byte)lightLevel;
       }
 
@@ -517,7 +517,7 @@ public class ChunkFinderV2 extends Module {
    }
 
    private static boolean isBeyondChunkRange(long packedValue, ChunkPos chunkPos, int iteratorValue) {
-      return Math.abs(ChunkPos.getPackedX(packedValue) - chunkPos.x) > iteratorValue || Math.abs(ChunkPos.getPackedZ(packedValue) - chunkPos.z) > iteratorValue;
+      return Math.abs(ChunkPos.getX(packedValue) - chunkPos.x) > iteratorValue || Math.abs(ChunkPos.getZ(packedValue) - chunkPos.z) > iteratorValue;
    }
 
    private int computePlayerActivityScore(ChunkFinderV2.ChunkAnalysis chunkAnalysis, List<String> list) {
@@ -663,7 +663,7 @@ public class ChunkFinderV2 extends Module {
 
    @Override
    protected void onRender3D(QueueCommand queueCommand) {
-      if (mc.world != null && mc.player != null) {
+      if (mc.level != null && mc.player != null) {
          if (this.deepslateSampleCount + this.playerSampleCount + this.amethystSampleCount + this.farmSampleCount + this.nearbyMarkerCount != 0) {
             Matrix4f matrix = VertexBuilderUtils.getMatrix();
             double chunkFinderValue = this.renderHeightSetting.getValue();
@@ -696,7 +696,7 @@ public class ChunkFinderV2 extends Module {
       for (int i = 0; i < this.playerSampleCount; i++) {
          int arrayByteValue = this.playerChunkSamples[i << 1];
          int arrayByteValue2 = this.playerChunkSamples[(i << 1) + 1];
-         ChunkFinderV2.ChunkAnalysis long2objectopenhashmap = (ChunkFinderV2.ChunkAnalysis)this.analysisByChunk.get(ChunkPos.toLong(arrayByteValue, arrayByteValue2));
+         ChunkFinderV2.ChunkAnalysis long2objectopenhashmap = (ChunkFinderV2.ChunkAnalysis)this.analysisByChunk.get(ChunkPos.asLong(arrayByteValue, arrayByteValue2));
          if (long2objectopenhashmap != null && long2objectopenhashmap.totalWeight > 0.0) {
             this.richSpotX[i] = long2objectopenhashmap.weightedXSum / long2objectopenhashmap.totalWeight;
             this.richSpotZ[i] = long2objectopenhashmap.weightedZSum / long2objectopenhashmap.totalWeight;
@@ -716,7 +716,7 @@ public class ChunkFinderV2 extends Module {
          for (int j = -5; j <= 5; j++) {
             for (int k = -5; k <= 5; k++) {
                ChunkFinderV2.ChunkAnalysis long2objectopenhashmap2 = (ChunkFinderV2.ChunkAnalysis)this.analysisByChunk
-                  .get(ChunkPos.toLong(chunkPos.x + j, chunkPos.z + k));
+                  .get(ChunkPos.asLong(chunkPos.x + j, chunkPos.z + k));
                if (long2objectopenhashmap2 != null && long2objectopenhashmap2.markerPositions != null) {
                   this.collectedMarkerPositions.addAll(long2objectopenhashmap2.markerPositions);
                   this.collectedMarkerTypes.addAll(long2objectopenhashmap2.markerTypes);
@@ -736,9 +736,9 @@ public class ChunkFinderV2 extends Module {
 
             for (int m = 0; m < longarraylistSize; m++) {
                long long2 = this.collectedMarkerPositions.getLong(m);
-               long arrayByteFactor = BlockPos.unpackLongX(long2) - blockX;
-               long arrayByteFactor2 = BlockPos.unpackLongY(long2) - blockY;
-               long arrayByteFactor3 = BlockPos.unpackLongZ(long2) - blockZ;
+               long arrayByteFactor = BlockPos.getX(long2) - blockX;
+               long arrayByteFactor2 = BlockPos.getY(long2) - blockY;
+               long arrayByteFactor3 = BlockPos.getZ(long2) - blockZ;
                long min3 = Math.min(arrayByteFactor * arrayByteFactor + arrayByteFactor2 * arrayByteFactor2 + arrayByteFactor3 * arrayByteFactor3, 2147483647L);
                this.distanceSortBuffer[m] = min3 << 32 | m;
             }
@@ -757,25 +757,25 @@ public class ChunkFinderV2 extends Module {
       }
    }
 
-   private void scanFarmBlocks(WorldChunk worldChunk, ChunkFinderV2.ChunkAnalysis chunkAnalysis) {
+   private void scanFarmBlocks(LevelChunk worldChunk, ChunkFinderV2.ChunkAnalysis chunkAnalysis) {
       for (BlockEntity blockEntity : worldChunk.getBlockEntities().values()) {
-         BlockState blockState = worldChunk.getBlockState(blockEntity.getPos());
-         if (blockState.isOf(Blocks.BEEHIVE) || blockState.isOf(Blocks.BEE_NEST)) {
+         BlockState blockState = worldChunk.getBlockState(blockEntity.getBlockPos());
+         if (blockState.is(Blocks.BEEHIVE) || blockState.is(Blocks.BEE_NEST)) {
             chunkAnalysis.beehiveCount++;
             if (blockEntity instanceof BeehiveBlockEntity beehiveBlockEntity) {
-               chunkAnalysis.beeCount = chunkAnalysis.beeCount + Math.max(0, beehiveBlockEntity.getBeeCount());
+               chunkAnalysis.beeCount = chunkAnalysis.beeCount + Math.max(0, beehiveBlockEntity.getOccupantCount());
             }
          } else if (isStorageOrCraftingBlock(blockState.getBlock())) {
             chunkAnalysis.craftingStorageCount++;
          }
       }
 
-      ChunkSection[] sectionArray = worldChunk.getSectionArray();
-      int bottomY = worldChunk.getBottomY();
+      LevelChunkSection[] sectionArray = worldChunk.getSections();
+      int bottomY = worldChunk.getMinY();
 
       for (int i = 0; i < sectionArray.length; i++) {
-         ChunkSection chunkSection = sectionArray[i];
-         if (chunkSection != null && !chunkSection.isEmpty() && chunkSection.hasAny(ChunkFinderV2::isFarmRelatedBlock)) {
+         LevelChunkSection chunkSection = sectionArray[i];
+         if (chunkSection != null && !chunkSection.hasOnlyAir() && chunkSection.maybeHas(ChunkFinderV2::isFarmRelatedBlock)) {
             int unreflectReferenceValue = bottomY + i * 16;
             this.paletteReader.handleFlag(chunkSection);
             int[] unreflectReferenceValues = this.paletteReader.unreflectReferenceTable;
@@ -879,16 +879,16 @@ public class ChunkFinderV2 extends Module {
    }
 
    private static boolean isAmethystGrowth(BlockState blockState) {
-      return blockState.isOf(Blocks.AMETHYST_CLUSTER)
-         || blockState.isOf(Blocks.LARGE_AMETHYST_BUD)
-         || blockState.isOf(Blocks.MEDIUM_AMETHYST_BUD)
-         || blockState.isOf(Blocks.SMALL_AMETHYST_BUD)
-         || blockState.isOf(Blocks.AMETHYST_BLOCK);
+      return blockState.is(Blocks.AMETHYST_CLUSTER)
+         || blockState.is(Blocks.LARGE_AMETHYST_BUD)
+         || blockState.is(Blocks.MEDIUM_AMETHYST_BUD)
+         || blockState.is(Blocks.SMALL_AMETHYST_BUD)
+         || blockState.is(Blocks.AMETHYST_BLOCK);
    }
 
    private boolean isExposedToAirOrFluid(int bottomHeightValue, int chunkFinderLimit, int bottomHeightValue3) {
-      int bottomY = mc.world.getBottomY();
-      int height = mc.world.getHeight();
+      int bottomY = mc.level.getMinY();
+      int height = mc.level.getHeight();
 
       for (int i = 0; i < 6; i++) {
          int bottomHeightLimit = chunkFinderLimit + NEIGHBOR_OFFSET_Y[i];
@@ -930,9 +930,9 @@ public class ChunkFinderV2 extends Module {
             String formatText = this.notificationsSetting.getCurrentOption();
             boolean booleanValue = this.soundAlerts.isEnabled();
             if (!formatText.equals("Off") || booleanValue) {
-               String format = String.format("ChunkFinder [X %d, Z %d] - %s", chunkPos.getStartX() + 8, chunkPos.getStartZ() + 8, bothFinderText);
+               String format = String.format("ChunkFinder [X %d, Z %d] - %s", chunkPos.getMinBlockX() + 8, chunkPos.getMinBlockZ() + 8, bothFinderText);
                if ((formatText.equals("Chat") || formatText.equals("Both")) && mc.player != null) {
-                  mc.player.sendMessage(Text.literal(format), false);
+                  mc.player.displayClientMessage(Component.literal(format), false);
                }
 
                if (formatText.equals("Toast") || formatText.equals("Both")) {
@@ -940,7 +940,7 @@ public class ChunkFinderV2 extends Module {
                }
 
                if (booleanValue) {
-                  mc.getSoundManager().play(PositionedSoundInstance.ui(SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, 1.5F, 1.0F));
+                  mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.5F, 1.0F));
                }
 
                this.recentAlertTimes.enqueue(currentMillis);
@@ -953,20 +953,20 @@ public class ChunkFinderV2 extends Module {
    private static int getFarmBlockKind(BlockState blockState) {
       if (blockState.isAir()) {
          return 0;
-      } else if (!blockState.isOf(Blocks.REPEATER)) {
-         if (blockState.isOf(Blocks.VINE)) {
+      } else if (!blockState.is(Blocks.REPEATER)) {
+         if (blockState.is(Blocks.VINE)) {
             return 3;
-         } else if (blockState.isOf(Blocks.COBBLED_DEEPSLATE)) {
+         } else if (blockState.is(Blocks.COBBLED_DEEPSLATE)) {
             return 4;
-         } else if (blockState.isOf(Blocks.SEAGRASS) || blockState.isOf(Blocks.TALL_SEAGRASS)) {
+         } else if (blockState.is(Blocks.SEAGRASS) || blockState.is(Blocks.TALL_SEAGRASS)) {
             return 5;
-         } else if (blockState.isIn(BlockTags.FLOWERS)) {
+         } else if (blockState.is(BlockTags.FLOWERS)) {
             return 6;
          } else {
             return isStorageOrCraftingBlock(blockState.getBlock()) ? 7 : 0;
          }
       } else {
-         return blockState.contains(Properties.POWERED) && blockState.get(Properties.POWERED) ? 2 : 1;
+         return blockState.hasProperty(BlockStateProperties.POWERED) && blockState.getValue(BlockStateProperties.POWERED) ? 2 : 1;
       }
    }
 
@@ -975,8 +975,8 @@ public class ChunkFinderV2 extends Module {
    }
 
    private int measureDeepslateLineLength(int bottomHeightValue, int chunkFinderLimit, int bottomHeightValue3, int bottomHeightFactor, int bottomHeightFactor2, int bottomHeightFactor3, int bottomHeightLimit) {
-      int bottomY = mc.world.getBottomY();
-      int height = mc.world.getHeight();
+      int bottomY = mc.level.getMinY();
+      int height = mc.level.getHeight();
       int bottomHeight = 1;
 
       for (int i = 1; i >= -1; i -= 2) {
@@ -993,17 +993,17 @@ public class ChunkFinderV2 extends Module {
       return bottomHeight;
    }
 
-   private ChunkFinderV2.GeodeResult detectGeode(WorldChunk worldChunk) {
-      ChunkSection[] sectionArray = worldChunk.getSectionArray();
-      int bottomY = worldChunk.getBottomY();
+   private ChunkFinderV2.GeodeResult detectGeode(LevelChunk worldChunk) {
+      LevelChunkSection[] sectionArray = worldChunk.getSections();
+      int bottomY = worldChunk.getMinY();
       boolean unreflectReferenceFlag = false;
 
       for (int i = 0; i < sectionArray.length && !unreflectReferenceFlag; i++) {
-         ChunkSection chunkSection = sectionArray[i];
-         if (chunkSection != null && !chunkSection.isEmpty()) {
+         LevelChunkSection chunkSection = sectionArray[i];
+         if (chunkSection != null && !chunkSection.hasOnlyAir()) {
             int unreflectReferenceValue = bottomY + i * 16;
             if (unreflectReferenceValue <= 48 && unreflectReferenceValue + 15 >= -64) {
-               unreflectReferenceFlag = chunkSection.hasAny(state -> isAmethystGrowth(state) || state.isOf(Blocks.BUDDING_AMETHYST));
+               unreflectReferenceFlag = chunkSection.maybeHas(state -> isAmethystGrowth(state) || state.is(Blocks.BUDDING_AMETHYST));
             }
          }
       }
@@ -1021,8 +1021,8 @@ public class ChunkFinderV2 extends Module {
          long unreflectReferenceTotal3 = 0L;
 
          for (int j = 0; j < sectionArray.length; j++) {
-            ChunkSection chunkSection2 = sectionArray[j];
-            if (chunkSection2 != null && !chunkSection2.isEmpty()) {
+            LevelChunkSection chunkSection2 = sectionArray[j];
+            if (chunkSection2 != null && !chunkSection2.hasOnlyAir()) {
                int unreflectReferenceValue2 = bottomY + j * 16;
                if (unreflectReferenceValue2 <= 48 && unreflectReferenceValue2 + 15 >= -64) {
                   this.paletteReader.handleFlag(chunkSection2);
@@ -1032,13 +1032,13 @@ public class ChunkFinderV2 extends Module {
                   for (int k = 0; k < this.paletteReader.paletteSize; k++) {
                      BlockState blockState = this.paletteReader.copyOf[k];
                      byte unreflectReferenceValue3;
-                     if (blockState.isOf(Blocks.BUDDING_AMETHYST)) {
+                     if (blockState.is(Blocks.BUDDING_AMETHYST)) {
                         unreflectReferenceValue3 = 6;
                      } else if (isAmethystGrowth(blockState)) {
                         unreflectReferenceValue3 = 1;
-                     } else if (blockState.isOf(Blocks.CALCITE)) {
+                     } else if (blockState.is(Blocks.CALCITE)) {
                         unreflectReferenceValue3 = 2;
-                     } else if (blockState.isOf(Blocks.SMOOTH_BASALT)) {
+                     } else if (blockState.is(Blocks.SMOOTH_BASALT)) {
                         unreflectReferenceValue3 = 3;
                      } else if (blockState.isAir()) {
                         unreflectReferenceValue3 = 4;
@@ -1163,9 +1163,9 @@ public class ChunkFinderV2 extends Module {
    private void renderMarkerBoxes(Matrix4f matrix4f) {
       for (int i = 0; i < this.nearbyMarkerCount; i++) {
          long unpackValue = this.nearbyMarkerPositions[i];
-         int unpackLongX = BlockPos.unpackLongX(unpackValue);
-         int unpackLongY = BlockPos.unpackLongY(unpackValue);
-         int unpackLongZ = BlockPos.unpackLongZ(unpackValue);
+         int unpackLongX = BlockPos.getX(unpackValue);
+         int unpackLongY = BlockPos.getY(unpackValue);
+         int unpackLongZ = BlockPos.getZ(unpackValue);
          if (!VertexBuilderUtils.canVector(unpackLongX + 0.5, unpackLongY + 0.5, unpackLongZ + 0.5, 1.0F)) {
             float amountX = VertexBuilderUtils.getAmountX(unpackLongX);
             float f2 = VertexBuilderUtils.getAmount(unpackLongY);
@@ -1176,7 +1176,7 @@ public class ChunkFinderV2 extends Module {
    }
 
    private static boolean isSidewaysDeepslate(BlockState blockState) {
-      return blockState.isOf(Blocks.DEEPSLATE) && blockState.contains(Properties.AXIS) ? blockState.get(Properties.AXIS) != Axis.Y : false;
+      return blockState.is(Blocks.DEEPSLATE) && blockState.hasProperty(BlockStateProperties.AXIS) ? blockState.getValue(BlockStateProperties.AXIS) != Axis.Y : false;
    }
 
    private void renderRichSpotBeams(Matrix4f matrix4f) {
@@ -1209,7 +1209,7 @@ public class ChunkFinderV2 extends Module {
       return (int)(40.0 - (this.sensitivity - 1) * 3.5555555555555554);
    }
 
-   private boolean isOreHiddenInStone(WorldChunk worldChunk, int[] chunkFinderValues, int[] paletteScratch, int chunkFinderLimit, int k, int p, int chunkFinderValue, int chunkFinderValue2, int chunkFinderValue3) {
+   private boolean isOreHiddenInStone(LevelChunk worldChunk, int[] chunkFinderValues, int[] paletteScratch, int chunkFinderLimit, int k, int p, int chunkFinderValue, int chunkFinderValue2, int chunkFinderValue3) {
       byte chunkFinderValue4 = 0;
       int chunkFinderValue5 = chunkFinderValue4 + (k > 0 ? paletteScratch[chunkFinderValues[UnreflectReference.getValue(chunkFinderLimit, k - 1, p)]] >>> 9 & 1 : this.isStoneLikeAt(worldChunk, chunkFinderValue, chunkFinderValue2 - 1, chunkFinderValue3));
       int chunkFinderTotal = chunkFinderValue5
@@ -1234,7 +1234,7 @@ public class ChunkFinderV2 extends Module {
    }
 
    private void pruneFarChunks(ChunkPos chunkPos) {
-      int hashOpenValue = mc.options.getViewDistance().getValue() + 5;
+      int hashOpenValue = mc.options.renderDistance().get() + 5;
       boolean iterator = removeDistantChunks(this.deepslateChunkKeys, chunkPos, hashOpenValue);
       boolean hashOpenFlag = iterator | removeDistantChunks(this.playerChunkKeys, chunkPos, hashOpenValue);
       boolean hashOpenFlag2 = hashOpenFlag | removeDistantChunks(this.amethystChunkKeys, chunkPos, hashOpenValue);
@@ -1268,7 +1268,7 @@ public class ChunkFinderV2 extends Module {
       this.entitySignalsByChunk.clear();
 
       for (Entity entity : FrameSnapshot.entities()) {
-         long long2 = ChunkPos.toLong(entity.getBlockX() >> 4, entity.getBlockZ() >> 4);
+         long long2 = ChunkPos.asLong(entity.getBlockX() >> 4, entity.getBlockZ() >> 4);
          ChunkFinderV2.EntitySignals long2objectopenhashmap = (ChunkFinderV2.EntitySignals)this.entitySignalsByChunk.get(long2);
          if (long2objectopenhashmap == null) {
             long2objectopenhashmap = new ChunkFinderV2.EntitySignals();
@@ -1279,11 +1279,11 @@ public class ChunkFinderV2 extends Module {
             long2objectopenhashmap.deepItemCount++;
          }
 
-         if (entity instanceof PolarBearEntity) {
+         if (entity instanceof PolarBear) {
             long2objectopenhashmap.polarBearScore += 3;
          }
 
-         if (!(entity instanceof PlayerEntity)) {
+         if (!(entity instanceof Player)) {
             long2objectopenhashmap.nonPlayerEntityCount++;
          }
       }
@@ -1309,14 +1309,14 @@ public class ChunkFinderV2 extends Module {
 
    @Override
    protected void onReset() {
-      if (mc.world != null && mc.player != null) {
+      if (mc.level != null && mc.player != null) {
          long currentMillis = System.currentTimeMillis();
 
          while (!this.recentAlertTimes.isEmpty() && currentMillis - this.recentAlertTimes.firstLong() > 60000L) {
             this.recentAlertTimes.dequeueLong();
          }
 
-         int hashCode = System.identityHashCode(mc.world);
+         int hashCode = System.identityHashCode(mc.level);
          if (hashCode != this.worldIdentityHash) {
             this.worldIdentityHash = hashCode;
             this.clearChunkSets();
@@ -1329,8 +1329,8 @@ public class ChunkFinderV2 extends Module {
             this.updateEntitySignals();
          }
 
-         ChunkPos chunkPos = mc.player.getChunkPos();
-         int iIiValue = Math.min(mc.options.getViewDistance().getValue() + 1, 32);
+         ChunkPos chunkPos = mc.player.chunkPosition();
+         int iIiValue = Math.min(mc.options.renderDistance().get() + 1, 32);
          if (this.amethystEnabled
             || this.playerChunksEnabled
             || this.farmsEnabled
@@ -1338,7 +1338,7 @@ public class ChunkFinderV2 extends Module {
             || this.cobbledEnabled
             || this.rotatedEnabled
             || this.endStoneEnabled) {
-            this.chunkScanner.scanChunks(mc.world, chunkPos.x, chunkPos.z, iIiValue, 60000L, ChunkScanScheduler.getFpsScaledBudgetNanos(700), this::analyzeChunk);
+            this.chunkScanner.scanChunks(mc.level, chunkPos.x, chunkPos.z, iIiValue, 60000L, ChunkScanScheduler.getFpsScaledBudgetNanos(700), this::analyzeChunk);
          }
 
          if (++this.cleanupTickCounter >= 100) {
@@ -1366,7 +1366,7 @@ public class ChunkFinderV2 extends Module {
    }
 
    private static boolean isBuddingOrAmethystBlock(BlockState blockState) {
-      return blockState.isOf(Blocks.AMETHYST_BLOCK) || blockState.isOf(Blocks.BUDDING_AMETHYST);
+      return blockState.is(Blocks.AMETHYST_BLOCK) || blockState.is(Blocks.BUDDING_AMETHYST);
    }
 
    private void evaluateChunkAnalysis(ChunkPos chunkPos, long deepslateRepeaterValue, ChunkFinderV2.ChunkAnalysis chunkAnalysis) {
@@ -1465,28 +1465,28 @@ public class ChunkFinderV2 extends Module {
       return Math.max(25, Math.min(90, 45 + (5 - this.sensitivity) * 5));
    }
 
-   private int countDarkAmethystPockets(WorldChunk worldChunk) {
-      ClientWorld world = mc.world;
+   private int countDarkAmethystPockets(LevelChunk worldChunk) {
+      ClientLevel world = mc.level;
       if (world == null) {
          return 0;
       } else {
          ChunkPos pos = worldChunk.getPos();
-         int startX = pos.getStartX();
-         int startZ = pos.getStartZ();
-         int bottomY = worldChunk.getBottomY();
+         int startX = pos.getMinBlockX();
+         int startZ = pos.getMinBlockZ();
+         int bottomY = worldChunk.getMinY();
          int offsetRegionValue = Math.max(-64, bottomY);
          int offsetRegionLimit = Math.min(48, bottomY + worldChunk.getHeight() - 1);
-         ChunkSection[] sectionArray = worldChunk.getSectionArray();
+         LevelChunkSection[] sectionArray = worldChunk.getSections();
          long offsetRegionTotal = 0L;
          long offsetRegionTotal2 = 0L;
          long offsetRegionTotal3 = 0L;
          int offsetRegionDivisor = 0;
 
          for (int i = 0; i < sectionArray.length; i++) {
-            ChunkSection chunkSection = sectionArray[i];
-            if (chunkSection != null && !chunkSection.isEmpty()) {
+            LevelChunkSection chunkSection = sectionArray[i];
+            if (chunkSection != null && !chunkSection.hasOnlyAir()) {
                int offsetRegionValue2 = bottomY + (i << 4);
-               if (offsetRegionValue2 <= offsetRegionLimit && offsetRegionValue2 + 15 >= offsetRegionValue && chunkSection.hasAny(ChunkFinderV2::isBuddingOrAmethystBlock)) {
+               if (offsetRegionValue2 <= offsetRegionLimit && offsetRegionValue2 + 15 >= offsetRegionValue && chunkSection.maybeHas(ChunkFinderV2::isBuddingOrAmethystBlock)) {
                   for (int j = 0; j < 16; j++) {
                      int offsetRegionLimit2 = offsetRegionValue2 + j;
                      if (offsetRegionLimit2 >= offsetRegionValue && offsetRegionLimit2 <= offsetRegionLimit) {
@@ -1527,7 +1527,7 @@ public class ChunkFinderV2 extends Module {
                      int y2 = offsetRegionValue4 + q;
                      int offsetRegionValue8 = offsetRegionValue5 + r;
                      BlockState chunkState = this.region.getChunkState(x2, y2, offsetRegionValue8);
-                     if ((chunkState.isOf(Blocks.AIR) || chunkState.isOf(Blocks.AMETHYST_CLUSTER)) && this.getCachedBlockLight(world, x2, y2, offsetRegionValue8) == 0) {
+                     if ((chunkState.is(Blocks.AIR) || chunkState.is(Blocks.AMETHYST_CLUSTER)) && this.getCachedBlockLight(world, x2, y2, offsetRegionValue8) == 0) {
                         boolean offsetRegionFlag = false;
                         int lightLevelValue9 = 0;
                         int offsetRegionValue10 = 0;
@@ -1536,16 +1536,16 @@ public class ChunkFinderV2 extends Module {
 
                         for (int s = 0; s < 6; s++) {
                            Direction direction = ALL_DIRECTIONS[s];
-                           int lightLevelValue = x2 + direction.getOffsetX();
-                           int offsetRegionValue13 = y2 + direction.getOffsetY();
-                           int z2 = offsetRegionValue8 + direction.getOffsetZ();
+                           int lightLevelValue = x2 + direction.getStepX();
+                           int offsetRegionValue13 = y2 + direction.getStepY();
+                           int z2 = offsetRegionValue8 + direction.getStepZ();
                            int lightLevel = this.getCachedBlockLight(world, lightLevelValue, offsetRegionValue13, z2);
                            if (lightLevel > 4) {
                               offsetRegionFlag2 = true;
                               break;
                            }
 
-                           if (!offsetRegionFlag && lightLevel == 0 && this.region.getChunkState(lightLevelValue, offsetRegionValue13, z2).isOf(Blocks.AIR)) {
+                           if (!offsetRegionFlag && lightLevel == 0 && this.region.getChunkState(lightLevelValue, offsetRegionValue13, z2).is(Blocks.AIR)) {
                               offsetRegionFlag = true;
                               lightLevelValue9 = lightLevelValue;
                               offsetRegionValue10 = offsetRegionValue13;
@@ -1556,7 +1556,7 @@ public class ChunkFinderV2 extends Module {
                         if (!offsetRegionFlag2 && offsetRegionFlag) {
                            for (int t = 0; t < 6; t++) {
                               Direction direction2 = ALL_DIRECTIONS[t];
-                              if (this.getCachedBlockLight(world, lightLevelValue9 + direction2.getOffsetX(), offsetRegionValue10 + direction2.getOffsetY(), offsetRegionValue11 + direction2.getOffsetZ()) > 4) {
+                              if (this.getCachedBlockLight(world, lightLevelValue9 + direction2.getStepX(), offsetRegionValue10 + direction2.getStepY(), offsetRegionValue11 + direction2.getStepZ()) > 4) {
                                  offsetRegionFlag2 = true;
                                  break;
                               }
@@ -1580,13 +1580,13 @@ public class ChunkFinderV2 extends Module {
       return Math.max(20, Math.min(99, 25 + chunkFinderValue / 2));
    }
 
-   private void scanPlayerActivity(WorldChunk worldChunk, ChunkFinderV2.ChunkAnalysis chunkAnalysis, long veinBearValue) {
+   private void scanPlayerActivity(LevelChunk worldChunk, ChunkFinderV2.ChunkAnalysis chunkAnalysis, long veinBearValue) {
       ChunkPos pos = worldChunk.getPos();
-      int startX = pos.getStartX();
-      int startZ = pos.getStartZ();
-      int bottomY = worldChunk.getBottomY();
-      int min2 = Math.min(worldChunk.getBottomY() + worldChunk.getHeight() - 1, 60);
-      ChunkSection[] sectionArray = worldChunk.getSectionArray();
+      int startX = pos.getMinBlockX();
+      int startZ = pos.getMinBlockZ();
+      int bottomY = worldChunk.getMinY();
+      int min2 = Math.min(worldChunk.getMinY() + worldChunk.getHeight() - 1, 60);
+      LevelChunkSection[] sectionArray = worldChunk.getSections();
       int[] airRunLengths13 = this.airRunLengths;
       int[] veinBearValues = this.belowZeroAirRunLengths;
       int[] oreRunLengths11 = this.oreRunLengths;
@@ -1601,8 +1601,8 @@ public class ChunkFinderV2 extends Module {
          }
 
          int intersectsCenterBound = Math.min(16, min2 - veinBearLimit + 1);
-         ChunkSection chunkSection = sectionArray[i];
-         if (chunkSection != null && !chunkSection.isEmpty()) {
+         LevelChunkSection chunkSection = sectionArray[i];
+         if (chunkSection != null && !chunkSection.hasOnlyAir()) {
             this.paletteReader.handleFlag(chunkSection);
             int[] unreflectReferenceTable = this.paletteReader.unreflectReferenceTable;
             BlockState[] copyOf = this.paletteReader.copyOf;
@@ -1730,7 +1730,7 @@ public class ChunkFinderV2 extends Module {
       }
    }
 
-   private void analyzeChunk(WorldChunk worldChunk, long repeaterMagicValue) {
+   private void analyzeChunk(LevelChunk worldChunk, long repeaterMagicValue) {
       ChunkFinderV2.ChunkAnalysis chunkAnalysis = new ChunkFinderV2.ChunkAnalysis();
 
       try {
@@ -1846,12 +1846,12 @@ public class ChunkFinderV2 extends Module {
       private final BlockState airState;
       private int originChunkZ;
       private int originChunkX;
-      private final ChunkSection[][] chunkSections = new ChunkSection[81][];
+      private final LevelChunkSection[][] chunkSections = new LevelChunkSection[81][];
 
       private Region() {
          this.chunkLoaded = new boolean[81];
-         this.airState = Blocks.AIR.getDefaultState();
-         this.voidState = Blocks.VOID_AIR.getDefaultState();
+         this.airState = Blocks.AIR.defaultBlockState();
+         this.voidState = Blocks.VOID_AIR.defaultBlockState();
       }
 
       BlockState getChunkState(int x2, int y2, int z2) {
@@ -1861,35 +1861,35 @@ public class ChunkFinderV2 extends Module {
             int index = chunkLimit2 * 9 + chunkLimit;
             if (!this.chunkLoaded[index]) {
                this.chunkLoaded[index] = true;
-               WorldChunk worldChunk = Module.mc.world.getChunkManager().getWorldChunk(this.originChunkX + chunkLimit, this.originChunkZ + chunkLimit2);
-               this.chunkSections[index] = worldChunk == null ? null : worldChunk.getSectionArray();
+               LevelChunk worldChunk = Module.mc.level.getChunkSource().getChunkNow(this.originChunkX + chunkLimit, this.originChunkZ + chunkLimit2);
+               this.chunkSections[index] = worldChunk == null ? null : worldChunk.getSections();
             }
 
-            ChunkSection[] chunkSections = this.chunkSections[index];
+            LevelChunkSection[] chunkSections = this.chunkSections[index];
             if (chunkSections == null) {
                return this.voidState;
             } else {
                int index2 = y2 - this.bottomY >> 4;
                if (index2 >= 0 && index2 < chunkSections.length) {
-                  ChunkSection chunkSection = chunkSections[index2];
-                  return chunkSection != null && !chunkSection.isEmpty() ? chunkSection.getBlockState(x2 & 15, y2 & 15, z2 & 15) : this.airState;
+                  LevelChunkSection chunkSection = chunkSections[index2];
+                  return chunkSection != null && !chunkSection.hasOnlyAir() ? chunkSection.getBlockState(x2 & 15, y2 & 15, z2 & 15) : this.airState;
                } else {
                   return this.voidState;
                }
             }
          } else {
-            return Module.mc.world.getBlockState(new BlockPos(x2, y2, z2));
+            return Module.mc.level.getBlockState(new BlockPos(x2, y2, z2));
          }
       }
 
-      void resetAround(WorldChunk worldChunk) {
+      void resetAround(LevelChunk worldChunk) {
          Arrays.fill(this.chunkSections, null);
          Arrays.fill(this.chunkLoaded, false);
          this.originChunkX = worldChunk.getPos().x - 4;
          this.originChunkZ = worldChunk.getPos().z - 4;
-         this.bottomY = worldChunk.getBottomY();
+         this.bottomY = worldChunk.getMinY();
          byte index = 40;
-         this.chunkSections[index] = worldChunk.getSectionArray();
+         this.chunkSections[index] = worldChunk.getSections();
          this.chunkLoaded[index] = true;
       }
    }

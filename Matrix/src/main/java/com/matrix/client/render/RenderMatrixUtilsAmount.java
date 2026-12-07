@@ -2,25 +2,25 @@ package com.matrix.client.render;
 
 import com.matrix.client.gui.MatrixMatricesScreen;
 import com.matrix.client.world.StateDefault;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.PoseStack.Pose;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.concurrent.CompletableFuture;
-import net.minecraft.block.Blocks;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.model.ModelPart;
-import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.RenderLayers;
-import net.minecraft.client.render.TexturedRenderLayers;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.command.OrderedRenderCommandQueue;
-import net.minecraft.client.render.entity.model.EntityModelLayer;
-import net.minecraft.client.render.entity.model.EntityModelLayers;
-import net.minecraft.client.render.entity.model.PlayerEntityModel;
-import net.minecraft.client.render.entity.state.PlayerEntityRenderState;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.client.util.math.MatrixStack.Entry;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.model.geom.ModelLayerLocation;
+import net.minecraft.client.model.geom.ModelLayers;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.player.PlayerModel;
+import net.minecraft.client.renderer.Sheets;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
+import net.minecraft.world.level.block.Blocks;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -31,14 +31,14 @@ public final class RenderMatrixUtilsAmount {
    private static int cabinBoundDivisor = 1;
    private static CompletableFuture<Object[]> supplyAsync;
    static double legNeckAmount;
-   private static RenderLayer[] renderLayers;
+   private static RenderType[] renderLayers;
    static final float PROJECTION_SCALE;
-   private static PlayerEntityModel playerEntityModel;
+   private static PlayerModel playerEntityModel;
    static final CornerCam CORNER_CAM = new CornerCam();
    private static boolean pipelineFlag;
    private static RenderMatrix renderMatrix;
    private static final float[] defaultTable = new float[70];
-   private static RenderLayer noCull;
+   private static RenderType noCull;
    private static Object object2CullEntity;
    static final float vectorTransformAmount;
    private static float cabinAmount;
@@ -46,9 +46,9 @@ public final class RenderMatrixUtilsAmount {
    static final float[] slimTexturesAmounts = new float[]{0.46F, 0.14F, 0.46F};
    private static StateDefault stateDefault;
    private static long lastNanoTime;
-   private static final EntityModelLayer ENTITY_MODEL_LAYER = new EntityModelLayer(Identifier.ofVanilla("player_slim"), "main");
+   private static final ModelLayerLocation ENTITY_MODEL_LAYER = new ModelLayerLocation(Identifier.withDefaultNamespace("player_slim"), "main");
    private static ModelPart modelPart;
-   private static RenderLayer entityCutoutNoCull;
+   private static RenderType entityCutoutNoCull;
    private static int lastCamCornerSize;
    private static final float[] matrixTable = new float[3];
    private static final float[] neckTable = new float[70];
@@ -60,45 +60,45 @@ public final class RenderMatrixUtilsAmount {
    private static boolean cullEntityActive;
    private static float cabinFade;
    private static ModelPart modelPartModel;
-   private static RenderLayer entityCutoutNoCullCullEntity;
-   private static RenderLayer entityCutoutNoCullEntityRend;
+   private static RenderType entityCutoutNoCullCullEntity;
+   private static RenderType entityCutoutNoCullEntityRend;
    private static boolean neckActive;
    private static int maxPipelineCabinBound = 1;
-   private static final PlayerEntityRenderState PLAYER_ENTITY_RENDER_STATE = new PlayerEntityRenderState();
+   private static final AvatarRenderState PLAYER_ENTITY_RENDER_STATE = new AvatarRenderState();
    static float frameDeltaSeconds;
-   private static PlayerEntityModel cullEntityPlayerEntityModel;
-   private static final Identifier vanilla = Identifier.ofVanilla("textures/entity/player/wide/steve.png");
+   private static PlayerModel cullEntityPlayerEntityModel;
+   private static final Identifier vanilla = Identifier.withDefaultNamespace("textures/entity/player/wide/steve.png");
    private static final Vector3f VECTOR3F = new Vector3f();
    private static int camCornerValue = -1;
-   private static final PlayerEntityRenderState SITTING_RENDER_STATE = new PlayerEntityRenderState();
+   private static final AvatarRenderState SITTING_RENDER_STATE = new AvatarRenderState();
    private static final float[] table = new float[70];
-   private static RenderLayer entityCutout;
+   private static RenderType entityCutout;
    private static Object object3CamCorner;
-   private static final Identifier vanillaCullEntity = Identifier.ofVanilla("textures/entity/player/slim/alex.png");
+   private static final Identifier vanillaCullEntity = Identifier.withDefaultNamespace("textures/entity/player/slim/alex.png");
    private static float cabinMatrixAmount;
    static final float[] matrixRenderTable = new float[]{-0.52F, 0.56F, 0.64F};
-   private static RenderLayer eyes;
+   private static RenderType eyes;
    private static ModelPart modelEntityRender;
-   private static RenderLayer cullEntityRenderLayer;
+   private static RenderType cullEntityRenderLayer;
    private static final float[] DEFAULT_DEPTH_OFFSETS = new float[70];
 
-   public static void renderPipelineFlag(DrawContext context, int pipelineValue, int santaArmLimit, int pipelineValue3, int boopHeheBound, int pipelineValue5) {
+   public static void renderPipelineFlag(GuiGraphics context, int pipelineValue, int santaArmLimit, int pipelineValue3, int boopHeheBound, int pipelineValue5) {
       if (!pipelineFlag) {
          SantaArmUtils.renderBoopHehe(context, pipelineValue, santaArmLimit, pipelineValue3, boopHeheBound, pipelineValue5);
       }
    }
 
-   private static void handleVisiblePants(PlayerEntityRenderState playerEntityRenderState) {
-      playerEntityRenderState.hasVehicle = true;
-      playerEntityRenderState.hatVisible = true;
-      playerEntityRenderState.jacketVisible = true;
-      playerEntityRenderState.leftSleeveVisible = true;
-      playerEntityRenderState.rightSleeveVisible = true;
-      playerEntityRenderState.leftPantsLegVisible = true;
-      playerEntityRenderState.rightPantsLegVisible = true;
-      playerEntityRenderState.capeVisible = false;
-      playerEntityRenderState.spectator = false;
-      playerEntityRenderState.invisible = false;
+   private static void handleVisiblePants(AvatarRenderState playerEntityRenderState) {
+      playerEntityRenderState.isPassenger = true;
+      playerEntityRenderState.showHat = true;
+      playerEntityRenderState.showJacket = true;
+      playerEntityRenderState.showLeftSleeve = true;
+      playerEntityRenderState.showRightSleeve = true;
+      playerEntityRenderState.showLeftPants = true;
+      playerEntityRenderState.showRightPants = true;
+      playerEntityRenderState.showCape = false;
+      playerEntityRenderState.isSpectator = false;
+      playerEntityRenderState.isInvisible = false;
    }
 
    public static int getValue(int matrixValue, int matrixValue2, float matrixFactor) {
@@ -150,8 +150,8 @@ public final class RenderMatrixUtilsAmount {
       handleVectorTransform(matrix, vertices, vectorTransformValue, matrixValue9, matrixValue11, matrixValue12);
    }
 
-   private static void handleAmountsDefault(Entry entry, VertexConsumer vertices) {
-      Matrix4f positionMatrix = entry.getPositionMatrix();
+   private static void handleAmountsDefault(Pose entry, VertexConsumer vertices) {
+      Matrix4f positionMatrix = entry.pose();
       float legNeckAmount2 = (float)legNeckAmount;
       float defaultValue = ambBaked.getAmounts(StateDefault.defaultTable[0], StateDefault.defaultTable[2]);
       handleVertexVector(
@@ -203,7 +203,7 @@ public final class RenderMatrixUtilsAmount {
       return (float)(sinScaled - Math.floor(sinScaled));
    }
 
-   static RenderLayer getCutoutEntity() {
+   static RenderType getCutoutEntity() {
       return entityCutout;
    }
 
@@ -284,7 +284,7 @@ public final class RenderMatrixUtilsAmount {
                ambBaked2.handleAmount(PROJECTION_SCALE, vectorTransformAmount, matrixAmount);
                ambBaked2.handleColorsModels(stateDefault2, colorsModelsValues, camParyAmount2, cornerCamAmount2, camCornerAmount, camParyAmount, cornerCamAmount);
                return new Object[]{stateDefault2, ambBaked2, (System.nanoTime() - var6x) / 1000000L};
-            }, Util.getMainWorkerExecutor());
+            }, Util.backgroundExecutor());
          }
       }
    }
@@ -306,14 +306,14 @@ public final class RenderMatrixUtilsAmount {
       renderMatrix = null;
 
       try {
-         MinecraftClient.getInstance().gameRenderer.getEntityRenderDispatcher().getQueue().clear();
+         Minecraft.getInstance().gameRenderer.getFeatureRenderDispatcher().getSubmitNodeStorage().clear();
       } catch (Throwable e) {
       }
    }
 
    static void handleVectorTransform(Matrix4f matrix, VertexConsumer vertices, float vectorTransformValue, float vectorTransformValue2, float moonNeckValue, int matrixValue) {
       matrix.transformPosition(vectorTransformValue, vectorTransformValue2, moonNeckValue, VECTOR3F);
-      vertices.vertex(VECTOR3F.x, VECTOR3F.y, VECTOR3F.z, matrixValue, 0.5F, 0.5F, OverlayTexture.DEFAULT_UV, 15728880, PROJECTION_SCALE, vectorTransformAmount, matrixAmount);
+      vertices.addVertex(VECTOR3F.x, VECTOR3F.y, VECTOR3F.z, matrixValue, 0.5F, 0.5F, OverlayTexture.NO_OVERLAY, 15728880, PROJECTION_SCALE, vectorTransformAmount, matrixAmount);
    }
 
    public static int getValue(int matrixValue) {
@@ -344,7 +344,7 @@ public final class RenderMatrixUtilsAmount {
    }
 
    private static boolean isCullEntity() {
-      MinecraftClient instance = MinecraftClient.getInstance();
+      Minecraft instance = Minecraft.getInstance();
       Object model = getModel(instance);
       int cullEntityValue = CornerCamUtils.getValue();
       if (stateDefault == null || ambBaked == null || object2CullEntity != model || camCornerValue != cullEntityValue) {
@@ -364,25 +364,25 @@ public final class RenderMatrixUtilsAmount {
 
       if (playerEntityModel == null) {
          ModelPartUtils.handleIdentifierIdentifiers(instance);
-         playerEntityModel = new PlayerEntityModel(instance.getLoadedEntityModels().getModelPart(EntityModelLayers.PLAYER), false);
-         cullEntityPlayerEntityModel = new PlayerEntityModel(instance.getLoadedEntityModels().getModelPart(ENTITY_MODEL_LAYER), true);
-         noCull = RenderLayers.entityCutoutNoCull(vanilla);
-         cullEntityRenderLayer = RenderLayers.entityCutoutNoCull(vanillaCullEntity);
+         playerEntityModel = new PlayerModel(instance.getEntityModels().bakeLayer(ModelLayers.PLAYER), false);
+         cullEntityPlayerEntityModel = new PlayerModel(instance.getEntityModels().bakeLayer(ENTITY_MODEL_LAYER), true);
+         noCull = RenderTypes.entityCutoutNoCull(vanilla);
+         cullEntityRenderLayer = RenderTypes.entityCutoutNoCull(vanillaCullEntity);
          modelPartModel = ModelPartUtils.getModel7();
          modelEntityRender = ModelPartUtils.getModel8();
          modelPart = ModelPartUtils.getModel3();
-         renderLayers = new RenderLayer[ModelPartUtils.presentBlueIdentifiers.length];
+         renderLayers = new RenderType[ModelPartUtils.presentBlueIdentifiers.length];
 
          for (int i = 0; i < renderLayers.length; i++) {
-            renderLayers[i] = RenderLayers.entityCutoutNoCull(ModelPartUtils.presentBlueIdentifiers[i]);
+            renderLayers[i] = RenderTypes.entityCutoutNoCull(ModelPartUtils.presentBlueIdentifiers[i]);
          }
 
-         entityCutoutNoCullEntityRend = RenderLayers.entityCutoutNoCull(ModelPartUtils.STOCKING_TEXTURE);
-         entityCutoutNoCull = RenderLayers.entityCutoutNoCull(ModelPartUtils.STAR_TEXTURE);
+         entityCutoutNoCullEntityRend = RenderTypes.entityCutoutNoCull(ModelPartUtils.STOCKING_TEXTURE);
+         entityCutoutNoCull = RenderTypes.entityCutoutNoCull(ModelPartUtils.STAR_TEXTURE);
          modelCullEntity = ModelPartUtils.getModel5();
-         entityCutoutNoCullCullEntity = RenderLayers.entityCutoutNoCull(ModelPartUtils.MUG_TEXTURE);
-         entityCutout = RenderLayers.entityCutout(ModelPartUtils.BULB_TEXTURE);
-         eyes = RenderLayers.eyes(ModelPartUtils.GLOW_TEXTURE);
+         entityCutoutNoCullCullEntity = RenderTypes.entityCutoutNoCull(ModelPartUtils.MUG_TEXTURE);
+         entityCutout = RenderTypes.entityCutout(ModelPartUtils.BULB_TEXTURE);
+         eyes = RenderTypes.eyes(ModelPartUtils.GLOW_TEXTURE);
          handleVisiblePants(PLAYER_ENTITY_RENDER_STATE);
          handleVisiblePants(SITTING_RENDER_STATE);
       }
@@ -396,17 +396,17 @@ public final class RenderMatrixUtilsAmount {
       float x2 = VECTOR3F.x;
       float y2 = VECTOR3F.y;
       float z2 = VECTOR3F.z;
-      vertices.vertex(x2 - vertexVectorValue4, y2 - vertexVectorValue4, z2, vertexVectorValue5, 0.0F, 1.0F, OverlayTexture.DEFAULT_UV, 15728880, 0.0F, 0.0F, 1.0F);
-      vertices.vertex(x2 + vertexVectorValue4, y2 - vertexVectorValue4, z2, vertexVectorValue5, 1.0F, 1.0F, OverlayTexture.DEFAULT_UV, 15728880, 0.0F, 0.0F, 1.0F);
-      vertices.vertex(x2 + vertexVectorValue4, y2 + vertexVectorValue4, z2, vertexVectorValue5, 1.0F, 0.0F, OverlayTexture.DEFAULT_UV, 15728880, 0.0F, 0.0F, 1.0F);
-      vertices.vertex(x2 - vertexVectorValue4, y2 + vertexVectorValue4, z2, vertexVectorValue5, 0.0F, 0.0F, OverlayTexture.DEFAULT_UV, 15728880, 0.0F, 0.0F, 1.0F);
+      vertices.addVertex(x2 - vertexVectorValue4, y2 - vertexVectorValue4, z2, vertexVectorValue5, 0.0F, 1.0F, OverlayTexture.NO_OVERLAY, 15728880, 0.0F, 0.0F, 1.0F);
+      vertices.addVertex(x2 + vertexVectorValue4, y2 - vertexVectorValue4, z2, vertexVectorValue5, 1.0F, 1.0F, OverlayTexture.NO_OVERLAY, 15728880, 0.0F, 0.0F, 1.0F);
+      vertices.addVertex(x2 + vertexVectorValue4, y2 + vertexVectorValue4, z2, vertexVectorValue5, 1.0F, 0.0F, OverlayTexture.NO_OVERLAY, 15728880, 0.0F, 0.0F, 1.0F);
+      vertices.addVertex(x2 - vertexVectorValue4, y2 + vertexVectorValue4, z2, vertexVectorValue5, 0.0F, 0.0F, OverlayTexture.NO_OVERLAY, 15728880, 0.0F, 0.0F, 1.0F);
    }
 
    static boolean canCabinMatrix(float cabinMatrixValue, float cabinMatrixValue2, float[] cabinMatrixValues, float[] cabinMatrixValues2, int orderWindowLimit, float orderValue, float cabinAmount4, float cabinMatrixFactor, float rocketsElytraBound, boolean cabinMatrixFlag, float matrixRenderValue) {
       if (cullEntityActive && !pipelineFlag && (renderMatrix != null || RenderMatrix.isFlag())) {
          try {
-            MinecraftClient instance = MinecraftClient.getInstance();
-            float scaleFactor = instance.getWindow().getScaleFactor();
+            Minecraft instance = Minecraft.getInstance();
+            float scaleFactor = instance.getWindow().getGuiScale();
             float cabinMatrixFactor3 = RenderMatrix.getAmount(cabinMatrixFactor, rocketsElytraBound, scaleFactor);
             int textureCreateBound;
             int rocketsBuyBound;
@@ -491,8 +491,8 @@ public final class RenderMatrixUtilsAmount {
    static void updateRenderPipeline() {
       if (!pipelineFlag && isPipelineFlag()) {
          try {
-            MinecraftClient instance = MinecraftClient.getInstance();
-            if (instance.getBlockRenderManager() == null) {
+            Minecraft instance = Minecraft.getInstance();
+            if (instance.getBlockRenderer() == null) {
                return;
             }
 
@@ -535,7 +535,7 @@ public final class RenderMatrixUtilsAmount {
             }
          }
 
-         boolean windowFocused = MinecraftClient.getInstance().isWindowFocused();
+         boolean windowFocused = Minecraft.getInstance().isWindowActive();
          if (!windowFocused) {
             PartNeckUtils.updateTime();
          }
@@ -552,7 +552,7 @@ public final class RenderMatrixUtilsAmount {
       }
    }
 
-   public static void renderPipelineFlag(DrawContext context, int pipelineValue, int ctxOffset, float merryFactor, float pipelineValue4) {
+   public static void renderPipelineFlag(GuiGraphics context, int pipelineValue, int ctxOffset, float merryFactor, float pipelineValue4) {
       if (!pipelineFlag) {
          PartNeckUtils.renderMerryAmount(context, pipelineValue, ctxOffset, merryFactor, pipelineValue4);
       }
@@ -584,8 +584,8 @@ public final class RenderMatrixUtilsAmount {
       return round << 24 | matrixValue & 16777215;
    }
 
-   private static void handleDefaultAmounts(Entry entry, VertexConsumer vertices) {
-      Matrix4f positionMatrix = entry.getPositionMatrix();
+   private static void handleDefaultAmounts(Pose entry, VertexConsumer vertices) {
+      Matrix4f positionMatrix = entry.pose();
       handleMoonNeck(positionMatrix, vertices);
 
       for (int i = 0; i < 70; i++) {
@@ -614,17 +614,17 @@ public final class RenderMatrixUtilsAmount {
       }
    }
 
-   private static void handleCustomSubmit(MatrixStack matrices, OrderedRenderCommandQueue orderedRenderCommandQueue) {
+   private static void handleCustomSubmit(PoseStack matrices, SubmitNodeCollector orderedRenderCommandQueue) {
       handleMatrixMul(matrices);
-      orderedRenderCommandQueue.submitCustom(matrices, eyes, RenderMatrixUtilsAmount::handleAmountsDefault);
+      orderedRenderCommandQueue.submitCustomGeometry(matrices, eyes, RenderMatrixUtilsAmount::handleAmountsDefault);
       PartNeckUtils.handleNeckChild(matrices, orderedRenderCommandQueue);
    }
 
-   static void handlePartModel(MatrixStack matrices, OrderedRenderCommandQueue orderedRenderCommandQueue, float x2, float y2, float z2, float partModelValue, float degrees, int i) {
+   static void handlePartModel(PoseStack matrices, SubmitNodeCollector orderedRenderCommandQueue, float x2, float y2, float z2, float partModelValue, float degrees, int i) {
       if (modelPartModel != null) {
-         matrices.push();
+         matrices.pushPose();
          matrices.translate(x2, y2, z2);
-         matrices.multiply(new Quaternionf().rotateY((float)Math.toRadians(degrees)));
+         matrices.mulPose(new Quaternionf().rotateY((float)Math.toRadians(degrees)));
          float yawScaled = partModelValue * 1.3F;
          matrices.scale(yawScaled, -yawScaled, -yawScaled);
          orderedRenderCommandQueue.submitModelPart(
@@ -632,12 +632,12 @@ public final class RenderMatrixUtilsAmount {
             matrices,
             renderLayers[Math.floorMod(i, renderLayers.length)],
             15728880,
-            OverlayTexture.DEFAULT_UV,
+            OverlayTexture.NO_OVERLAY,
             null,
             getBoostTint(x2, y2 + 0.4F, z2),
             null
          );
-         matrices.pop();
+         matrices.popPose();
       }
    }
 
@@ -652,14 +652,14 @@ public final class RenderMatrixUtilsAmount {
       handleVectorTransform(matrix, vertices, matrixValue, matrixValue5, moonNeckValue, matrixValue6);
    }
 
-   static void handleMatrixMul(MatrixStack matrices) {
-      Entry entry = matrices.peek();
-      entry.getPositionMatrix().mul(CORNER_CAM.viewMatrix);
-      entry.getNormalMatrix().mul(CORNER_CAM.camCornerMatrix3f);
+   static void handleMatrixMul(PoseStack matrices) {
+      Pose entry = matrices.last();
+      entry.pose().mul(CORNER_CAM.viewMatrix);
+      entry.normal().mul(CORNER_CAM.camCornerMatrix3f);
    }
 
-   private static Object getModel(MinecraftClient client) {
-      return client.getBlockRenderManager().getModels().getModel(Blocks.WHITE_CONCRETE.getDefaultState());
+   private static Object getModel(Minecraft client) {
+      return client.getBlockRenderer().getBlockModelShaper().getBlockModel(Blocks.WHITE_CONCRETE.defaultBlockState());
    }
 
    public static boolean canPipelineFlag(double pipelineValue, double heightAmount, int button) {
@@ -692,23 +692,23 @@ public final class RenderMatrixUtilsAmount {
       }
    }
 
-   private static void handleEntityRender(MatrixStack matrices, OrderedRenderCommandQueue orderedRenderCommandQueue) {
+   private static void handleEntityRender(PoseStack matrices, SubmitNodeCollector orderedRenderCommandQueue) {
       handleMatrixMul(matrices);
-      orderedRenderCommandQueue.submitCustom(matrices, TexturedRenderLayers.getEntityCutout(), ambBaked::handleVectorPosition);
-      orderedRenderCommandQueue.submitCustom(matrices, entityCutout, RenderMatrixUtilsAmount::handleDefaultAmounts);
+      orderedRenderCommandQueue.submitCustomGeometry(matrices, Sheets.cutoutBlockSheet(), ambBaked::handleVectorPosition);
+      orderedRenderCommandQueue.submitCustomGeometry(matrices, entityCutout, RenderMatrixUtilsAmount::handleDefaultAmounts);
       float legNeckAmount2 = (float)legNeckAmount;
       float[] merryAmounts = PartNeckUtils.getMerryAmounts();
-      PLAYER_ENTITY_RENDER_STATE.age = legNeckAmount2 * 20.0F;
-      SITTING_RENDER_STATE.age = legNeckAmount2 * 20.0F + 37.0F;
+      PLAYER_ENTITY_RENDER_STATE.ageInTicks = legNeckAmount2 * 20.0F;
+      SITTING_RENDER_STATE.ageInTicks = legNeckAmount2 * 20.0F + 37.0F;
       if (merryAmounts != null) {
-         PLAYER_ENTITY_RENDER_STATE.relativeHeadYaw = getAmount(StateDefault.entityRenderTable, merryAmounts);
-         SITTING_RENDER_STATE.relativeHeadYaw = getAmount(StateDefault.table, merryAmounts);
-         PLAYER_ENTITY_RENDER_STATE.pitch = SITTING_RENDER_STATE.pitch = -4.0F;
+         PLAYER_ENTITY_RENDER_STATE.yRot = getAmount(StateDefault.entityRenderTable, merryAmounts);
+         SITTING_RENDER_STATE.yRot = getAmount(StateDefault.table, merryAmounts);
+         PLAYER_ENTITY_RENDER_STATE.xRot = SITTING_RENDER_STATE.xRot = -4.0F;
       } else {
-         PLAYER_ENTITY_RENDER_STATE.relativeHeadYaw = 26.0F * (float)Math.sin(legNeckAmount2 * 0.21) - 8.0F;
-         PLAYER_ENTITY_RENDER_STATE.pitch = 6.0F + 4.0F * (float)Math.sin(legNeckAmount2 * 0.33);
-         SITTING_RENDER_STATE.relativeHeadYaw = -22.0F * (float)Math.sin(legNeckAmount2 * 0.17 + 1.2) + 10.0F;
-         SITTING_RENDER_STATE.pitch = 4.0F + 5.0F * (float)Math.sin(legNeckAmount2 * 0.29 + 0.4);
+         PLAYER_ENTITY_RENDER_STATE.yRot = 26.0F * (float)Math.sin(legNeckAmount2 * 0.21) - 8.0F;
+         PLAYER_ENTITY_RENDER_STATE.xRot = 6.0F + 4.0F * (float)Math.sin(legNeckAmount2 * 0.33);
+         SITTING_RENDER_STATE.yRot = -22.0F * (float)Math.sin(legNeckAmount2 * 0.17 + 1.2) + 10.0F;
+         SITTING_RENDER_STATE.xRot = 4.0F + 5.0F * (float)Math.sin(legNeckAmount2 * 0.29 + 0.4);
       }
 
       handleSitTranslate(matrices, orderedRenderCommandQueue, playerEntityModel, PLAYER_ENTITY_RENDER_STATE, noCull, StateDefault.entityRenderTable);
@@ -727,21 +727,21 @@ public final class RenderMatrixUtilsAmount {
 
       for (int j = 0; j < stateDefault.entityRenderPoints.size(); j++) {
          float[] entityRenderValues2 = stateDefault.entityRenderPoints.get(j);
-         matrices.push();
+         matrices.pushPose();
          matrices.translate(entityRenderValues2[0], entityRenderValues2[1], entityRenderValues2[2]);
-         matrices.multiply(new Quaternionf().rotateZ(entityRenderValues2[3] + 0.04F * (float)Math.sin(legNeckAmount2 * 0.9 + j)));
+         matrices.mulPose(new Quaternionf().rotateZ(entityRenderValues2[3] + 0.04F * (float)Math.sin(legNeckAmount2 * 0.9 + j)));
          matrices.scale(1.5F, -1.5F, -1.5F);
-         orderedRenderCommandQueue.submitModelPart(modelEntityRender, matrices, entityCutoutNoCullEntityRend, 15728880, OverlayTexture.DEFAULT_UV, null, getBoostTint(entityRenderValues2[0], entityRenderValues2[1], entityRenderValues2[2]), null);
-         matrices.pop();
+         orderedRenderCommandQueue.submitModelPart(modelEntityRender, matrices, entityCutoutNoCullEntityRend, 15728880, OverlayTexture.NO_OVERLAY, null, getBoostTint(entityRenderValues2[0], entityRenderValues2[1], entityRenderValues2[2]), null);
+         matrices.popPose();
       }
 
-      matrices.push();
+      matrices.pushPose();
       float[] defaultPosition = StateDefault.DEFAULT_POSITION;
       matrices.translate(defaultPosition[0], defaultPosition[1] + 0.05F * (float)Math.sin(legNeckAmount2 * 1.3), defaultPosition[2]);
-      matrices.multiply(new Quaternionf().rotateY(0.35F * (float)Math.sin(legNeckAmount2 * 0.6)));
+      matrices.mulPose(new Quaternionf().rotateY(0.35F * (float)Math.sin(legNeckAmount2 * 0.6)));
       matrices.scale(1.3F, -1.3F, -1.3F);
-      orderedRenderCommandQueue.submitModelPart(modelPart, matrices, entityCutoutNoCull, 15728880, OverlayTexture.DEFAULT_UV, null, -1, null);
-      matrices.pop();
+      orderedRenderCommandQueue.submitModelPart(modelPart, matrices, entityCutoutNoCull, 15728880, OverlayTexture.NO_OVERLAY, null, -1, null);
+      matrices.popPose();
       PartNeckUtils.handleLimbAmount(matrices, orderedRenderCommandQueue);
    }
 
@@ -749,21 +749,21 @@ public final class RenderMatrixUtilsAmount {
    }
 
    private static void handleSitTranslate(
-      MatrixStack matrices, OrderedRenderCommandQueue orderedRenderCommandQueue, PlayerEntityModel playerEntityModel, PlayerEntityRenderState angles, RenderLayer renderLayer, float[] sitTranslateValues
+      PoseStack matrices, SubmitNodeCollector orderedRenderCommandQueue, PlayerModel playerEntityModel, AvatarRenderState angles, RenderType renderLayer, float[] sitTranslateValues
    ) {
-      matrices.push();
+      matrices.pushPose();
       matrices.translate(sitTranslateValues[0], sitTranslateValues[1] + CornerCamUtils.getAmount("sit.y", -0.14F), sitTranslateValues[2]);
-      matrices.multiply(new Quaternionf().rotateY((float)Math.toRadians(sitTranslateValues[3])));
+      matrices.mulPose(new Quaternionf().rotateY((float)Math.toRadians(sitTranslateValues[3])));
       matrices.scale(0.9375F, -0.9375F, -0.9375F);
       matrices.translate(0.0F, -1.501F, 0.0F);
-      orderedRenderCommandQueue.submitModel(playerEntityModel, angles, matrices, renderLayer, 15728880, OverlayTexture.DEFAULT_UV, getBoostTint(sitTranslateValues[0], 1.2F, sitTranslateValues[2]), null, 0, null);
-      playerEntityModel.setAngles(angles);
-      matrices.push();
-      playerEntityModel.rightArm.applyTransform(matrices);
+      orderedRenderCommandQueue.submitModel(playerEntityModel, angles, matrices, renderLayer, 15728880, OverlayTexture.NO_OVERLAY, getBoostTint(sitTranslateValues[0], 1.2F, sitTranslateValues[2]), null, 0, null);
+      playerEntityModel.setupAnim(angles);
+      matrices.pushPose();
+      playerEntityModel.rightArm.translateAndRotate(matrices);
       matrices.translate(-0.025F, 0.6F, -0.0375F);
-      matrices.multiply(new Quaternionf().rotateX(-playerEntityModel.rightArm.pitch - 0.15F));
-      orderedRenderCommandQueue.submitModelPart(modelCullEntity, matrices, entityCutoutNoCullCullEntity, 15728880, OverlayTexture.DEFAULT_UV, null, getBoostTint(sitTranslateValues[0], 1.0F, sitTranslateValues[2]), null);
-      matrices.pop();
-      matrices.pop();
+      matrices.mulPose(new Quaternionf().rotateX(-playerEntityModel.rightArm.xRot - 0.15F));
+      orderedRenderCommandQueue.submitModelPart(modelCullEntity, matrices, entityCutoutNoCullCullEntity, 15728880, OverlayTexture.NO_OVERLAY, null, getBoostTint(sitTranslateValues[0], 1.0F, sitTranslateValues[2]), null);
+      matrices.popPose();
+      matrices.popPose();
    }
 }

@@ -4,7 +4,7 @@ import com.matrix.client.MatrixClient;
 import com.matrix.client.config.IntegerSetting;
 import com.matrix.client.render.RenderMatrixUtilsRelease;
 import java.awt.Color;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.GuiGraphics;
 import com.matrix.client.utils.QuintBounceType;
 import com.matrix.client.utils.QuintScissor;
 
@@ -18,7 +18,7 @@ public class IntegerFlag {
    private int integerValue;
    private int boundsHeight;
 
-   public void renderRendererFont(DrawContext context, int rendererFontLimit, int mouseY) {
+   public void renderRendererFont(GuiGraphics context, int rendererFontLimit, int mouseY) {
       String rendererFontText = this.next.getSettingName() + ": " + this.next.getValue();
       MatrixClient.fontRenderer().handleForStringFloat(rendererFontText, this.integerValue + 4, this.boundsY + 4, new Color(-3947581));
       String formatTextMax = this.next.getHintLabel();

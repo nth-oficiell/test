@@ -1,7 +1,7 @@
 package com.matrix.client.utils;
 
 import com.matrix.client.world.HimEtaData;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class DefenseChooser {
    public static final int UNIT_VALUE = 1;

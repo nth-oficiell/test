@@ -5,13 +5,13 @@ import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.DoubleSetting;
 import com.matrix.client.gui.TickProgress;
 import com.matrix.client.utils.IconsPngType;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import ai.auth.Module;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.network.PlayerListEntry;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
 
 /**
  * Tells you when a hit will actually land: the attack cooldown is ready, the target is in
@@ -37,33 +37,33 @@ public class HitWindow extends Module {
       this.progress = 0.0F;
       this.open = false;
       this.distance = 0.0;
-      if (mc.player == null || mc.world == null) {
+      if (mc.player == null || mc.level == null) {
          return;
       }
 
-      this.progress = mc.player.getAttackCooldownProgress(0.5F);
+      this.progress = mc.player.getAttackStrengthScale(0.5F);
       this.ping = this.latency();
-      if (mc.targetedEntity instanceof LivingEntity target && target != mc.player && target.isAlive()) {
-         Box box = target.getBoundingBox();
+      if (mc.crosshairPickEntity instanceof LivingEntity target && target != mc.player && target.isAlive()) {
+         AABB box = target.getBoundingBox();
          if (this.lead.isEnabled() && this.ping > 0) {
-            box = box.offset(target.getVelocity().multiply(this.ping / 50.0));
+            box = box.move(target.getDeltaMovement().scale(this.ping / 50.0));
          }
 
-         Vec3d eye = mc.player.getEyePos();
-         double x = MathHelper.clamp(eye.x, box.minX, box.maxX);
-         double y = MathHelper.clamp(eye.y, box.minY, box.maxY);
-         double z = MathHelper.clamp(eye.z, box.minZ, box.maxZ);
-         this.distance = eye.distanceTo(new Vec3d(x, y, z));
+         Vec3 eye = mc.player.getEyePosition();
+         double x = Mth.clamp(eye.x, box.minX, box.maxX);
+         double y = Mth.clamp(eye.y, box.minY, box.maxY);
+         double z = Mth.clamp(eye.z, box.minZ, box.maxZ);
+         this.distance = eye.distanceTo(new Vec3(x, y, z));
          this.open = this.progress >= 0.92F && this.distance <= this.range.getValue();
       }
    }
 
    private int latency() {
-      if (mc.getNetworkHandler() == null || mc.player == null) {
+      if (mc.getConnection() == null || mc.player == null) {
          return 0;
       }
 
-      PlayerListEntry entry = mc.getNetworkHandler().getPlayerListEntry(mc.player.getUuid());
+      PlayerInfo entry = mc.getConnection().getPlayerInfo(mc.player.getUUID());
       return entry == null ? 0 : Math.max(0, entry.getLatency());
    }
 
@@ -73,9 +73,9 @@ public class HitWindow extends Module {
          return;
       }
 
-      DrawContext context = tickProgress.drawContext;
-      int centerX = mc.getWindow().getScaledWidth() / 2;
-      int centerY = mc.getWindow().getScaledHeight() / 2;
+      GuiGraphics context = tickProgress.drawContext;
+      int centerX = mc.getWindow().getGuiScaledWidth() / 2;
+      int centerY = mc.getWindow().getGuiScaledHeight() / 2;
       int width = 44;
       int height = 3;
 
@@ -83,18 +83,18 @@ public class HitWindow extends Module {
          int x = centerX - width / 2;
          int y = centerY + 13;
          context.fill(x - 1, y - 1, x + width + 1, y + height + 1, 0x99120B14);
-         int fill = MathHelper.floor(MathHelper.clamp(this.progress, 0.0F, 1.0F) * width);
+         int fill = Mth.floor(Mth.clamp(this.progress, 0.0F, 1.0F) * width);
          context.fill(x, y, x + fill, y + height, this.open ? 0xFF3BE07A : 0xFFE0B13B);
          if (this.open) {
             String text = "HIT";
-            context.drawText(
-               mc.textRenderer, text, centerX - mc.textRenderer.getWidth(text) / 2, centerY - 20, 0xFF3BE07A, true
+            context.drawString(
+               mc.font, text, centerX - mc.font.width(text) / 2, centerY - 20, 0xFF3BE07A, true
             );
          }
 
          if (this.pingText.isEnabled()) {
             String text = this.ping + "ms";
-            context.drawText(mc.textRenderer, text, x + width + 4, y - 3, 0xFF9C8F8F, false);
+            context.drawString(mc.font, text, x + width + 4, y - 3, 0xFF9C8F8F, false);
          }
       }
    }

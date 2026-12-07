@@ -11,24 +11,24 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Predicate;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.damage.DamageTypes;
-import net.minecraft.entity.decoration.EndCrystalEntity;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.util.Mth;
+import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.BonusLevelData;
 import com.matrix.client.utils.HandleTime;
 import com.matrix.client.utils.RefBareData;
 
 public final class UnsafeEntityUtils {
    private static final int UNUSED_ONE = 1;
-   private static final MinecraftClient unsafeEntityMinecraftClient = MinecraftClient.getInstance();
+   private static final Minecraft unsafeEntityMinecraftClient = Minecraft.getInstance();
 
    private static UnsafeEntityUtils.Forced getDataForString(String unsafeEntityText) {
       return new UnsafeEntityUtils.Forced(false, unsafeEntityText, 0.0F, 0.0F, 0.0F, Double.NEGATIVE_INFINITY);
@@ -46,7 +46,7 @@ public final class UnsafeEntityUtils {
          UnsafeEntityUtils.Request zeroLivingData = ctx.zeroLivingData;
          BlockPos blockPos = new BlockPos(x2, y2, z2);
          if (!(BlockEntityUtils.getMinMax(ctx.ignored, BlockEntityUtils.getBox(blockPos)) >= 3.0)) {
-            Vec3d vec3d = BlockEntityUtils.getVec3d(blockPos);
+            Vec3 vec3d = BlockEntityUtils.getVec3d(blockPos);
             if (BlockEntityUtils.canFlag(ctx.ignored, vec3d, zeroLivingData.viewYaw(), ctx.minData.planCone())) {
                boolean bedrockObsidian = BlockEntityUtils.canBedrockObsidian(blockPos);
                HandleTime guards = zeroLivingData.guards();
@@ -65,8 +65,8 @@ public final class UnsafeEntityUtils {
                   return;
                }
 
-               Box box = BlockEntityUtils.getBox3(blockPos);
-               Box box2 = bedrockObsidian ? null : BlockEntityUtils.getBoxForBlockPos(blockPos);
+               AABB box = BlockEntityUtils.getBox3(blockPos);
+               AABB box2 = bedrockObsidian ? null : BlockEntityUtils.getBoxForBlockPos(blockPos);
                if (!canIntersectsBox(ctx.livingZeroPredicted, box, box2)) {
                   if (ctx.boundingBoxPredicted == null
                      || !canIntersectsBox(ctx.boundingBoxPredicted, box, box2) && !canIntersectsBox(ctx.ctxPredicted, box, box2)) {
@@ -92,9 +92,9 @@ public final class UnsafeEntityUtils {
    }
 
    static BlockEntityUtils.Support getFaceDown(BlockEntityUtils.Support support, BlockPos pos) {
-      return support != null && support.pos() != null && support.face() != null && support.pos().offset(support.face()).equals(pos)
+      return support != null && support.pos() != null && support.face() != null && support.pos().relative(support.face()).equals(pos)
          ? support
-         : new BlockEntityUtils.Support(pos.down(), Direction.UP);
+         : new BlockEntityUtils.Support(pos.below(), Direction.UP);
    }
 
    private static UnsafeEntityUtils.Forced getLootIntersects(UnsafeEntityUtils.Ctx ctx, BlockPos pos, BlockPos pos2) {
@@ -109,7 +109,7 @@ public final class UnsafeEntityUtils {
             && (zeroLivingData.guards() == null || !zeroLivingData.guards().canFlagForLong(pos.asLong(), zeroLivingData.nowMs()))
             && BlockEntityUtils.canBlockState(faceDown.pos(), faceDown.face())
             && BlockEntityUtils.isEmpty(pos)) {
-            Box box = BlockEntityUtils.getBoxForBlockPos(pos);
+            AABB box = BlockEntityUtils.getBoxForBlockPos(pos);
             if (!ctx.livingZeroPredicted.box().intersects(box)
                && !ctx.player.getBoundingBox().intersects(box)
                && !ctx.boxBoundingPredicted.box().intersects(box)) {
@@ -125,13 +125,13 @@ public final class UnsafeEntityUtils {
                if (amountsSquared == null) {
                   return getDataForString("far");
                } else {
-                  Vec3d vec3d = BlockEntityUtils.getVec3d(pos2);
+                  Vec3 vec3d = BlockEntityUtils.getVec3d(pos2);
                   if (ctx.canZeroLiving(vec3d)) {
                      return getDataForString("loot");
                   } else {
                      UnsafeEntityUtils.Hit zeroLiving = ctx.getZeroLiving(vec3d, pos2, true, ctx.lootValue, false);
                      double lootIntersectsValue = PosBlockUtilsBonus.getBonusWeight(
-                           zeroLiving.targetDamage(), zeroLiving.pops(), zeroLiving.kills(), zeroLiving.selfCost(), ctx.getZeroLiving(amountsSquared.getPos()), true, ctx.minData
+                           zeroLiving.targetDamage(), zeroLiving.pops(), zeroLiving.kills(), zeroLiving.selfCost(), ctx.getZeroLiving(amountsSquared.getLocation()), true, ctx.minData
                         )
                         + ctx.tradeMode.getAmountForFloat(zeroLiving.knock());
                      return !ctx.canFlag(zeroLiving.selfFull(), zeroLiving.selfCost(), zeroLiving.targetDamage(), zeroLiving.knock(), zeroLiving.pops(), zeroLiving.kills())
@@ -148,25 +148,25 @@ public final class UnsafeEntityUtils {
       }
    }
 
-   private static float getDistanceLiving(UnsafeEntityUtils.Ctx ctx, Vec3d vec) {
+   private static float getDistanceLiving(UnsafeEntityUtils.Ctx ctx, Vec3 vec) {
       return PosBlockUtilsBonus.getToughnessEpf(BlockEntityUtils.getAmount(ctx.livingEntity, ctx.livingZeroPredicted.feet().distanceTo(vec), 6.0F), ctx.attributeArmorLivingZero);
    }
 
-   private static boolean canBoundingBox(UnsafeEntityUtils.Ctx ctx, Vec3d vec) {
-      Vec3d feet = ctx.livingZeroPredicted.feet();
+   private static boolean canBoundingBox(UnsafeEntityUtils.Ctx ctx, Vec3 vec) {
+      Vec3 feet = ctx.livingZeroPredicted.feet();
       double deltaY = vec.y - feet.y;
       double hypot = Math.hypot(vec.x - feet.x, vec.z - feet.z);
       return PosBlockUtilsBonus.canLevelAdj(deltaY, hypot, ctx.minData);
    }
 
-   private static UnsafeEntityUtils.Forced getIgnoredFar(UnsafeEntityUtils.Ctx ctx, EndCrystalEntity endCrystalEntity) {
+   private static UnsafeEntityUtils.Forced getIgnoredFar(UnsafeEntityUtils.Ctx ctx, EndCrystal endCrystalEntity) {
       UnsafeEntityUtils.Request zeroLivingData = ctx.zeroLivingData;
       if (endCrystalEntity != null && endCrystalEntity.isAlive() && !endCrystalEntity.isRemoved()) {
          if (zeroLivingData.guards() != null && zeroLivingData.guards().canFlag(endCrystalEntity.getId(), zeroLivingData.nowMs())) {
             return getDataForString("ignored");
          } else if (BlockEntityUtils.getMinMax(ctx.ignored, endCrystalEntity.getBoundingBox()) >= 3.0) {
             return getDataForString("far");
-         } else if (ctx.canZeroLiving(endCrystalEntity.getEntityPos())) {
+         } else if (ctx.canZeroLiving(endCrystalEntity.position())) {
             return getDataForString("loot");
          } else {
             UnsafeEntityUtils.BreakEval livingZero = ctx.getLivingZero(endCrystalEntity);
@@ -180,24 +180,24 @@ public final class UnsafeEntityUtils {
    }
 
    private static UnsafeEntityUtils.Plan getPosObsidian(UnsafeEntityUtils.Request request) {
-      ClientPlayerEntity player = unsafeEntityMinecraftClient.player;
-      Vec3d eyePos = player.getEyePos();
+      LocalPlayer player = unsafeEntityMinecraftClient.player;
+      Vec3 eyePos = player.getEyePosition();
       int id = request.target().getId();
       boolean posObsidianFlag = false;
       boolean posObsidianFlag2 = false;
       boolean posObsidianFlag3 = false;
-      EndCrystalEntity endCrystalEntity = null;
+      EndCrystal endCrystalEntity = null;
       double posObsidianValue = -1.0;
-      Box expand = player.getBoundingBox().expand(5.0);
+      AABB expand = player.getBoundingBox().inflate(5.0);
 
-      for (EndCrystalEntity getEntitiesByClassItem : unsafeEntityMinecraftClient.world.getEntitiesByClass(EndCrystalEntity.class, expand, endCrystalEntity3 -> endCrystalEntity3.isAlive() && !endCrystalEntity3.isRemoved())) {
+      for (EndCrystal getEntitiesByClassItem : unsafeEntityMinecraftClient.level.getEntitiesOfClass(EndCrystal.class, expand, endCrystalEntity3 -> endCrystalEntity3.isAlive() && !endCrystalEntity3.isRemoved())) {
          if (!request.guards().canFlag(getEntitiesByClassItem.getId(), request.nowMs()) && !request.guards().canTick(getEntitiesByClassItem.getId(), request.tick(), request.reattackTicks())) {
-            Box boundingBox = getEntitiesByClassItem.getBoundingBox();
+            AABB boundingBox = getEntitiesByClassItem.getBoundingBox();
             if (!(BlockEntityUtils.getMinMax(eyePos, boundingBox) >= 3.0) && BlockEntityUtils.canFlag(eyePos, boundingBox.getCenter(), request.viewYaw(), 90.0)) {
                if (BlockEntityUtils.getVec3d(boundingBox, getEntitiesByClassItem, eyePos, request.fromYaw(), request.fromPitch(), 3.0) == null) {
                   posObsidianFlag3 = true;
                } else {
-                  Vec3d entityPos = getEntitiesByClassItem.getEntityPos();
+                  Vec3 entityPos = getEntitiesByClassItem.position();
                   if (!BlockEntityUtils.canAbsorptionHealth(entityPos, null, request.antiSuicide(), request.maxSelfDamage())) {
                      posObsidianFlag2 = true;
                   } else {
@@ -215,9 +215,9 @@ public final class UnsafeEntityUtils {
       if (endCrystalEntity != null) {
          return new UnsafeEntityUtils.Plan(ImmutablePos.getImmutableBreak(endCrystalEntity, posObsidianValue, request.tick(), id), null);
       } else {
-         int floor = MathHelper.floor(player.getX());
-         int floor3 = MathHelper.floor(player.getY());
-         int floor4 = MathHelper.floor(player.getZ());
+         int floor = Mth.floor(player.getX());
+         int floor3 = Mth.floor(player.getY());
+         int floor4 = Mth.floor(player.getZ());
          boolean posObsidianFlag4 = request.autoObsidian() && request.hasObsidian() && BlockEntityUtils.isModifyBlocks();
          ArrayList arrayList = new ArrayList();
          ArrayList arrayList2 = new ArrayList();
@@ -227,7 +227,7 @@ public final class UnsafeEntityUtils {
                for (int k = -4; k <= 4; k++) {
                   BlockPos blockPos = new BlockPos(floor + j, floor3 + i, floor4 + k);
                   if (!(BlockEntityUtils.getMinMax(eyePos, BlockEntityUtils.getBox(blockPos)) >= 3.0)) {
-                     Vec3d vec3d = BlockEntityUtils.getVec3d(blockPos);
+                     Vec3 vec3d = BlockEntityUtils.getVec3d(blockPos);
                      if (BlockEntityUtils.canFlag(eyePos, vec3d, request.viewYaw(), 90.0)) {
                         boolean bedrockObsidian = BlockEntityUtils.canBedrockObsidian(blockPos);
                         long long2 = blockPos.asLong();
@@ -236,8 +236,8 @@ public final class UnsafeEntityUtils {
                               && request.guards().canFlag(long2, request.tick(), request.reattackTicks())
                               && BlockEntityUtils.canEntitiesInstance(blockPos)
                               && BlockEntityUtils.canModifyInstance(blockPos)
-                           : posObsidianFlag4 && !request.guards().canFlagForLong(long2, request.nowMs()) && BlockEntityUtils.canFlag(blockPos.down()) && BlockEntityUtils.isEmpty(blockPos)) {
-                           Box box = request.predicted().box();
+                           : posObsidianFlag4 && !request.guards().canFlagForLong(long2, request.nowMs()) && BlockEntityUtils.canFlag(blockPos.below()) && BlockEntityUtils.isEmpty(blockPos)) {
+                           AABB box = request.predicted().box();
                            if (!box.intersects(BlockEntityUtils.getBox3(blockPos)) && (bedrockObsidian || !box.intersects(BlockEntityUtils.getBoxForBlockPos(blockPos)))) {
                               double posObsidianValue5 = BoxLengthUtils.getAmount(request.predicted().feet().distanceTo(vec3d));
                               if (posObsidianValue5 < request.minEfficiency()) {
@@ -263,7 +263,7 @@ public final class UnsafeEntityUtils {
                break;
             }
 
-            Vec3d vec3d2 = BlockEntityUtils.getVec3d(spot.pos());
+            Vec3 vec3d2 = BlockEntityUtils.getVec3d(spot.pos());
             double immutablePlaceValue = BlockEntityUtils.getDistanceFeet(request.predicted(), request.target(), vec3d2, null);
             if (immutablePlaceValue < request.minEfficiency()) {
                posObsidianFlag = true;
@@ -292,7 +292,7 @@ public final class UnsafeEntityUtils {
                   break;
                }
 
-               Vec3d vec3d3 = BlockEntityUtils.getVec3d(spot2.pos());
+               Vec3 vec3d3 = BlockEntityUtils.getVec3d(spot2.pos());
                double immutableObsidianValue = BlockEntityUtils.getDistanceFeet(request.predicted(), request.target(), vec3d3, spot2.pos());
                if (immutableObsidianValue < request.minEfficiency()) {
                   posObsidianFlag = true;
@@ -300,7 +300,7 @@ public final class UnsafeEntityUtils {
                   if (!BlockEntityUtils.canAbsorptionHealth(vec3d3, spot2.pos(), request.antiSuicide(), request.maxSelfDamage())) {
                      posObsidianFlag2 = true;
                   } else if (BlockEntityUtils.getAmountsSquared(
-                           spot2.pos().down(), BlockEntityUtils.directions, Direction.UP, eyePos, request.fromYaw(), request.fromPitch(), 4.4
+                           spot2.pos().below(), BlockEntityUtils.directions, Direction.UP, eyePos, request.fromYaw(), request.fromPitch(), 4.4
                         )
                         != null
                      && BlockEntityUtils.canSquaredDirections(spot2.pos(), eyePos, 4.4)) {
@@ -357,13 +357,13 @@ public final class UnsafeEntityUtils {
                return getDataForString("can't build");
             }
 
-            Box box = BlockEntityUtils.getBox3(pos);
+            AABB box = BlockEntityUtils.getBox3(pos);
             if (ctx.livingZeroPredicted.box().intersects(box) || ctx.player.getBoundingBox().intersects(box) || ctx.boxBoundingPredicted.box().intersects(box)) {
                return getDataForString("blocked");
             }
          }
 
-         Vec3d vec3d = BlockEntityUtils.getVec3d(pos);
+         Vec3 vec3d = BlockEntityUtils.getVec3d(pos);
          if (ctx.canZeroLiving(vec3d)) {
             return getDataForString("loot");
          } else {
@@ -375,7 +375,7 @@ public final class UnsafeEntityUtils {
             }
 
             UnsafeEntityUtils.Hit zeroLiving = ctx.getZeroLiving(vec3d, null, true, ctx.reattackTicks, false);
-            double posBlockValue = ctx.getZeroLiving(blockHitResult != null ? blockHitResult.getPos() : BlockEntityUtils.getVec3d(pos, Direction.UP));
+            double posBlockValue = ctx.getZeroLiving(blockHitResult != null ? blockHitResult.getLocation() : BlockEntityUtils.getVec3d(pos, Direction.UP));
             double blockedIntersectsValue = PosBlockUtilsBonus.getBonusWeight(zeroLiving.targetDamage(), zeroLiving.pops(), zeroLiving.kills(), zeroLiving.selfCost(), posBlockValue, false, ctx.minData)
                + ctx.tradeMode.getAmountForFloat(zeroLiving.knock());
             return !ctx.canFlag(zeroLiving.selfFull(), zeroLiving.selfCost(), zeroLiving.targetDamage(), zeroLiving.knock(), zeroLiving.pops(), zeroLiving.kills())
@@ -386,18 +386,18 @@ public final class UnsafeEntityUtils {
    }
 
    public static UnsafeEntityUtils.Forced getDataForRequestKind(
-      UnsafeEntityUtils.Request request, ImmutablePos.Kind kind, BlockPos pos, EndCrystalEntity endCrystalEntity, Direction[] directions
+      UnsafeEntityUtils.Request request, ImmutablePos.Kind kind, BlockPos pos, EndCrystal endCrystalEntity, Direction[] directions
    ) {
       return getIdleDirections(request, kind, pos, pos, endCrystalEntity, directions);
    }
 
-   public static double getGuardsAlive(UnsafeEntityUtils.Request request, EndCrystalEntity endCrystalEntity) {
+   public static double getGuardsAlive(UnsafeEntityUtils.Request request, EndCrystal endCrystalEntity) {
       if (canInstanceWorld(request) && endCrystalEntity != null && endCrystalEntity.isAlive() && !endCrystalEntity.isRemoved()) {
          if (request.guards() != null && request.guards().canFlag(endCrystalEntity.getId(), request.nowMs())) {
             return Double.NaN;
          } else {
             UnsafeEntityUtils.Ctx ctx = new UnsafeEntityUtils.Ctx(request);
-            if (ctx.canZeroLiving(endCrystalEntity.getEntityPos())) {
+            if (ctx.canZeroLiving(endCrystalEntity.position())) {
                return Double.NaN;
             } else {
                UnsafeEntityUtils.BreakEval livingZero = ctx.getLivingZero(endCrystalEntity);
@@ -413,18 +413,18 @@ public final class UnsafeEntityUtils {
       UnsafeEntityUtils.Scan scan = new UnsafeEntityUtils.Scan();
       UnsafeEntityUtils.Request zeroLivingData = ctx.zeroLivingData;
       BonusLevelData minData = ctx.minData;
-      Box expand = ctx.player.getBoundingBox().expand(5.0);
+      AABB expand = ctx.player.getBoundingBox().inflate(5.0);
 
-      for (EndCrystalEntity next : unsafeEntityMinecraftClient.world.getEntitiesByClass(EndCrystalEntity.class, expand, endCrystalEntity -> endCrystalEntity.isAlive() && !endCrystalEntity.isRemoved())) {
+      for (EndCrystal next : unsafeEntityMinecraftClient.level.getEntitiesOfClass(EndCrystal.class, expand, endCrystalEntity -> endCrystalEntity.isAlive() && !endCrystalEntity.isRemoved())) {
          int id = next.getId();
          if (zeroLivingData.guards() == null || !zeroLivingData.guards().canFlag(id, zeroLivingData.nowMs()) && !zeroLivingData.guards().canTick(id, zeroLivingData.tick(), zeroLivingData.reattackTicks())) {
-            Box boundingBox = next.getBoundingBox();
+            AABB boundingBox = next.getBoundingBox();
             if (!(BlockEntityUtils.getMinMax(ctx.ignored, boundingBox) >= 3.0) && BlockEntityUtils.canFlag(ctx.ignored, boundingBox.getCenter(), zeroLivingData.viewYaw(), minData.planCone())
                )
              {
                if (BlockEntityUtils.getVec3d(boundingBox, next, ctx.ignored, zeroLivingData.fromYaw(), zeroLivingData.fromPitch(), 3.0) == null) {
                   ctx.unsafe = true;
-               } else if (ctx.canZeroLiving(next.getEntityPos())) {
+               } else if (ctx.canZeroLiving(next.position())) {
                   ctx.lootBuildFlag = true;
                } else {
                   UnsafeEntityUtils.BreakEval livingZero = ctx.getLivingZero(next);
@@ -438,7 +438,7 @@ public final class UnsafeEntityUtils {
                         .add(
                            new UnsafeEntityUtils.Candidate(
                               ImmutablePos.Kind.BREAK,
-                              BlockEntityUtils.getDown(next).toImmutable(),
+                              BlockEntityUtils.getDown(next).immutable(),
                               id,
                               livingZero.targetDamage(),
                               livingZero.selfCost(),
@@ -482,7 +482,7 @@ public final class UnsafeEntityUtils {
          }
 
          posUnsafeCounter++;
-         Vec3d vec3d = BlockEntityUtils.getVec3d(eliteSpot2.pos());
+         Vec3 vec3d = BlockEntityUtils.getVec3d(eliteSpot2.pos());
          UnsafeEntityUtils.Hit zeroLiving = ctx.getZeroLiving(vec3d, null, posUnsafeCounter <= minData.robustTop(), ctx.reattackTicks, true);
          if (zeroLiving != null) {
             if (!ctx.canFlag(zeroLiving.selfFull(), zeroLiving.selfCost(), zeroLiving.targetDamage(), zeroLiving.knock(), zeroLiving.pops(), zeroLiving.kills())) {
@@ -495,7 +495,7 @@ public final class UnsafeEntityUtils {
                   ctx.unsafe = true;
                } else {
                   double amount = PosBlockUtilsBonus.getBonusWeight(
-                        zeroLiving.targetDamage(), zeroLiving.pops(), zeroLiving.kills(), zeroLiving.selfCost(), ctx.getZeroLiving(amountsSquared.getPos()), false, minData
+                        zeroLiving.targetDamage(), zeroLiving.pops(), zeroLiving.kills(), zeroLiving.selfCost(), ctx.getZeroLiving(amountsSquared.getLocation()), false, minData
                      )
                      + getMinBounding(ctx, vec3d)
                      + ctx.tradeMode.getAmountForFloat(zeroLiving.knock());
@@ -527,7 +527,7 @@ public final class UnsafeEntityUtils {
          }
 
          posUnsafeCounter2++;
-         Vec3d vec3d2 = BlockEntityUtils.getVec3d(eliteSpot3.pos());
+         Vec3 vec3d2 = BlockEntityUtils.getVec3d(eliteSpot3.pos());
          UnsafeEntityUtils.Hit zeroLiving2 = ctx.getZeroLiving(vec3d2, eliteSpot3.pos(), posUnsafeCounter2 <= minData.robustTop(), ctx.lootValue, true);
          if (zeroLiving2 != null) {
             if (!ctx.canFlag(zeroLiving2.selfFull(), zeroLiving2.selfCost(), zeroLiving2.targetDamage(), zeroLiving2.knock(), zeroLiving2.pops(), zeroLiving2.kills())) {
@@ -562,12 +562,12 @@ public final class UnsafeEntityUtils {
       return scan;
    }
 
-   public static EndCrystalEntity getTuningExpand(UnsafeEntityUtils.Request request, BlockPos pos) {
+   public static EndCrystal getTuningExpand(UnsafeEntityUtils.Request request, BlockPos pos) {
       if (canInstanceWorld(request) && request.tuning() != null && request.tuning().isTradeMode() && request.guards() != null) {
          UnsafeEntityUtils.Ctx ctx = new UnsafeEntityUtils.Ctx(request);
-         Box expand = ctx.player.getBoundingBox().expand(5.0);
+         AABB expand = ctx.player.getBoundingBox().inflate(5.0);
 
-         for (EndCrystalEntity tuningExpand : unsafeEntityMinecraftClient.world.getEntitiesByClass(EndCrystalEntity.class, expand, endCrystalEntity -> endCrystalEntity.isAlive() && !endCrystalEntity.isRemoved())) {
+         for (EndCrystal tuningExpand : unsafeEntityMinecraftClient.level.getEntitiesOfClass(EndCrystal.class, expand, endCrystalEntity -> endCrystalEntity.isAlive() && !endCrystalEntity.isRemoved())) {
             if ((pos == null || !BlockEntityUtils.getDown(tuningExpand).equals(pos)) && ctx.canZeroLiving(tuningExpand)) {
                return tuningExpand;
             }
@@ -579,15 +579,15 @@ public final class UnsafeEntityUtils {
       }
    }
 
-   public static UnsafeEntityUtils.Forced getDirectionsIdle(UnsafeEntityUtils.Request request, ImmutablePos.Kind kind, BlockPos pos, EndCrystalEntity endCrystalEntity) {
+   public static UnsafeEntityUtils.Forced getDirectionsIdle(UnsafeEntityUtils.Request request, ImmutablePos.Kind kind, BlockPos pos, EndCrystal endCrystalEntity) {
       return getDataForRequestKind(request, kind, pos, endCrystalEntity, BlockEntityUtils.idleDirections);
    }
 
-   private static double getMinBounding(UnsafeEntityUtils.Ctx ctx, Vec3d vec) {
+   private static double getMinBounding(UnsafeEntityUtils.Ctx ctx, Vec3 vec) {
       if (!ctx.minData.levelGate()) {
          return 0.0;
       } else {
-         Vec3d feet = ctx.livingZeroPredicted.feet();
+         Vec3 feet = ctx.livingZeroPredicted.feet();
          double deltaY = vec.y - feet.y;
          double hypot = Math.hypot(vec.x - feet.x, vec.z - feet.z);
          return PosBlockUtilsBonus.getLevelPref(deltaY, hypot, ctx.minData);
@@ -595,7 +595,7 @@ public final class UnsafeEntityUtils {
    }
 
    public static UnsafeEntityUtils.Forced getIdleDirections(
-      UnsafeEntityUtils.Request request, ImmutablePos.Kind kind, BlockPos pos, BlockPos pos2, EndCrystalEntity endCrystalEntity, Direction[] directions
+      UnsafeEntityUtils.Request request, ImmutablePos.Kind kind, BlockPos pos, BlockPos pos2, EndCrystal endCrystalEntity, Direction[] directions
    ) {
       if (canInstanceWorld(request) && kind != null) {
          UnsafeEntityUtils.Ctx ctx = new UnsafeEntityUtils.Ctx(request);
@@ -662,9 +662,9 @@ public final class UnsafeEntityUtils {
       ArrayList arrayList = new ArrayList();
       boolean floorZeroFlag = ctx.zeroLivingData.autoObsidian() && ctx.zeroLivingData.hasObsidian() && BlockEntityUtils.isModifyBlocks();
       if (!minData.levelGate()) {
-         int floorZeroValue = MathHelper.floor(ctx.player.getX());
-         int floor = MathHelper.floor(ctx.player.getY());
-         int floor3 = MathHelper.floor(ctx.player.getZ());
+         int floorZeroValue = Mth.floor(ctx.player.getX());
+         int floor = Mth.floor(ctx.player.getY());
+         int floor3 = Mth.floor(ctx.player.getZ());
          int maxRadius = Math.max(0, minData.radius());
 
          for (int i = minData.dyMin(); i <= minData.dyMax(); i++) {
@@ -676,10 +676,10 @@ public final class UnsafeEntityUtils {
          }
       }
 
-      Vec3d feet = ctx.livingZeroPredicted.feet();
-      int floor4 = MathHelper.floor(feet.x);
-      int floor5 = MathHelper.floor(feet.y);
-      int floor6 = MathHelper.floor(feet.z);
+      Vec3 feet = ctx.livingZeroPredicted.feet();
+      int floor4 = Mth.floor(feet.x);
+      int floor5 = Mth.floor(feet.y);
+      int floor6 = Mth.floor(feet.z);
       int maxTargetRadius = Math.max(0, minData.targetRadius());
 
       for (int m = minData.targetDyMin(); m <= minData.targetDyMax(); m++) {
@@ -693,16 +693,16 @@ public final class UnsafeEntityUtils {
       return arrayList;
    }
 
-   private static boolean canIntersectsBox(BlockEntityUtils.Predicted predicted, Box box, Box box2) {
+   private static boolean canIntersectsBox(BlockEntityUtils.Predicted predicted, AABB box, AABB box2) {
       return predicted.box().intersects(box) || box2 != null && predicted.box().intersects(box2);
    }
 
-   private static boolean canBlockingExplosion(LivingEntity entity, Vec3d vec) {
+   private static boolean canBlockingExplosion(LivingEntity entity, Vec3 vec) {
       return entity.isBlocking() && EntityPlayerUtilsGliding.canDelayHead(entity, vec, DamageTypes.PLAYER_EXPLOSION);
    }
 
    private static boolean canInstanceWorld(UnsafeEntityUtils.Request request) {
-      return request != null && request.target() != null && unsafeEntityMinecraftClient.player != null && unsafeEntityMinecraftClient.world != null;
+      return request != null && request.target() != null && unsafeEntityMinecraftClient.player != null && unsafeEntityMinecraftClient.level != null;
    }
 
    public static double getMinSelf(UnsafeEntityUtils.Request request, BlockPos pos, BlockPos pos2) {
@@ -711,10 +711,10 @@ public final class UnsafeEntityUtils {
          if (ctx.minData.eliteMode() && ctx.minData.maxEvaluations() <= 0) {
             return Double.NaN;
          } else {
-            Box box = BlockEntityUtils.getBox3(pos);
-            Box box2 = pos2 == null ? null : BlockEntityUtils.getBoxForBlockPos(pos2);
+            AABB box = BlockEntityUtils.getBox3(pos);
+            AABB box2 = pos2 == null ? null : BlockEntityUtils.getBoxForBlockPos(pos2);
             if (!canIntersectsBox(ctx.livingZeroPredicted, box, box2) && !canIntersectsBox(ctx.boxBoundingPredicted, box, box2)) {
-               Vec3d vec3d = BlockEntityUtils.getVec3d(pos);
+               Vec3 vec3d = BlockEntityUtils.getVec3d(pos);
                if (ctx.canZeroLiving(vec3d)) {
                   return Double.NaN;
                } else {
@@ -750,7 +750,7 @@ public final class UnsafeEntityUtils {
                            request.fromPitch(),
                            4.4 - ctx.minData.actReachMargin()
                         );
-                        double posBlockValue = ctx.getZeroLiving(amountsSquared != null ? amountsSquared.getPos() : BlockEntityUtils.getVec3d(pos, Direction.UP));
+                        double posBlockValue = ctx.getZeroLiving(amountsSquared != null ? amountsSquared.getLocation() : BlockEntityUtils.getVec3d(pos, Direction.UP));
                         return PosBlockUtilsBonus.getBonusWeight(zeroLiving.targetDamage(), zeroLiving.pops(), zeroLiving.kills(), zeroLiving.selfCost(), posBlockValue, selfFlag, ctx.minData)
                            + ctx.tradeMode.getAmountForFloat(zeroLiving.knock())
                            + getMinBounding(ctx, vec3d);
@@ -789,11 +789,11 @@ public final class UnsafeEntityUtils {
       final BlockEntityUtils.Predicted livingZeroPredicted;
       final float zeroLivingAmount;
       final int lootValue;
-      final ClientPlayerEntity player;
+      final LocalPlayer player;
       final BonusLevelData minData;
       final LivingEntity livingEntity;
       final BlockEntityUtils.Predicted ctxPredicted;
-      final Vec3d ignored;
+      final Vec3 ignored;
       boolean unsafeWeakFlag;
       final PosBlockUtilsBonus.Armor attributeArmorLivingZero;
 
@@ -806,18 +806,18 @@ public final class UnsafeEntityUtils {
          }
       }
 
-      double getZeroLiving(Vec3d vec) {
+      double getZeroLiving(Vec3 vec) {
          float[] wrapDegrees = MathClampUtils.getWrapDegrees(this.ignored, vec);
          return BoxLengthUtils.getAmount(this.zeroLivingData.fromYaw(), this.zeroLivingData.fromPitch(), wrapDegrees[0], wrapDegrees[1]);
       }
 
-      boolean canZeroLiving(Vec3d vec) {
+      boolean canZeroLiving(Vec3 vec) {
          return this.zeroLivingData.veto() != null && this.zeroLivingData.veto().test(vec);
       }
 
-      float getBoxBounding(Vec3d vec, BlockPos pos) {
+      float getBoxBounding(Vec3 vec, BlockPos pos) {
          float creativeSpectator = BlockEntityUtils.getCreativeSpectator(
-            this.player, vec, this.player.getEntityPos(), this.player.getBoundingBox(), pos, null, 6.0F
+            this.player, vec, this.player.position(), this.player.getBoundingBox(), pos, null, 6.0F
          );
          return this.zeroLivingData.self() == null
             ? creativeSpectator
@@ -827,17 +827,17 @@ public final class UnsafeEntityUtils {
             );
       }
 
-      boolean canZeroLiving(EndCrystalEntity endCrystalEntity) {
+      boolean canZeroLiving(EndCrystal endCrystalEntity) {
          if (endCrystalEntity != null && endCrystalEntity.isAlive() && !endCrystalEntity.isRemoved() && this.canZeroLivingForEndCrystalEntity(endCrystalEntity)) {
             int id = endCrystalEntity.getId();
             if (!this.zeroLivingData.guards().canFlag(id, this.zeroLivingData.nowMs())
                && !this.zeroLivingData.guards().canTick(id, this.zeroLivingData.tick(), this.zeroLivingData.reattackTicks())) {
-               Box boundingBox = endCrystalEntity.getBoundingBox();
+               AABB boundingBox = endCrystalEntity.getBoundingBox();
                if (BlockEntityUtils.getMinMax(this.ignored, boundingBox) >= 3.0) {
                   return false;
                } else if (BlockEntityUtils.getVec3d(boundingBox, endCrystalEntity, this.ignored, this.zeroLivingData.fromYaw(), this.zeroLivingData.fromPitch(), 3.0) == null) {
                   return false;
-               } else if (this.canZeroLiving(endCrystalEntity.getEntityPos())) {
+               } else if (this.canZeroLiving(endCrystalEntity.position())) {
                   return false;
                } else {
                   UnsafeEntityUtils.BreakEval livingZero = this.getLivingZero(endCrystalEntity);
@@ -855,7 +855,7 @@ public final class UnsafeEntityUtils {
          }
       }
 
-      float getIgnoredDistance(float ignoredDistanceValue, float difficultyValue, Vec3d vec) {
+      float getIgnoredDistance(float ignoredDistanceValue, float difficultyValue, Vec3 vec) {
          return !this.tradeMode.on()
             ? ignoredDistanceValue
             : this.tradeMode
@@ -875,7 +875,7 @@ public final class UnsafeEntityUtils {
       Ctx(UnsafeEntityUtils.Request zeroLivingData) {
          this.zeroLivingData = zeroLivingData;
          this.player = UnsafeEntityUtils.unsafeEntityMinecraftClient.player;
-         this.ignored = this.player.getEyePos();
+         this.ignored = this.player.getEyePosition();
          this.livingEntity = zeroLivingData.target();
          this.minData = zeroLivingData.tuning() != null ? zeroLivingData.tuning() : BonusLevelData.getMinData();
          this.tradeMode = this.minData.tradeMode();
@@ -885,12 +885,12 @@ public final class UnsafeEntityUtils {
          this.attributeArmor = BlockEntityUtils.getAttributeArmor(this.player);
          this.livingZeroPredicted = zeroLivingData.predicted() != null
             ? zeroLivingData.predicted()
-            : new BlockEntityUtils.Predicted(this.livingEntity.getEntityPos(), this.livingEntity.getBoundingBox());
-         this.boxBoundingPredicted = zeroLivingData.self() != null ? zeroLivingData.self() : new BlockEntityUtils.Predicted(this.player.getEntityPos(), this.player.getBoundingBox());
-         Vec3d spread = zeroLivingData.spread();
+            : new BlockEntityUtils.Predicted(this.livingEntity.position(), this.livingEntity.getBoundingBox());
+         this.boxBoundingPredicted = zeroLivingData.self() != null ? zeroLivingData.self() : new BlockEntityUtils.Predicted(this.player.position(), this.player.getBoundingBox());
+         Vec3 spread = zeroLivingData.spread();
          boolean ctxFlag = spread != null && spread.length() > 0.001;
          this.boundingBoxPredicted = ctxFlag ? BlockEntityUtils.getOffsetFeet(this.livingZeroPredicted, spread) : null;
-         this.ctxPredicted = ctxFlag ? BlockEntityUtils.getOffsetFeet(this.livingZeroPredicted, spread.multiply(-1.0)) : null;
+         this.ctxPredicted = ctxFlag ? BlockEntityUtils.getOffsetFeet(this.livingZeroPredicted, spread.scale(-1.0)) : null;
          this.reattackTicks = Math.max(0, zeroLivingData.reattackTicks());
          this.lootValue = this.reattackTicks + 1;
       }
@@ -899,9 +899,9 @@ public final class UnsafeEntityUtils {
          return this.canAmountRef(ctxValue, cost, full, ctxValue4, ctxFlag, kills, false);
       }
 
-      UnsafeEntityUtils.BreakEval getLivingZero(EndCrystalEntity endCrystalEntity) {
-         Vec3d entityPos = endCrystalEntity.getEntityPos();
-         float creativeSpectator = BlockEntityUtils.getCreativeSpectator(this.player, entityPos, this.player.getEntityPos(), this.player.getBoundingBox(), null, null, 6.0F);
+      UnsafeEntityUtils.BreakEval getLivingZero(EndCrystal endCrystalEntity) {
+         Vec3 entityPos = endCrystalEntity.position();
+         float creativeSpectator = BlockEntityUtils.getCreativeSpectator(this.player, entityPos, this.player.position(), this.player.getBoundingBox(), null, null, 6.0F);
          float toughnessEpf = PosBlockUtilsBonus.getToughnessEpf(creativeSpectator, this.attributeArmor);
          float scaledInstance = PosBlockUtilsBonus.getScaledInstance(creativeSpectator, this.attributeArmor, this.zeroLivingData.selfWindow(), 0);
          float livingZeroValue = UnsafeEntityUtils.canBlockingExplosion(this.livingEntity, entityPos)
@@ -925,7 +925,7 @@ public final class UnsafeEntityUtils {
          return new UnsafeEntityUtils.BreakEval(posBlockLimit, toughnessEpf, scaledInstance, livingZeroFlag, kills, denyEnemy, amountRef, livingZeroValue4, knock);
       }
 
-      boolean canZeroLivingForEndCrystalEntity(EndCrystalEntity endCrystalEntity) {
+      boolean canZeroLivingForEndCrystalEntity(EndCrystal endCrystalEntity) {
          return this.zeroLivingData.guards() != null
             && this.zeroLivingData.guards().canFlag(BlockEntityUtils.getDown(endCrystalEntity).asLong(), this.zeroLivingData.nowMs());
       }
@@ -948,7 +948,7 @@ public final class UnsafeEntityUtils {
          }
       }
 
-      float getBoxBounding(Vec3d vec, BlockPos pos, boolean boxBoundingFlag) {
+      float getBoxBounding(Vec3 vec, BlockPos pos, boolean boxBoundingFlag) {
          if (UnsafeEntityUtils.canBlockingExplosion(this.livingEntity, vec)) {
             return 0.0F;
          } else {
@@ -973,7 +973,7 @@ public final class UnsafeEntityUtils {
          return this.tradeMode.canBareRef(ctxValue, cost) && this.tradeMode.canBare(this.tradeMode.getBareRef(ctxValue, cost), this.zeroLivingAmount, this.tradeMode.canFlag(ctxFlag));
       }
 
-      UnsafeEntityUtils.Hit getZeroLiving(Vec3d vec, BlockPos pos, boolean zeroLivingFlag, int zeroLivingValue, boolean zeroLivingFlag2) {
+      UnsafeEntityUtils.Hit getZeroLiving(Vec3 vec, BlockPos pos, boolean zeroLivingFlag, int zeroLivingValue, boolean zeroLivingFlag2) {
          float boxBounding = this.getBoxBounding(vec, pos, zeroLivingFlag);
          float posBlockLimit = PosBlockUtilsBonus.getAmount(boxBounding, this.attributeArmorLivingZero, this.zeroLivingData.targetWindow(), zeroLivingValue, this.tradeMode.on());
          float knock = this.tradeMode.on() ? PosBlockUtilsBonus.getDifficultyInstance(boxBounding, this.attributeArmorLivingZero, 6.0F) : 0.0F;
@@ -1033,13 +1033,13 @@ public final class UnsafeEntityUtils {
       float viewYaw,
       BonusLevelData tuning,
       BlockEntityUtils.Predicted self,
-      Vec3d spread,
+      Vec3 spread,
       PosBlockUtilsBonus.Window targetWindow,
       PosBlockUtilsBonus.Window selfWindow,
       float targetEhp,
       boolean targetTotem,
       boolean allowTotemTrade,
-      Predicate<Vec3d> veto,
+      Predicate<Vec3> veto,
       BlockEntityUtils.Support support
    ) {
       public UnsafeEntityUtils.Request getSelfTarget(BlockEntityUtils.Support s) {
@@ -1104,7 +1104,7 @@ public final class UnsafeEntityUtils {
             autoObsidian,
             BonusLevelData.INSTANCE,
             null,
-            Vec3d.ZERO,
+            Vec3.ZERO,
             PosBlockUtilsBonus.Window.INSTANCE,
             PosBlockUtilsBonus.Window.INSTANCE,
             Float.NaN,
@@ -1131,13 +1131,13 @@ public final class UnsafeEntityUtils {
          float reattackTicks,
          BonusLevelData nowMs,
          BlockEntityUtils.Predicted targetWindow,
-         Vec3d hasObsidian,
+         Vec3 hasObsidian,
          PosBlockUtilsBonus.Window fromYaw,
          PosBlockUtilsBonus.Window allowTotemTrade,
          float spread,
          boolean targetTotem,
          boolean tuning,
-         Predicate<Vec3d> maxSelfDamage
+         Predicate<Vec3> maxSelfDamage
       ) {
          this(
             fromPitch,
@@ -1202,7 +1202,7 @@ public final class UnsafeEntityUtils {
    }
 
    private static final class Scan {
-      EndCrystalEntity next;
+      EndCrystal next;
       BlockPos blockPos;
       final List<UnsafeEntityUtils.Candidate> posUnsafeCandidateList = new ArrayList<>();
       double bestScore = Double.NEGATIVE_INFINITY;

@@ -1,12 +1,12 @@
 package com.matrix.client.render;
 
-import net.minecraft.client.model.ModelPart;
-import net.minecraft.client.render.entity.model.PlayerEntityModel;
-import net.minecraft.client.render.entity.state.PlayerEntityRenderState;
 import org.joml.Vector3f;
 import com.matrix.client.utils.AmountConstStrain;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.player.PlayerModel;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 
-final class RadiansVectorModel extends PlayerEntityModel {
+final class RadiansVectorModel extends PlayerModel {
    final Vector3f armRadiansVector3f;
    boolean entityActive;
    float armPitchScale = 1.0F;
@@ -26,12 +26,12 @@ final class RadiansVectorModel extends PlayerEntityModel {
    }
 
    private void handleArmRadians(AmountConstStrain amountConstStrain) {
-      float pitch = this.rightArm.pitch;
-      float yaw = this.rightArm.yaw;
-      float roll = this.rightArm.roll;
-      float armRadiansFactor = this.armRadiansVector3f.x - this.rightArm.originX;
-      float armRadiansFactor2 = this.armRadiansVector3f.y + 5.0F - this.rightArm.originY;
-      float armRadiansFactor3 = this.armRadiansVector3f.z - this.rightArm.originZ;
+      float pitch = this.rightArm.xRot;
+      float yaw = this.rightArm.yRot;
+      float roll = this.rightArm.zRot;
+      float armRadiansFactor = this.armRadiansVector3f.x - this.rightArm.x;
+      float armRadiansFactor2 = this.armRadiansVector3f.y + 5.0F - this.rightArm.y;
+      float armRadiansFactor3 = this.armRadiansVector3f.z - this.rightArm.z;
       float distance = (float)Math.sqrt(armRadiansFactor * armRadiansFactor + armRadiansFactor2 * armRadiansFactor2 + armRadiansFactor3 * armRadiansFactor3);
       float armRadiansFactor4 = amountConstStrain.leanAmount + 0.5F * amountConstStrain.armRadiansAmount;
       float armRadiansValue = distance > 1.0E-4F ? -((float)Math.acos(getAmountForFloat(armRadiansFactor2 / distance, -1.0F, 1.0F))) : pitch;
@@ -41,17 +41,17 @@ final class RadiansVectorModel extends PlayerEntityModel {
       float armRadiansValue5 = getAmount(pitch + 0.5F, armRadiansValue3, amountConstStrain.armRaiseBlend);
       float armRadiansValue6 = getAmount(yaw, armRadiansValue4, amountConstStrain.armRaiseBlend);
       float radiansVectorValue = getAmount(roll - 0.12F, 0.0F, amountConstStrain.armRaiseBlend);
-      this.rightArm.pitch = getAmount(armRadiansValue5, -1.45F, amountConstStrain.rightArmBlend);
-      this.rightArm.yaw = getAmount(armRadiansValue6, -0.08F, amountConstStrain.rightArmBlend);
-      this.rightArm.roll = getAmount(radiansVectorValue, 0.0F, amountConstStrain.rightArmBlend);
-      float armRadiansFactor5 = this.handTargetPos.x - this.head.originX;
-      float y = this.handTargetPos.y - this.head.originY - -4.0F;
-      float armRadiansFactor6 = this.handTargetPos.z - this.head.originZ;
+      this.rightArm.xRot = getAmount(armRadiansValue5, -1.45F, amountConstStrain.rightArmBlend);
+      this.rightArm.yRot = getAmount(armRadiansValue6, -0.08F, amountConstStrain.rightArmBlend);
+      this.rightArm.zRot = getAmount(radiansVectorValue, 0.0F, amountConstStrain.rightArmBlend);
+      float armRadiansFactor5 = this.handTargetPos.x - this.head.x;
+      float y = this.handTargetPos.y - this.head.y - -4.0F;
+      float armRadiansFactor6 = this.handTargetPos.z - this.head.z;
       float amountForFloat = getAmountForFloat((float)Math.atan2(-armRadiansFactor5, -armRadiansFactor6), -radiansArmRadians, radiansArmRadians);
       float amountForFloat9 = getAmountForFloat((float)Math.atan2(y, Math.sqrt(armRadiansFactor5 * armRadiansFactor5 + armRadiansFactor6 * armRadiansFactor6)), -radians, radians);
-      this.head.yaw = getAmount(this.head.yaw, amountForFloat, amountConstStrain.headBlend);
-      this.head.pitch = getAmountForFloat(getAmount(this.head.pitch, amountForFloat9, amountConstStrain.headBlend) + 0.12F * amountConstStrain.windupAmount, -radians, radians);
-      this.head.roll = this.head.roll - (0.12F * amountConstStrain.headBlend + 0.06F * amountConstStrain.windupAmount) * (amountForFloat / radiansArmRadians);
+      this.head.yRot = getAmount(this.head.yRot, amountForFloat, amountConstStrain.headBlend);
+      this.head.xRot = getAmountForFloat(getAmount(this.head.xRot, amountForFloat9, amountConstStrain.headBlend) + 0.12F * amountConstStrain.windupAmount, -radians, radians);
+      this.head.zRot = this.head.zRot - (0.12F * amountConstStrain.headBlend + 0.06F * amountConstStrain.windupAmount) * (amountForFloat / radiansArmRadians);
    }
 
    static float getAmount(float radiansVectorValue) {
@@ -64,14 +64,14 @@ final class RadiansVectorModel extends PlayerEntityModel {
    }
 
    @Override
-   public void setAngles(PlayerEntityRenderState angles) {
-      super.setAngles(angles);
-      this.rightLeg.yaw = 0.07F;
-      this.leftLeg.yaw = -0.07F;
+   public void setupAnim(AvatarRenderState angles) {
+      super.setupAnim(angles);
+      this.rightLeg.yRot = 0.07F;
+      this.leftLeg.yRot = -0.07F;
       if (!this.entityActive) {
-         this.rightArm.pitch = this.rightArm.pitch - 0.32F * this.armPitchScale;
-         this.rightArm.roll += 0.22F;
-         this.leftArm.pitch += 0.06F;
+         this.rightArm.xRot = this.rightArm.xRot - 0.32F * this.armPitchScale;
+         this.rightArm.zRot += 0.22F;
+         this.leftArm.xRot += 0.06F;
          if (this.entityAmountConstStrain != null) {
             this.handleArmRadians(this.entityAmountConstStrain);
          }

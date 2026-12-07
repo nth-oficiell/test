@@ -3,6 +3,7 @@ package com.matrix.client.config;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mojang.blaze3d.platform.NativeImage;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
@@ -18,19 +19,18 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayNetworkHandler;
-import net.minecraft.client.network.PlayerListEntry;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.texture.NativeImageBackedTexture;
-import net.minecraft.entity.player.PlayerSkinType;
-import net.minecraft.entity.player.SkinTextures;
-import net.minecraft.util.AssetInfo.TextureAsset;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.player.PlayerModelType;
+import net.minecraft.world.entity.player.PlayerSkin;
+import net.minecraft.core.ClientAsset;
 
 public final class PlayerSkinResolver {
-   private static final Map<String, SkinTextures> SKIN_CACHE = new LinkedHashMap<>();
-   private static final Map<String, SkinTextures> FETCHED_HEAD_SKINS = new ConcurrentHashMap<>();
+   private static final Map<String, PlayerSkin> SKIN_CACHE = new LinkedHashMap<>();
+   private static final Map<String, PlayerSkin> FETCHED_HEAD_SKINS = new ConcurrentHashMap<>();
    private static final Set<String> PENDING_FETCHES = ConcurrentHashMap.newKeySet();
    private static final Set<String> FAILED_LOOKUPS = ConcurrentHashMap.newKeySet();
    private static final ExecutorService SKIN_FETCH_POOL = Executors.newFixedThreadPool(2, runnable -> {
@@ -150,7 +150,7 @@ public final class PlayerSkinResolver {
                   return;
                }
 
-               MinecraftClient instance = MinecraftClient.getInstance();
+               Minecraft instance = Minecraft.getInstance();
                if (instance == null) {
                   markLookupFailed(lowerCase);
                   return;
@@ -158,9 +158,9 @@ public final class PlayerSkinResolver {
 
                instance.execute(() -> {
                   try {
-                     Identifier var4x = Identifier.of("matrixclient", "offline_skin/" + lowerCase.replaceAll("[^a-z0-9_.-]", "_"));
-                     instance.getTextureManager().registerTexture(var4x, new NativeImageBackedTexture(() -> "matrix_offline_skin_" + lowerCase, nativeImage));
-                     FETCHED_HEAD_SKINS.put(lowerCase, SkinTextures.create(new PlayerSkinResolver.HeadAsset(var4x), null, null, equalsIgnoreCase ? PlayerSkinType.SLIM : PlayerSkinType.WIDE));
+                     Identifier var4x = Identifier.fromNamespaceAndPath("matrixclient", "offline_skin/" + lowerCase.replaceAll("[^a-z0-9_.-]", "_"));
+                     instance.getTextureManager().register(var4x, new DynamicTexture(() -> "matrix_offline_skin_" + lowerCase, nativeImage));
+                     FETCHED_HEAD_SKINS.put(lowerCase, PlayerSkin.insecure(new PlayerSkinResolver.HeadAsset(var4x), null, null, equalsIgnoreCase ? PlayerModelType.SLIM : PlayerModelType.WIDE));
                   } catch (Throwable e2) {
                      FAILED_LOOKUPS.add(lowerCase);
                   } finally {
@@ -181,13 +181,13 @@ public final class PlayerSkinResolver {
    private PlayerSkinResolver() {
    }
 
-   public static SkinTextures getSkinTextures(String skinTexturesText) {
+   public static PlayerSkin getSkinTextures(String skinTexturesText) {
       if (skinTexturesText != null && !skinTexturesText.isEmpty()) {
          String lowerCase = toLowerKey(skinTexturesText);
-         PlayerListEntry listEntry = getListEntry(skinTexturesText);
+         PlayerInfo listEntry = getListEntry(skinTexturesText);
          if (listEntry != null) {
             try {
-               SkinTextures skinTextures = listEntry.getSkinTextures();
+               PlayerSkin skinTextures = listEntry.getSkin();
                if (skinTextures != null) {
                   if (SKIN_CACHE.size() >= 128 && !SKIN_CACHE.containsKey(lowerCase)) {
                      var iterator = SKIN_CACHE.keySet().iterator();
@@ -204,11 +204,11 @@ public final class PlayerSkinResolver {
             }
          }
 
-         SkinTextures skinTextures2 = SKIN_CACHE.get(lowerCase);
+         PlayerSkin skinTextures2 = SKIN_CACHE.get(lowerCase);
          if (skinTextures2 != null) {
             return skinTextures2;
          } else {
-            SkinTextures skinTextures3 = FETCHED_HEAD_SKINS.get(lowerCase);
+            PlayerSkin skinTextures3 = FETCHED_HEAD_SKINS.get(lowerCase);
             if (skinTextures3 != null) {
                return skinTextures3;
             } else {
@@ -221,14 +221,14 @@ public final class PlayerSkinResolver {
       }
    }
 
-   private static PlayerListEntry getListEntry(String entryText) {
+   private static PlayerInfo getListEntry(String entryText) {
       try {
-         MinecraftClient instance = MinecraftClient.getInstance();
+         Minecraft instance = Minecraft.getInstance();
          if (instance == null) {
             return null;
          } else {
-            ClientPlayNetworkHandler networkHandler = instance.getNetworkHandler();
-            return networkHandler == null ? null : networkHandler.getPlayerListEntry(entryText);
+            ClientPacketListener networkHandler = instance.getConnection();
+            return networkHandler == null ? null : networkHandler.getPlayerInfo(entryText);
          }
       } catch (Exception e) {
          return null;
@@ -249,7 +249,7 @@ public final class PlayerSkinResolver {
 
          for (int i = 32; i < 64 && jsonMetadataFlag; i++) {
             for (int j = 0; j < 32; j++) {
-               if (nativeImage.getColorArgb(i, j) >>> 24 < 128) {
+               if (nativeImage.getPixel(i, j) >>> 24 < 128) {
                   jsonMetadataFlag = false;
                   break;
                }
@@ -259,7 +259,7 @@ public final class PlayerSkinResolver {
          if (jsonMetadataFlag) {
             for (int k = 32; k < 64; k++) {
                for (int m = 0; m < 32; m++) {
-                  nativeImage.setColorArgb(k, m, nativeImage.getColorArgb(k, m) & 16777215);
+                  nativeImage.setPixel(k, m, nativeImage.getPixel(k, m) & 16777215);
                }
             }
          }
@@ -288,7 +288,7 @@ public final class PlayerSkinResolver {
       return lowerCaseText == null ? "" : lowerCaseText.toLowerCase(Locale.ROOT);
    }
 
-   private record HeadAsset(Identifier tex) implements TextureAsset {
+   private record HeadAsset(Identifier tex) implements ClientAsset.Texture {
       @Override
       public Identifier texturePath() {
          return this.tex;

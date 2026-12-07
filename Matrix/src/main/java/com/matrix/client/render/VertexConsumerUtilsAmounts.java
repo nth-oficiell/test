@@ -2,8 +2,8 @@ package com.matrix.client.render;
 
 import com.matrix.client.gui.MatrixPeekUtilsRender;
 import com.matrix.client.gui.VertexGuiUtils;
-import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
-import net.minecraft.client.render.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat.Mode;
 import org.joml.Matrix4f;
 
 public final class VertexConsumerUtilsAmounts {
@@ -25,9 +25,9 @@ public final class VertexConsumerUtilsAmounts {
 
    public static void updatePositionMatrix() {
       MatrixRoundedUtils.updateSamplerView();
-      positionMatrix = MatrixPeekUtilsRender.getMatrixStack().peek().getPositionMatrix();
+      positionMatrix = MatrixPeekUtilsRender.getMatrixStack().last().pose();
       framebufferHeightScale = Math.max(0.35F, MatrixRoundedUtils.getFramebufferHeight() * 1.2F);
-      vertexConsumer = VertexGuiUtils.getBeginBuffer(DrawMode.TRIANGLES);
+      vertexConsumer = VertexGuiUtils.getBeginBuffer(Mode.TRIANGLES);
    }
 
    static void handleAmountsMax(float vertexConsumerValue, float vertexConsumerValue2, float vertexConsumerFactor, float vertexConsumerBound, int vertexConsumerValue3) {
@@ -55,9 +55,9 @@ public final class VertexConsumerUtilsAmounts {
    }
 
    public static void handleVertexColor(float vertexColorValue, float vertexColorValue2, int vertexColorValue3, float vertexColorValue4, float vertexColorValue5, int partNeckValue, float x, float vertexColorValue8, int vertexColorValue9) {
-      vertexConsumer.vertex(positionMatrix, vertexColorValue, vertexColorValue2, 0.0F).color(vertexColorValue3);
-      vertexConsumer.vertex(positionMatrix, vertexColorValue4, vertexColorValue5, 0.0F).color(partNeckValue);
-      vertexConsumer.vertex(positionMatrix, x, vertexColorValue8, 0.0F).color(vertexColorValue9);
+      vertexConsumer.addVertex(positionMatrix, vertexColorValue, vertexColorValue2, 0.0F).setColor(vertexColorValue3);
+      vertexConsumer.addVertex(positionMatrix, vertexColorValue4, vertexColorValue5, 0.0F).setColor(partNeckValue);
+      vertexConsumer.addVertex(positionMatrix, x, vertexColorValue8, 0.0F).setColor(vertexColorValue9);
    }
 
    static void handleAmounts(float vertexConsumerValue, float vertexConsumerValue2, float vertexConsumerFactor, float vertexConsumerFactor2, int vertexConsumerValue3, int partNeckValue) {

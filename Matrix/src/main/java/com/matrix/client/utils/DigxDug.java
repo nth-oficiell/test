@@ -2,15 +2,15 @@ package com.matrix.client.utils;
 
 import com.matrix.client.mixins.AccessorClientPlayerInteractionManager;
 import com.matrix.client.world.ClientInstance;
-import net.minecraft.block.BlockState;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.HandswapGate;
 import com.matrix.client.utils.BlockHitResolver;
 
@@ -33,7 +33,7 @@ public final class DigxDug {
    private long lastCancelTime;
    private int heldSlot;
    private long lastProgressTime;
-   private Vec3d los;
+   private Vec3 los;
    private Object heldStack;
    private long lastCompletedTime;
    private boolean cancelPending;
@@ -102,7 +102,7 @@ public final class DigxDug {
       return this.holdTicks;
    }
 
-   public Vec3d getLos() {
+   public Vec3 getLos() {
       return this.los;
    }
 
@@ -228,7 +228,7 @@ public final class DigxDug {
       if (this.phase == DigxDug.Phase.IDLE && pos != null) {
          this.clearTarget();
          this.failureReason = null;
-         this.targetPos = pos.toImmutable();
+         this.targetPos = pos.immutable();
          this.lockedTargetId = value;
          this.aimHoldBoundTicks = Math.max(0, aimImmutableBound);
          this.phase = DigxDug.Phase.AIM;
@@ -364,7 +364,7 @@ public final class DigxDug {
       this.holdLogged = false;
    }
 
-   public record Aim(Direction face, Vec3d point) {
+   public record Aim(Direction face, Vec3 point) {
    }
 
    public interface Io {
@@ -388,7 +388,7 @@ public final class DigxDug {
 
       boolean canSelectSlot(int clientValue);
 
-      float[] aimTowardPoint(Vec3d vec);
+      float[] aimTowardPoint(Vec3 vec);
 
       boolean isBlockUnderPlayerFeet(BlockPos pos);
 
@@ -428,9 +428,9 @@ public final class DigxDug {
 
       @Override
       public boolean isBlockUnderPlayerFeet(BlockPos pos2) {
-         ClientPlayerEntity player = MinecraftClient.getInstance().player;
+         LocalPlayer player = Minecraft.getInstance().player;
          if (player != null && pos2 != null) {
-            Vec3d entityPos = player.getEntityPos();
+            Vec3 entityPos = player.position();
             int entityValue = (int)Math.floor(entityPos.y + 1.0E-4);
             if (pos2.getY() != entityValue - 1) {
                return false;
@@ -458,27 +458,27 @@ public final class DigxDug {
 
       @Override
       public int getSelectedSlot() {
-         ClientPlayerEntity player = MinecraftClient.getInstance().player;
+         LocalPlayer player = Minecraft.getInstance().player;
          return player == null ? -1 : player.getInventory().getSelectedSlot();
       }
 
       @Override
       public Object getHandStack() {
-         ClientPlayerEntity player = MinecraftClient.getInstance().player;
-         return player == null ? ItemStack.EMPTY : player.getMainHandStack().copy();
+         LocalPlayer player = Minecraft.getInstance().player;
+         return player == null ? ItemStack.EMPTY : player.getMainHandItem().copy();
       }
 
       @Override
       public DigxDug.Aim findVisibleFace(BlockPos pos2, float sidePosValue, float amountFloat) {
          BlockHitResult eyeInstance = BlockHitResolver.findBlockHitAmongFaces(pos2, DigxDug.sidePosDirections, null, 4.5, sidePosValue, amountFloat);
-         return eyeInstance == null ? null : new DigxDug.Aim(eyeInstance.getSide(), eyeInstance.getPos());
+         return eyeInstance == null ? null : new DigxDug.Aim(eyeInstance.getDirection(), eyeInstance.getLocation());
       }
 
       @Override
       public double getEyeDistanceToBlock(BlockPos pos2) {
-         ClientPlayerEntity player = MinecraftClient.getInstance().player;
+         LocalPlayer player = Minecraft.getInstance().player;
          if (player != null && pos2 != null) {
-            Vec3d eyePos = player.getEyePos();
+            Vec3 eyePos = player.getEyePosition();
             double eyeFactor = Math.max(0.0, Math.max(pos2.getX() - eyePos.x, eyePos.x - (pos2.getX() + 1.0)));
             double max2 = Math.max(0.0, Math.max(pos2.getY() - eyePos.y, eyePos.y - (pos2.getY() + 1.0)));
             double max3 = Math.max(0.0, Math.max(pos2.getZ() - eyePos.z, eyePos.z - (pos2.getZ() + 1.0)));
@@ -490,19 +490,19 @@ public final class DigxDug {
 
       @Override
       public boolean isBreakingBlock() {
-         MinecraftClient instance = MinecraftClient.getInstance();
-         return instance.interactionManager != null && instance.interactionManager.isBreakingBlock();
+         Minecraft instance = Minecraft.getInstance();
+         return instance.gameMode != null && instance.gameMode.isDestroying();
       }
 
       @Override
-      public float[] aimTowardPoint(Vec3d vec) {
+      public float[] aimTowardPoint(Vec3 vec) {
          return this.clientInstance.getEyeAction(vec);
       }
 
       @Override
       public boolean isWorldReady() {
-         MinecraftClient instance = MinecraftClient.getInstance();
-         return instance.player != null && instance.world != null && instance.interactionManager != null;
+         Minecraft instance = Minecraft.getInstance();
+         return instance.player != null && instance.level != null && instance.gameMode != null;
       }
 
       @Override
@@ -517,10 +517,10 @@ public final class DigxDug {
 
       @Override
       public boolean isAirOrLiquid(BlockPos pos2) {
-         MinecraftClient instance = MinecraftClient.getInstance();
-         if (instance.world != null && pos2 != null) {
-            BlockState blockState = instance.world.getBlockState(pos2);
-            return blockState.isAir() || blockState.isLiquid();
+         Minecraft instance = Minecraft.getInstance();
+         if (instance.level != null && pos2 != null) {
+            BlockState blockState = instance.level.getBlockState(pos2);
+            return blockState.isAir() || blockState.liquid();
          } else {
             return true;
          }
@@ -533,8 +533,8 @@ public final class DigxDug {
 
       @Override
       public boolean isPlayerOnGround() {
-         ClientPlayerEntity player = MinecraftClient.getInstance().player;
-         return player != null && player.isOnGround();
+         LocalPlayer player = Minecraft.getInstance().player;
+         return player != null && player.onGround();
       }
 
       @Override
@@ -544,23 +544,23 @@ public final class DigxDug {
 
       @Override
       public void cancelBlockBreaking() {
-         MinecraftClient instance = MinecraftClient.getInstance();
-         if (instance.interactionManager != null) {
+         Minecraft instance = Minecraft.getInstance();
+         if (instance.gameMode != null) {
             try (HandswapGate.SwitchHandle handler = this.breaking.acquireHandle()) {
-               instance.interactionManager.cancelBlockBreaking();
+               instance.gameMode.stopDestroyBlock();
             }
          }
       }
 
       @Override
       public boolean isSameAsMainHandStack(Object obj) {
-         ClientPlayerEntity player = MinecraftClient.getInstance().player;
-         return player != null && obj instanceof ItemStack itemStack ? ItemStack.areItemsAndComponentsEqual(itemStack, player.getMainHandStack()) : false;
+         LocalPlayer player = Minecraft.getInstance().player;
+         return player != null && obj instanceof ItemStack itemStack ? ItemStack.isSameItemSameComponents(itemStack, player.getMainHandItem()) : false;
       }
 
       @Override
       public boolean isPlayerUsingItem() {
-         ClientPlayerEntity player = MinecraftClient.getInstance().player;
+         LocalPlayer player = Minecraft.getInstance().player;
          return player != null && player.isUsingItem();
       }
 
@@ -571,11 +571,11 @@ public final class DigxDug {
 
       @Override
       public boolean isReadyToFinishBreak(BlockPos pos2, int breakingCalcValue) {
-         MinecraftClient instance = MinecraftClient.getInstance();
-         ClientPlayerEntity player = instance.player;
-         if (player != null && instance.world != null && instance.interactionManager != null && pos2 != null) {
-            float blockBreakingDelta = instance.world.getBlockState(pos2).calcBlockBreakingDelta(player, instance.world, pos2);
-            float matrixBreakingProgress = ((AccessorClientPlayerInteractionManager)instance.interactionManager).matrixBreakingProgress();
+         Minecraft instance = Minecraft.getInstance();
+         LocalPlayer player = instance.player;
+         if (player != null && instance.level != null && instance.gameMode != null && pos2 != null) {
+            float blockBreakingDelta = instance.level.getBlockState(pos2).getDestroyProgress(player, instance.level, pos2);
+            float matrixBreakingProgress = ((AccessorClientPlayerInteractionManager)instance.gameMode).matrixBreakingProgress();
             return DigxDug.isBreakProgressReady(matrixBreakingProgress, blockBreakingDelta, breakingCalcValue);
          } else {
             return true;
@@ -584,12 +584,12 @@ public final class DigxDug {
 
       @Override
       public boolean continueBreakingBlock(BlockPos pos2, Direction direction) {
-         MinecraftClient instance = MinecraftClient.getInstance();
-         ClientPlayerEntity player = instance.player;
-         if (player != null && instance.interactionManager != null) {
+         Minecraft instance = Minecraft.getInstance();
+         LocalPlayer player = instance.player;
+         if (player != null && instance.gameMode != null) {
             try (HandswapGate.SwitchHandle handler = this.breaking.acquireHandle()) {
-               if (instance.interactionManager.updateBlockBreakingProgress(pos2, direction)) {
-                  player.swingHand(Hand.MAIN_HAND);
+               if (instance.gameMode.continueDestroyBlock(pos2, direction)) {
+                  player.swing(InteractionHand.MAIN_HAND);
                   return true;
                }
             }

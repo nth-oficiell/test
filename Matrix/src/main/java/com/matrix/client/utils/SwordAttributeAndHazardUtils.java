@@ -2,20 +2,20 @@ package com.matrix.client.utils;
 
 import com.matrix.client.inventory.InventoryStackUtilsEmpty;
 import java.util.Optional;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.enchantment.Enchantments;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.attribute.EntityAttribute;
-import net.minecraft.entity.attribute.EntityAttributeModifier.Operation;
-import net.minecraft.entity.attribute.EntityAttributes;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.registry.tag.FluidTags;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 
 public final class SwordAttributeAndHazardUtils {
    public static final double[] STEP_PROBE_DISTANCES = new double[]{0.45, 1.0};
@@ -23,12 +23,12 @@ public final class SwordAttributeAndHazardUtils {
    private SwordAttributeAndHazardUtils() {
    }
 
-   static boolean hasCollision(World world, BlockPos pos2) {
+   static boolean hasCollision(Level world, BlockPos pos2) {
       BlockState blockState = world.getBlockState(pos2);
       return !blockState.getCollisionShape(world, pos2).isEmpty();
    }
 
-   public static boolean isStepDirectionSafe(World world, Vec3d vec, double downValue, double deltaZ) {
+   public static boolean isStepDirectionSafe(Level world, Vec3 vec, double downValue, double deltaZ) {
       if (world != null && vec != null) {
          double hypot = Math.hypot(downValue, deltaZ);
          if (!(hypot > 1.0E-6)) {
@@ -52,7 +52,7 @@ public final class SwordAttributeAndHazardUtils {
 
                   while (true) {
                      if (downCounter <= 4) {
-                        BlockPos down = blockPos.down(downCounter);
+                        BlockPos down = blockPos.below(downCounter);
                         if (isHazardBlock(world, down) || isLava(world.getBlockState(down))) {
                            return false;
                         }
@@ -89,9 +89,9 @@ public final class SwordAttributeAndHazardUtils {
          return Double.NEGATIVE_INFINITY;
       } else {
          double[] doubles = new double[1];
-         stack.applyAttributeModifiers(EquipmentSlot.MAINHAND, (attr, sum) -> {
-            if (isSameAttribute(attr, EntityAttributes.ATTACK_DAMAGE) && sum.operation() == Operation.ADD_VALUE) {
-               doubles[0] += sum.value();
+         stack.forEachModifier(EquipmentSlot.MAINHAND, (attr, sum) -> {
+            if (isSameAttribute(attr, Attributes.ATTACK_DAMAGE) && sum.operation() == Operation.ADD_VALUE) {
+               doubles[0] += sum.amount();
             }
          });
          return 1.0 + doubles[0] + getSharpnessBonus(InventoryStackUtilsEmpty.getEnchantmentsDefault(stack, Enchantments.SHARPNESS));
@@ -99,7 +99,7 @@ public final class SwordAttributeAndHazardUtils {
    }
 
    static boolean isLava(BlockState state) {
-      return state != null && state.getFluidState().isIn(FluidTags.LAVA);
+      return state != null && state.getFluidState().is(FluidTags.LAVA);
    }
 
    public static double getSharpnessBonus(int blockAttributeLimit) {
@@ -123,28 +123,28 @@ public final class SwordAttributeAndHazardUtils {
       return InventoryStackUtilsEmpty.canSwordsEmpty(stack);
    }
 
-   static boolean isHazardBlock(World world, BlockPos pos2) {
+   static boolean isHazardBlock(Level world, BlockPos pos2) {
       BlockState blockState = world.getBlockState(pos2);
       return isLava(blockState)
          ? true
-         : blockState.isOf(Blocks.FIRE)
-            || blockState.isOf(Blocks.SOUL_FIRE)
-            || blockState.isOf(Blocks.MAGMA_BLOCK)
-            || blockState.isOf(Blocks.CACTUS)
-            || blockState.isOf(Blocks.SWEET_BERRY_BUSH)
-            || blockState.isOf(Blocks.POWDER_SNOW)
-            || blockState.isOf(Blocks.COBWEB)
-            || blockState.isOf(Blocks.WITHER_ROSE)
-            || blockState.isOf(Blocks.CAMPFIRE)
-            || blockState.isOf(Blocks.SOUL_CAMPFIRE);
+         : blockState.is(Blocks.FIRE)
+            || blockState.is(Blocks.SOUL_FIRE)
+            || blockState.is(Blocks.MAGMA_BLOCK)
+            || blockState.is(Blocks.CACTUS)
+            || blockState.is(Blocks.SWEET_BERRY_BUSH)
+            || blockState.is(Blocks.POWDER_SNOW)
+            || blockState.is(Blocks.COBWEB)
+            || blockState.is(Blocks.WITHER_ROSE)
+            || blockState.is(Blocks.CAMPFIRE)
+            || blockState.is(Blocks.SOUL_CAMPFIRE);
    }
 
    public static double getAttackSpeed(ItemStack stack) {
       if (stack != null && !stack.isEmpty()) {
          double[] doubles = new double[1];
-         stack.applyAttributeModifiers(EquipmentSlot.MAINHAND, (attr, mod) -> {
-            if (isSameAttribute(attr, EntityAttributes.ATTACK_SPEED) && mod.operation() == Operation.ADD_VALUE) {
-               doubles[0] += mod.value();
+         stack.forEachModifier(EquipmentSlot.MAINHAND, (attr, mod) -> {
+            if (isSameAttribute(attr, Attributes.ATTACK_SPEED) && mod.operation() == Operation.ADD_VALUE) {
+               doubles[0] += mod.amount();
             }
          });
          double modifiersAttributeLimit = 4.0 + doubles[0];
@@ -154,12 +154,12 @@ public final class SwordAttributeAndHazardUtils {
       }
    }
 
-   private static boolean isSameAttribute(RegistryEntry<EntityAttribute> registryEntry, RegistryEntry<EntityAttribute> registryEntry2) {
+   private static boolean isSameAttribute(Holder<Attribute> registryEntry, Holder<Attribute> registryEntry2) {
       if (registryEntry == registryEntry2) {
          return true;
       } else {
-         Optional optional = registryEntry2.getKey();
-         return optional.isPresent() && registryEntry.matchesKey((RegistryKey)optional.get());
+         Optional optional = registryEntry2.unwrapKey();
+         return optional.isPresent() && registryEntry.is((ResourceKey)optional.get());
       }
    }
 }

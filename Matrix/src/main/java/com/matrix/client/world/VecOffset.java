@@ -1,8 +1,8 @@
 package com.matrix.client.world;
 
 import java.util.Arrays;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.AmountAmounts;
 
 public final class VecOffset {
@@ -14,7 +14,7 @@ public final class VecOffset {
    private double vecAmount;
    private final boolean[] vecOffsetFlags = new boolean[40];
    private boolean vecOffsetActive;
-   private Vec3d vec3dVec;
+   private Vec3 vec3dVec;
    private int vecOffsetValue;
    private double directionZ = 1.0;
    private double smoothedOffsetX;
@@ -35,7 +35,7 @@ public final class VecOffset {
       return this.vecOffsetActive;
    }
 
-   private Vec3d getAmount(double vecOffsetFactor) {
+   private Vec3 getAmount(double vecOffsetFactor) {
       double hypot = Math.hypot(this.smoothedOffsetX, this.smoothedOffsetZ);
       double vecOffsetFactor2;
       double vecOffsetFactor3;
@@ -47,10 +47,10 @@ public final class VecOffset {
          vecOffsetFactor3 = this.vecAmount;
       }
 
-      return new Vec3d(vecOffsetFactor2 * vecOffsetFactor, 0.0, vecOffsetFactor3 * vecOffsetFactor);
+      return new Vec3(vecOffsetFactor2 * vecOffsetFactor, 0.0, vecOffsetFactor3 * vecOffsetFactor);
    }
 
-   public VecOffset.Prediction getOffsetVecData(Box box, int offsetVecValue, Vec3d vec, VecOffset.Collider collider) {
+   public VecOffset.Prediction getOffsetVecData(AABB box, int offsetVecValue, Vec3 vec, VecOffset.Collider collider) {
       return this.getMinMax(box, offsetVecValue, vec, collider, null);
    }
 
@@ -60,7 +60,7 @@ public final class VecOffset {
       return vecOffsetFlag ? Math.min(vecOffsetBound, 0.15) : vecOffsetBound;
    }
 
-   public void handleVecFlag(Vec3d vec3d, boolean onGround2, Vec3d vec) {
+   public void handleVecFlag(Vec3 vec3d, boolean onGround2, Vec3 vec) {
       if (vec != null) {
          double hypot = Math.hypot(vec.x, vec.z);
          if (hypot > 1.0E-6) {
@@ -128,12 +128,12 @@ public final class VecOffset {
       return this.vecOffsetCount * 20.0 / 40.0;
    }
 
-   public Vec3d getAmountSmoothedOffsetX() {
-      return new Vec3d(this.smoothedOffsetX, this.offsetY, this.smoothedOffsetZ);
+   public Vec3 getAmountSmoothedOffsetX() {
+      return new Vec3(this.smoothedOffsetX, this.offsetY, this.smoothedOffsetZ);
    }
 
-   public VecOffset.Prediction getMinMax(Box box2, int vecOffsetBound, Vec3d vec, VecOffset.Collider collider, AmountAmounts amountAmounts) {
-      Vec3d vec3d = vec == null ? Vec3d.ZERO : vec;
+   public VecOffset.Prediction getMinMax(AABB box2, int vecOffsetBound, Vec3 vec, VecOffset.Collider collider, AmountAmounts amountAmounts) {
+      Vec3 vec3d = vec == null ? Vec3.ZERO : vec;
       int maxBox = Math.max(0, vecOffsetBound);
       int vecOffsetLimit = Math.min(maxBox, 8);
       double x = this.smoothedOffsetX + vec3d.x;
@@ -141,16 +141,16 @@ public final class VecOffset {
       double z = this.smoothedOffsetZ + vec3d.z;
       boolean vecOffsetFlag = !this.onGround || vec3d.y > 0.0;
       boolean vecOffsetFlag2 = vecOffsetFlag;
-      Box box = box2;
+      AABB box = box2;
 
       for (int i = 0; i < vecOffsetLimit; i++) {
-         Vec3d vec3d2 = new Vec3d(x, y, z);
-         Vec3d vec3d3 = collider == null ? vec3d2 : collider.getVec3d(box, vec3d2);
+         Vec3 vec3d2 = new Vec3(x, y, z);
+         Vec3 vec3d3 = collider == null ? vec3d2 : collider.getVec3d(box, vec3d2);
          if (vec3d3 == null) {
             vec3d3 = vec3d2;
          }
 
-         box = box.offset(vec3d3);
+         box = box.move(vec3d3);
          boolean vecOffsetFlag3 = Math.abs(vec3d3.y - vec3d2.y) > 1.0E-6;
          if (Math.abs(vec3d3.x - vec3d2.x) > 1.0E-6) {
             x = 0.0;
@@ -189,17 +189,17 @@ public final class VecOffset {
          double deltaVar2 = vecOffsetValue4 - vecOffsetValue2;
          double[] vecOffsetValues = amountAmounts.getAmount(deltaVar, deltaVar2, this.smoothedOffsetX, this.smoothedOffsetZ, maxBox);
          if (vecOffsetValues != null && vecOffsetValues.length >= 2 && Double.isFinite(vecOffsetValues[0]) && Double.isFinite(vecOffsetValues[1])) {
-            Vec3d vec3d4 = new Vec3d(vecOffsetValues[0] - deltaVar, 0.0, vecOffsetValues[1] - deltaVar2);
-            Vec3d vec3d5 = collider == null ? vec3d4 : collider.getVec3d(box, vec3d4);
+            Vec3 vec3d4 = new Vec3(vecOffsetValues[0] - deltaVar, 0.0, vecOffsetValues[1] - deltaVar2);
+            Vec3 vec3d5 = collider == null ? vec3d4 : collider.getVec3d(box, vec3d4);
             if (vec3d5 != null) {
-               box = box.offset(vec3d5.x, 0.0, vec3d5.z);
+               box = box.move(vec3d5.x, 0.0, vec3d5.z);
             }
          }
       }
 
       double vecOffsetFactor = this.getAmount(maxBox, vec3d.y > 0.0);
-      Vec3d vec3d6 = new Vec3d((box.minX + box.maxX) * 0.5, box.minY, (box.minZ + box.maxZ) * 0.5);
-      return new VecOffset.Prediction(vec3d6, box, new Vec3d(x, y, z), vecOffsetFlag2, vecOffsetFactor, this.getAmount(vecOffsetFactor));
+      Vec3 vec3d6 = new Vec3((box.minX + box.maxX) * 0.5, box.minY, (box.minZ + box.maxZ) * 0.5);
+      return new VecOffset.Prediction(vec3d6, box, new Vec3(x, y, z), vecOffsetFlag2, vecOffsetFactor, this.getAmount(vecOffsetFactor));
    }
 
    private boolean canAmount(double vecOffsetFactor, double deltaZ) {
@@ -234,7 +234,7 @@ public final class VecOffset {
       this.vecActive = false;
    }
 
-   public Vec3d getVec3d(int vec3dValue) {
+   public Vec3 getVec3d(int vec3dValue) {
       return this.getAmount(this.getAmount(vec3dValue));
    }
 
@@ -243,9 +243,9 @@ public final class VecOffset {
    }
 
    public interface Collider {
-      Vec3d getVec3d(Box box, Vec3d vec);
+      Vec3 getVec3d(AABB box, Vec3 vec);
    }
 
-   public record Prediction(Vec3d feet, Box box, Vec3d velocity, boolean airborne, double sigma, Vec3d lateral) {
+   public record Prediction(Vec3 feet, AABB box, Vec3 velocity, boolean airborne, double sigma, Vec3 lateral) {
    }
 }

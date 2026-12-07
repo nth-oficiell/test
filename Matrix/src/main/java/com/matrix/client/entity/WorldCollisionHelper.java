@@ -7,26 +7,26 @@ import com.matrix.client.world.BoxLengthUtils;
 import com.matrix.client.world.PosVecUtils;
 import java.util.HashMap;
 import java.util.List;
-import net.minecraft.block.BlockState;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.decoration.EndCrystalEntity;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.BlockPos.Mutable;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.BlockPos.MutableBlockPos;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 public final class WorldCollisionHelper implements PosVecUtils.Terrain {
    public static final int UNUSED_ONE = 1;
    private long lastUpdateTime;
-   private final Mutable scratchPos;
+   private final MutableBlockPos scratchPos;
    private long lastCacheTime;
    private final HashMap<Long, Boolean> solidCache = new HashMap<>();
-   private World world;
+   private Level world;
 
    @Override
    public boolean solid(int solidValue, int i, int z) {
-      World world = this.world;
+      Level world = this.world;
       if (world == null) {
          return false;
       } else {
@@ -36,7 +36,7 @@ public final class WorldCollisionHelper implements PosVecUtils.Terrain {
             return solid;
          } else {
             boolean finish;
-            if (!world.isChunkLoaded(solidValue >> 4, z >> 4)) {
+            if (!world.hasChunk(solidValue >> 4, z >> 4)) {
                finish = true;
             } else {
                this.scratchPos.set(solidValue, i, z);
@@ -53,8 +53,8 @@ public final class WorldCollisionHelper implements PosVecUtils.Terrain {
       }
    }
 
-   public static Vec3d getTopCenter(BlockPos pos) {
-      return new Vec3d(pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5);
+   public static Vec3 getTopCenter(BlockPos pos) {
+      return new Vec3(pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5);
    }
 
    public static double computeAdjustedValue(double blockPosValue, double posVecLimit, double pilotRenderLimit) {
@@ -62,7 +62,7 @@ public final class WorldCollisionHelper implements PosVecUtils.Terrain {
       return blockPosValue + Math.max(0.0, PosVecUtils.getAmountDouble(posVecLimit, valueInt)) - pilotRenderLimit;
    }
 
-   public EndCrystalEntity findCrystalAt(BlockPos pos) {
+   public EndCrystal findCrystalAt(BlockPos pos) {
       return this.world != null && pos != null ? BlockEntityUtils.getNext(pos) : null;
    }
 
@@ -71,12 +71,12 @@ public final class WorldCollisionHelper implements PosVecUtils.Terrain {
    }
 
    public WorldCollisionHelper() {
-      this.scratchPos = new Mutable();
+      this.scratchPos = new MutableBlockPos();
       this.lastUpdateTime = Long.MIN_VALUE;
       this.lastCacheTime = Long.MIN_VALUE;
    }
 
-   public void updateCacheForWorld(long time, World world2) {
+   public void updateCacheForWorld(long time, Level world2) {
       if (world2 != this.world || shouldClearCache(this.lastUpdateTime, time)) {
          this.solidCache.clear();
          this.lastUpdateTime = time;
@@ -90,14 +90,14 @@ public final class WorldCollisionHelper implements PosVecUtils.Terrain {
    }
 
    public boolean isReplaceableWithSupportBelow(BlockPos pos) {
-      return this.world != null && pos != null ? this.isReplaceableAt(pos) && BlockEntityUtils.canFlag(pos.down()) && BlockEntityUtils.isEmpty(pos) : false;
+      return this.world != null && pos != null ? this.isReplaceableAt(pos) && BlockEntityUtils.canFlag(pos.below()) && BlockEntityUtils.isEmpty(pos) : false;
    }
 
-   public boolean canWalkBetween(Vec3d vec, Vec3d vec2, int worldValue) {
+   public boolean canWalkBetween(Vec3 vec, Vec3 vec2, int worldValue) {
       return this.world != null && isPathWalkable(this, vec, vec2, worldValue);
    }
 
-   public static double computeAngleDifference(Vec3d vec, Vec3d vec2, Vec3d vec3) {
+   public static double computeAngleDifference(Vec3 vec, Vec3 vec2, Vec3 vec3) {
       if (vec != null && vec2 != null && vec3 != null) {
          float blockPosValue = (float)BoxLengthUtils.getAmountDouble(vec2.x - vec.x, vec2.z - vec.z);
          float clamp = (float)BoxLengthUtils.getAmount(vec2.x - vec.x, vec2.y - vec.y, vec2.z - vec.z);
@@ -109,26 +109,26 @@ public final class WorldCollisionHelper implements PosVecUtils.Terrain {
       }
    }
 
-   public static Box getBoxFromSample(PosVecUtils.Sample sample, double sigmaValue) {
+   public static AABB getBoxFromSample(PosVecUtils.Sample sample, double sigmaValue) {
       double max2 = Math.max(0.0, sigmaValue + (sample == null ? 0.0 : sample.sigma()));
       return sample == null ? null : getPlayerBoxAt(sample.x(), sample.y(), sample.z(), max2);
    }
 
    public boolean isAirAt(BlockPos pos) {
-      World world = this.world;
-      return world != null && pos != null && world.isAir(pos);
+      Level world = this.world;
+      return world != null && pos != null && world.isEmptyBlock(pos);
    }
 
-   public static Box getPlayerBoxAt(double boxValue, double y2, double z2, double boxValue4) {
+   public static AABB getPlayerBoxAt(double boxValue, double y2, double z2, double boxValue4) {
       double boxValue5 = 0.3 + boxValue4;
-      return new Box(boxValue - boxValue5, y2 - boxValue4, z2 - boxValue5, boxValue + boxValue5, y2 + 1.8 + boxValue4, z2 + boxValue5);
+      return new AABB(boxValue - boxValue5, y2 - boxValue4, z2 - boxValue5, boxValue + boxValue5, y2 + 1.8 + boxValue4, z2 + boxValue5);
    }
 
-   public World getWorld() {
+   public Level getWorld() {
       return this.world;
    }
 
-   public static double computeAngleFromRotation(float blockPosValue, float pitch, Vec3d vec, Vec3d vec2) {
+   public static double computeAngleFromRotation(float blockPosValue, float pitch, Vec3 vec, Vec3 vec2) {
       if (vec != null && vec2 != null) {
          float f = (float)BoxLengthUtils.getAmountDouble(vec2.x - vec.x, vec2.z - vec.z);
          float currentPitch = (float)BoxLengthUtils.getAmount(vec2.x - vec.x, vec2.y - vec.y, vec2.z - vec.z);
@@ -149,25 +149,25 @@ public final class WorldCollisionHelper implements PosVecUtils.Terrain {
       return pos != null && this.solid(pos.getX(), pos.getY(), pos.getZ());
    }
 
-   public List<EndCrystalEntity> getCrystalsInRadius(Vec3d vec, double entitiesWorldFactor) {
-      World world = this.world;
+   public List<EndCrystal> getCrystalsInRadius(Vec3 vec, double entitiesWorldFactor) {
+      Level world = this.world;
       if (world != null && vec != null && entitiesWorldFactor > 0.0) {
-         Box box = new Box(vec.x - entitiesWorldFactor, vec.y - entitiesWorldFactor, vec.z - entitiesWorldFactor, vec.x + entitiesWorldFactor, vec.y + entitiesWorldFactor, vec.z + entitiesWorldFactor);
+         AABB box = new AABB(vec.x - entitiesWorldFactor, vec.y - entitiesWorldFactor, vec.z - entitiesWorldFactor, vec.x + entitiesWorldFactor, vec.y + entitiesWorldFactor, vec.z + entitiesWorldFactor);
          double entitiesWorldLimit = entitiesWorldFactor * entitiesWorldFactor;
-         return world.getEntitiesByClass(EndCrystalEntity.class, box, endCrystalEntity -> endCrystalEntity.isAlive() && !endCrystalEntity.isRemoved() && endCrystalEntity.getEntityPos().squaredDistanceTo(vec) <= entitiesWorldLimit);
+         return world.getEntitiesOfClass(EndCrystal.class, box, endCrystalEntity -> endCrystalEntity.isAlive() && !endCrystalEntity.isRemoved() && endCrystalEntity.position().distanceToSqr(vec) <= entitiesWorldLimit);
       } else {
          return List.of();
       }
    }
 
    public boolean hasBlockingEntities(BlockPos pos, Entity entity, Entity clientPlayerEntity) {
-      World world = this.world;
+      Level world = this.world;
       if (world != null && pos != null) {
-         BlockPos up2 = pos.up();
-         return !world.getOtherEntities(
-               null,
+         BlockPos up2 = pos.above();
+         return !world.getEntities(
+               (Entity) null,
                BlockEntityUtils.getBox3(pos),
-               entity3 -> !entity3.isSpectator() && entity3 != entity && entity3 != clientPlayerEntity && !(entity3 instanceof EndCrystalEntity var4x && var4x.getBlockPos().equals(up2))
+               entity3 -> !entity3.isSpectator() && entity3 != entity && entity3 != clientPlayerEntity && !(entity3 instanceof EndCrystal var4x && var4x.blockPosition().equals(up2))
             )
             .isEmpty();
       } else {
@@ -212,13 +212,13 @@ public final class WorldCollisionHelper implements PosVecUtils.Terrain {
       }
    }
 
-   public static double horizontalDistance(Vec3d vec, Vec3d vec2) {
+   public static double horizontalDistance(Vec3 vec, Vec3 vec2) {
       double deltaX = vec.x - vec2.x;
       double deltaZ = vec.z - vec2.z;
       return Math.sqrt(deltaX * deltaX + deltaZ * deltaZ);
    }
 
-   static Vec3d toVisiblePoint(Vec3d vec) {
+   static Vec3 toVisiblePoint(Vec3 vec) {
       return LivingEntityHelperVisible.getVec3d(vec);
    }
 
@@ -228,7 +228,7 @@ public final class WorldCollisionHelper implements PosVecUtils.Terrain {
       return Math.sqrt(blockPosFactor * blockPosFactor + blockPosFactor2 * blockPosFactor2);
    }
 
-   public static double computeBoxGap(Box box, Box box2) {
+   public static double computeBoxGap(AABB box, AABB box2) {
       double blockPosBound = Math.max(box.minX - box2.maxX, box2.minX - box.maxX);
       double hashRegistryBound = Math.max(box.minY - box2.maxY, box2.minY - box.maxY);
       double apiPutBound = Math.max(box.minZ - box2.maxZ, box2.minZ - box.maxZ);
@@ -242,7 +242,7 @@ public final class WorldCollisionHelper implements PosVecUtils.Terrain {
       this.lastCacheTime = Long.MIN_VALUE;
    }
 
-   static boolean isPathWalkable(PosVecUtils.Terrain terrain, Vec3d vec, Vec3d vec2, int solidValue) {
+   static boolean isPathWalkable(PosVecUtils.Terrain terrain, Vec3 vec, Vec3 vec2, int solidValue) {
       if (terrain != null && vec != null && vec2 != null) {
          double horizontalDistance2 = horizontalDistance(vec, vec2);
          int solidLimit = Math.max(1, (int)Math.ceil(horizontalDistance2 / 0.5));

@@ -1,7 +1,7 @@
 package com.matrix.client.inventory;
 
-import net.minecraft.item.ItemStack;
 import com.matrix.client.utils.SwapPreferenceData;
+import net.minecraft.world.item.ItemStack;
 
 public interface PlayerInventoryApi {
    boolean isBreachOwnerActive();

@@ -29,14 +29,14 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.function.Predicate;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.decoration.EndCrystalEntity;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.RayBudget;
 import com.matrix.client.utils.PendingEntityHitTracker;
 import com.matrix.client.utils.BlockHazardFlags;
@@ -48,16 +48,16 @@ import ai.auth.ModuleRegistry;
 
 public final class CrystalStepPlanner {
    public static final double[] STAND_RING_RADII = new double[]{1.6, 2.4, 3.4};
-   private List<List<Vec3d>> avoidedPaths = List.of();
+   private List<List<Vec3>> avoidedPaths = List.of();
    private final RayBudget exactCheckLimiter;
    private Predicate<BlockPos> excludedBasePredicate = pos -> false;
    private int maxCandidateLimit = 100;
    private static final AmountAmounts FALLBACK_AMOUNTS = new AmountAmounts();
 
-   private static boolean isWithinFaceReach(BlockPos pos, Vec3d vec) {
+   private static boolean isWithinFaceReach(BlockPos pos, Vec3 vec) {
       for (Direction direction : new Direction[]{Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST}) {
-         Vec3d vec3d = BlockEntityUtils.getVec3d(pos, direction);
-         Vec3d vec3d2 = new Vec3d(direction.getOffsetX(), 0.0, direction.getOffsetZ());
+         Vec3 vec3d = BlockEntityUtils.getVec3d(pos, direction);
+         Vec3 vec3d2 = new Vec3(direction.getStepX(), 0.0, direction.getStepZ());
          if (!((vec.x - vec3d.x) * vec3d2.x + (vec.z - vec3d.z) * vec3d2.z <= 0.0) && vec.distanceTo(vec3d) <= 4.25) {
             return true;
          }
@@ -90,23 +90,23 @@ public final class CrystalStepPlanner {
       int topDistanceValue7,
       int topDistanceValue8,
       Loadout loadout,
-      ClientPlayerEntity entity,
-      Vec3d vec,
-      Vec3d vec2,
+      LocalPlayer entity,
+      Vec3 vec,
+      Vec3 vec2,
       int topDistanceValue9,
       double topDistanceValue10
    ) {
       BlockPos base = cand.base();
-      Vec3d vec3d = BlockEntityUtils.getVec3d(base);
-      Vec3d vec3d2 = WorldCollisionHelper.getTopCenter(base);
+      Vec3 vec3d = BlockEntityUtils.getVec3d(base);
+      Vec3 vec3d2 = WorldCollisionHelper.getTopCenter(base);
       var arrayList = new ArrayList(4);
       var arrayList2 = new ArrayList(3);
-      Vec3d vec3d3 = null;
-      float yaw = entity.getYaw();
-      float pitch = entity.getPitch();
+      Vec3 vec3d3 = null;
+      float yaw = entity.getYRot();
+      float pitch = entity.getXRot();
       if (!cand.armed()) {
          for (BlockPos blockPos : cand.obsidian()) {
-            Vec3d vec3d4 = new Vec3d(blockPos.getX() + 0.5, blockPos.getY(), blockPos.getZ() + 0.5);
+            Vec3 vec3d4 = new Vec3(blockPos.getX() + 0.5, blockPos.getY(), blockPos.getZ() + 0.5);
             double topDistanceValue11 = vec3d3 == null
                ? WorldCollisionHelper.computeAngleFromRotation(yaw, pitch, vec, vec3d4)
                : WorldCollisionHelper.computeAngleDifference(vec, vec3d3, vec3d4);
@@ -123,7 +123,7 @@ public final class CrystalStepPlanner {
          vec3d3 = vec3d2;
       }
 
-      Vec3d add = vec3d.add(0.0, 1.0, 0.0);
+      Vec3 add = vec3d.add(0.0, 1.0, 0.0);
       double topDistanceValue13 = vec3d3 == null
          ? WorldCollisionHelper.computeAngleFromRotation(yaw, pitch, vec, add)
          : WorldCollisionHelper.computeAngleDifference(vec, vec3d3, add);
@@ -136,7 +136,7 @@ public final class CrystalStepPlanner {
       for (int i = 0; i < arrayList2.size(); i++) {
          int aggroPreemptBound = topDistanceValues[i] + topDistanceTotal;
          int topDistanceValue14 = arrayList2.get(i) == null ? Math.max(aggroPreemptBound, cand.placeAfter()) : aggroPreemptBound;
-         Box box = arrayList2.get(i) == null ? BlockEntityUtils.getBox3(base) : BlockEntityUtils.getBoxForBlockPos((BlockPos)arrayList2.get(i));
+         AABB box = arrayList2.get(i) == null ? BlockEntityUtils.getBox3(base) : BlockEntityUtils.getBoxForBlockPos((BlockPos)arrayList2.get(i));
          int topDistanceValue15 = -1;
 
          for (int j = topDistanceValue14; j <= topDistanceLimit2; j++) {
@@ -224,7 +224,7 @@ public final class CrystalStepPlanner {
          }
 
          Sample dataForInt3 = path.getDataForInt(index);
-         Vec3d vec3d5 = new Vec3d(dataForInt3.x(), dataForInt3.y(), dataForInt3.z());
+         Vec3 vec3d5 = new Vec3(dataForInt3.x(), dataForInt3.y(), dataForInt3.z());
          int countSamplesAbove = EntityHeightSamples.countSamplesAbove(dataForInt3.y(), cand.top());
          double vecPosFactor = (double)countSamplesAbove / EntityHeightSamples.HEIGHT_SAMPLE_OFFSETS.length;
          if (!(vecPosFactor > 0.0)) {
@@ -233,7 +233,7 @@ public final class CrystalStepPlanner {
             double topDistanceValue19 = 0.2 * Math.min(index, 6);
             if (!cand.armed()) {
                for (BlockPos obsidianItem : cand.obsidian()) {
-                  if (vec.distanceTo(new Vec3d(obsidianItem.getX() + 0.5, obsidianItem.getY(), obsidianItem.getZ() + 0.5)) > 4.25 + topDistanceValue19) {
+                  if (vec.distanceTo(new Vec3(obsidianItem.getX() + 0.5, obsidianItem.getY(), obsidianItem.getZ() + 0.5)) > 4.25 + topDistanceValue19) {
                      return null;
                   }
                }
@@ -305,7 +305,7 @@ public final class CrystalStepPlanner {
       int directionVecValue3,
       float idxFeetLimit,
       TickStatusData tickStatusData,
-      Predicate<Vec3d> predicate,
+      Predicate<Vec3> predicate,
       CrystalStepPlanner.Step step
    ) {
       return this.planBestStepAllowGrounded(
@@ -313,14 +313,14 @@ public final class CrystalStepPlanner {
       );
    }
 
-   private static Vec3d findGroundBelow(WorldCollisionHelper blockPosHelperSolid, Vec3d vec, int solidValue) {
+   private static Vec3 findGroundBelow(WorldCollisionHelper blockPosHelperSolid, Vec3 vec, int solidValue) {
       int floor2 = (int)Math.floor(vec.x);
       int z = (int)Math.floor(vec.z);
       int floor4 = (int)Math.floor(solidValue - 1.0 + 1.0E-6);
 
       for (int i = floor4; i >= floor4 - 5; i--) {
          if (!blockPosHelperSolid.solid(floor2, i, z) && !blockPosHelperSolid.solid(floor2, i + 1, z) && blockPosHelperSolid.solid(floor2, i - 1, z)) {
-            return new Vec3d(floor2 + 0.5, i, z + 0.5);
+            return new Vec3(floor2 + 0.5, i, z + 0.5);
          }
       }
 
@@ -333,7 +333,7 @@ public final class CrystalStepPlanner {
       } else if (cand.obsidian().isEmpty()) {
          return false;
       } else {
-         for (EndCrystalEntity endCrystalEntity : blockPosHelperSolid.getCrystalsInRadius(BlockEntityUtils.getVec3d(cand.base()), 3.0)) {
+         for (EndCrystal endCrystalEntity : blockPosHelperSolid.getCrystalsInRadius(BlockEntityUtils.getVec3d(cand.base()), 3.0)) {
             if (!BlockEntityUtils.getDown(endCrystalEntity).equals(cand.base())) {
                for (BlockPos blockPos : cand.obsidian()) {
                   if (endCrystalEntity.getBoundingBox().intersects(BlockEntityUtils.getBoxForBlockPos(blockPos))) {
@@ -355,7 +355,7 @@ public final class CrystalStepPlanner {
       Sample sample,
       Loadout loadout,
       PearlsPlaystyleData pearlsPlaystyleData,
-      Predicate<Vec3d> predicate,
+      Predicate<Vec3> predicate,
       TickStatusData tickStatusData,
       long posVecValue,
       int ping,
@@ -418,11 +418,11 @@ public final class CrystalStepPlanner {
          if (y != Integer.MIN_VALUE && (!blockPosHelperSolid.solid(x, y + 1, z) || y + 1 > posVecValue9)) {
             var arrayList3 = new ArrayList(3);
             BlockPos blockPos = new BlockPos(x, y, z);
-            BlockPos up = blockPos.up();
-            BlockPos up2 = blockPos.up(2);
+            BlockPos up = blockPos.above();
+            BlockPos up2 = blockPos.above(2);
             if (posVecFlag3 && !idxFeetFlag) {
                int posVecLimit6 = y + 3;
-               if (posVecLimit6 <= hashRegistryValue && posVecLimit6 >= posVecValue8 && blockPosHelperSolid.isReplaceableWithSupportBelow(up) && blockPosHelperSolid.isReplaceableAt(up2) && blockPosHelperSolid.isAirAt(up2.up()) && !blockPosHelperSolid.isSolidAt(up2)) {
+               if (posVecLimit6 <= hashRegistryValue && posVecLimit6 >= posVecValue8 && blockPosHelperSolid.isReplaceableWithSupportBelow(up) && blockPosHelperSolid.isReplaceableAt(up2) && blockPosHelperSolid.isAirAt(up2.above()) && !blockPosHelperSolid.isSolidAt(up2)) {
                   arrayList3.add(new CrystalStepPlanner.Cand(up2, List.of(up, up2), posVecLimit6, false, false, -1, 0));
                }
 
@@ -434,7 +434,7 @@ public final class CrystalStepPlanner {
 
             int posVecLimit8 = y + 1;
             if (posVecLimit8 <= hashRegistryValue && posVecLimit8 >= posVecValue8 && blockPosHelperSolid.canPlaceOnBedrockObsidian(blockPos)) {
-               EndCrystalEntity world = blockPosHelperSolid.findCrystalAt(blockPos);
+               EndCrystal world = blockPosHelperSolid.findCrystalAt(blockPos);
                boolean equals = blockPos.equals(tickStatusData.base());
                boolean obsidianKind = isTrackedBaseMatching(blockPos, tickStatusData, CrystalStepPlanner::isMarkedByCrystalAura);
                boolean posVecFlag4 = obsidianKind
@@ -468,7 +468,7 @@ public final class CrystalStepPlanner {
                }
 
                if (!idxFeetFlag || cand.top() == posVecValue3) {
-                  Vec3d vec3d = BlockEntityUtils.getVec3d(cand.base());
+                  Vec3 vec3d = BlockEntityUtils.getVec3d(cand.base());
                   if (!predicate.test(vec3d)
                      && !this.excludedBasePredicate.test(cand.base())
                      && !this.intersectsAvoidedPath(cand.base())
@@ -507,11 +507,11 @@ public final class CrystalStepPlanner {
       int idxFeetValue2,
       float idxFeetLimit,
       TickStatusData tickStatusData,
-      Predicate<Vec3d> predicate,
+      Predicate<Vec3> predicate,
       CrystalStepPlanner.Step step,
       boolean idxFeetFlag
    ) {
-      ClientPlayerEntity player = MinecraftClient.getInstance().player;
+      LocalPlayer player = Minecraft.getInstance().player;
       if (player != null && blockPosHelperSolid != null && blockPosHelperSolid.getWorld() != null && livingEntityHelperVisible != null && absorptionPosData != null && vecBlockingData != null && pearlsPlaystyleData != null) {
          TickStatusData tickStatusData2 = tickStatusData == null ? TickStatusData.INSTANCE : tickStatusData;
          blockPosHelperSolid.updateCacheTime(tickStatusData2.lastActionTick());
@@ -526,8 +526,8 @@ public final class CrystalStepPlanner {
                AmountAmounts amountAmounts = minVec != null ? minVec.getArmsAmountAmounts() : FALLBACK_AMOUNTS;
                Predicate predicate2 = predicate == null ? obj -> false : predicate;
                Sample sample = seed.sample();
-               Vec3d vec3d = new Vec3d(sample.x(), sample.y(), sample.z());
-               Vec3d vec3d2 = LivingEntityHelperVisible.getVec3d(absorptionPosData.pos().subtract(vec3d));
+               Vec3 vec3d = new Vec3(sample.x(), sample.y(), sample.z());
+               Vec3 vec3d2 = LivingEntityHelperVisible.getVec3d(absorptionPosData.pos().subtract(vec3d));
                Path sampleTick = livingEntityHelperVisible.getSampleTick(40, blockPosHelperSolid, amountAmounts, vec3d2, null);
                if (sampleTick == null) {
                   return null;
@@ -556,7 +556,7 @@ public final class CrystalStepPlanner {
                         blockPosHelperSolid, sampleTick, valueGround, posVecFlag, sample, stackKnockback, pearlsPlaystyleData, predicate2, tickStatusData2, idxFeetValue, ping, idxFeetFlag, round10, vecBlockingData.entity(), player
                      );
                      var arrayList = new ArrayList(tickBreak.size());
-                     Vec3d vec3d3 = absorptionPosData.eye() != null ? absorptionPosData.eye() : player.getEyePos();
+                     Vec3 vec3d3 = absorptionPosData.eye() != null ? absorptionPosData.eye() : player.getEyePosition();
 
                      for (CrystalStepPlanner.Cand cand : (Iterable<com.matrix.client.utils.CrystalStepPlanner.Cand>) (tickBreak)) {
                         CrystalStepPlanner.Scored topDistance = this.scoreCandidate(
@@ -625,11 +625,11 @@ public final class CrystalStepPlanner {
                               idxFeetTotal -= 72;
                            }
 
-                           Vec3d add = topFeet.feet().add(0.0, 1.62, 0.0);
+                           Vec3 add = topFeet.feet().add(0.0, 1.62, 0.0);
                            if (isStandWithinReach(scored.c(), scored.idx(), add)) {
                               idxFeetCounter2++;
                               double reachingFraction = EntityHeightSamples.getReachingFraction(topFeet.feet().y, scored.c().top());
-                              Vec3d vec3d4 = BlockEntityUtils.getVec3d(scored.c().base());
+                              Vec3 vec3d4 = BlockEntityUtils.getVec3d(scored.c().base());
                               float scaledValue = BlockEntityUtils.getAmount(player, topFeet.feet().distanceTo(vec3d4), 6.0F) * (float)reachingFraction;
                               float scaledInstance = PosBlockUtilsBonus.getScaledInstance(scaledValue, absorptionPosData.armor(), window, scored.idx());
                               float toughnessEpf = PosBlockUtilsBonus.getToughnessEpf(scaledValue, absorptionPosData.armor());
@@ -649,7 +649,7 @@ public final class CrystalStepPlanner {
                                     );
                                     expo = idxFeetValue13;
                                     if (reachingFraction > 0.0) {
-                                       Box box = WorldCollisionHelper.getPlayerBoxAt(topFeet.feet().x, topFeet.feet().y, topFeet.feet().z, 0.0);
+                                       AABB box = WorldCollisionHelper.getPlayerBoxAt(topFeet.feet().x, topFeet.feet().y, topFeet.feet().z, 0.0);
                                        float creativeSpectator = BlockEntityUtils.getCreativeSpectator(player, vec3d4, topFeet.feet(), box, blockPos, null, 6.0F);
                                        scaledInstance = PosBlockUtilsBonus.getScaledInstance(creativeSpectator, absorptionPosData.armor(), window, scored.idx());
                                        toughnessEpf = PosBlockUtilsBonus.getToughnessEpf(creativeSpectator, absorptionPosData.armor());
@@ -664,7 +664,7 @@ public final class CrystalStepPlanner {
                                  && scaledInstance <= idxFeetLimit
                                  && expo > 0.0) {
                                  Sample dataForInt3 = sampleTick.getDataForInt(scored.idx());
-                                 float readyValue = BlockEntityUtils.getAmount(vecBlockingData.entity(), new Vec3d(dataForInt3.x(), dataForInt3.y(), dataForInt3.z()).distanceTo(vec3d4), 6.0F)
+                                 float readyValue = BlockEntityUtils.getAmount(vecBlockingData.entity(), new Vec3(dataForInt3.x(), dataForInt3.y(), dataForInt3.z()).distanceTo(vec3d4), 6.0F)
                                     * (float)expo;
                                  float posBlockLimit = PosBlockUtilsBonus.getReadyInstance(readyValue, vecBlockingData.armor(), window2, scored.idx()) * vecBlockingData.calibration();
                                  boolean canFlag = PosBlockUtilsBonus.canFlag(posBlockLimit, vecBlockingData.getHealthTrusted());
@@ -750,10 +750,10 @@ public final class CrystalStepPlanner {
       this.excludedBasePredicate = predicate == null ? pos -> false : predicate;
    }
 
-   private static boolean isStandWithinReach(CrystalStepPlanner.Cand cand, int distanceValue, Vec3d vec) {
+   private static boolean isStandWithinReach(CrystalStepPlanner.Cand cand, int distanceValue, Vec3 vec) {
       if (!cand.armed()) {
          for (BlockPos blockPos : cand.obsidian()) {
-            if (vec.distanceTo(new Vec3d(blockPos.getX() + 0.5, blockPos.getY(), blockPos.getZ() + 0.5)) > 4.25) {
+            if (vec.distanceTo(new Vec3(blockPos.getX() + 0.5, blockPos.getY(), blockPos.getZ() + 0.5)) > 4.25) {
                return false;
             }
          }
@@ -805,26 +805,26 @@ public final class CrystalStepPlanner {
    private CrystalStepPlanner.Stand pickBestStand(
       WorldCollisionHelper blockPosHelperSolid, CrystalStepPlanner.Cand cand, AbsorptionPosData absorptionPosData, VecBlock vecBlock, List<VecBlockingData> list, SelfHazData selfHazData, boolean topFeetFlag
    ) {
-      Vec3d vec3d = new Vec3d(cand.base().getX() + 0.5, cand.top(), cand.base().getZ() + 0.5);
+      Vec3 vec3d = new Vec3(cand.base().getX() + 0.5, cand.top(), cand.base().getZ() + 0.5);
       var arrayList = new ArrayList(STAND_RING_RADII.length * 8 + 1);
-      Vec3d pos = absorptionPosData.pos();
+      Vec3 pos = absorptionPosData.pos();
       arrayList.add(pos);
 
       for (double topFeetFactor : topFeetFlag ? new double[0] : STAND_RING_RADII) {
          for (int i = 0; i < 8; i++) {
             double angle = (Math.PI * 2) * i / 8.0;
-            arrayList.add(new Vec3d(vec3d.x + Math.cos(angle) * topFeetFactor, vec3d.y, vec3d.z + Math.sin(angle) * topFeetFactor));
+            arrayList.add(new Vec3(vec3d.x + Math.cos(angle) * topFeetFactor, vec3d.y, vec3d.z + Math.sin(angle) * topFeetFactor));
          }
       }
 
-      Box box = BlockEntityUtils.getBox3(cand.base());
+      AABB box = BlockEntityUtils.getBox3(cand.base());
       var arrayList2 = new ArrayList();
 
       for (int j = 0; j < arrayList.size(); j++) {
-         Vec3d vec3d2 = (Vec3d)arrayList.get(j);
-         Vec3d vec3d3 = j == 0 ? (!absorptionPosData.onGround() && !topFeetFlag ? null : pos) : findGroundBelow(blockPosHelperSolid, vec3d2, cand.top());
+         Vec3 vec3d2 = (Vec3)arrayList.get(j);
+         Vec3 vec3d3 = j == 0 ? (!absorptionPosData.onGround() && !topFeetFlag ? null : pos) : findGroundBelow(blockPosHelperSolid, vec3d2, cand.top());
          if (vec3d3 != null && !(vec3d3.y > cand.top() - 1.0 + 1.0E-6)) {
-            Box playerBoxAt = WorldCollisionHelper.getPlayerBoxAt(vec3d3.x, vec3d3.y, vec3d3.z, 0.0);
+            AABB playerBoxAt = WorldCollisionHelper.getPlayerBoxAt(vec3d3.x, vec3d3.y, vec3d3.z, 0.0);
             if (!playerBoxAt.intersects(box)) {
                boolean topFeetFlag2 = false;
 
@@ -837,7 +837,7 @@ public final class CrystalStepPlanner {
 
                if (!topFeetFlag2) {
                   if (j > 0) {
-                     BlockPos floored = BlockPos.ofFloored(vec3d3.x, vec3d3.y + 0.01, vec3d3.z);
+                     BlockPos floored = BlockPos.containing(vec3d3.x, vec3d3.y + 0.01, vec3d3.z);
                      if (!BlockHazardFlags.isSafeToStand(blockPosHelperSolid.getWorld(), floored) || !blockPosHelperSolid.canWalkBetween(pos, vec3d3, 0)) {
                         continue;
                      }
@@ -862,7 +862,7 @@ public final class CrystalStepPlanner {
 
             for (int k = 0; k < Math.min(3, arrayList2.size()); k++) {
                CrystalStepPlanner.Stand stand = (CrystalStepPlanner.Stand)arrayList2.get(k);
-               Box playerBoxAt3 = WorldCollisionHelper.getPlayerBoxAt(stand.feet().x, stand.feet().y, stand.feet().z, 0.0);
+               AABB playerBoxAt3 = WorldCollisionHelper.getPlayerBoxAt(stand.feet().x, stand.feet().y, stand.feet().z, 0.0);
                double topFeetLimit = stand.score() - selfHazData.def() * vecBlock.getMaxPower(stand.feet(), playerBoxAt3, list);
                if (topFeetLimit > negativeInfinity) {
                   negativeInfinity = topFeetLimit;
@@ -877,7 +877,7 @@ public final class CrystalStepPlanner {
       }
    }
 
-   private static Direction getFaceDirectionToward(BlockPos pos, Vec3d vec) {
+   private static Direction getFaceDirectionToward(BlockPos pos, Vec3 vec) {
       double southNorthValue = pos.getY() + 1.0;
       if (vec.y > southNorthValue + 0.05) {
          return Direction.UP;
@@ -892,7 +892,7 @@ public final class CrystalStepPlanner {
       }
    }
 
-   private static double predictHeightAboveBase(Path path, int posVecValue, int posVecValue2, int posVecLimit, Vec3d vec, Sample sample, int livingEntityValue, double rExpl, double posVecFactor) {
+   private static double predictHeightAboveBase(Path path, int posVecValue, int posVecValue2, int posVecLimit, Vec3 vec, Sample sample, int livingEntityValue, double rExpl, double posVecFactor) {
       if (posVecValue2 <= posVecLimit) {
          return path.getDataForInt(posVecValue + posVecValue2).y() - livingEntityValue;
       } else {
@@ -909,19 +909,19 @@ public final class CrystalStepPlanner {
       if (this.avoidedPaths.isEmpty()) {
          return false;
       } else {
-         Box expand = BlockEntityUtils.getBox(pos).expand(0.3);
+         AABB expand = BlockEntityUtils.getBox(pos).inflate(0.3);
 
          for (List list : this.avoidedPaths) {
             if (list != null) {
                for (int i = 0; i + 1 < list.size(); i++) {
-                  Vec3d vec3d = (Vec3d)list.get(i);
-                  Vec3d vec3d2 = (Vec3d)list.get(i + 1);
-                  if (expand.contains(vec3d) || expand.contains(vec3d2) || expand.raycast(vec3d, vec3d2).isPresent()) {
+                  Vec3 vec3d = (Vec3)list.get(i);
+                  Vec3 vec3d2 = (Vec3)list.get(i + 1);
+                  if (expand.contains(vec3d) || expand.contains(vec3d2) || expand.clip(vec3d, vec3d2).isPresent()) {
                      return true;
                   }
                }
 
-               if (list.size() == 1 && expand.contains((Vec3d)list.get(0))) {
+               if (list.size() == 1 && expand.contains((Vec3)list.get(0))) {
                   return true;
                }
             }
@@ -971,11 +971,11 @@ public final class CrystalStepPlanner {
       double pilotRenderLimit,
       Seed seed,
       AmountAmounts amountAmounts,
-      Vec3d vec,
+      Vec3 vec,
       double positiveInfinity,
       Weights weights
    ) {
-      Vec3d vec3d = BlockEntityUtils.getVec3d(cand.base());
+      Vec3 vec3d = BlockEntityUtils.getVec3d(cand.base());
       Sample sample = path.getDataForInt(subtractExplValue);
       double[] subtractExplValues = VecPosUtilsAmount.getAmounts(sample.x(), sample.y(), sample.z(), 1.62, vec3d.x, vec3d.y, vec3d.z, 6.0, vecPosFactor, seed.rExpl());
       double subtractExplFactor = amountAmounts.getMeleeScale();
@@ -986,9 +986,9 @@ public final class CrystalStepPlanner {
       int stepCount = WorldCollisionHelper.computeStepCount(dataForInt.y(), posVecValue, pilotRenderLimit, 60);
       int subtractExplValue13 = subtractExplBound + stepCount - Math.max(subtractExplBound, rocketsBuyBound);
       double adjustedValue = WorldCollisionHelper.computeAdjustedValue(dataForInt.y(), posVecValue, pilotRenderLimit);
-      Vec3d vec3d2 = new Vec3d(sample.x(), sample.y(), sample.z());
-      Vec3d vec3d3 = LivingEntityHelperVisible.getVec3d(vec.subtract(vec3d2));
-      Vec3d vec3d4 = LivingEntityHelperVisible.getVec3d(new Vec3d(subtractExplValues[0], 0.0, subtractExplValues[2]));
+      Vec3 vec3d2 = new Vec3(sample.x(), sample.y(), sample.z());
+      Vec3 vec3d3 = LivingEntityHelperVisible.getVec3d(vec.subtract(vec3d2));
+      Vec3 vec3d4 = LivingEntityHelperVisible.getVec3d(new Vec3(subtractExplValues[0], 0.0, subtractExplValues[2]));
       double subtractExplValue15 = Math.hypot(subtractExplValues[0], subtractExplValues[2]) > 0.1 ? vec3d4.x * vec3d3.x + vec3d4.z * vec3d3.z : 0.0;
       double maxSigma = Math.max(0.05, sample.sigma());
       double subtractExplValue16 = Double.isInfinite(positiveInfinity) ? 0.0 : WorldCollisionHelper.normalCdf(-positiveInfinity / maxSigma);
@@ -1006,7 +1006,7 @@ public final class CrystalStepPlanner {
       this.exactCheckLimiter = max;
    }
 
-   public void setAvoidedPaths(List<List<Vec3d>> list) {
+   public void setAvoidedPaths(List<List<Vec3>> list) {
       this.avoidedPaths = list == null ? List.of() : list;
    }
 
@@ -1024,12 +1024,12 @@ public final class CrystalStepPlanner {
       boolean kills,
       float selfCost,
       double margin,
-      Vec3d feet,
+      Vec3 feet,
       int[] times
    ) {
    }
 
-   private record Stand(Vec3d feet, double score) {
+   private record Stand(Vec3 feet, double score) {
    }
 
    public record Step(
@@ -1042,7 +1042,7 @@ public final class CrystalStepPlanner {
       boolean pops,
       boolean kills,
       float selfDamage,
-      Vec3d stand,
+      Vec3 stand,
       Direction face,
       boolean holding
    ) {

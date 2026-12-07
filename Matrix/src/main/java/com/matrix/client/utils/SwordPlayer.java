@@ -31,17 +31,15 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Random;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.option.GameOptions;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.enchantment.Enchantments;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.s2c.play.CloseScreenS2CPacket;
-import net.minecraft.util.PlayerInput;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.protocol.game.ClientboundContainerClosePacket;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.HumanAimRotator;
 import com.matrix.client.utils.CrystalBotModuleMonitor;
 import com.matrix.client.utils.BotProbeFactory;
@@ -115,9 +113,9 @@ public final class SwordPlayer {
    private volatile boolean botControlling;
    public static final String PUT_SWORD_IN_HOTBAR = "Put a sword in your hotbar.";
 
-   private void applyRotationCommit(ClientPlayerEntity clientPlayerEntity, long pitchYawValue, Commit commit) {
-      float yaw = clientPlayerEntity.getYaw();
-      float pitch = clientPlayerEntity.getPitch();
+   private void applyRotationCommit(LocalPlayer clientPlayerEntity, long pitchYawValue, Commit commit) {
+      float yaw = clientPlayerEntity.getYRot();
+      float pitch = clientPlayerEntity.getXRot();
       if (commit != null) {
          MathClampUtils.handle(this.swordPvpBot, commit.yaw(), commit.pitch(), 95, false);
       }
@@ -152,9 +150,9 @@ public final class SwordPlayer {
       return hookTime == Long.MIN_VALUE ? 2147483647L : Math.max(0L, swordPlayerValue - hookTime);
    }
 
-   private static boolean isAnyBoundKeyPressed(MinecraftClient client) {
-      if (client.currentScreen == null && client.options != null) {
-         for (KeyBinding keyBinding : getControlKeyBindings(client.options)) {
+   private static boolean isAnyBoundKeyPressed(Minecraft client) {
+      if (client.screen == null && client.options != null) {
+         for (KeyMapping keyBinding : getControlKeyBindings(client.options)) {
             if (CodeCategoryUtils.isKeyPressed(keyBinding)) {
                return true;
             }
@@ -167,8 +165,8 @@ public final class SwordPlayer {
    }
 
    public void trackOutgoingPacket(InventoryPlayer inventoryPlayer) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      if (inventoryPlayer != null && instance.player != null && instance.isOnThread() && !inventoryPlayer.isOpenedByClient()) {
+      Minecraft instance = Minecraft.getInstance();
+      if (inventoryPlayer != null && instance.player != null && instance.isSameThread() && !inventoryPlayer.isOpenedByClient()) {
          var packet = inventoryPlayer.packet;
          OutboundPacketKind lookChanges = OutboundPacketClassifier.classifyPacket(packet);
          boolean sprintSneakFlag = this.ledgerHandswap.isHandswapPending();
@@ -189,8 +187,8 @@ public final class SwordPlayer {
                   }
                   break;
                case INPUT:
-                  PlayerInput input = OutboundPacketClassifier.getInput(packet);
-                  if (input instanceof PlayerInput(boolean sprintSneakFlag2, boolean sprintSneakFlag3, boolean sprintSneakFlag4, boolean sprintSneakFlag5, boolean sprintSneakFlag6, boolean sprintSneakFlag7, boolean sprintSneakFlag8)) {
+                  Input input = OutboundPacketClassifier.getInput(packet);
+                  if (input instanceof Input(boolean sprintSneakFlag2, boolean sprintSneakFlag3, boolean sprintSneakFlag4, boolean sprintSneakFlag5, boolean sprintSneakFlag6, boolean sprintSneakFlag7, boolean sprintSneakFlag8)) {
                      this.sprintSneak.onPlayerInput(sprintSneakFlag2, sprintSneakFlag3, sprintSneakFlag4, sprintSneakFlag5, sprintSneakFlag6, sprintSneakFlag7, sprintSneakFlag8);
                   }
                   break;
@@ -207,8 +205,8 @@ public final class SwordPlayer {
                   this.sprintSneak.markContainerClosed();
                   break;
                case ATTACK:
-                  boolean playerFlag = this.sprintTimeTracker.isSprinting() && instance.player.getAttackCooldownProgress(0.5F) > 0.9F
-                     || InventoryStackUtilsEmpty.getEnchantmentsDefault(instance.player.getMainHandStack(), Enchantments.KNOCKBACK) > 0;
+                  boolean playerFlag = this.sprintTimeTracker.isSprinting() && instance.player.getAttackStrengthScale(0.5F) > 0.9F
+                     || InventoryStackUtilsEmpty.getEnchantmentsDefault(instance.player.getMainHandItem(), Enchantments.KNOCKBACK) > 0;
                   this.sprintTimeTracker.recordAttack(playerFlag, sprintSneakValue);
             }
          }
@@ -216,18 +214,18 @@ public final class SwordPlayer {
    }
 
    public void onMouseMove(PlayerScaffold playerScaffold) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      if (playerScaffold != null && instance.currentScreen == null && instance.mouse != null) {
-         if (instance.mouse.isCursorLocked() && instance.isWindowFocused() && !Freelook.isFlag() && !Freecam.isInstanceFlag()) {
+      Minecraft instance = Minecraft.getInstance();
+      if (playerScaffold != null && instance.screen == null && instance.mouseHandler != null) {
+         if (instance.mouseHandler.isMouseGrabbed() && instance.isWindowActive() && !Freelook.isFlag() && !Freecam.isInstanceFlag()) {
             this.userInputTracker.addMouseMovement(playerScaffold.getAmount(), playerScaffold.getPlayerScaffoldAmount());
          }
       }
    }
 
    public void onMouseButtonInput(Button button) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      if (button != null && instance.currentScreen == null && instance.options != null && button.getValue() == 1) {
-         for (KeyBinding keyBinding : getControlKeyBindings(instance.options)) {
+      Minecraft instance = Minecraft.getInstance();
+      if (button != null && instance.screen == null && instance.options != null && button.getValue() == 1) {
+         for (KeyMapping keyBinding : getControlKeyBindings(instance.options)) {
             if (CodeCategoryUtils.canCategoryCodeForKeyBindingInt(keyBinding, button.getButton())) {
                this.userInputTracker.recordUserInputTime(ConnectionTimeUtils.getTimeTimeMillis());
                return;
@@ -279,13 +277,13 @@ public final class SwordPlayer {
    }
 
    public void onClientTick() {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      if (instance.player != null && instance.world != null && instance.interactionManager != null && instance.getNetworkHandler() != null) {
+      Minecraft instance = Minecraft.getInstance();
+      if (instance.player != null && instance.level != null && instance.gameMode != null && instance.getConnection() != null) {
          long waitingValue = ClientThreadUtils.getTime();
          long timeTimeMillis = ConnectionTimeUtils.getTimeTimeMillis();
          fightActive = this.targetLocked;
          if (fightActive) {
-            instance.getInactivityFpsLimiter().onInput();
+            instance.getFramerateLimitTracker().onInputReceived();
          }
 
          try {
@@ -304,7 +302,7 @@ public final class SwordPlayer {
 
    private void onTickFailure(Throwable throwable, long networkValue) {
       try {
-         ClientPlayerEntity player = MinecraftClient.getInstance().player;
+         LocalPlayer player = Minecraft.getInstance().player;
          if (player != null && (this.sprintSneak.hasInteractDuringHandswap() || this.sprintSneak.hasForcedInteract())) {
             this.applyRotationCommit(player, ClientThreadUtils.getTime(), this.trackFlick.resolveCommit(true));
          }
@@ -326,7 +324,7 @@ public final class SwordPlayer {
       }
    }
 
-   private LivingEntity selectTarget(ClientPlayerEntity player, double livingEntityValue, double livingEntityLimit, long entityLivingValue) {
+   private LivingEntity selectTarget(LocalPlayer player, double livingEntityValue, double livingEntityLimit, long entityLivingValue) {
       LivingEntity livingEntity = this.target;
       if (livingEntity != null && EntityPlayerUtilsLiving.canSpectatorDead(livingEntity, Options.INSTANCE2) && EntityPlayerUtilsLiving.getMinMax(livingEntity) <= livingEntityLimit) {
          LivingEntity entityLiving = this.getRecentAggressor(livingEntity, entityLivingValue);
@@ -364,8 +362,8 @@ public final class SwordPlayer {
    }
 
    public void onZoomInput(ZoomHud zoomHud) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      if (zoomHud != null && instance.currentScreen == null) {
+      Minecraft instance = Minecraft.getInstance();
+      if (zoomHud != null && instance.screen == null) {
          this.userInputTracker.recordUserInputTime(ConnectionTimeUtils.getTimeTimeMillis());
       }
    }
@@ -374,7 +372,7 @@ public final class SwordPlayer {
       return this.botControlling && !this.userInputTracker.isUserOverriding(ConnectionTimeUtils.getTimeTimeMillis());
    }
 
-   private Snapshot buildStatusSnapshot(Verdict verdict, LivingEntity entity, ClientPlayerEntity player, long lookingSwordValue) {
+   private Snapshot buildStatusSnapshot(Verdict verdict, LivingEntity entity, LocalPlayer player, long lookingSwordValue) {
       if (verdict.level() != Level.RUN) {
          return this.buildUiSnapshot(Tone.PAUSED, "Paused", entity == null ? null : applyNameProtect(this.combatTracker.getTargetName()), formatModuleDetail(verdict));
       } else if (entity == null) {
@@ -390,7 +388,7 @@ public final class SwordPlayer {
       }
    }
 
-   private static double getRadialVelocity(ClientPlayerEntity player, LivingEntity entity, Vec3d vec) {
+   private static double getRadialVelocity(LocalPlayer player, LivingEntity entity, Vec3 vec) {
       double deltaX = entity.getX() - player.getX();
       double deltaZ = entity.getZ() - player.getZ();
       double hypot = Math.hypot(deltaX, deltaZ);
@@ -412,9 +410,9 @@ public final class SwordPlayer {
    }
 
    public void onKeyInput(SwordBot swordBot) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      if (swordBot != null && instance.currentScreen == null && instance.options != null && swordBot.getValue() == 1) {
-         for (KeyBinding keyBinding : getControlKeyBindings(instance.options)) {
+      Minecraft instance = Minecraft.getInstance();
+      if (swordBot != null && instance.screen == null && instance.options != null && swordBot.getValue() == 1) {
+         for (KeyMapping keyBinding : getControlKeyBindings(instance.options)) {
             if (CodeCategoryUtils.canCategoryCode(keyBinding, swordBot.getKey())) {
                this.userInputTracker.recordUserInputTime(ConnectionTimeUtils.getTimeTimeMillis());
                return;
@@ -424,11 +422,11 @@ public final class SwordPlayer {
    }
 
    public void onBotDisabled() {
-      MinecraftClient instance = MinecraftClient.getInstance();
+      Minecraft instance = Minecraft.getInstance();
 
       try {
          PlayerInputOverride.cancelRequestFrom(this.swordPvpBot);
-         ClientPlayerEntity player = instance.player;
+         LocalPlayer player = instance.player;
          int selectedSlot = this.inventorySelected.getRememberedSlot();
          if (player != null && selectedSlot >= 0 && selectedSlot < 9 && player.getInventory().getSelectedSlot() != selectedSlot && !this.sprintSneak.hasInteractThisTick()) {
             player.getInventory().setSelectedSlot(selectedSlot);
@@ -453,8 +451,8 @@ public final class SwordPlayer {
       }
    }
 
-   private boolean isEyeOrCenterVisible(Vec3d vec, LivingEntity entity, Box box) {
-      boolean centerEyeFlag = BlockEntityUtils.canSubtractRaycast(vec, entity.getEyePos()) || BlockEntityUtils.canSubtractRaycast(vec, box.getCenter());
+   private boolean isEyeOrCenterVisible(Vec3 vec, LivingEntity entity, AABB box) {
+      boolean centerEyeFlag = BlockEntityUtils.canSubtractRaycast(vec, entity.getEyePosition()) || BlockEntityUtils.canSubtractRaycast(vec, box.getCenter());
       this.centerEyeMissTicks = centerEyeFlag ? 0 : this.centerEyeMissTicks + 1;
       return SwordCombatMath.isAtLeastFour(this.centerEyeMissTicks);
    }
@@ -463,8 +461,8 @@ public final class SwordPlayer {
       return this.uiSnapshot;
    }
 
-   private void runBotTick(MinecraftClient client, long entityLivingValue, long playerValue) {
-      ClientPlayerEntity player = client.player;
+   private void runBotTick(Minecraft client, long entityLivingValue, long playerValue) {
+      LocalPlayer player = client.player;
       int id = player.getId();
       this.sprintSneak.onClientTime(entityLivingValue);
       if (this.screenClosedByServer) {
@@ -473,7 +471,7 @@ public final class SwordPlayer {
       }
 
       this.userInputTracker.finishTick(playerValue, isAnyBoundKeyPressed(client));
-      this.cpacketEntity.drainEvents(client.world, tickx -> this.onCombatEvent(tickx, entityLivingValue, id), 512);
+      this.cpacketEntity.drainEvents(client.level, tickx -> this.onCombatEvent(tickx, entityLivingValue, id), 512);
       Verdict setbackTime = this.networkHandler
          .evaluateProbe(BotProbeFactory.buildBotProbe(playerValue, entityLivingValue, this.playerTimeTracker, this.userInputTracker, this.botCrystal, this.trackFlick));
       if (setbackTime.level() == Level.STOP) {
@@ -503,7 +501,7 @@ public final class SwordPlayer {
             this.trackFlick.beginTick(entityLivingValue, MathClampUtils.getYaw(), MathClampUtils.getClamp(), ClampMath.getSensitivityMouse());
             boolean entityLivingFlag = this.sprintSneak.hasSentLookPacket()
                   && !BoxLengthUtils.canFlag(this.trackFlick.getCurrentYaw(), this.trackFlick.getCurrentPitch(), this.sprintSneak.getLastSentYaw(), this.sprintSneak.getLastSentPitch())
-               || !BoxLengthUtils.canFlag(this.trackFlick.getCurrentYaw(), this.trackFlick.getCurrentPitch(), player.getYaw(), player.getPitch());
+               || !BoxLengthUtils.canFlag(this.trackFlick.getCurrentYaw(), this.trackFlick.getCurrentPitch(), player.getYRot(), player.getXRot());
             this.ledgerHandswap.reset(setbackTime.level(), entityLivingFlag);
             this.randomTiming.resetFrame();
             this.attackHook.clearFailReason();
@@ -538,17 +536,17 @@ public final class SwordPlayer {
             Intent intent = null;
             if (livingEntity != null) {
                try (SwitchHandle handler = this.ledgerHandswap.acquireHandle()) {
-                  Vec3d eyePos = player.getEyePos();
-                  Box boundingBox = livingEntity.getBoundingBox();
+                  Vec3 eyePos = player.getEyePosition();
+                  AABB boundingBox = livingEntity.getBoundingBox();
                   double minMax = BlockEntityUtils.getMinMax(eyePos, boundingBox);
-                  double minMax2 = BlockEntityUtils.getMinMax(livingEntity.getEyePos(), player.getBoundingBox());
+                  double minMax2 = BlockEntityUtils.getMinMax(livingEntity.getEyePosition(), player.getBoundingBox());
                   this.combatTracker.updateTargetState(livingEntity, minMax);
-                  Vec3d vec3d = new Vec3d(player.getX(), player.getY() + 1.1, player.getZ());
-                  Vec3d eyePos2 = livingEntity.getEyePos();
-                  double angleToVector = SwordCombatMath.getAngleToVector(livingEntity.getHeadYaw(), livingEntity.getPitch(), vec3d.x - eyePos2.x, vec3d.y - eyePos2.y, vec3d.z - eyePos2.z);
+                  Vec3 vec3d = new Vec3(player.getX(), player.getY() + 1.1, player.getZ());
+                  Vec3 eyePos2 = livingEntity.getEyePosition();
+                  double angleToVector = SwordCombatMath.getAngleToVector(livingEntity.getYHeadRot(), livingEntity.getXRot(), vec3d.x - eyePos2.x, vec3d.y - eyePos2.y, vec3d.z - eyePos2.z);
                   double radialVelocity = getRadialVelocity(player, livingEntity, this.combatTracker.getTargetMotion());
-                  float attackCooldownProgress = player.getAttackCooldownProgress(0.5F);
-                  int ticksToReachThreshold = SwordCombatMath.getTicksToReachThreshold(attackCooldownProgress, player.getAttackCooldownProgressPerTick(), 0.95F);
+                  float attackCooldownProgress = player.getAttackStrengthScale(0.5F);
+                  int ticksToReachThreshold = SwordCombatMath.getTicksToReachThreshold(attackCooldownProgress, player.getCurrentItemAttackStrengthDelay(), 0.95F);
                   int remainingTicksCeilWithMargin = PendingEntityHitTracker.getRemainingTicksCeilWithMargin(EntityDamageUtils.getMin(livingEntity.getId()), EntityDamageUtils.getTime(), 1);
                   Ctx ctx = new Ctx(
                      entityLivingValue,
@@ -636,36 +634,36 @@ public final class SwordPlayer {
       }
    }
 
-   private static KeyBinding[] getControlKeyBindings(GameOptions gameOptions) {
-      KeyBinding[] keyBindings = new KeyBinding[]{
-         gameOptions.forwardKey,
-         gameOptions.backKey,
-         gameOptions.leftKey,
-         gameOptions.rightKey,
-         gameOptions.jumpKey,
-         gameOptions.sneakKey,
-         gameOptions.sprintKey,
-         gameOptions.attackKey,
-         gameOptions.useKey,
-         gameOptions.pickItemKey,
-         gameOptions.dropKey,
-         gameOptions.swapHandsKey,
-         gameOptions.inventoryKey
+   private static KeyMapping[] getControlKeyBindings(net.minecraft.client.Options gameOptions) {
+      KeyMapping[] keyBindings = new KeyMapping[]{
+         gameOptions.keyUp,
+         gameOptions.keyDown,
+         gameOptions.keyLeft,
+         gameOptions.keyRight,
+         gameOptions.keyJump,
+         gameOptions.keyShift,
+         gameOptions.keySprint,
+         gameOptions.keyAttack,
+         gameOptions.keyUse,
+         gameOptions.keyPickItem,
+         gameOptions.keyDrop,
+         gameOptions.keySwapOffhand,
+         gameOptions.keyInventory
       };
-      KeyBinding[] keyBindings2 = gameOptions.hotbarKeys == null ? new KeyBinding[0] : gameOptions.hotbarKeys;
-      KeyBinding[] copyOf = Arrays.copyOf(keyBindings, keyBindings.length + keyBindings2.length);
+      KeyMapping[] keyBindings2 = gameOptions.keyHotbarSlots == null ? new KeyMapping[0] : gameOptions.keyHotbarSlots;
+      KeyMapping[] copyOf = Arrays.copyOf(keyBindings, keyBindings.length + keyBindings2.length);
       System.arraycopy(keyBindings2, 0, copyOf, keyBindings.length, keyBindings2.length);
       return copyOf;
    }
 
    public void resetAndShowWaiting() {
-      MinecraftClient instance = MinecraftClient.getInstance();
+      Minecraft instance = Minecraft.getInstance();
       long waitingNetworkValue = ConnectionTimeUtils.getTimeTimeMillis();
       this.resetAllState();
       this.userInputTracker.reset();
       this.botCrystal.reset();
-      if (instance.player != null && instance.getNetworkHandler() != null) {
-         this.networkHandler.beginSession(instance.getNetworkHandler(), waitingNetworkValue);
+      if (instance.player != null && instance.getConnection() != null) {
+         this.networkHandler.beginSession(instance.getConnection(), waitingNetworkValue);
          this.uiSnapshot = this.buildUiSnapshot(Tone.IDLE, "Waiting", null, "Getting ready.");
       } else {
          this.networkHandler.beginSession(null, waitingNetworkValue);
@@ -675,7 +673,7 @@ public final class SwordPlayer {
 
    public void onIncomingPacket(AutoVanish autoVanish) {
       if (autoVanish != null && autoVanish.packet != null) {
-         if (autoVanish.packet instanceof CloseScreenS2CPacket) {
+         if (autoVanish.packet instanceof ClientboundContainerClosePacket) {
             this.screenClosedByServer = true;
          }
 
@@ -684,16 +682,16 @@ public final class SwordPlayer {
    }
 
    private LivingEntity getRecentAggressor(LivingEntity entity, long entityLivingValue) {
-      MinecraftClient instance = MinecraftClient.getInstance();
+      Minecraft instance = Minecraft.getInstance();
       int entityLivingLimit = this.combatTracker.getLastHitVictimId();
-      if (instance.world != null && entityLivingLimit >= 0 && entityLivingLimit != entity.getId() && this.combatTracker.isRecentVictim(entityLivingLimit, entityLivingValue, 60L)) {
-         return instance.world.getEntityById(entityLivingLimit) instanceof LivingEntity livingEntity && EntityPlayerUtilsLiving.canSpectatorDead(livingEntity, Options.INSTANCE2) ? livingEntity : null;
+      if (instance.level != null && entityLivingLimit >= 0 && entityLivingLimit != entity.getId() && this.combatTracker.isRecentVictim(entityLivingLimit, entityLivingValue, 60L)) {
+         return instance.level.getEntity(entityLivingLimit) instanceof LivingEntity livingEntity && EntityPlayerUtilsLiving.canSpectatorDead(livingEntity, Options.INSTANCE2) ? livingEntity : null;
       } else {
          return null;
       }
    }
 
-   public void recordHookTimeFromVec(Vec3d vec, boolean entityJoinFlag) {
+   public void recordHookTimeFromVec(Vec3 vec, boolean entityJoinFlag) {
       if (vec != null && this.targetLocked) {
          this.attackHook.setLastSetTick(ClientThreadUtils.getTime());
          if (!entityJoinFlag) {

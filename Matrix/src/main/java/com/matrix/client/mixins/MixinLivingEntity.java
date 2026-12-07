@@ -1,10 +1,10 @@
 package com.matrix.client.mixins;
 
 import com.matrix.client.world.MathClampUtils;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.util.Hand;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -21,14 +21,14 @@ public abstract class MixinLivingEntity {
    private void matrixJumpMoveFix(CallbackInfo callbackInfo) {
       if (((Object) this) == Module.mc.player) {
          if (MathClampUtils.isClampSettled()) {
-            LivingEntity self = (LivingEntity)((net.minecraft.entity.LivingEntity) (Object) (this));
+            LivingEntity self = (LivingEntity)((net.minecraft.world.entity.LivingEntity) (Object) (this));
             if (self.isSprinting()) {
-               float real = self.getYaw() * (float) (Math.PI / 180.0);
+               float real = self.getYRot() * (float) (Math.PI / 180.0);
                float srv = MathClampUtils.getYaw() * (float) (Math.PI / 180.0);
-               Vec3d v = self.getVelocity();
-               double nx = v.x + MathHelper.sin(real) * 0.2 - MathHelper.sin(srv) * 0.2;
-               double nz = v.z - MathHelper.cos(real) * 0.2 + MathHelper.cos(srv) * 0.2;
-               self.setVelocity(nx, v.y, nz);
+               Vec3 v = self.getDeltaMovement();
+               double nx = v.x + Mth.sin(real) * 0.2 - Mth.sin(srv) * 0.2;
+               double nz = v.z - Mth.cos(real) * 0.2 + Mth.cos(srv) * 0.2;
+               self.setDeltaMovement(nx, v.y, nz);
             }
          }
       }
@@ -38,9 +38,9 @@ public abstract class MixinLivingEntity {
       method = {"method_23667(Lnet/minecraft/class_1268;Z)V"},
       at = {@At("TAIL")}
    )
-   private void matrix$knifeSwing(Hand hand, boolean matrixknifeSwingFlag, CallbackInfo callbackInfo) {
-      LivingEntity self = (LivingEntity)((net.minecraft.entity.LivingEntity) (Object) (this));
-      if (self.handSwinging && self.handSwingTicks == -1 && self.preferredHand == hand) {
+   private void matrix$knifeSwing(InteractionHand hand, boolean matrixknifeSwingFlag, CallbackInfo callbackInfo) {
+      LivingEntity self = (LivingEntity)((net.minecraft.world.entity.LivingEntity) (Object) (this));
+      if (self.swinging && self.swingTime == -1 && self.swingingArm == hand) {
          SwordInspect.handle(self, hand);
       }
    }

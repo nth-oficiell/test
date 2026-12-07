@@ -8,13 +8,13 @@ import com.matrix.client.gui.DisabledEnabled;
 import com.matrix.client.utils.IconsPngType;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
-import net.minecraft.client.sound.PositionedSoundInstance;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.Vec3;
 
 public class DeathMarker extends Module {
    private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm");
@@ -31,14 +31,14 @@ public class DeathMarker extends Module {
 
    @Override
    protected void onEnable() {
-      this.wasDead = mc.player != null && mc.player.isDead();
+      this.wasDead = mc.player != null && mc.player.isDeadOrDying();
    }
 
    @Override
    protected void onReset() {
-      boolean dead = mc.player != null && mc.player.isDead();
+      boolean dead = mc.player != null && mc.player.isDeadOrDying();
       if (dead && !this.wasDead) {
-         Vec3d entityPos = mc.player.getEntityPos();
+         Vec3 entityPos = mc.player.position();
          String deathText = "Death " + LocalTime.now().format(TIME_FORMAT);
          Waypoints waypoints = (Waypoints)ModuleRegistry.getModule(Waypoints.class);
          int[] loot = this.lootSetting.isEnabled() ? this.loot() : new int[]{0, 0};
@@ -52,7 +52,7 @@ public class DeathMarker extends Module {
                   false
                );
             if (this.soundSetting.isEnabled()) {
-               mc.getSoundManager().play(PositionedSoundInstance.ui(SoundEvents.UI_BUTTON_CLICK.value(), 1.0F, 0.6F));
+               mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), 1.0F, 0.6F));
             }
          }
       }
@@ -65,12 +65,12 @@ public class DeathMarker extends Module {
          return new int[]{0, 0};
       }
 
-      PlayerInventory inventory = mc.player.getInventory();
+      Inventory inventory = mc.player.getInventory();
       int items = 0;
       int value = 0;
 
-      for (int i = 0; i < inventory.size(); i++) {
-         ItemStack stack = inventory.getStack(i);
+      for (int i = 0; i < inventory.getContainerSize(); i++) {
+         ItemStack stack = inventory.getItem(i);
          if (stack.isEmpty()) {
             continue;
          }
@@ -119,7 +119,7 @@ public class DeathMarker extends Module {
       } else if (item == Items.OBSIDIAN) {
          return 2;
       } else {
-         return stack.hasEnchantments() ? 25 : 1;
+         return stack.isEnchanted() ? 25 : 1;
       }
    }
 

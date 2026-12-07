@@ -3,19 +3,19 @@ package com.matrix.client.utils;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Map.Entry;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.village.VillagerProfession;
+import net.minecraft.core.Holder;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.npc.villager.VillagerProfession;
 
 public final class NoneCartographerUtils {
-   private static final Map<String, RegistryKey<VillagerProfession>> CARTOGRAPHER_MASON_MAP = new LinkedHashMap<>();
+   private static final Map<String, ResourceKey<VillagerProfession>> CARTOGRAPHER_MASON_MAP = new LinkedHashMap<>();
    public static final String ANY_LABEL = "Any";
    private static final String[] masterExpertTexts = new String[]{"", "Novice", "Apprentice", "Journeyman", "Expert", "Master"};
 
-   public static boolean canMatchesMason(RegistryEntry<VillagerProfession> registryEntry, String matchesMasonText) {
+   public static boolean canMatchesMason(Holder<VillagerProfession> registryEntry, String matchesMasonText) {
       if (matchesMasonText != null && !matchesMasonText.equals("Any")) {
-         RegistryKey cartographer_mason_map = CARTOGRAPHER_MASON_MAP.get(matchesMasonText);
-         return cartographer_mason_map != null && registryEntry != null && registryEntry.matchesKey(cartographer_mason_map);
+         ResourceKey cartographer_mason_map = CARTOGRAPHER_MASON_MAP.get(matchesMasonText);
+         return cartographer_mason_map != null && registryEntry != null && registryEntry.is(cartographer_mason_map);
       } else {
          return true;
       }
@@ -44,14 +44,14 @@ public final class NoneCartographerUtils {
       CARTOGRAPHER_MASON_MAP.put("Fisherman", VillagerProfession.FISHERMAN);
    }
 
-   public static String getKey(RegistryEntry<VillagerProfession> registryEntry) {
+   public static String getKey(Holder<VillagerProfession> registryEntry) {
       if (registryEntry == null) {
          return "None";
       } else {
-         String orElse = registryEntry.getKey().map(registryKey -> registryKey.getValue().getPath()).orElse("none");
+         String orElse = registryEntry.unwrapKey().map(registryKey -> registryKey.identifier().getPath()).orElse("none");
 
          for (Entry entryItem : CARTOGRAPHER_MASON_MAP.entrySet()) {
-            if (((RegistryKey)entryItem.getValue()).getValue().getPath().equals(orElse)) {
+            if (((ResourceKey)entryItem.getValue()).identifier().getPath().equals(orElse)) {
                return (String)entryItem.getKey();
             }
          }
@@ -72,7 +72,7 @@ public final class NoneCartographerUtils {
       return strings;
    }
 
-   public static RegistryKey<VillagerProfession> getMasonCartographer(String masonCartographerText) {
+   public static ResourceKey<VillagerProfession> getMasonCartographer(String masonCartographerText) {
       return masonCartographerText == null ? null : CARTOGRAPHER_MASON_MAP.get(masonCartographerText);
    }
 

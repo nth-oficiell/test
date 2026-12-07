@@ -4,19 +4,19 @@ import com.matrix.client.world.PosBlockUtilsWorld;
 import com.matrix.client.world.StateBlockUtilsCenter;
 import java.util.List;
 import java.util.Set;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.hit.HitResult.Type;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Direction.Axis;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.world.World;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Direction.Axis;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.HitResult.Type;
 import com.matrix.client.utils.Drill;
 import com.matrix.client.utils.ScriptedMovementInput;
 import com.matrix.client.utils.PillarUpPlacer;
@@ -32,7 +32,7 @@ public final class MinerPathNavigator {
    private int pathIndex;
    private int ceilingBreakTicks;
    private boolean breakingCeiling;
-   private final MinecraftClient minecraftClient;
+   private final Minecraft minecraftClient;
    private boolean pillaring;
    private int noProgressTicks;
    private int centreAdjustTicks;
@@ -70,7 +70,7 @@ public final class MinerPathNavigator {
       return this.lastMoveCallNanos;
    }
 
-   private boolean isMakingNoProgress(ClientPlayerEntity player, BlockPos pos) {
+   private boolean isMakingNoProgress(LocalPlayer player, BlockPos pos) {
       double amount = horizontalDistanceSq(player, pos) + Math.abs(player.getBlockY() - pos.getY());
       BlockPos blockPos = this.blockAimer.getCurrentTarget();
       if (blockPos != null && !blockPos.equals(this.lastAimTarget)) {
@@ -92,7 +92,7 @@ public final class MinerPathNavigator {
    }
 
    private MinerPathNavigator.Result breakBlockingBlock(BlockPos pos2) {
-      ClientWorld world = this.minecraftClient.world;
+      ClientLevel world = this.minecraftClient.level;
       if (world == null || !this.areaBounds.isInsideRegion(pos2, 1)) {
          return MinerPathNavigator.Result.BLOCKED;
       } else if (!StateBlockUtilsCenter.canHardnessState(world, pos2)) {
@@ -110,8 +110,8 @@ public final class MinerPathNavigator {
       return this.breakingCeiling;
    }
 
-   void steerToward(ClientPlayerEntity player, double yawInputFactor, double spotValue, boolean yawInputFlag) {
-      double angle = Math.toRadians(player.getYaw());
+   void steerToward(LocalPlayer player, double yawInputFactor, double spotValue, boolean yawInputFlag) {
+      double angle = Math.toRadians(player.getYRot());
       double sin = Math.sin(angle);
       double cos = Math.cos(angle);
       double yawInputValue = spotValue * cos - yawInputFactor * sin;
@@ -119,17 +119,17 @@ public final class MinerPathNavigator {
       this.stateFluidInput.setMovementInputWithSneak(toGraduatedInputAxis(yawInputValue), toGraduatedInputAxis(blockPosLimit), false, false, yawInputFlag);
    }
 
-   private boolean startCeilingBreak(ClientPlayerEntity player) {
-      ClientWorld world = this.minecraftClient.world;
+   private boolean startCeilingBreak(LocalPlayer player) {
+      ClientLevel world = this.minecraftClient.level;
       if (world != null && this.ceilingBreakAttempts < 6) {
-         BlockPos up = player.getBlockPos().up(2);
+         BlockPos up = player.blockPosition().above(2);
          if (StateBlockUtilsCenter.canCollisionShape(world, up) || !StateBlockUtilsCenter.canHardnessState(world, up)) {
             return false;
          } else if (!this.areaBounds.isInsideRegion(up, 1)) {
             return false;
          } else {
             this.breakingCeiling = true;
-            this.ceilingTarget = up.toImmutable();
+            this.ceilingTarget = up.immutable();
             this.ceilingBreakTicks = 0;
             this.ceilingBreakAttempts++;
             return true;
@@ -143,17 +143,17 @@ public final class MinerPathNavigator {
       return this.blockPlacer;
    }
 
-   private MinerPathNavigator.Result stepTowardGoal(ClientPlayerEntity player, World world, BlockPos pos, BlockPos pos2) {
+   private MinerPathNavigator.Result stepTowardGoal(LocalPlayer player, Level world, BlockPos pos, BlockPos pos2) {
       boolean inputMovingFlag = pos.getX() == pos2.getX() && pos.getZ() == pos2.getZ();
       if (inputMovingFlag && pos.getY() < pos2.getY() && this.tickPillarUp(player)) {
          return MinerPathNavigator.Result.MOVING;
       } else if (inputMovingFlag && pos.getY() > pos2.getY()) {
          this.stateFluidInput.clearInput();
-         BlockPos down = pos.down();
+         BlockPos down = pos.below();
          return StateBlockUtilsCenter.canCollisionShape(world, down) ? MinerPathNavigator.Result.MOVING : this.breakBlockingBlock(down);
       } else if (!inputMovingFlag) {
          Direction southNorth = getStepDirection(this.chooseTravelAxis(pos, pos2), pos, pos2);
-         BlockPos offset = pos.offset(southNorth);
+         BlockPos offset = pos.relative(southNorth);
          int y = this.overrideY != Integer.MIN_VALUE ? this.overrideY : pos.getY() + 1;
          BlockPos blockPos = new BlockPos(offset.getX(), y, offset.getZ());
          BlockPos blockPos2 = new BlockPos(offset.getX(), pos.getY() + 1, offset.getZ());
@@ -161,10 +161,10 @@ public final class MinerPathNavigator {
          boolean canCollisionShape3 = !StateBlockUtilsCenter.canCollisionShape(world, blockPos2);
          if (!canCollisionShape2 && !canCollisionShape3) {
             this.blockAimer.clearTargetAndCancelBreaking();
-            if (this.getYawDifferenceToward(player, southNorth.getOffsetX(), southNorth.getOffsetZ()) > 50.0F) {
+            if (this.getYawDifferenceToward(player, southNorth.getStepX(), southNorth.getStepZ()) > 50.0F) {
                this.stateFluidInput.clearInput();
                return MinerPathNavigator.Result.MOVING;
-            } else if (!StateBlockUtilsCenter.canSquareState(world, offset.down())) {
+            } else if (!StateBlockUtilsCenter.canSquareState(world, offset.below())) {
                if (this.drill.placeBlocks && this.lavaMoveCooldownTicks <= 0 && PillarUpPlacer.hasOpaqueBlockInHotbar(player)) {
                   this.startBridging(southNorth, pos);
                   MinerPathNavigator.Result offsetInput = this.stepBridgeAcross(player, world, pos, pos2);
@@ -181,7 +181,7 @@ public final class MinerPathNavigator {
                return MinerPathNavigator.Result.MOVING;
             }
          } else {
-            boolean inputMovingFlag5 = Math.abs(MathHelper.wrapDegrees(SmoothAimRotator.computeYawToward(southNorth.getOffsetX(), southNorth.getOffsetZ()) - player.getYaw())) <= 40.0F;
+            boolean inputMovingFlag5 = Math.abs(Mth.wrapDegrees(SmoothAimRotator.computeYawToward(southNorth.getStepX(), southNorth.getStepZ()) - player.getYRot())) <= 40.0F;
             boolean inputMovingFlag6 = inputMovingFlag5 && this.drill.sprintToTarget && horizontalDistanceSq(player, pos2) > 2.5;
             this.stateFluidInput.setMovementInput(inputMovingFlag5 ? 1.0F : 0.0F, 0.0F, false, inputMovingFlag6);
             MinerPathNavigator.Result inputMoving = canCollisionShape2 && this.blockAimer.canReachBlock(blockPos, this.getMaxReach())
@@ -224,7 +224,7 @@ public final class MinerPathNavigator {
    }
 
    private boolean isCrosshairOnBlock(BlockPos pos2) {
-      return this.minecraftClient.crosshairTarget instanceof BlockHitResult blockHitResult && blockHitResult.getType() == Type.BLOCK && blockHitResult.getBlockPos().equals(pos2);
+      return this.minecraftClient.hitResult instanceof BlockHitResult blockHitResult && blockHitResult.getType() == Type.BLOCK && blockHitResult.getBlockPos().equals(pos2);
    }
 
    public void setMaxReach(double drillSpotBound) {
@@ -242,15 +242,15 @@ public final class MinerPathNavigator {
       this.stateFluidInput.clearInput();
    }
 
-   static double horizontalDistanceSq(ClientPlayerEntity player, BlockPos pos) {
+   static double horizontalDistanceSq(LocalPlayer player, BlockPos pos) {
       double blockPosFactor = pos.getX() + 0.5 - player.getX();
       double blockPosFactor2 = pos.getZ() + 0.5 - player.getZ();
       return blockPosFactor * blockPosFactor + blockPosFactor2 * blockPosFactor2;
    }
 
-   private float getYawDifferenceToward(ClientPlayerEntity player, double wrapDegreesValue, double y) {
+   private float getYawDifferenceToward(LocalPlayer player, double wrapDegreesValue, double y) {
       float yawToward = SmoothAimRotator.computeYawToward(wrapDegreesValue, y);
-      float absWrapDegrees = Math.abs(MathHelper.wrapDegrees(yawToward - player.getYaw()));
+      float absWrapDegrees = Math.abs(Mth.wrapDegrees(yawToward - player.getYRot()));
       if (!this.turningToward) {
          if (absWrapDegrees < 8.0F) {
             return 0.0F;
@@ -267,7 +267,7 @@ public final class MinerPathNavigator {
       return this.pathGoal;
    }
 
-   private boolean followPath(ClientPlayerEntity player, World world, BlockPos pos, BlockPos blockPos) {
+   private boolean followPath(LocalPlayer player, Level world, BlockPos pos, BlockPos blockPos) {
       boolean posOffsetFlag = this.currentPath == null || !blockPos.equals(this.pathGoal) || this.pathIndex >= this.currentPath.size() || ++this.pathAgeTicks > 40;
       if (posOffsetFlag) {
          PosBlockUtilsWorld.Search search = new PosBlockUtilsWorld.Search(world, pos, 3);
@@ -279,7 +279,7 @@ public final class MinerPathNavigator {
                BlockPos up2 = null;
 
                for (int posOffsetValue : PATH_Y_OFFSETS) {
-                  BlockPos up = blockPos.offset(direction).up(posOffsetValue);
+                  BlockPos up = blockPos.relative(direction).above(posOffsetValue);
                   if (StateBlockUtilsCenter.canDown(world, up)) {
                      up2 = up;
                      break;
@@ -344,7 +344,7 @@ public final class MinerPathNavigator {
       }
    }
 
-   private MinerPathNavigator.Result stepBridgeAcross(ClientPlayerEntity player, World world, BlockPos pos, BlockPos pos2) {
+   private MinerPathNavigator.Result stepBridgeAcross(LocalPlayer player, Level world, BlockPos pos, BlockPos pos2) {
       Direction direction = this.bridgeDirection;
       if (direction == null) {
          return null;
@@ -363,19 +363,19 @@ public final class MinerPathNavigator {
                this.resetBridging();
                return MinerPathNavigator.Result.ARRIVED;
             } else {
-               BlockPos down = pos.down();
-               BlockPos offset = pos.offset(direction);
-               BlockPos offsetBelow = offset.down();
+               BlockPos down = pos.below();
+               BlockPos offset = pos.relative(direction);
+               BlockPos offsetBelow = offset.below();
                boolean squareState = StateBlockUtilsCenter.canSquareState(world, down);
                boolean canSquareState = StateBlockUtilsCenter.canSquareState(world, offsetBelow);
                if (squareState && canSquareState && !this.blockPlacer.getRecentPlacedPositions().contains(offsetBelow)) {
                   this.resetBridging();
-                  SmoothAimRotator.snapYawTo(player, SmoothAimRotator.computeYawToward(direction.getOffsetX(), direction.getOffsetZ()));
-                  player.setPitch(15.0F);
+                  SmoothAimRotator.snapYawTo(player, SmoothAimRotator.computeYawToward(direction.getStepX(), direction.getStepZ()));
+                  player.setXRot(15.0F);
                   return MinerPathNavigator.Result.MOVING;
                } else {
                   if (!pos.equals(this.bridgeStartPos)) {
-                     this.bridgeStartPos = pos.toImmutable();
+                     this.bridgeStartPos = pos.immutable();
                      this.bridgeStuckTicks = 0;
                   }
 
@@ -406,15 +406,15 @@ public final class MinerPathNavigator {
                            }
 
                            return MinerPathNavigator.Result.MOVING;
-                        } else if (StateBlockUtilsCenter.canCollisionShape(world, offset) && StateBlockUtilsCenter.canCollisionShape(world, offset.up())) {
+                        } else if (StateBlockUtilsCenter.canCollisionShape(world, offset) && StateBlockUtilsCenter.canCollisionShape(world, offset.above())) {
                            double offsetInputValue = down.getX() + 0.5;
                            double offsetInputValue2 = down.getZ() + 0.5;
-                           float yawToward = SmoothAimRotator.computeYawToward(-direction.getOffsetX(), -direction.getOffsetZ());
-                           double offsetInputValue4 = direction.getOffsetX() * (player.getZ() - offsetInputValue2) - direction.getOffsetZ() * (player.getX() - offsetInputValue);
-                           float clamp = MathHelper.clamp((float)(offsetInputValue4 * 25.0), -6.0F, 6.0F);
+                           float yawToward = SmoothAimRotator.computeYawToward(-direction.getStepX(), -direction.getStepZ());
+                           double offsetInputValue4 = direction.getStepX() * (player.getZ() - offsetInputValue2) - direction.getStepZ() * (player.getX() - offsetInputValue);
+                           float clamp = Mth.clamp((float)(offsetInputValue4 * 25.0), -6.0F, 6.0F);
                            SmoothAimRotator.stepYawToward(player, yawToward - clamp, 25.0F);
-                           float pitch = player.getPitch();
-                           player.setPitch(pitch + MathHelper.clamp(78.0F - pitch, -15.0F, 15.0F));
+                           float pitch = player.getXRot();
+                           player.setXRot(pitch + Mth.clamp(78.0F - pitch, -15.0F, 15.0F));
                            this.stateFluidInput.jumpBlocked = true;
                            this.stateFluidInput.sneakHoldTicks = Math.max(this.stateFluidInput.sneakHoldTicks, 4);
                            this.stateFluidInput.setMovementInputWithSneak(-1.0F, 0.0F, false, false, true);
@@ -422,17 +422,17 @@ public final class MinerPathNavigator {
                               this.bridgeFailTicks = 0;
                               return MinerPathNavigator.Result.MOVING;
                            } else {
-                              double offsetInputValue5 = (player.getX() - offsetInputValue) * direction.getOffsetX() + (player.getZ() - offsetInputValue2) * direction.getOffsetZ();
+                              double offsetInputValue5 = (player.getX() - offsetInputValue) * direction.getStepX() + (player.getZ() - offsetInputValue2) * direction.getStepZ();
                               if (!(offsetInputValue5 < 0.2) && this.bridgePlaceCooldown <= 0) {
                                  boolean offsetInputFlag = false;
-                                 HitResult crosshairTarget = this.minecraftClient.crosshairTarget;
+                                 HitResult crosshairTarget = this.minecraftClient.hitResult;
                                  if (crosshairTarget instanceof BlockHitResult blockHitResult && crosshairTarget.getType() == Type.BLOCK) {
                                     BlockPos blockPos = blockHitResult.getBlockPos();
-                                    Direction side = blockHitResult.getSide();
-                                    if (blockPos.offset(side).equals(offsetBelow) || blockPos.equals(down) && side == direction) {
-                                       ActionResult interactBlock = this.minecraftClient.interactionManager.interactBlock(player, Hand.MAIN_HAND, blockHitResult);
-                                       if (interactBlock.isAccepted()) {
-                                          player.swingHand(Hand.MAIN_HAND);
+                                    Direction side = blockHitResult.getDirection();
+                                    if (blockPos.relative(side).equals(offsetBelow) || blockPos.equals(down) && side == direction) {
+                                       InteractionResult interactBlock = this.minecraftClient.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, blockHitResult);
+                                       if (interactBlock.consumesAction()) {
+                                          player.swing(InteractionHand.MAIN_HAND);
                                           offsetInputFlag = true;
                                           this.bridgePlaceCooldown = 4;
                                           this.blockPlacer.recordPlacedPosition(offsetBelow);
@@ -460,8 +460,8 @@ public final class MinerPathNavigator {
                            }
                         } else {
                            this.resetBridging();
-                           SmoothAimRotator.snapYawTo(player, SmoothAimRotator.computeYawToward(direction.getOffsetX(), direction.getOffsetZ()));
-                           player.setPitch(15.0F);
+                           SmoothAimRotator.snapYawTo(player, SmoothAimRotator.computeYawToward(direction.getStepX(), direction.getStepZ()));
+                           player.setXRot(15.0F);
                            return MinerPathNavigator.Result.MOVING;
                         }
                      }
@@ -476,8 +476,8 @@ public final class MinerPathNavigator {
       return this.currentPath;
    }
 
-   private boolean tickCeilingBreak(ClientPlayerEntity player) {
-      ClientWorld world = this.minecraftClient.world;
+   private boolean tickCeilingBreak(LocalPlayer player) {
+      ClientLevel world = this.minecraftClient.level;
       if (world != null && this.ceilingTarget != null) {
          this.pillaring = true;
          this.stateFluidInput.clearInput();
@@ -494,7 +494,7 @@ public final class MinerPathNavigator {
       }
    }
 
-   public boolean canPillarUp(ClientPlayerEntity player) {
+   public boolean canPillarUp(LocalPlayer player) {
       return this.tickPillarUp(player);
    }
 
@@ -524,11 +524,11 @@ public final class MinerPathNavigator {
       this.blockPlacer.resetRiseState();
    }
 
-   private boolean centreOnBlock(ClientPlayerEntity player) {
-      if (!player.isOnGround()) {
+   private boolean centreOnBlock(LocalPlayer player) {
+      if (!player.onGround()) {
          return false;
       } else {
-         BlockPos blockPos = player.getBlockPos();
+         BlockPos blockPos = player.blockPosition();
          double groundPosValue = blockPos.getX() + 0.5 - player.getX();
          double spotValue = blockPos.getZ() + 0.5 - player.getZ();
          if ((Math.abs(groundPosValue) > 0.15 || Math.abs(spotValue) > 0.15) && this.centreAdjustTicks <= 40) {
@@ -562,15 +562,15 @@ public final class MinerPathNavigator {
    public MinerPathNavigator.Result moveToward(BlockPos blockPos) {
       this.goalPos = blockPos;
       this.lastMoveCallNanos = System.nanoTime();
-      ClientPlayerEntity player = this.minecraftClient.player;
-      ClientWorld world = this.minecraftClient.world;
+      LocalPlayer player = this.minecraftClient.player;
+      ClientLevel world = this.minecraftClient.level;
       if (player == null || world == null) {
          return MinerPathNavigator.Result.BLOCKED;
       } else if (this.breakingCeiling) {
          return this.tickCeilingBreak(player) ? MinerPathNavigator.Result.MOVING : MinerPathNavigator.Result.BLOCKED;
       } else {
-         BlockPos pos = player.getBlockPos();
-         if (this.pillaring && pos.getY() >= blockPos.getY() && player.isOnGround()) {
+         BlockPos pos = player.blockPosition();
+         if (this.pillaring && pos.getY() >= blockPos.getY() && player.onGround()) {
             this.pillaring = false;
          }
 
@@ -578,9 +578,9 @@ public final class MinerPathNavigator {
             return this.tickPillarUp(player) ? MinerPathNavigator.Result.MOVING : MinerPathNavigator.Result.BLOCKED;
          } else if (pos.equals(blockPos)) {
             this.resetBridging();
-            if (!StateBlockUtilsCenter.canSquareState(world, blockPos.down()) && this.drill.placeBlocks) {
+            if (!StateBlockUtilsCenter.canSquareState(world, blockPos.below()) && this.drill.placeBlocks) {
                this.stateFluidInput.setMovementInputWithSneak(0.0F, 0.0F, false, false, true);
-               this.blockPlacer.selectBlockAndPlaceAt(player, blockPos.down(), this.getMaxReach());
+               this.blockPlacer.selectBlockAndPlaceAt(player, blockPos.below(), this.getMaxReach());
                return MinerPathNavigator.Result.MOVING;
             } else {
                if (this.arrivedGoal != null && this.arrivedGoal.equals(blockPos)) {
@@ -600,7 +600,7 @@ public final class MinerPathNavigator {
                } else {
                   this.stateFluidInput.clearInput();
                   this.resetNavigation();
-                  this.arrivedGoal = blockPos.toImmutable();
+                  this.arrivedGoal = blockPos.immutable();
                   return MinerPathNavigator.Result.ARRIVED;
                }
             }
@@ -630,8 +630,8 @@ public final class MinerPathNavigator {
                   int deltaZ = pos.getZ() - blockPos.getZ();
                   if (deltaX * deltaX + deltaZ * deltaZ <= 49) {
                      Direction southNorth = getStepDirection(this.chooseTravelAxis(pos, blockPos), pos, blockPos);
-                     BlockPos offset = pos.offset(southNorth);
-                     if (StateBlockUtilsCenter.canCollisionShape(world, offset) && !StateBlockUtilsCenter.canSquareState(world, offset.down())) {
+                     BlockPos offset = pos.relative(southNorth);
+                     if (StateBlockUtilsCenter.canCollisionShape(world, offset) && !StateBlockUtilsCenter.canSquareState(world, offset.below())) {
                         this.startBridging(southNorth, pos);
                         MinerPathNavigator.Result stepBridgeAcross2 = this.stepBridgeAcross(player, world, pos, blockPos);
                         if (stepBridgeAcross2 != null) {
@@ -651,10 +651,10 @@ public final class MinerPathNavigator {
       this.bridgeDirection = direction;
       this.bridgeStuckTicks = 0;
       this.bridgeFailTicks = 0;
-      this.bridgeStartPos = pos.toImmutable();
+      this.bridgeStartPos = pos.immutable();
    }
 
-   private boolean tickPillarUp(ClientPlayerEntity player) {
+   private boolean tickPillarUp(LocalPlayer player) {
       if (!this.drill.placeBlocks) {
          return false;
       } else if (this.breakingCeiling) {
@@ -688,7 +688,7 @@ public final class MinerPathNavigator {
       }
    }
 
-   private void steerAlongPath(ClientPlayerEntity player, BlockPos pos, boolean drillInputFlag, boolean drillInputFlag2, boolean drillInputFlag3) {
+   private void steerAlongPath(LocalPlayer player, BlockPos pos, boolean drillInputFlag, boolean drillInputFlag2, boolean drillInputFlag3) {
       double drillInputFactor = pos.getX() + 0.5 - player.getX();
       double spotValue = pos.getZ() + 0.5 - player.getZ();
       double drillInputLimit = drillInputFactor * drillInputFactor + spotValue * spotValue;
@@ -701,7 +701,7 @@ public final class MinerPathNavigator {
       } else {
          boolean drillInputFlag4 = drillInputFlag && drillInputLimit <= 1.44;
          boolean drillInputFlag5 = this.drill.sprintToTarget && drillInputFlag3 && !drillInputFlag4 && !drillInputFlag2;
-         this.stateFluidInput.setMovementInput(1.0F, 0.0F, drillInputFlag2 && player.isOnGround(), drillInputFlag5);
+         this.stateFluidInput.setMovementInput(1.0F, 0.0F, drillInputFlag2 && player.onGround(), drillInputFlag5);
       }
    }
 
@@ -743,7 +743,7 @@ public final class MinerPathNavigator {
       return this.maxReach > 0.0 ? this.maxReach : this.drill.reachDistance;
    }
 
-   public MinerPathNavigator(MinecraftClient minecraftClient, Drill drill, ScriptedMovementInput stateFluidInput, BlockAimController blockPosHelper, BlockRegionSelection posBlock) {
+   public MinerPathNavigator(Minecraft minecraftClient, Drill drill, ScriptedMovementInput stateFluidInput, BlockAimController blockPosHelper, BlockRegionSelection posBlock) {
       this.overrideY = Integer.MIN_VALUE;
       this.minecraftClient = minecraftClient;
       this.drill = drill;

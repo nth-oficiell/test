@@ -6,13 +6,13 @@ import com.matrix.client.config.EnumSetting;
 import com.matrix.client.entity.ThreadClientHandlerConst;
 import com.matrix.client.entity.ThreadClientHandlerConst.Result;
 import com.matrix.client.inventory.PlayerInventoryApi;
-import net.minecraft.entity.Entity;
 import com.matrix.client.utils.InventoryPlayer;
 import com.matrix.client.utils.InventoryPlayerUtils;
 import ai.auth.Module;
 import com.matrix.client.utils.DensityBreachType;
 import com.matrix.client.utils.IconsPngType;
 import com.matrix.client.utils.SwapPreferenceData;
+import net.minecraft.world.entity.Entity;
 
 public class HitSwap extends Module implements PlayerInventoryApi, ThreadClientHandlerConst {
    private final EnumSetting preferredMaceSetting;

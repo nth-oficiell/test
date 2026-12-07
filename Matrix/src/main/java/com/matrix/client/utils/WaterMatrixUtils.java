@@ -5,14 +5,17 @@ import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.platform.DepthTestFunction;
+import com.mojang.blaze3d.shaders.UniformType;
 import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.systems.RenderSystem.ShapeIndexBuffer;
+import com.mojang.blaze3d.systems.RenderSystem.AutoStorageIndexBuffer;
 import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.blaze3d.textures.GpuSampler;
 import com.mojang.blaze3d.textures.GpuTextureView;
-import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
+import com.mojang.blaze3d.vertex.VertexFormat.Mode;
 import java.nio.ByteBuffer;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
@@ -22,18 +25,15 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents.Unloa
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents.EndExtraction;
-import net.minecraft.block.enums.CameraSubmersionType;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.Framebuffer;
-import net.minecraft.client.gl.GpuSampler;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.gl.UniformType;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.Frustum;
-import net.minecraft.client.render.state.SkyRenderState;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.dimension.DimensionType.Skybox;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.culling.Frustum;
+import net.minecraft.client.renderer.state.SkyRenderState;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.dimension.DimensionType.Skybox;
+import net.minecraft.world.level.material.FogType;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
@@ -48,14 +48,14 @@ import com.matrix.client.utils.AmountsWaterUtils;
 
 public final class WaterMatrixUtils {
    private static HashOpenAlloc hashChunkHashOpenAlloc;
-   public static final RenderPipeline build = RenderPipeline.builder(RenderPipelines.TRANSFORMS_PROJECTION_FOG_SNIPPET)
-      .withLocation(Identifier.of("matrixclient", "pipeline/realistic_water"))
-      .withVertexShader(Identifier.of("matrixclient", "core/matrix_water"))
-      .withFragmentShader(Identifier.of("matrixclient", "core/matrix_water"))
+   public static final RenderPipeline build = RenderPipeline.builder(RenderPipelines.MATRICES_FOG_SNIPPET)
+      .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/realistic_water"))
+      .withVertexShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_water"))
+      .withFragmentShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_water"))
       .withUniform("MatrixWater", UniformType.UNIFORM_BUFFER)
       .withSampler("Sampler0")
       .withSampler("Sampler2")
-      .withVertexFormat(FluidStateHelper.lightNormal, DrawMode.QUADS)
+      .withVertexFormat(FluidStateHelper.lightNormal, Mode.QUADS)
       .withBlend(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA)
       .withCull(false)
       .withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)
@@ -121,12 +121,12 @@ public final class WaterMatrixUtils {
       return starBrightnessLimit < 0.0F ? 0.0F : (starBrightnessLimit > 1.0F ? 1.0F : starBrightnessLimit);
    }
 
-   private static void handleTransformsDynamic(MinecraftClient client, WorldRenderContext worldRenderContext, RealisticWater realisticWater, long transformsDynamicValue, float maxTime) {
-      Camera camera = client.gameRenderer.getCamera();
-      if (camera.getSubmersionType() != CameraSubmersionType.WATER) {
+   private static void handleTransformsDynamic(Minecraft client, WorldRenderContext worldRenderContext, RealisticWater realisticWater, long transformsDynamicValue, float maxTime) {
+      Camera camera = client.gameRenderer.getMainCamera();
+      if (camera.getFluidInCamera() != FogType.WATER) {
          if (isShaderValid()) {
             chunkHash.handleChunkWorld(client, 2);
-            Vec3d cameraPos = camera.getCameraPos();
+            Vec3 cameraPos = camera.position();
             int packedHashValue = (int)Math.floor(cameraPos.x) >> 4 >> 2;
             int transformsDynamicValue4 = (int)Math.floor(cameraPos.z) >> 4 >> 2;
             hashChunkHashOpenAlloc.getPackedHash(chunkHash.long2ObjectOpenHashMap, packedHashValue, transformsDynamicValue4, 8, 1500000L, transformsDynamicValue);
@@ -146,7 +146,7 @@ public final class WaterMatrixUtils {
                         float transformsDynamicFactor4 = region.fadeStartNanos < 0L ? 1.0F : Math.min(1.0F, (float)(transformsDynamicValue - region.fadeStartNanos) / 4.5E8F);
                         VECTOR4F.set(1.0F, 1.0F, 1.0F, transformsDynamicFactor4 * transformsDynamicFactor4 * (3.0F - 2.0F * transformsDynamicFactor4));
                         VECTOR3F.set((float)(region.getPacked() - cameraPos.x), (float)(-cameraPos.y), (float)(region.getPackedZ() - cameraPos.z));
-                        transformsDynamicGpuBufferSlices[index] = RenderSystem.getDynamicUniforms().write(modelViewMatrix, VECTOR4F, VECTOR3F, MATRIX4F);
+                        transformsDynamicGpuBufferSlices[index] = RenderSystem.getDynamicUniforms().writeTransform(modelViewMatrix, VECTOR4F, VECTOR3F, MATRIX4F);
                         samplerTransformsGpuBuffers[index] = region.buffer;
                         int rocketsBuyBound = region.vertexCount / 4 * 6;
                         transformsDynamicValues[index] = rocketsBuyBound;
@@ -159,7 +159,7 @@ public final class WaterMatrixUtils {
                if (index != 0) {
                   realisticWater.handleWavesAmount(transformsDynamicValue);
                   float transformsDynamicLimit = realisticWater.getWavesAmount();
-                  GpuTextureView glTextureView = client.gameRenderer.getLightmapTextureManager().getGlTextureView();
+                  GpuTextureView glTextureView = client.gameRenderer.lightTexture().getTextureView();
                   GpuTextureView gpuTextureView = glTextureView;
                   if (transformsDynamicLimit > 0.001F) {
                      if (ReflectionSimpleUtils.canReflectionSky(transformsDynamicValue)) {
@@ -173,15 +173,15 @@ public final class WaterMatrixUtils {
 
                   if (gpuTextureView != null && glTextureView != null) {
                      handleVectorBuffer(worldRenderContext.worldState().skyRenderState, realisticWater, transformsDynamicLimit, maxTime, max5, transformsDynamicFactor, transformsDynamicValue);
-                     Framebuffer translucentFramebuffer = worldRenderContext.worldRenderer().getTranslucentFramebuffer();
+                     RenderTarget translucentFramebuffer = worldRenderContext.worldRenderer().getTranslucentTarget();
                      if (translucentFramebuffer == null) {
-                        translucentFramebuffer = client.getFramebuffer();
+                        translucentFramebuffer = client.getMainRenderTarget();
                      }
 
-                     if (translucentFramebuffer.getColorAttachmentView() != null && translucentFramebuffer.getDepthAttachmentView() != null) {
-                        ShapeIndexBuffer sequentialBuffer = RenderSystem.getSequentialBuffer(DrawMode.QUADS);
-                        GpuBuffer indexBuffer = sequentialBuffer.getIndexBuffer(transformsDynamicBound);
-                        GpuSampler samplercache = RenderSystem.getSamplerCache().get(FilterMode.LINEAR);
+                     if (translucentFramebuffer.getColorTextureView() != null && translucentFramebuffer.getDepthTextureView() != null) {
+                        AutoStorageIndexBuffer sequentialBuffer = RenderSystem.getSequentialBuffer(Mode.QUADS);
+                        GpuBuffer indexBuffer = sequentialBuffer.getBuffer(transformsDynamicBound);
+                        GpuSampler samplercache = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
                         CommandEncoder commandEncoder = RenderSystem.getDevice().createCommandEncoder();
                         boolean transformsDynamicFlag = false ;
 
@@ -190,9 +190,9 @@ public final class WaterMatrixUtils {
 
                            try (RenderPass renderPass = commandEncoder.createRenderPass(
                                  () -> "matrix:realistic_water",
-                                 translucentFramebuffer.getColorAttachmentView(),
+                                 translucentFramebuffer.getColorTextureView(),
                                  OptionalInt.empty(),
-                                 translucentFramebuffer.getDepthAttachmentView(),
+                                 translucentFramebuffer.getDepthTextureView(),
                                  OptionalDouble.empty()
                               )) {
                               renderPass.setPipeline(build);
@@ -200,7 +200,7 @@ public final class WaterMatrixUtils {
                               renderPass.setUniform("MatrixWater", buffer);
                               renderPass.bindTexture("Sampler0", gpuTextureView, samplercache);
                               renderPass.bindTexture("Sampler2", glTextureView, samplercache);
-                              renderPass.setIndexBuffer(indexBuffer, sequentialBuffer.getIndexType());
+                              renderPass.setIndexBuffer(indexBuffer, sequentialBuffer.type());
 
                               for (int j = 0; j < index; j++) {
                                  renderPass.setUniform("DynamicTransforms", transformsDynamicGpuBufferSlices[j]);
@@ -239,7 +239,7 @@ public final class WaterMatrixUtils {
       }
    }
 
-   public static void handleScanChunk(MinecraftClient client) {
+   public static void handleScanChunk(Minecraft client) {
       if (!waterMatrixActive) {
          scanFlag = true;
 
@@ -296,7 +296,7 @@ public final class WaterMatrixUtils {
       double seconds = (transformsDynamicValue - samplerWaterTime) / 1.0E9;
       AmountsWaterUtils.handleAmounts(seconds, vectorBufferTable);
       boolean vectorBufferFlag = skyRenderState != null && skyRenderState.skybox == Skybox.OVERWORLD;
-      float panelSamplerValue = vectorBufferFlag ? getStarBrightness(1.0F - skyRenderState.rainGradient) : 0.0F;
+      float panelSamplerValue = vectorBufferFlag ? getStarBrightness(1.0F - skyRenderState.rainBrightness) : 0.0F;
       float vectorBufferValue6 = 0.0F;
       float vectorBufferValue7 = 0.0F;
       float vectorBufferValue8 = 0.0F;
@@ -379,8 +379,8 @@ public final class WaterMatrixUtils {
                   updateMemAlloc();
                }
             } else if (!DirExtractionUtils.isFlag()) {
-               MinecraftClient client = MinecraftClient.getInstance();
-               if (client.world != null && client.player != null && chunkHash != null) {
+               Minecraft client = Minecraft.getInstance();
+               if (client.level != null && client.player != null && chunkHash != null) {
                   renderFlag = true;
 
                   try {

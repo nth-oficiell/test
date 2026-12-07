@@ -1,13 +1,13 @@
 package com.matrix.client.utils;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.input.Input;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.util.PlayerInput;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec2f;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.ClientInput;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.phys.Vec2;
 
-public final class ScriptedMovementInput extends Input {
+public final class ScriptedMovementInput extends ClientInput {
    private int tickCounter;
    public int sneakHoldTicks;
    private boolean sneakRequested;
@@ -56,25 +56,25 @@ public final class ScriptedMovementInput extends Input {
          this.sneakHoldTicks--;
       }
 
-      MinecraftClient instance = MinecraftClient.getInstance();
-      ClientPlayerEntity clientPlayerEntity = instance != null ? instance.player : null;
+      Minecraft instance = Minecraft.getInstance();
+      LocalPlayer clientPlayerEntity = instance != null ? instance.player : null;
       boolean fluidInputFlag = false;
       boolean fluidInputFlag2 = false;
       if (clientPlayerEntity != null) {
          try {
-            fluidInputFlag2 = clientPlayerEntity.isSubmergedInWater() || clientPlayerEntity.isInLava();
-            fluidInputFlag = clientPlayerEntity.isTouchingWater() || fluidInputFlag2;
-            if (!fluidInputFlag && instance.world != null) {
-               BlockPos blockPos = clientPlayerEntity.getBlockPos();
-               fluidInputFlag = !instance.world.getBlockState(blockPos).getFluidState().isEmpty() || !instance.world.getBlockState(blockPos.up()).getFluidState().isEmpty();
+            fluidInputFlag2 = clientPlayerEntity.isUnderWater() || clientPlayerEntity.isInLava();
+            fluidInputFlag = clientPlayerEntity.isInWater() || fluidInputFlag2;
+            if (!fluidInputFlag && instance.level != null) {
+               BlockPos blockPos = clientPlayerEntity.blockPosition();
+               fluidInputFlag = !instance.level.getBlockState(blockPos).getFluidState().isEmpty() || !instance.level.getBlockState(blockPos.above()).getFluidState().isEmpty();
             }
          } catch (Throwable e) {
          }
       }
 
       if (!fluidInputFlag && ExtUtils.isActionFlag2()) {
-         this.playerInput = new PlayerInput(false, false, false, false, false, false, false);
-         this.movementVector = Vec2f.ZERO;
+         this.keyPresses = new Input(false, false, false, false, false, false, false);
+         this.moveVector = Vec2.ZERO;
       } else {
          boolean fluidInputFlag3 = !fluidInputFlag && (this.sneakRequested || this.sneakHoldTicks > 0);
          boolean fluidInputFlag4 = fluidInputFlag ? fluidInputFlag2 || !this.jumpBlocked : this.jumpRequested && !this.jumpBlocked;
@@ -82,8 +82,8 @@ public final class ScriptedMovementInput extends Input {
          boolean axisPressed6 = this.isAxisPressed(-this.forwardAmount);
          boolean axisPressed7 = this.isAxisPressed(this.strafeAmount);
          boolean axisPressed8 = this.isAxisPressed(-this.strafeAmount);
-         this.playerInput = new PlayerInput(axisPressed, axisPressed6, axisPressed7, axisPressed8, fluidInputFlag4, fluidInputFlag3, this.sprintRequested && axisPressed && !fluidInputFlag3);
-         this.movementVector = new Vec2f(axisValue(axisPressed7, axisPressed8), axisValue(axisPressed, axisPressed6)).normalize();
+         this.keyPresses = new Input(axisPressed, axisPressed6, axisPressed7, axisPressed8, fluidInputFlag4, fluidInputFlag3, this.sprintRequested && axisPressed && !fluidInputFlag3);
+         this.moveVector = new Vec2(axisValue(axisPressed7, axisPressed8), axisValue(axisPressed, axisPressed6)).normalized();
       }
    }
 

@@ -2,11 +2,11 @@ package com.matrix.client.mixins;
 
 import com.matrix.client.render.ClampMatrixUtils;
 import com.matrix.client.world.MathClampUtils;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -28,7 +28,7 @@ import ai.auth.ModuleRegistry;
 @Mixin({Entity.class})
 public class MixinEntity {
    @Shadow
-   protected static Vec3d movementInputToVelocity(Vec3d vec, float movementInputValue, float serverYaw) {
+   protected static Vec3 getInputVector(Vec3 vec, float movementInputValue, float serverYaw) {
       throw new AssertionError("shadow");
    }
 
@@ -50,7 +50,7 @@ public class MixinEntity {
       cancellable = true
    )
    private void onIsGlowing(CallbackInfoReturnable<Boolean> callbackInfoReturnable) {
-      Entity self = (Entity)((net.minecraft.entity.Entity) (Object) (this));
+      Entity self = (Entity)((net.minecraft.world.entity.Entity) (Object) (this));
       PlayerESP playerESP = (PlayerESP)ModuleRegistry.getModule(PlayerESP.class);
       if (playerESP != null && playerESP.canGlowOutline(self)) {
          callbackInfoReturnable.setReturnValue(true);
@@ -63,7 +63,7 @@ public class MixinEntity {
       cancellable = true
    )
    private void onGetTeamColorValue(CallbackInfoReturnable<Integer> callbackInfoReturnable) {
-      Entity self = (Entity)((net.minecraft.entity.Entity) (Object) (this));
+      Entity self = (Entity)((net.minecraft.world.entity.Entity) (Object) (this));
       PlayerESP playerESP = (PlayerESP)ModuleRegistry.getModule(PlayerESP.class);
       if (playerESP != null && playerESP.canGlowOutline(self)) {
          callbackInfoReturnable.setReturnValue(playerESP.getReleaseRight());
@@ -75,8 +75,8 @@ public class MixinEntity {
       at = {@At("HEAD")},
       cancellable = true
    )
-   private void matrixFreecamSeeOwnBody(PlayerEntity player, CallbackInfoReturnable<Boolean> callbackInfoReturnable) {
-      MinecraftClient mc = MinecraftClient.getInstance();
+   private void matrixFreecamSeeOwnBody(Player player, CallbackInfoReturnable<Boolean> callbackInfoReturnable) {
+      Minecraft mc = Minecraft.getInstance();
       if (mc.player != null && ((Object) this) == mc.player && player == mc.player) {
          if (Freecam.isBaseInstance() || ClampMatrixUtils.isFrameCamera()) {
             callbackInfoReturnable.setReturnValue(false);
@@ -92,9 +92,9 @@ public class MixinEntity {
    private void onGetTargetingMargin(CallbackInfoReturnable<Float> callbackInfoReturnable) {
       HitBoxes hitBoxes = (HitBoxes)ModuleRegistry.getModule(HitBoxes.class);
       if (hitBoxes != null && hitBoxes.isEnabled()) {
-         Entity self = (Entity)((net.minecraft.entity.Entity) (Object) (this));
-         if (self != MinecraftClient.getInstance().player) {
-            if (hitBoxes.isPlayersOnly() ? self instanceof PlayerEntity : self instanceof LivingEntity) {
+         Entity self = (Entity)((net.minecraft.world.entity.Entity) (Object) (this));
+         if (self != Minecraft.getInstance().player) {
+            if (hitBoxes.isPlayersOnly() ? self instanceof Player : self instanceof LivingEntity) {
                callbackInfoReturnable.setReturnValue(hitBoxes.getExpandAmount());
             }
          }
@@ -107,7 +107,7 @@ public class MixinEntity {
       cancellable = true
    )
    private void onChangeLookDirection(double changeLookValue, double changeLookValue2, CallbackInfo callbackInfo) {
-      if (((Object) this) == MinecraftClient.getInstance().player) {
+      if (((Object) this) == Minecraft.getInstance().player) {
          if (Freecam.isInstanceFlag()) {
             Freecam.getInstance().handleClampAmount(changeLookValue, changeLookValue2);
             callbackInfo.cancel();
@@ -148,12 +148,12 @@ public class MixinEntity {
          target = "Lnet/minecraft/class_1297;method_18795(Lnet/minecraft/class_243;FF)Lnet/minecraft/class_243;"
       )
    )
-   private Vec3d matrixMoveFix(Vec3d vec, float matrixMoveValue, float matrixMoveValue2) {
-      if (MathClampUtils.isClampSettled() && ((Object) this) == MinecraftClient.getInstance().player) {
+   private Vec3 matrixMoveFix(Vec3 vec, float matrixMoveValue, float matrixMoveValue2) {
+      if (MathClampUtils.isClampSettled() && ((Object) this) == Minecraft.getInstance().player) {
          float serverYaw = MathClampUtils.getYaw();
-         return movementInputToVelocity(vec, matrixMoveValue, serverYaw);
+         return getInputVector(vec, matrixMoveValue, serverYaw);
       } else {
-         return movementInputToVelocity(vec, matrixMoveValue, matrixMoveValue2);
+         return getInputVector(vec, matrixMoveValue, matrixMoveValue2);
       }
    }
 }

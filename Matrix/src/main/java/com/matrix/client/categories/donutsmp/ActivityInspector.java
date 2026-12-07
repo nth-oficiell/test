@@ -12,8 +12,8 @@ import com.matrix.client.render.VertexBuilderUtils;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import net.minecraft.text.Text;
-import net.minecraft.sound.SoundEvents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
 import org.joml.Matrix4f;
 import ai.auth.Module;
 import com.matrix.client.utils.DonutActivityStore;
@@ -62,14 +62,14 @@ public class ActivityInspector extends Module {
             continue;
          }
          String placeText = a.chunkX() * 16 + 8 + ", " + (a.chunkZ() * 16 + 8) + " (" + a.players() + (a.players() == 1 ? " player" : " players") + ")";
-         if (this.chatSetting.isEnabled() && mc.inGameHud != null) {
-            mc.inGameHud.getChatHud().addMessage(FakeCoordinates.getLiteral(Text.literal("\u00a78[\u00a7cActivity Inspector\u00a78] \u00a77Activity below chunk \u00a7c" + placeText)));
+         if (this.chatSetting.isEnabled() && mc.gui != null) {
+            mc.gui.getChat().addMessage(FakeCoordinates.getLiteral(Component.literal("\u00a78[\u00a7cActivity Inspector\u00a78] \u00a77Activity below chunk \u00a7c" + placeText)));
          }
          if (this.toastSetting.isEnabled()) {
             DisabledEnabled.getInstance().handleDisabledEnabled("Underground Activity", "X " + placeText, true);
          }
          if (this.soundSetting.isEnabled() && mc.player != null) {
-            mc.player.playSound(SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, 0.8F, 0.6F);
+            mc.player.playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 0.8F, 0.6F);
          }
       }
       this.seen.clear();
@@ -83,7 +83,7 @@ public class ActivityInspector extends Module {
 
    @Override
    protected void onRender3D(QueueCommand queueCommand) {
-      if (mc.world == null) {
+      if (mc.level == null) {
          return;
       }
       int color = this.lineColor.getColor();

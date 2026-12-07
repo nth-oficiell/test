@@ -1,7 +1,7 @@
 package com.matrix.client.world;
 
 import com.matrix.client.entity.ImmutablePos;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public record TickStatusData(
    boolean attached,

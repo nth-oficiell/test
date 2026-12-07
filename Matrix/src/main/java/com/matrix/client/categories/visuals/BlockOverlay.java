@@ -9,15 +9,15 @@ import com.matrix.client.render.MatrixAmountUtils;
 import com.matrix.client.render.MatrixEspUtils;
 import com.matrix.client.render.QueueCommand;
 import com.matrix.client.render.VertexBuilderUtils;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.shape.VoxelShape;
 import org.joml.Matrix4f;
 import com.matrix.client.categories.movement.Freecam;
 import ai.auth.Module;
 import com.matrix.client.utils.IconsPngType;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 public class BlockOverlay extends Module {
    private final DoubleSetting doubleHelper;
@@ -42,27 +42,27 @@ public class BlockOverlay extends Module {
       };
    }
 
-   private static float[] getCameraMin(Box box) {
-      Vec3d cameraPos = mc.getEntityRenderDispatcher().camera.getCameraPos();
+   private static float[] getCameraMin(AABB box) {
+      Vec3 cameraPos = mc.getEntityRenderDispatcher().camera.position();
       return new float[]{
-         (float)(box.minX - cameraPos.getX()),
-         (float)(box.minY - cameraPos.getY()),
-         (float)(box.minZ - cameraPos.getZ()),
-         (float)(box.maxX - cameraPos.getX()),
-         (float)(box.maxY - cameraPos.getY()),
-         (float)(box.maxZ - cameraPos.getZ())
+         (float)(box.minX - cameraPos.x()),
+         (float)(box.minY - cameraPos.y()),
+         (float)(box.minZ - cameraPos.z()),
+         (float)(box.maxX - cameraPos.x()),
+         (float)(box.maxY - cameraPos.y()),
+         (float)(box.maxZ - cameraPos.z())
       };
    }
 
-   public static void handlePeekPosition(MatrixStack matrices, Box box, int peekPositionValue, double peekPositionValue2) {
+   public static void handlePeekPosition(PoseStack matrices, AABB box, int peekPositionValue, double peekPositionValue2) {
       float[] cameraMin = getCameraMin(box);
-      VertexBuilderUtils.handle(matrices.peek().getPositionMatrix(), cameraMin[0], cameraMin[1], cameraMin[2], cameraMin[3], cameraMin[4], cameraMin[5], peekPositionValue, (float)peekPositionValue2);
+      VertexBuilderUtils.handle(matrices.last().pose(), cameraMin[0], cameraMin[1], cameraMin[2], cameraMin[3], cameraMin[4], cameraMin[5], peekPositionValue, (float)peekPositionValue2);
    }
 
-   public static void handlePeekPosition(MatrixStack matrices, Box box, int peekPositionValue) {
+   public static void handlePeekPosition(PoseStack matrices, AABB box, int peekPositionValue) {
       float[] cameraMin = getCameraMin(box);
       VertexBuilderUtils.handle(
-         matrices.peek().getPositionMatrix(),
+         matrices.last().pose(),
          cameraMin[0],
          cameraMin[1],
          cameraMin[2],
@@ -87,12 +87,12 @@ public class BlockOverlay extends Module {
    @Override
    public void onRender3D(QueueCommand queueCommand) {
       if (!Freecam.isInstanceFlag() && !ClampMatrixUtils.isFrameCamera()) {
-         if (mc.crosshairTarget instanceof BlockHitResult blockHitResult && mc.world != null) {
-            VoxelShape outlineShape = mc.world.getBlockState(blockHitResult.getBlockPos()).getOutlineShape(mc.world, blockHitResult.getBlockPos());
+         if (mc.hitResult instanceof BlockHitResult blockHitResult && mc.level != null) {
+            VoxelShape outlineShape = mc.level.getBlockState(blockHitResult.getBlockPos()).getShape(mc.level, blockHitResult.getBlockPos());
             if (!outlineShape.isEmpty()) {
-               Box offset = outlineShape.getBoundingBox().offset(blockHitResult.getBlockPos());
+               AABB offset = outlineShape.bounds().move(blockHitResult.getBlockPos());
                float[] cameraMin = getCameraMin(offset);
-               Matrix4f positionMatrix = queueCommand.matrices.peek().getPositionMatrix();
+               Matrix4f positionMatrix = queueCommand.matrices.last().pose();
                String formatText = this.enumHelper.getCurrentOption();
                boolean blockOverlayFlag = formatText.equals("Fill") || formatText.equals("Fill + Outline") || formatText.equals("Glow") || formatText.equals("Shader");
                boolean blockOverlayFlag2 = !formatText.equals("Fill");

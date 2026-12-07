@@ -2,11 +2,11 @@ package com.matrix.client.utils;
 
 import java.util.HashMap;
 import java.util.Map;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.texture.NativeImageBackedTexture;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.resources.Identifier;
 import com.matrix.client.utils.WarmBrainrotBase;
+import com.mojang.blaze3d.platform.NativeImage;
 import com.matrix.client.utils.MatrixclientWarm;
 
 public final class TextureMatrixclientUtils {
@@ -17,18 +17,18 @@ public final class TextureMatrixclientUtils {
       if (matrixclient_map != null) {
          return matrixclient_map;
       } else {
-         Identifier matrixclientTexture = Identifier.of("matrixclient", "brainrot/" + warmBrainrotBase.formatTungDin());
+         Identifier matrixclientTexture = Identifier.fromNamespaceAndPath("matrixclient", "brainrot/" + warmBrainrotBase.formatTungDin());
          NativeImage nativeImage = new NativeImage(matrixclientWarm.matrixclientValue, matrixclientWarm.matrixclientTextureValue, false);
          int[] matrixclientValues = matrixclientWarm.matrixclientValues;
 
          for (int i = 0; i < matrixclientWarm.matrixclientTextureValue; i++) {
             for (int j = 0; j < matrixclientWarm.matrixclientValue; j++) {
-               nativeImage.setColorArgb(j, i, matrixclientValues[i * matrixclientWarm.matrixclientValue + j]);
+               nativeImage.setPixel(j, i, matrixclientValues[i * matrixclientWarm.matrixclientValue + j]);
             }
          }
 
          String matrixclientTextureText = "matrix_brainrot_" + warmBrainrotBase.formatTungDin();
-         MinecraftClient.getInstance().getTextureManager().registerTexture(matrixclientTexture, new NativeImageBackedTexture(() -> matrixclientTextureText, nativeImage));
+         Minecraft.getInstance().getTextureManager().register(matrixclientTexture, new DynamicTexture(() -> matrixclientTextureText, nativeImage));
          MATRIXCLIENT_MAP.put(warmBrainrotBase.formatTungDin(), matrixclientTexture);
          return matrixclientTexture;
       }

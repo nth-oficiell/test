@@ -7,12 +7,12 @@ import com.matrix.client.config.IntegerSetting;
 import com.matrix.client.config.StringBase;
 import com.matrix.client.utils.IconsPngType;
 import java.util.Locale;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.item.ItemStack;
-import net.minecraft.screen.GenericContainerScreenHandler;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.ItemStack;
 
 /**
  * AutoOrder - sells your items into a live DonutSMP order instead of the server base price.
@@ -72,7 +72,7 @@ public class AutoOrder extends Module {
 
    @Override
    public void onReset() {
-      if (mc.player == null || mc.interactionManager == null || mc.getNetworkHandler() == null) {
+      if (mc.player == null || mc.gameMode == null || mc.getConnection() == null) {
          return;
       }
 
@@ -91,7 +91,7 @@ public class AutoOrder extends Module {
    }
 
    private void beginSearch(long now) {
-      if (mc.currentScreen != null) {
+      if (mc.screen != null) {
          return;
       }
 
@@ -109,7 +109,7 @@ public class AutoOrder extends Module {
    }
 
    private void checkOrders(long now) {
-      if (!(mc.currentScreen instanceof HandledScreen) || !(mc.player.currentScreenHandler instanceof GenericContainerScreenHandler handler)) {
+      if (!(mc.screen instanceof AbstractContainerScreen) || !(mc.player.containerMenu instanceof ChestMenu handler)) {
          if (now - this.stateEnteredMs > 3000L) {
             this.closeMenu();
             if (!this.warnedNoOrder && this.notifications.isEnabled()) {
@@ -121,7 +121,7 @@ public class AutoOrder extends Module {
          return;
       }
 
-      String title = mc.currentScreen.getTitle().getString().toLowerCase(Locale.ROOT);
+      String title = mc.screen.getTitle().getString().toLowerCase(Locale.ROOT);
       if (!title.contains("order")) {
          this.closeMenu();
          if (!this.warnedNoOrder && this.notifications.isEnabled()) {
@@ -150,7 +150,7 @@ public class AutoOrder extends Module {
    }
 
    private void openSell(long now) {
-      if (mc.currentScreen != null) {
+      if (mc.screen != null) {
          return;
       }
 
@@ -159,7 +159,7 @@ public class AutoOrder extends Module {
    }
 
    private void fillSell(long now) {
-      if (!(mc.currentScreen instanceof HandledScreen) || !(mc.player.currentScreenHandler instanceof GenericContainerScreenHandler handler)) {
+      if (!(mc.screen instanceof AbstractContainerScreen) || !(mc.player.containerMenu instanceof ChestMenu handler)) {
          if (now - this.stateEnteredMs > 3000L) {
             this.setState(STATE_IDLE, now, 1000L);
          }
@@ -176,10 +176,10 @@ public class AutoOrder extends Module {
    }
 
    /** The orders menu shows a row per live order: its item name is the requested item. */
-   private int findOrderSlot(ScreenHandler handler) {
+   private int findOrderSlot(AbstractContainerMenu handler) {
       int containerSlots = Math.max(0, handler.slots.size() - 36);
       for (int i = 0; i < containerSlots; i++) {
-         ItemStack stack = handler.getSlot(i).getStack();
+         ItemStack stack = handler.getSlot(i).getItem();
          if (!stack.isEmpty() && this.matchesItem(stack)) {
             return i;
          }
@@ -189,36 +189,36 @@ public class AutoOrder extends Module {
    }
 
    /** Moves matching stacks into the sell menu, then clicks its sell button (AutoSell does the rest). */
-   private int sellMatching(ScreenHandler handler) {
+   private int sellMatching(AbstractContainerMenu handler) {
       int slots = handler.slots.size();
       int containerSlots = Math.max(0, slots - 36);
       int moved = 0;
       for (int i = containerSlots; i < slots; i++) {
-         ItemStack stack = handler.getSlot(i).getStack();
+         ItemStack stack = handler.getSlot(i).getItem();
          if (!stack.isEmpty() && this.matchesItem(stack)) {
-            mc.interactionManager.clickSlot(handler.syncId, i, 0, SlotActionType.QUICK_MOVE, mc.player);
+            mc.gameMode.handleInventoryMouseClick(handler.containerId, i, 0, ClickType.QUICK_MOVE, mc.player);
             moved++;
          }
       }
 
       int sellButton = this.findSellButton(handler, containerSlots);
       if (sellButton >= 0 && moved > 0) {
-         mc.interactionManager.clickSlot(handler.syncId, sellButton, 0, SlotActionType.PICKUP, mc.player);
+         mc.gameMode.handleInventoryMouseClick(handler.containerId, sellButton, 0, ClickType.PICKUP, mc.player);
       }
 
       return moved;
    }
 
-   private int findSellButton(ScreenHandler handler, int containerSlots) {
+   private int findSellButton(AbstractContainerMenu handler, int containerSlots) {
       int stained = -1;
       for (int i = 0; i < containerSlots; i++) {
-         ItemStack stack = handler.getSlot(i).getStack();
+         ItemStack stack = handler.getSlot(i).getItem();
          if (!stack.isEmpty()) {
-            if (stack.getName().getString().toLowerCase(Locale.ROOT).contains("sell")) {
+            if (stack.getHoverName().getString().toLowerCase(Locale.ROOT).contains("sell")) {
                return i;
             }
-            if (stack.isOf(net.minecraft.item.Items.LIME_STAINED_GLASS_PANE)
-               || stack.isOf(net.minecraft.item.Items.GREEN_STAINED_GLASS_PANE)) {
+            if (stack.is(net.minecraft.world.item.Items.LIME_STAINED_GLASS_PANE)
+               || stack.is(net.minecraft.world.item.Items.GREEN_STAINED_GLASS_PANE)) {
                stained = i;
             }
          }
@@ -233,7 +233,7 @@ public class AutoOrder extends Module {
          return false;
       }
 
-      String name = stack.getName().getString().toLowerCase(Locale.ROOT);
+      String name = stack.getHoverName().getString().toLowerCase(Locale.ROOT);
       return name.contains(item) || stack.getItem().toString().toLowerCase(Locale.ROOT).contains(item);
    }
 
@@ -249,21 +249,21 @@ public class AutoOrder extends Module {
    }
 
    private void sendCommand(String command) {
-      if (mc.player != null && mc.player.networkHandler != null) {
-         mc.player.networkHandler.sendChatCommand(command.startsWith("/") ? command.substring(1) : command);
+      if (mc.player != null && mc.player.connection != null) {
+         mc.player.connection.sendCommand(command.startsWith("/") ? command.substring(1) : command);
       }
    }
 
    private void closeMenu() {
-      if (mc.player != null && mc.currentScreen instanceof HandledScreen
-         && mc.player.currentScreenHandler != mc.player.playerScreenHandler) {
-         mc.player.closeHandledScreen();
+      if (mc.player != null && mc.screen instanceof AbstractContainerScreen
+         && mc.player.containerMenu != mc.player.inventoryMenu) {
+         mc.player.closeContainer();
       }
    }
 
    private void notifyPlayer(String text) {
       if (mc.player != null) {
-         mc.player.sendMessage(Text.literal("\u00a7b[AutoOrder]\u00a7r " + text), false);
+         mc.player.displayClientMessage(Component.literal("\u00a7b[AutoOrder]\u00a7r " + text), false);
       }
    }
 }

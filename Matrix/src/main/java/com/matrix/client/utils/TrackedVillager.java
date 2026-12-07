@@ -5,18 +5,18 @@ import com.matrix.client.inventory.OfferTrade;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import net.minecraft.entity.passive.VillagerEntity;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.village.VillagerData;
-import net.minecraft.village.VillagerProfession;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.npc.villager.VillagerData;
+import net.minecraft.world.entity.npc.villager.VillagerProfession;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.TradeEnchantUtils;
 
 public final class TrackedVillager {
    public long soldOutTick;
    public long levelResetTick;
-   public Vec3d entityPos = Vec3d.ZERO;
+   public Vec3 entityPos = Vec3.ZERO;
    public long lastTradeScreenTick;
    public long lastSeenTick;
    public boolean hasProfession;
@@ -24,11 +24,11 @@ public final class TrackedVillager {
    public final long unusedTick;
    public long cooldownUntilTick;
    public final UUID uuid;
-   public BlockPos blockPos = BlockPos.ORIGIN;
+   public BlockPos blockPos = BlockPos.ZERO;
    public int level;
    public String professionName = "None";
    public List<OfferTrade> offers;
-   public RegistryEntry<VillagerProfession> profession;
+   public Holder<VillagerProfession> profession;
    public int experience;
    public int failStreak;
    private String offersSignature;
@@ -104,19 +104,19 @@ public final class TrackedVillager {
       return villagerExperienceValue < this.cooldownUntilTick;
    }
 
-   public void updateFromEntity(VillagerEntity villagerEntity, long time) {
+   public void updateFromEntity(Villager villagerEntity, long time) {
       this.entityId = villagerEntity.getId();
-      this.entityPos = villagerEntity.getEntityPos();
-      this.blockPos = villagerEntity.getBlockPos();
+      this.entityPos = villagerEntity.position();
+      this.blockPos = villagerEntity.blockPosition();
       VillagerData villagerData = villagerEntity.getVillagerData();
       this.profession = villagerData.profession();
       this.professionName = NoneCartographerUtils.getKey(this.profession);
       this.updateLevel(villagerData.level());
-      this.experience = villagerEntity.getExperience();
+      this.experience = villagerEntity.getVillagerXp();
       this.hasProfession = !villagerEntity.isBaby()
          && this.profession != null
-         && !this.profession.matchesKey(VillagerProfession.NONE)
-         && !this.profession.matchesKey(VillagerProfession.NITWIT);
+         && !this.profession.is(VillagerProfession.NONE)
+         && !this.profession.is(VillagerProfession.NITWIT);
       this.lastSeenTick = time;
    }
 

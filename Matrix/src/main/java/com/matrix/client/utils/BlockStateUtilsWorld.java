@@ -4,24 +4,24 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.block.AbstractBlock.AbstractBlockState;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.entity.MobSpawnerBlockEntity;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityType;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.state.property.Properties;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.BlockPos.Mutable;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Direction.Axis;
-import net.minecraft.world.Heightmap.Type;
-import net.minecraft.world.LightType;
-import net.minecraft.world.World;
-import net.minecraft.world.chunk.ChunkSection;
-import net.minecraft.world.chunk.WorldChunk;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.BlockPos.MutableBlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Direction.Axis;
+import net.minecraft.core.Holder;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.SpawnerBlockEntity;
+import net.minecraft.world.level.block.state.BlockBehaviour.BlockStateBase;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.levelgen.Heightmap.Types;
 import com.matrix.client.utils.BrickStoneUtils;
 import com.matrix.client.utils.CraftedExcavation;
 import com.matrix.client.utils.BiomeCategoryMapper;
@@ -35,14 +35,14 @@ import com.matrix.client.utils.ConstChunkUtils;
 public final class BlockStateUtilsWorld {
    private static final Direction[] ALL_DIRECTIONS = Direction.values();
 
-   private static long[] getTopLayerOpaqueMask(ChunkSection chunkSection) {
-      if (chunkSection != null && !chunkSection.isEmpty()) {
+   private static long[] getTopLayerOpaqueMask(LevelChunkSection chunkSection) {
+      if (chunkSection != null && !chunkSection.hasOnlyAir()) {
          long[] longs = new long[4];
 
          for (int i = 0; i < 16; i++) {
             for (int j = 0; j < 16; j++) {
                BlockState blockState = chunkSection.getBlockState(j, 15, i);
-               if (!blockState.isAir() && blockState.isOpaqueFullCube()) {
+               if (!blockState.isAir() && blockState.isSolidRender()) {
                   int opaqueCubeValue = i << 4 | j;
                   longs[opaqueCubeValue >>> 6] = longs[opaqueCubeValue >>> 6] | 1L << (opaqueCubeValue & 63);
                }
@@ -56,21 +56,21 @@ public final class BlockStateUtilsWorld {
    }
 
    private static int countSolidNeighbors(
-      WorldChunk worldChunk, World world, ChunkSection chunkSection, int offsetValue, int m, int q, int offsetValue4, int offsetValue5, int offsetValue6, int offsetLimit, int offsetLightLimit
+      LevelChunk worldChunk, Level world, LevelChunkSection chunkSection, int offsetValue, int m, int q, int offsetValue4, int offsetValue5, int offsetValue6, int offsetLimit, int offsetLightLimit
    ) {
       int offsetState = 0;
 
       for (Direction direction : ALL_DIRECTIONS) {
-         int offsetLimit2 = offsetValue + direction.getOffsetX();
-         int offsetLimit3 = m + direction.getOffsetY();
-         int offsetLimit4 = q + direction.getOffsetZ();
+         int offsetLimit2 = offsetValue + direction.getStepX();
+         int offsetLimit3 = m + direction.getStepY();
+         int offsetLimit4 = q + direction.getStepZ();
          BlockState blockState;
          if (offsetLimit2 >= 0 && offsetLimit2 < 16 && offsetLimit3 >= 0 && offsetLimit3 < 16 && offsetLimit4 >= 0 && offsetLimit4 < 16) {
             blockState = chunkSection.getBlockState(offsetLimit2, offsetLimit3, offsetLimit4);
          } else {
-            int x = offsetValue4 + direction.getOffsetX();
-            int y = offsetValue5 + direction.getOffsetY();
-            int z = offsetValue6 + direction.getOffsetZ();
+            int x = offsetValue4 + direction.getStepX();
+            int y = offsetValue5 + direction.getStepY();
+            int z = offsetValue6 + direction.getStepZ();
             if (y < offsetLimit || y > offsetLightLimit) {
                offsetState++;
                continue;
@@ -83,7 +83,7 @@ public final class BlockStateUtilsWorld {
             }
          }
 
-         if (blockState.isAir() || blockState.isLiquid()) {
+         if (blockState.isAir() || blockState.liquid()) {
             return -1;
          }
 
@@ -95,15 +95,15 @@ public final class BlockStateUtilsWorld {
       return offsetState;
    }
 
-   private static int getSpawnerSensorId(World world, WorldChunk worldChunk, BlockPos pos2) {
+   private static int getSpawnerSensorId(Level world, LevelChunk worldChunk, BlockPos pos2) {
       try {
-         if (worldChunk.getBlockEntity(pos2) instanceof MobSpawnerBlockEntity mobSpawnerBlockEntity) {
-            Entity renderedEntity = mobSpawnerBlockEntity.getLogic().getRenderedEntity(world, pos2);
+         if (worldChunk.getBlockEntity(pos2) instanceof SpawnerBlockEntity mobSpawnerBlockEntity) {
+            Entity renderedEntity = mobSpawnerBlockEntity.getSpawner().getOrCreateDisplayEntity(world, pos2);
             if (renderedEntity == null) {
                return 132;
             }
 
-            String path = EntityType.getId(renderedEntity.getType()).getPath();
+            String path = EntityType.getKey(renderedEntity.getType()).getPath();
             switch (path) {
                case "zombie":
                case "skeleton":
@@ -138,35 +138,35 @@ public final class BlockStateUtilsWorld {
          : new CraftedExcavation(craftedExcavationValue, y, z, blockInfo.excavationCraftedType, blockInfo.priorityWeight, blockState, axisHorizontal, blockInfo.variantIndex, 0, blockInfo.sensorId, craftedExcavationValue4, craftedExcavationValue5);
    }
 
-   private static boolean isBackedByBuddingAmethyst(WorldChunk worldChunk, World world, ChunkSection chunkSection, BlockState state2, int offsetBottomValue, int m, int q, int offsetBottomValue4, int offsetBottomValue5, int offsetBottomValue6) {
-      if (!state2.contains(Properties.FACING)) {
+   private static boolean isBackedByBuddingAmethyst(LevelChunk worldChunk, Level world, LevelChunkSection chunkSection, BlockState state2, int offsetBottomValue, int m, int q, int offsetBottomValue4, int offsetBottomValue5, int offsetBottomValue6) {
+      if (!state2.hasProperty(BlockStateProperties.FACING)) {
          return true;
       } else {
-         Direction opposite = state2.get(Properties.FACING).getOpposite();
-         int offsetBottomLimit = offsetBottomValue + opposite.getOffsetX();
-         int offsetBottomLimit2 = m + opposite.getOffsetY();
-         int offsetBottomLimit3 = q + opposite.getOffsetZ();
+         Direction opposite = state2.getValue(BlockStateProperties.FACING).getOpposite();
+         int offsetBottomLimit = offsetBottomValue + opposite.getStepX();
+         int offsetBottomLimit2 = m + opposite.getStepY();
+         int offsetBottomLimit3 = q + opposite.getStepZ();
          BlockState blockState;
          if (offsetBottomLimit >= 0 && offsetBottomLimit < 16 && offsetBottomLimit2 >= 0 && offsetBottomLimit2 < 16 && offsetBottomLimit3 >= 0 && offsetBottomLimit3 < 16) {
             blockState = chunkSection.getBlockState(offsetBottomLimit, offsetBottomLimit2, offsetBottomLimit3);
          } else {
-            int x = offsetBottomValue4 + opposite.getOffsetX();
-            int y = offsetBottomValue5 + opposite.getOffsetY();
-            int z = offsetBottomValue6 + opposite.getOffsetZ();
-            if (x >> 4 == offsetBottomValue4 >> 4 && z >> 4 == offsetBottomValue6 >> 4 && y >= worldChunk.getBottomY() && y <= worldChunk.getBottomY() + worldChunk.getHeight() - 1) {
+            int x = offsetBottomValue4 + opposite.getStepX();
+            int y = offsetBottomValue5 + opposite.getStepY();
+            int z = offsetBottomValue6 + opposite.getStepZ();
+            if (x >> 4 == offsetBottomValue4 >> 4 && z >> 4 == offsetBottomValue6 >> 4 && y >= worldChunk.getMinY() && y <= worldChunk.getMinY() + worldChunk.getHeight() - 1) {
                blockState = worldChunk.getBlockState(new BlockPos(x, y, z));
             } else {
                blockState = world.getBlockState(new BlockPos(x, y, z));
             }
          }
 
-         return blockState.isOf(Blocks.BUDDING_AMETHYST);
+         return blockState.is(Blocks.BUDDING_AMETHYST);
       }
    }
 
    public static BlockStateUtilsWorld.ChunkScan scanChunk(
-      WorldChunk worldChunk,
-      World world,
+      LevelChunk worldChunk,
+      Level world,
       BiomeCategoryMapper forestDark,
       int classValue,
       int biomeCraftedLimit,
@@ -177,8 +177,8 @@ public final class BlockStateUtilsWorld {
       return getBiomeCrafted(worldChunk, world, forestDark, classValue, biomeCraftedLimit, map, classFlag, sectionZeroed, 0L);
    }
 
-   public static int getDimensionIndex(World world) {
-      String netherEndText = world.getRegistryKey().getValue().toString();
+   public static int getDimensionIndex(Level world) {
+      String netherEndText = world.dimension().identifier().toString();
       if (netherEndText.endsWith("the_nether")) {
          return 1;
       } else {
@@ -210,14 +210,14 @@ public final class BlockStateUtilsWorld {
    }
 
    public static BlockStateUtilsWorld.ChunkScan getClassForWorldChunkWorld(
-      WorldChunk worldChunk, World world, BiomeCategoryMapper forestDark, int classValue, int biomeCraftedLimit, Map<Long, StateBlockFlag.Entry> map, boolean classFlag
+      LevelChunk worldChunk, Level world, BiomeCategoryMapper forestDark, int classValue, int biomeCraftedLimit, Map<Long, StateBlockFlag.Entry> map, boolean classFlag
    ) {
       return getBiomeCrafted(worldChunk, world, forestDark, classValue, biomeCraftedLimit, map, classFlag, 0L, 0L);
    }
 
    public static BlockStateUtilsWorld.ChunkScan getBiomeCrafted(
-      WorldChunk worldChunk,
-      World world,
+      LevelChunk worldChunk,
+      Level world,
       BiomeCategoryMapper forestDark,
       int biomeCraftedValue,
       int biomeCraftedLimit,
@@ -243,9 +243,9 @@ public final class BlockStateUtilsWorld {
       long biomeCraftedValue4 = 0L;
       long biomeCraftedValue5 = 0L;
       ChunkPos pos = worldChunk.getPos();
-      int startX = pos.getStartX();
-      int startZ = pos.getStartZ();
-      int bottomY = worldChunk.getBottomY();
+      int startX = pos.getMinBlockX();
+      int startZ = pos.getMinBlockZ();
+      int bottomY = worldChunk.getMinY();
       int offsetLightLimit = bottomY + worldChunk.getHeight() - 1;
       int biomeCraftedCounter8 = 0;
       int[] biomeCraftedValues = null;
@@ -255,7 +255,7 @@ public final class BlockStateUtilsWorld {
 
          for (int i = 0; i < 16; i++) {
             for (int j = 0; j < 16; j++) {
-               int sampleHeightmap = worldChunk.sampleHeightmap(Type.WORLD_SURFACE, j, i);
+               int sampleHeightmap = worldChunk.getHeight(Types.WORLD_SURFACE, j, i);
                biomeCraftedValues[i * 16 + j] = sampleHeightmap;
                if (sampleHeightmap > minValue) {
                   minValue = sampleHeightmap;
@@ -264,21 +264,21 @@ public final class BlockStateUtilsWorld {
          }
       }
 
-      ChunkSection[] sectionArray = worldChunk.getSectionArray();
+      LevelChunkSection[] sectionArray = worldChunk.getSections();
       long[] topLayerBits2 = null;
       int biomeCraftedValue7 = -2;
 
       for (int k = 0; k < sectionArray.length; k++) {
          int biomeCraftedValue8 = bottomY + (k << 4);
          if (biomeCraftedValue8 <= biomeCraftedLimit && biomeCraftedValue8 + 15 >= biomeCraftedValue) {
-            ChunkSection chunkSection = sectionArray[k];
+            LevelChunkSection chunkSection = sectionArray[k];
             boolean biomeCraftedFlag2 = k < 64 && (sectionZeroed & 1L << k) != 0L;
             boolean biomeCraftedFlag3 = k < 64 && (sectionStatuss & 1L << k) != 0L;
-            if (chunkSection != null && !chunkSection.isEmpty() && (biomeCraftedFlag2 || biomeCraftedFlag3 || chunkSection.hasAny(BrickStoneUtils::isPlacedStructureBlock))) {
+            if (chunkSection != null && !chunkSection.hasOnlyAir() && (biomeCraftedFlag2 || biomeCraftedFlag3 || chunkSection.maybeHas(BrickStoneUtils::isPlacedStructureBlock))) {
                biomeCraftedCounter++;
                int biomeCraftedValue9 = biomeCraftedFlag2 ? 128 : 0;
                int biomeCraftedCounter9 = 0;
-               boolean any = chunkSection.hasAny(AbstractBlockState::isAir);
+               boolean any = chunkSection.maybeHas(BlockStateBase::isAir);
                ExcavationScanner.SectionMask sectionMask = biomeCraftedFlag && any && biomeCraftedValue8 <= minValue - 2 ? new ExcavationScanner.SectionMask() : null;
                if (sectionMask != null) {
                   long[] times = biomeCraftedValue7 == k - 1 ? topLayerBits2 : getTopLayerOpaqueMask(k > 0 ? sectionArray[k - 1] : null);
@@ -286,7 +286,7 @@ public final class BlockStateUtilsWorld {
                }
 
                int biomeCraftedCounter10 = 0;
-               RegistryEntry registryEntry = null;
+               Holder registryEntry = null;
                int biomeCategory10 = 0;
 
                for (int m = 0; m < 16; m++) {
@@ -296,7 +296,7 @@ public final class BlockStateUtilsWorld {
                         for (int q = 0; q < 16; q++) {
                            BlockState blockState = chunkSection.getBlockState(p, m, q);
                            boolean air = blockState.isAir();
-                           boolean biomeCraftedFlag4 = !air && blockState.isOpaqueFullCube();
+                           boolean biomeCraftedFlag4 = !air && blockState.isSolidRender();
                            if (sectionMask != null) {
                               if (air) {
                                  sectionMask.setBitsetBit(p, m, q);
@@ -307,7 +307,7 @@ public final class BlockStateUtilsWorld {
 
                            if (biomeCraftedFlag3
                               && biomeCraftedFlag4
-                              && blockState.getLuminance() == 0
+                              && blockState.getLightEmission() == 0
                               && biomeCraftedCounter8 < 48
                               && biomeCraftedCounter9 < 8
                               && biomeCraftedValues != null
@@ -315,7 +315,7 @@ public final class BlockStateUtilsWorld {
                               int classValue = startX + p;
                               int biomeCraftedValue12 = startZ + q;
                               if (isIsolatedLightSource(world, worldChunk, chunkSection, p, m, q, classValue, y, biomeCraftedValue12, bottomY, offsetLightLimit)) {
-                                 RegistryEntry biome = chunkSection.getBiome(p >> 2, m >> 2, q >> 2);
+                                 Holder biome = chunkSection.getNoiseBiome(p >> 2, m >> 2, q >> 2);
                                  int biomeCategory = forestDark.getBiomeCategory(biome, value);
                                  flagsHandle.incrementTypeCount(146);
                                  flagsHandle.incrementGroupCount(biomeCategory);
@@ -339,7 +339,7 @@ public final class BlockStateUtilsWorld {
                                  }
                               }
                            } else {
-                              RegistryEntry biome2 = chunkSection.getBiome(p >> 2, m >> 2, q >> 2);
+                              Holder biome2 = chunkSection.getNoiseBiome(p >> 2, m >> 2, q >> 2);
                               if (biome2 != registryEntry) {
                                  registryEntry = biome2;
                                  biomeCategory10 = forestDark.getBiomeCategory(biome2, value);
@@ -389,7 +389,7 @@ public final class BlockStateUtilsWorld {
                                           blockWorldValue = 131;
                                        } else {
                                           info = BrickStoneUtils.CRAFTED_SENSOR_98;
-                                          if (blockState.isOf(Blocks.AMETHYST_CLUSTER)) {
+                                          if (blockState.is(Blocks.AMETHYST_CLUSTER)) {
                                              biomeCraftedValue14 = biomeCraftedValue9 | 1;
                                           }
                                        }
@@ -420,7 +420,7 @@ public final class BlockStateUtilsWorld {
                                        break;
                                     case 12:
                                        info = biomeCategory10 == 3 ? null : BrickStoneUtils.FARM_SENSOR_111;
-                                       if (info != null && blockState.contains(Properties.BERRIES) && blockState.get(Properties.BERRIES)) {
+                                       if (info != null && blockState.hasProperty(BlockStateProperties.BERRIES) && blockState.getValue(BlockStateProperties.BERRIES)) {
                                           biomeCraftedValue14 = biomeCraftedValue9 | 1;
                                        }
                                        break;
@@ -437,7 +437,7 @@ public final class BlockStateUtilsWorld {
                                        info = biomeCategory10 == 15 ? null : BrickStoneUtils.UTILITY_SENSOR_INFO_OF;
                                        break;
                                     case 17:
-                                       int biomeCraftedLimit3 = blockState.contains(Properties.HYDRATION) ? blockState.get(Properties.HYDRATION) : 0;
+                                       int biomeCraftedLimit3 = blockState.hasProperty(BlockStateProperties.DRIED_GHAST_HYDRATION_LEVELS) ? blockState.getValue(BlockStateProperties.DRIED_GHAST_HYDRATION_LEVELS) : 0;
                                        if (biomeCraftedLimit3 > 0) {
                                           info = BrickStoneUtils.FARM_SENSOR_112;
                                           biomeCraftedValue14 = biomeCraftedValue9 | 2;
@@ -450,7 +450,7 @@ public final class BlockStateUtilsWorld {
                                        info = biomeCategory10 == 11 ? null : BrickStoneUtils.CRAFTED_SENSOR_INFO;
                                        break;
                                     case 19:
-                                       info = blockState.contains(Properties.AXIS) && blockState.get(Properties.AXIS) != Axis.Y ? BrickStoneUtils.CRAFTED_SENSOR_72 : null;
+                                       info = blockState.hasProperty(BlockStateProperties.AXIS) && blockState.getValue(BlockStateProperties.AXIS) != Axis.Y ? BrickStoneUtils.CRAFTED_SENSOR_72 : null;
                                        break;
                                     case 20:
                                        blockWorldValue = getSpawnerSensorId(world, worldChunk, new BlockPos(x, y, z));
@@ -552,7 +552,7 @@ public final class BlockStateUtilsWorld {
                if (sectionMask != null && sectionMask.hasBitsetBits()) {
                   List list = ExcavationScanner.findExcavations(sectionMask, startX, biomeCraftedValue8, startZ, biomeCraftedValues);
                   if (!list.isEmpty()) {
-                     RegistryEntry biome3 = chunkSection.getBiome(1, 1, 1);
+                     Holder biome3 = chunkSection.getNoiseBiome(1, 1, 1);
                      int biomeCategory17 = forestDark.getBiomeCategory(biome3, value);
 
                      for (CraftedExcavation craftedExcavation : (Iterable<com.matrix.client.utils.CraftedExcavation>) (list)) {
@@ -595,7 +595,7 @@ public final class BlockStateUtilsWorld {
                      int biomeCategory18 = 0;
                      if (index >= 0 && index < sectionArray.length && sectionArray[index] != null) {
                         biomeCategory18 = forestDark.getBiomeCategory(
-                           sectionArray[index].getBiome((entry.value & 15) >> 2, entry.value2 - bottomY - (index << 4) >> 2, (entry.value3 & 15) >> 2), value
+                           sectionArray[index].getNoiseBiome((entry.value & 15) >> 2, entry.value2 - bottomY - (index << 4) >> 2, (entry.value3 & 15) >> 2), value
                         );
                      }
 
@@ -635,22 +635,22 @@ public final class BlockStateUtilsWorld {
    }
 
    private static boolean isIsolatedLightSource(
-      World world, WorldChunk worldChunk, ChunkSection chunkSection, int offsetLightValue, int m, int q, int classValue, int y, int offsetLightValue6, int bottomY, int offsetLightLimit
+      Level world, LevelChunk worldChunk, LevelChunkSection chunkSection, int offsetLightValue, int m, int q, int classValue, int y, int offsetLightValue6, int bottomY, int offsetLightLimit
    ) {
-      Mutable mutable = new Mutable();
-      int lightLevel = world.getLightLevel(LightType.BLOCK, mutable.set(classValue, y, offsetLightValue6));
+      MutableBlockPos mutable = new MutableBlockPos();
+      int lightLevel = world.getBrightness(LightLayer.BLOCK, mutable.set(classValue, y, offsetLightValue6));
       if (lightLevel < 12) {
          return false;
       } else {
          boolean offsetLight = false;
 
          for (Direction direction : ALL_DIRECTIONS) {
-            int offsetLightLimit2 = offsetLightValue + direction.getOffsetX();
-            int offsetLightLimit3 = m + direction.getOffsetY();
-            int offsetLightLimit4 = q + direction.getOffsetZ();
-            int offsetLightValue8 = classValue + direction.getOffsetX();
-            int offsetLightLimit5 = y + direction.getOffsetY();
-            int offsetLightValue9 = offsetLightValue6 + direction.getOffsetZ();
+            int offsetLightLimit2 = offsetLightValue + direction.getStepX();
+            int offsetLightLimit3 = m + direction.getStepY();
+            int offsetLightLimit4 = q + direction.getStepZ();
+            int offsetLightValue8 = classValue + direction.getStepX();
+            int offsetLightLimit5 = y + direction.getStepY();
+            int offsetLightValue9 = offsetLightValue6 + direction.getStepZ();
             if (offsetLightLimit5 >= bottomY && offsetLightLimit5 <= offsetLightLimit) {
                BlockState blockState;
                if (offsetLightLimit2 >= 0 && offsetLightLimit2 < 16 && offsetLightLimit3 >= 0 && offsetLightLimit3 < 16 && offsetLightLimit4 >= 0 && offsetLightLimit4 < 16) {
@@ -661,15 +661,15 @@ public final class BlockStateUtilsWorld {
                   blockState = world.getBlockState(mutable.set(offsetLightValue8, offsetLightLimit5, offsetLightValue9));
                }
 
-               if (blockState.getLuminance() > 0) {
+               if (blockState.getLightEmission() > 0) {
                   return false;
                }
 
-               if (blockState.isAir() || blockState.isLiquid()) {
+               if (blockState.isAir() || blockState.liquid()) {
                   offsetLight = true;
                }
 
-               if (world.getLightLevel(LightType.BLOCK, mutable.set(offsetLightValue8, offsetLightLimit5, offsetLightValue9)) > lightLevel) {
+               if (world.getBrightness(LightLayer.BLOCK, mutable.set(offsetLightValue8, offsetLightLimit5, offsetLightValue9)) > lightLevel) {
                   return false;
                }
             }
@@ -679,7 +679,7 @@ public final class BlockStateUtilsWorld {
       }
    }
 
-   public static BlockStateUtilsWorld.ChunkScan getClassForWorldChunkWorldBiomeCategoryMapper(WorldChunk worldChunk, World world, BiomeCategoryMapper forestDark, int classValue, int biomeCraftedLimit) {
+   public static BlockStateUtilsWorld.ChunkScan getClassForWorldChunkWorldBiomeCategoryMapper(LevelChunk worldChunk, Level world, BiomeCategoryMapper forestDark, int classValue, int biomeCraftedLimit) {
       return getBiomeCrafted(worldChunk, world, forestDark, classValue, biomeCraftedLimit, null, true, 0L, 0L);
    }
 

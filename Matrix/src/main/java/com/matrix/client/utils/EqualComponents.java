@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.function.ToIntFunction;
-import net.minecraft.item.ItemStack;
+import net.minecraft.world.item.ItemStack;
 
 public final class EqualComponents {
    private final List<EqualComponents.Thrown> emptyThrownList = new ArrayList<>();
@@ -39,7 +39,7 @@ public final class EqualComponents {
          return false;
       } else {
          for (EqualComponents.Thrown thrown : this.emptyThrownList) {
-            if (thrown.expireTime >= 0L && ItemStack.areItemsAndComponentsEqual(thrown.withCount, itemStack)) {
+            if (thrown.expireTime >= 0L && ItemStack.isSameItemSameComponents(thrown.withCount, itemStack)) {
                return true;
             }
          }
@@ -50,7 +50,7 @@ public final class EqualComponents {
 
    public void handleEmpty(ItemStack stack, int emptyBound, long emptyValue, double emptyValue2, double emptyValue3, double emptyValue4) {
       if (!stack.isEmpty()) {
-         this.emptyThrownList.removeIf(thrown -> thrown.expireTime < 0L && ItemStack.areItemsAndComponentsEqual(thrown.withCount, stack));
+         this.emptyThrownList.removeIf(thrown -> thrown.expireTime < 0L && ItemStack.isSameItemSameComponents(thrown.withCount, stack));
          this.emptyThrownList.add(new EqualComponents.Thrown(stack.copyWithCount(1), Math.max(0, emptyBound), emptyValue, emptyValue2, emptyValue3, emptyValue4));
       }
    }

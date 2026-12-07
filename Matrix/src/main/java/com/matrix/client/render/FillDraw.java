@@ -1,23 +1,23 @@
 package com.matrix.client.render;
 
 import com.matrix.client.mixins.AccessorHandledScreen;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.text.Text;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.network.chat.Component;
 import com.matrix.client.categories.donutsmp.GamblingRigger;
 
 public class FillDraw {
-   private final HandledScreen<?> handledScreen;
+   private final AbstractContainerScreen<?> handledScreen;
    private final AccessorHandledScreen accessorHandledScreen;
    private final GamblingRigger gamblingRigger;
 
-   private void renderLiteralDraw(DrawContext context, TextRenderer textRenderer, String literalDrawText, int literalDrawValue, int y2, int releaseRightValue, boolean shadow2) {
-      context.drawText(textRenderer, Text.literal(literalDrawText), literalDrawValue - textRenderer.getWidth(literalDrawText) / 2, y2, releaseRightValue, shadow2);
+   private void renderLiteralDraw(GuiGraphics context, Font textRenderer, String literalDrawText, int literalDrawValue, int y2, int releaseRightValue, boolean shadow2) {
+      context.drawString(textRenderer, Component.literal(literalDrawText), literalDrawValue - textRenderer.width(literalDrawText) / 2, y2, releaseRightValue, shadow2);
    }
 
-   private void renderFillGambling(DrawContext context, TextRenderer textRenderer, int gamblingValue, int limit, int initializeClientValue, boolean gamblingFlag, int color) {
+   private void renderFillGambling(GuiGraphics context, Font textRenderer, int gamblingValue, int limit, int initializeClientValue, boolean gamblingFlag, int color) {
       int x1 = this.getValue(gamblingValue);
       int y1 = this.getValueForInt(gamblingValue);
       boolean gamblingFlag2 = this.gamblingRigger.getKeptSlotIndex() == gamblingValue && this.gamblingRigger.getPhase() != GamblingRigger.Phase.IDLE;
@@ -45,7 +45,7 @@ public class FillDraw {
       return this.getAccessorHandled() + 8 + n % 3 * 26;
    }
 
-   private static void renderFill(DrawContext context, int x1, int y1, int n, int n2, int color2) {
+   private static void renderFill(GuiGraphics context, int x1, int y1, int n, int n2, int color2) {
       context.fill(x1, y1, x1 + n, y1 + 1, color2);
       context.fill(x1, y1 + n2 - 1, x1 + n, y1 + n2, color2);
       context.fill(x1, y1, x1 + 1, y1 + n2, color2);
@@ -95,15 +95,15 @@ public class FillDraw {
       }
    }
 
-   public FillDraw(HandledScreen<?> handledScreen, GamblingRigger gamblingRigger) {
+   public FillDraw(AbstractContainerScreen<?> handledScreen, GamblingRigger gamblingRigger) {
       this.handledScreen = handledScreen;
       this.accessorHandledScreen = (AccessorHandledScreen)handledScreen;
       this.gamblingRigger = gamblingRigger;
    }
 
-   public void renderGamblingRigger(DrawContext context, int gamblingRiggerValue, int initializeClientValue) {
+   public void renderGamblingRigger(GuiGraphics context, int gamblingRiggerValue, int initializeClientValue) {
       if (this.gamblingRigger.isEnabled()) {
-         TextRenderer textRenderer = MinecraftClient.getInstance().textRenderer;
+         Font textRenderer = Minecraft.getInstance().font;
          int releaseRightValue = MatrixEspUtils.releaseRightValue;
          int accessorHandled = this.getAccessorHandled();
          int matrixY = this.getMatrixY();
@@ -180,7 +180,7 @@ public class FillDraw {
       return this.getValueInt() + 16 + 3;
    }
 
-   private void renderFill(DrawContext context, TextRenderer textRenderer, int x1, int y1, int n, int n2, String text, boolean flag, int n3, int n4, int n5) {
+   private void renderFill(GuiGraphics context, Font textRenderer, int x1, int y1, int n, int n2, String text, boolean flag, int n3, int n4, int n5) {
       boolean flag2 = flag && canFlag(n3, n4, x1, y1, n, n2);
       int color = !flag ? -15724010 : (flag2 ? getValue(n5, 0.28F) : -15263200);
       context.fill(x1, y1, x1 + n, y1 + n2, color);

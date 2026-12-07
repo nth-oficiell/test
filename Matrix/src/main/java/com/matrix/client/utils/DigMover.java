@@ -10,16 +10,16 @@ import com.matrix.client.utils.HunterPather.Step;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
-import net.minecraft.block.BlockState;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.entity.attribute.EntityAttributes;
-import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult.Type;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult.Type;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.BlockStateUtilsFluid;
 import com.matrix.client.utils.AnchorBreaker;
 import com.matrix.client.utils.HunterPather;
@@ -38,7 +38,7 @@ public final class DigMover {
    private long stepStartTick;
    private boolean lastPathEmpty;
    private final HunterGrid hunterGrid;
-   private Vec3d lastProgressPos;
+   private Vec3 lastProgressPos;
    private Search search;
    private BlockPos digTarget;
    private BlockPos searchGoal;
@@ -60,26 +60,26 @@ public final class DigMover {
    private final McCells mcCells;
    private double closestDistance;
    private long lastTickSeen;
-   private final MinecraftClient client = MinecraftClient.getInstance();
+   private final Minecraft client = Minecraft.getInstance();
    private String lastFailureReason;
 
-   private double getDistanceToCell(ClientPlayerEntity player, BlockPos pos) {
-      return this.hunterBody.getHorizontalDistance(Vec3d.ofBottomCenter(pos)) + 0.5 * Math.abs(player.getY() - pos.getY());
+   private double getDistanceToCell(LocalPlayer player, BlockPos pos) {
+      return this.hunterBody.getHorizontalDistance(Vec3.atBottomCenterOf(pos)) + 0.5 * Math.abs(player.getY() - pos.getY());
    }
 
    public int getBlocksDugCount() {
       return this.blocksDugCount;
    }
 
-   private void steerWhileAirborne(ClientPlayerEntity player) {
+   private void steerWhileAirborne(LocalPlayer player) {
       if (this.currentPath != null && this.pathStepIndex < this.currentPath.size()) {
          Step pathpartialitem = this.currentPath.get(this.pathStepIndex);
-         Vec3d bottomCenter = Vec3d.ofBottomCenter(pathpartialitem.feet());
+         Vec3 bottomCenter = Vec3.atBottomCenterOf(pathpartialitem.feet());
          double hypot = this.hunterBody.getHorizontalDistance(bottomCenter);
          if (pathpartialitem.move() != Move.DESCEND && !(hypot < 0.6)) {
             float degrees = this.hunterBody.getYawToward(bottomCenter);
             this.hunterBody.rotateTowardYaw(degrees, 10.0F, 0);
-            if (Math.abs(MathHelper.wrapDegrees(degrees - player.getYaw())) < 50.0F) {
+            if (Math.abs(Mth.wrapDegrees(degrees - player.getYRot())) < 50.0F) {
                this.hunterBody.pressKeys(1);
             }
          } else {
@@ -92,12 +92,12 @@ public final class DigMover {
       }
    }
 
-   private boolean isLowOnAir(ClientPlayerEntity player) {
+   private boolean isLowOnAir(LocalPlayer player) {
       int[] effectStatus = getAirStatus(player);
       return effectStatus[1] < 1000000 && effectStatus[0] < AirPlan.getLowAirThreshold(effectStatus[1]);
    }
 
-   private void steerInWater(ClientPlayerEntity player, Step step, Vec3d vec) {
+   private void steerInWater(LocalPlayer player, Step step, Vec3 vec) {
       BlockPos feet = step.feet();
       double y = feet.getY();
       Move move = step.move();
@@ -108,7 +108,7 @@ public final class DigMover {
       if (hypot > 0.25) {
          float degrees = this.hunterBody.getYawToward(vec);
          this.hunterBody.rotateTowardYaw(degrees, 10.0F, 0);
-         float absWrapDegrees = Math.abs(MathHelper.wrapDegrees(degrees - player.getYaw()));
+         float absWrapDegrees = Math.abs(Mth.wrapDegrees(degrees - player.getYRot()));
          if (absWrapDegrees < 50.0F) {
             this.hunterBody.pressKeys(1);
          } else if (hypot < 0.9) {
@@ -123,7 +123,7 @@ public final class DigMover {
       }
    }
 
-   private void advancePathIndex(ClientPlayerEntity player, BlockPos pos) {
+   private void advancePathIndex(LocalPlayer player, BlockPos pos) {
       int pathPartialLimit = Math.min(this.currentPath.size(), this.pathStepIndex + 6 + 1);
       int pathPartialLimit2 = -1;
 
@@ -149,7 +149,7 @@ public final class DigMover {
       return this.failureCount;
    }
 
-   private DigMover.PathMoveResult searchForPath(ClientPlayerEntity player, BlockPos blockPos, Predicate<BlockPos> predicate, BlockPos pos, BlockPos pos2, boolean pathPartialFlag) {
+   private DigMover.PathMoveResult searchForPath(LocalPlayer player, BlockPos blockPos, Predicate<BlockPos> predicate, BlockPos pos, BlockPos pos2, boolean pathPartialFlag) {
       if (this.search == null) {
          if (this.lastPathEmpty && this.currentTick - this.lastSearchTick < 10L) {
             this.lookTowardAndSurface(player, pos);
@@ -169,7 +169,7 @@ public final class DigMover {
             int x = blockPos.getX() + (int)Math.round((pos.getX() - blockPos.getX()) / pathPartialLimit * 32.0);
             int z = blockPos.getZ() + (int)Math.round((pos.getZ() - blockPos.getZ()) / pathPartialLimit * 32.0);
             blockPos3 = new BlockPos(x, blockPos.getY(), z);
-            predicate2 = pos3 -> predicate.test(((net.minecraft.util.math.BlockPos) (pos3))) || Math.hypot(pos3.getX() - x, pos3.getZ() - z) <= 4.0;
+            predicate2 = pos3 -> predicate.test(((net.minecraft.core.BlockPos) (pos3))) || Math.hypot(pos3.getX() - x, pos3.getZ() - z) <= 4.0;
          }
 
          this.search = HunterPather.createSearch(
@@ -238,11 +238,11 @@ public final class DigMover {
       return digMoverValue - this.lastTickSeen <= 2L;
    }
 
-   private boolean shouldSprintToward(ClientPlayerEntity player, Vec3d vec) {
-      return player.isOnGround() && !player.isTouchingWater() && this.hunterBody.getHorizontalDistance(vec) >= 3.0;
+   private boolean shouldSprintToward(LocalPlayer player, Vec3 vec) {
+      return player.onGround() && !player.isInWater() && this.hunterBody.getHorizontalDistance(vec) >= 3.0;
    }
 
-   private void startTask(String text, ClientPlayerEntity player) {
+   private void startTask(String text, LocalPlayer player) {
       this.currentTaskKey = text;
       this.hunterGrid.clearForbiddenCells();
       this.failureCount = 0;
@@ -251,7 +251,7 @@ public final class DigMover {
       this.search = null;
       this.lastPathEmpty = false;
       this.lastSearchTick = -2305843009213693952L;
-      this.lastProgressPos = player.getEntityPos();
+      this.lastProgressPos = player.position();
       this.lastFailureReason = "";
    }
 
@@ -279,12 +279,12 @@ public final class DigMover {
       return this.lastFailureReason;
    }
 
-   private void lookTowardAndSurface(ClientPlayerEntity player, BlockPos pos) {
+   private void lookTowardAndSurface(LocalPlayer player, BlockPos pos) {
       if (pos != null) {
-         this.hunterBody.rotateTowardYaw(this.hunterBody.getYawToward(Vec3d.ofCenter(pos)), 10.0F, 0);
+         this.hunterBody.rotateTowardYaw(this.hunterBody.getYawToward(Vec3.atCenterOf(pos)), 10.0F, 0);
       }
 
-      if (player.isSubmergedInWater()) {
+      if (player.isUnderWater()) {
          this.hunterBody.pressKeys(16);
       }
    }
@@ -293,10 +293,10 @@ public final class DigMover {
       return this.search != null;
    }
 
-   public static int[] getAirStatus(ClientPlayerEntity player) {
-      if (!player.hasStatusEffect(StatusEffects.WATER_BREATHING) && !player.hasStatusEffect(StatusEffects.CONDUIT_POWER)) {
-         double attributeValue = player.getAttributeValue(EntityAttributes.OXYGEN_BONUS);
-         return new int[]{AirPlan.scaleAirByOxygenBonus(Math.max(0, player.getAir()), attributeValue), AirPlan.scaleAirByOxygenBonus(player.getMaxAir(), attributeValue)};
+   public static int[] getAirStatus(LocalPlayer player) {
+      if (!player.hasEffect(MobEffects.WATER_BREATHING) && !player.hasEffect(MobEffects.CONDUIT_POWER)) {
+         double attributeValue = player.getAttributeValue(Attributes.OXYGEN_BONUS);
+         return new int[]{AirPlan.scaleAirByOxygenBonus(Math.max(0, player.getAirSupply()), attributeValue), AirPlan.scaleAirByOxygenBonus(player.getMaxAirSupply(), attributeValue)};
       } else {
          return new int[]{1000000, 1000000};
       }
@@ -310,8 +310,8 @@ public final class DigMover {
       this.currentTick = pathStepTime;
       this.digTarget = null;
       this.surfacingForAir = false;
-      ClientPlayerEntity player = this.client.player;
-      boolean touchingWater = player.isTouchingWater();
+      LocalPlayer player = this.client.player;
+      boolean touchingWater = player.isInWater();
       BlockPos floored = this.getFeetBlock(player);
       if (this.currentTick - this.lastTickSeen > 1L) {
          this.stepStartTick = this.currentTick;
@@ -323,8 +323,8 @@ public final class DigMover {
          this.startTask(pathStepText, player);
       }
 
-      if (!predicate.test(floored) || !player.isOnGround() && !touchingWater) {
-         if (!player.isOnGround() && !touchingWater) {
+      if (!predicate.test(floored) || !player.onGround() && !touchingWater) {
+         if (!player.onGround() && !touchingWater) {
             this.steerWhileAirborne(player);
             return DigMover.PathMoveResult.MOVING;
          } else {
@@ -366,17 +366,17 @@ public final class DigMover {
             Step step = this.currentPath.get(this.pathStepIndex);
 
             for (BlockPos blockPos : step.mine()) {
-               BlockState blockState = this.client.world.getBlockState(blockPos);
-               if (!blockState.isAir() && (!blockState.getCollisionShape(this.client.world, blockPos).isEmpty() || !blockState.isReplaceable())) {
+               BlockState blockState = this.client.level.getBlockState(blockPos);
+               if (!blockState.isAir() && (!blockState.getCollisionShape(this.client.level, blockPos).isEmpty() || !blockState.canBeReplaced())) {
                   if (pathStepFlag && this.hunterGrid.canDigCell(blockPos.getX(), blockPos.getY(), blockPos.getZ())) {
-                     if (step.move() == Move.DIG_DOWN && blockPos.equals(floored.down())) {
+                     if (step.move() == Move.DIG_DOWN && blockPos.equals(floored.below())) {
                         if (!this.hunterBody.isNearCell(floored, 0.22)) {
-                           this.hunterBody.moveTowardPoint(Vec3d.ofBottomCenter(floored), true);
+                           this.hunterBody.moveTowardPoint(Vec3.atBottomCenterOf(floored), true);
                            return DigMover.PathMoveResult.MOVING;
                         }
 
-                        if (BlockStateUtilsFluid.hasLavaBelow(this.client.world, blockPos)
-                           || BlockStateUtilsFluid.isStandingOverLava(this.client.world, player.getBoundingBox(), blockPos, false)) {
+                        if (BlockStateUtilsFluid.hasLavaBelow(this.client.level, blockPos)
+                           || BlockStateUtilsFluid.isStandingOverLava(this.client.level, player.getBoundingBox(), blockPos, false)) {
                            this.recordFailure(player, step.feet(), "lava under");
                            this.clearPath();
                            return DigMover.PathMoveResult.MOVING;
@@ -398,11 +398,11 @@ public final class DigMover {
                }
             }
 
-            if (step.submerged() && !player.isSubmergedInWater() && this.isLowOnAir(player)) {
+            if (step.submerged() && !player.isUnderWater() && this.isLowOnAir(player)) {
                this.surfacingForAir = true;
                this.stepStartTick = this.currentTick;
                this.resetStuckTracking();
-               this.hunterBody.rotateTowardYaw(this.hunterBody.getYawToward(Vec3d.ofBottomCenter(step.feet())), 10.0F, 0);
+               this.hunterBody.rotateTowardYaw(this.hunterBody.getYawToward(Vec3.atBottomCenterOf(step.feet())), 10.0F, 0);
                if (touchingWater) {
                   this.hunterBody.pressKeys(16);
                }
@@ -418,7 +418,7 @@ public final class DigMover {
          this.clearPath();
          this.search = null;
          if (!touchingWater && !this.hunterBody.isNearCell(floored, 0.3)) {
-            this.hunterBody.moveTowardPoint(Vec3d.ofBottomCenter(floored), StandFinder.hasDeepDropNeighbor(this.mcCells, floored.getX(), floored.getY(), floored.getZ()));
+            this.hunterBody.moveTowardPoint(Vec3.atBottomCenterOf(floored), StandFinder.hasDeepDropNeighbor(this.mcCells, floored.getX(), floored.getY(), floored.getZ()));
             return DigMover.PathMoveResult.MOVING;
          } else {
             return DigMover.PathMoveResult.ARRIVED;
@@ -426,9 +426,9 @@ public final class DigMover {
       }
    }
 
-   private BlockPos getFeetBlock(ClientPlayerEntity player) {
-      if (player.isTouchingWater()) {
-         BlockPos floored = BlockPos.ofFloored(player.getX(), player.getY() + 0.2, player.getZ());
+   private BlockPos getFeetBlock(LocalPlayer player) {
+      if (player.isInWater()) {
+         BlockPos floored = BlockPos.containing(player.getX(), player.getY() + 0.2, player.getZ());
          int hashPut = this.mcCells.getCellFlags(floored.getX(), floored.getY(), floored.getZ());
          if (Cells.hasAnyFlag(hashPut, 4) && Cells.isFreeOfSolidFlags(hashPut)) {
             return floored;
@@ -464,9 +464,9 @@ public final class DigMover {
       this.hunterGrid.setNoDigBlock(pos2);
    }
 
-   private int findLookaheadIndex(ClientPlayerEntity player, BlockPos pos) {
+   private int findLookaheadIndex(LocalPlayer player, BlockPos pos) {
       int pathPartialValue = this.pathStepIndex;
-      Vec3d entityPos = player.getEntityPos();
+      Vec3 entityPos = player.position();
       int partialPathLimit = Math.min(this.currentPath.size(), this.pathStepIndex + 6);
 
       for (int i = this.pathStepIndex; i < partialPathLimit; pathPartialValue = i++) {
@@ -475,7 +475,7 @@ public final class DigMover {
             || !pathpartialitem.mine().isEmpty()
             || pathpartialitem.wet()
             || pathpartialitem.feet().getY() != pos.getY()
-            || !this.isStraightWalkClear(entityPos, Vec3d.ofBottomCenter(pathpartialitem.feet()), pos.getY())) {
+            || !this.isStraightWalkClear(entityPos, Vec3.atBottomCenterOf(pathpartialitem.feet()), pos.getY())) {
             break;
          }
       }
@@ -492,14 +492,14 @@ public final class DigMover {
       this.search = null;
    }
 
-   private void recordFailure(ClientPlayerEntity player, BlockPos pos, String pathStepText) {
+   private void recordFailure(LocalPlayer player, BlockPos pos, String pathStepText) {
       if (pos != null) {
          this.hunterGrid.markCellForbidden(pos);
       }
 
       this.failureCount++;
       this.lastFailureReason = pathStepText;
-      this.lastProgressPos = player.getEntityPos();
+      this.lastProgressPos = player.position();
    }
 
    public DigMover(HunterBody hunterBody, AnchorBreaker anchorBreaker, McCells mcCells) {
@@ -513,16 +513,16 @@ public final class DigMover {
       this.hunterGrid = new HunterGrid(mcCells);
    }
 
-   private boolean hasReachedStep(ClientPlayerEntity player, BlockPos pos, Step step) {
+   private boolean hasReachedStep(LocalPlayer player, BlockPos pos, Step step) {
       if (!step.wet()) {
          return pos.equals(step.feet());
       } else {
          double deltaY = player.getY() - step.feet().getY();
-         return this.hunterBody.getHorizontalDistance(Vec3d.ofBottomCenter(step.feet())) <= 0.55 && deltaY > -0.6 && deltaY < 1.1;
+         return this.hunterBody.getHorizontalDistance(Vec3.atBottomCenterOf(step.feet())) <= 0.55 && deltaY > -0.6 && deltaY < 1.1;
       }
    }
 
-   private boolean isOffPath(ClientPlayerEntity player) {
+   private boolean isOffPath(LocalPlayer player) {
       int partialPathValue = Math.max(0, this.pathStepIndex - 1);
       int partialPathLimit = Math.min(this.currentPath.size(), this.pathStepIndex + 6);
       double partialPathBound = Double.MAX_VALUE;
@@ -538,14 +538,14 @@ public final class DigMover {
       return partialPathBound > 2.6;
    }
 
-   private void steerWalking(ClientPlayerEntity player, Vec3d vec, boolean hunterBodyFlag, boolean hunterBodyFlag2, boolean swimHunterFlag) {
+   private void steerWalking(LocalPlayer player, Vec3 vec, boolean hunterBodyFlag, boolean hunterBodyFlag2, boolean swimHunterFlag) {
       float degrees = this.hunterBody.getYawToward(vec);
       this.hunterBody.rotateTowardYaw(degrees, 10.0F, 0);
-      float absWrapDegrees = Math.abs(MathHelper.wrapDegrees(degrees - player.getYaw()));
+      float absWrapDegrees = Math.abs(Mth.wrapDegrees(degrees - player.getYRot()));
       double hypot = this.hunterBody.getHorizontalDistance(vec);
       if (absWrapDegrees < 50.0F && !swimHunterFlag) {
          this.hunterBody.pressKeys(1);
-         if (hunterBodyFlag && absWrapDegrees < 18.0F && player.getHungerManager().getFoodLevel() > 6) {
+         if (hunterBodyFlag && absWrapDegrees < 18.0F && player.getFoodData().getFoodLevel() > 6) {
             this.hunterBody.pressKeys(64);
          }
       } else if (!swimHunterFlag && hypot < 0.9) {
@@ -564,7 +564,7 @@ public final class DigMover {
       this.resetStuckTracking();
    }
 
-   private void trackStuck(ClientPlayerEntity player, Step step) {
+   private void trackStuck(LocalPlayer player, Step step) {
       double amount = this.getDistanceToCell(player, step.feet());
       if (amount < this.closestDistance - 0.06) {
          this.closestDistance = amount;
@@ -573,9 +573,9 @@ public final class DigMover {
          this.noProgressTicks++;
       }
 
-      boolean stuckGroundFlag = player.horizontalCollision && player.isOnGround() && !player.isTouchingWater() && step.feet().getY() == this.hunterBody.getFeetBlock().getY();
+      boolean stuckGroundFlag = player.horizontalCollision && player.onGround() && !player.isInWater() && step.feet().getY() == this.hunterBody.getFeetBlock().getY();
       this.collisionStuckTicks = stuckGroundFlag ? this.collisionStuckTicks + 1 : 0;
-      if ((this.noProgressTicks == 10 || this.collisionStuckTicks == 6) && player.isOnGround()) {
+      if ((this.noProgressTicks == 10 || this.collisionStuckTicks == 6) && player.onGround()) {
          this.hunterBody.pressKeys(16);
       }
 
@@ -597,12 +597,12 @@ public final class DigMover {
          } else {
             double degrees = Math.toDegrees(Math.atan2(feet.getZ() - blockPos.getZ(), feet.getX() - blockPos.getX()));
             double degrees2 = Math.toDegrees(Math.atan2(feet2.getZ() - feet.getZ(), feet2.getX() - feet.getX()));
-            return Math.abs(MathHelper.wrapDegrees(degrees2 - degrees));
+            return Math.abs(Mth.wrapDegrees(degrees2 - degrees));
          }
       }
    }
 
-   private boolean isStraightWalkClear(Vec3d vec, Vec3d vec2, int floorGridValue) {
+   private boolean isStraightWalkClear(Vec3 vec, Vec3 vec2, int floorGridValue) {
       double deltaX = vec2.x - vec.x;
       double deltaZ = vec2.z - vec.z;
       double hypot = Math.hypot(deltaX, deltaZ);
@@ -612,14 +612,14 @@ public final class DigMover {
          double floorGridFactor = (double)i / floorGridLimit;
          double floorGridValue2 = vec.x + deltaX * floorGridFactor;
          double floorGridValue3 = vec.z + deltaZ * floorGridFactor;
-         if (!Cells.isSolidWithoutHazard(this.mcCells.getCellFlags(MathHelper.floor(floorGridValue2), floorGridValue - 1, MathHelper.floor(floorGridValue3)))) {
+         if (!Cells.isSolidWithoutHazard(this.mcCells.getCellFlags(Mth.floor(floorGridValue2), floorGridValue - 1, Mth.floor(floorGridValue3)))) {
             return false;
          }
 
          for (double floorProbeOffsetsItem : FLOOR_PROBE_OFFSETS) {
             for (double floorGridValue5 : FLOOR_PROBE_OFFSETS) {
-               int floor = MathHelper.floor(floorGridValue2 + floorProbeOffsetsItem);
-               int floor7 = MathHelper.floor(floorGridValue3 + floorGridValue5);
+               int floor = Mth.floor(floorGridValue2 + floorProbeOffsetsItem);
+               int floor7 = Mth.floor(floorGridValue3 + floorGridValue5);
                if (this.hunterGrid.isSolidCell(floor, floorGridValue, floor7)
                   || this.hunterGrid.isSolidCell(floor, floorGridValue + 1, floor7)
                   || this.hunterGrid.isForbiddenCell(floor, floorGridValue, floor7)
@@ -649,7 +649,7 @@ public final class DigMover {
       return pathpartialitem.wet() && !pathpartialitem.submerged() && index + 1 < this.currentPath.size() && this.currentPath.get(index + 1).submerged();
    }
 
-   public BlockPos getCurrentFeetBlock(ClientPlayerEntity player) {
+   public BlockPos getCurrentFeetBlock(LocalPlayer player) {
       return this.getFeetBlock(player);
    }
 
@@ -659,7 +659,7 @@ public final class DigMover {
       this.collisionStuckTicks = 0;
    }
 
-   private void digBlock(ClientPlayerEntity player, BlockPos next, BlockPos pos) {
+   private void digBlock(LocalPlayer player, BlockPos next, BlockPos pos) {
       this.digTarget = next;
       this.pendingDigBlock = next;
       BreakStatus hunterBody = this.anchorBreaker.tickBreakTarget(next, false);
@@ -677,7 +677,7 @@ public final class DigMover {
          if (this.anchorBreaker.isCrosshairOnTarget()) {
             this.breakAttemptCount = 0;
          } else {
-            Vec3d eyePos = this.hunterBody.getVisibleAimPoint(next, 4.5);
+            Vec3 eyePos = this.hunterBody.getVisibleAimPoint(next, 4.5);
             if (eyePos != null && this.hunterBody.isLookingToward(eyePos, 2.5F)) {
                BlockHitResult missed = this.hunterBody.raycastForward(4.5);
                if (missed.getType() == Type.BLOCK && missed.getBlockPos().equals(next)) {
@@ -696,21 +696,21 @@ public final class DigMover {
       }
    }
 
-   private void steerForStep(ClientPlayerEntity player, BlockPos pos, Step step) {
-      Vec3d bottomCenter = Vec3d.ofBottomCenter(step.feet());
+   private void steerForStep(LocalPlayer player, BlockPos pos, Step step) {
+      Vec3 bottomCenter = Vec3.atBottomCenterOf(step.feet());
       Move move = step.move();
-      if (!player.isTouchingWater() && !step.wet() && move != Move.SWIM && move != Move.SWIM_UP && move != Move.SWIM_DOWN) {
+      if (!player.isInWater() && !step.wet() && move != Move.SWIM && move != Move.SWIM_UP && move != Move.SWIM_DOWN) {
          switch (move) {
             case WALK:
             case DIAGONAL:
                int partialPath = this.findLookaheadIndex(player, pos);
-               Vec3d ofBottomCenter = Vec3d.ofBottomCenter(this.currentPath.get(partialPath).feet());
+               Vec3 ofBottomCenter = Vec3.atBottomCenterOf(this.currentPath.get(partialPath).feet());
                boolean touchingWater = this.shouldSprintToward(player, ofBottomCenter);
                boolean swimHunterFlag = player.isSprinting() && this.hunterBody.getHorizontalDistance(ofBottomCenter) < 1.2 && this.getTurnAngle(partialPath) > 60.0;
                this.steerWalking(player, ofBottomCenter, touchingWater, false, swimHunterFlag);
                break;
             case ASCEND:
-               this.steerWalking(player, bottomCenter, false, player.isOnGround() && this.hunterBody.getHorizontalDistance(bottomCenter) < 1.25, false);
+               this.steerWalking(player, bottomCenter, false, player.onGround() && this.hunterBody.getHorizontalDistance(bottomCenter) < 1.25, false);
                break;
             case DIG_DOWN:
                this.hunterBody.moveTowardPoint(bottomCenter, true);
@@ -723,11 +723,11 @@ public final class DigMover {
       }
    }
 
-   private void relaxFailureCount(ClientPlayerEntity player) {
+   private void relaxFailureCount(LocalPlayer player) {
       if (this.failureCount > 0 && this.lastProgressPos != null) {
-         if (!(player.getEntityPos().distanceTo(this.lastProgressPos) < 8.0)) {
+         if (!(player.position().distanceTo(this.lastProgressPos) < 8.0)) {
             this.failureCount--;
-            this.lastProgressPos = player.getEntityPos();
+            this.lastProgressPos = player.position();
          }
       }
    }

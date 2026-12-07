@@ -8,13 +8,13 @@ import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.AddressMode;
 import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.blaze3d.textures.GpuSampler;
 import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.textures.TextureFormat;
 import java.nio.ByteBuffer;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
-import net.minecraft.client.gl.GpuSampler;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
@@ -63,7 +63,7 @@ public class KawaseGpu {
       if (gpuTextureView != null && gpuTextureView2 != null) {
          this.handleAllocMem(dynamicSamplerValue, dynamicSamplerValue2, kawaseFinalValue);
          this.handleBufferAlloc(commandEncoder);
-         GpuBufferSlice write = RenderSystem.getDynamicUniforms().write(RenderSystem.getModelViewMatrix(), VECTOR4F, VECTOR3F, MATRIX4F);
+         GpuBufferSlice write = RenderSystem.getDynamicUniforms().writeTransform(RenderSystem.getModelViewMatrix(), VECTOR4F, VECTOR3F, MATRIX4F);
 
          try (RenderPass renderPass = commandEncoder.createRenderPass(() -> dynamicSamplerText, gpuTextureView2, OptionalInt.of(0))) {
             renderPass.setPipeline(renderPipeline);

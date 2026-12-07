@@ -25,18 +25,18 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.IntFunction;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.ShapeContext;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.item.Items;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 import com.matrix.client.utils.HumanAimRotator;
 import com.matrix.client.utils.HotbarSlotSwitcher;
 import com.matrix.client.utils.RayBudget;
@@ -122,7 +122,7 @@ public final class BlockPosHelperDefuse {
       return Math.round(EntityDamageUtils.getCachedHurtTimeLimit() / 50.0F);
    }
 
-   private BlockPosHelperDefuse.Plan planShieldAtPredictedSpot(SelfPopData selfPopData, ClientPlayerEntity clientPlayerEntity, ClientWorld clientWorld, int shieldSpotLimit) {
+   private BlockPosHelperDefuse.Plan planShieldAtPredictedSpot(SelfPopData selfPopData, LocalPlayer clientPlayerEntity, ClientLevel clientWorld, int shieldSpotLimit) {
       if (shieldSpotLimit >= 2) {
          return null;
       } else {
@@ -179,7 +179,7 @@ public final class BlockPosHelperDefuse {
       return long2 != null && long2 >= blockPosValue;
    }
 
-   private static double getAimTurnAngle(Vec3d vec, Vec3d vec2, float blockPosValue, float amountFloat) {
+   private static double getAimTurnAngle(Vec3 vec, Vec3 vec2, float blockPosValue, float amountFloat) {
       float[] wrapDegrees = MathClampUtils.getWrapDegrees(vec, vec2);
       return BoxLengthUtils.getAmount(blockPosValue, amountFloat, wrapDegrees[0], wrapDegrees[1]);
    }
@@ -209,7 +209,7 @@ public final class BlockPosHelperDefuse {
       } else {
          if (centerVecData.crystal() != null && centerVecData.crystal().base() != null) {
             arrayList.add(centerVecData.crystal().base());
-            arrayList.add(centerVecData.crystal().base().up());
+            arrayList.add(centerVecData.crystal().base().above());
          }
 
          if (centerVecData.anchor() != null && centerVecData.anchor().cell() != null) {
@@ -220,10 +220,10 @@ public final class BlockPosHelperDefuse {
       }
    }
 
-   private BlockPosHelperDefuse.DefusePick chooseDefuse(SelfPopData selfPopData, HimEtaData himEtaData, ClientPlayerEntity clientPlayerEntity) {
+   private BlockPosHelperDefuse.DefusePick chooseDefuse(SelfPopData selfPopData, HimEtaData himEtaData, LocalPlayer clientPlayerEntity) {
       if (himEtaData.charges() >= 1 && himEtaData.cell() != null) {
-         if (!this.clientInstance.isSprintSneak() && !clientPlayerEntity.getOffHandStack().isOf(Items.GLOWSTONE)) {
-            Vec3d eyePos = clientPlayerEntity.getEyePos();
+         if (!this.clientInstance.isSprintSneak() && !clientPlayerEntity.getOffhandItem().is(Items.GLOWSTONE)) {
+            Vec3 eyePos = clientPlayerEntity.getEyePosition();
             double clientValue = this.clientInstance.getAmountDouble();
             if (BlockEntityUtils.getMinMax(eyePos, BlockEntityUtils.getBoxForBlockPos(himEtaData.cell())) > clientValue) {
                return BlockPosHelperDefuse.DefusePick.INSTANCE;
@@ -242,7 +242,7 @@ public final class BlockPosHelperDefuse {
                   if (eyeInstance == null) {
                      return BlockPosHelperDefuse.DefusePick.INSTANCE;
                   } else {
-                     int weightTier = DefenseChooser.getWeightTier(getAimTurnAngle(eyePos, eyeInstance.getPos(), squaredValue, amountFloat));
+                     int weightTier = DefenseChooser.getWeightTier(getAimTurnAngle(eyePos, eyeInstance.getLocation(), squaredValue, amountFloat));
                      AbsorptionPosData self = selfPopData.self();
                      PosBlockUtilsBonus.Armor armor = self.armor() == null ? PosBlockUtilsBonus.Armor.INSTANCE : self.armor();
                      PosBlockUtilsBonus.Window window = new PosBlockUtilsBonus.Window(Math.max(0, selfPopData.selfClosedFor()), self.lastScaledTaken());
@@ -261,7 +261,7 @@ public final class BlockPosHelperDefuse {
    }
 
    private static BlockPos getPlanSupportCell(BlockPosHelperDefuse.Plan plan) {
-      return "face".equals(plan.why()) && plan.r().cell() != null ? plan.r().cell().down() : plan.anchor();
+      return "face".equals(plan.why()) && plan.r().cell() != null ? plan.r().cell().below() : plan.anchor();
    }
 
    private BlockPosHelperDefuse.Plan getCachedPlan(SelfPopData selfPopData) {
@@ -314,19 +314,19 @@ public final class BlockPosHelperDefuse {
       return isDamageSignificant(blockPosValue, blockPosValue2) && Float.isFinite(blockPosLimit) && blockPosLimit >= 1.5F && blockPosLimit >= 0.4F * blockPosValue;
    }
 
-   private BlockPosHelperDefuse.Plan planFaceShield(SelfPopData selfPopData, ClientPlayerEntity entity, ClientWorld world) {
+   private BlockPosHelperDefuse.Plan planFaceShield(SelfPopData selfPopData, LocalPlayer entity, ClientLevel world) {
       VecBlockingData target = selfPopData.target();
       AbsorptionPosData self = selfPopData.self();
       if (target != null && target.onGround()) {
-         Vec3d vec3d = target.serverPos() != null ? target.serverPos() : target.pos();
+         Vec3 vec3d = target.serverPos() != null ? target.serverPos() : target.pos();
          if (vec3d == null) {
             return null;
          } else {
-            BlockPos floored = BlockPos.ofFloored(vec3d.x, vec3d.y + 0.001, vec3d.z);
+            BlockPos floored = BlockPos.containing(vec3d.x, vec3d.y + 0.001, vec3d.z);
             if (!IframeComboUtils.canFlag(BlockStateUtilsDirections.getOffsetDirections(world, floored), true)) {
                return null;
             } else {
-               Vec3d pos = self.pos();
+               Vec3 pos = self.pos();
                if (pos.y - vec3d.y < 0.75) {
                   return null;
                } else {
@@ -343,19 +343,19 @@ public final class BlockPosHelperDefuse {
                      if (!isSpotWindowFree(this.shieldSpotPlacedTick, blockPos, tick)) {
                         return null;
                      } else {
-                        BlockPos up = blockPos.up();
+                        BlockPos up = blockPos.above();
                         if (!getComboOccupiedCells(this.getActiveCombo(selfPopData)).contains(up) && !isCooldownActive(this.avoidCellUntilTick, up, tick)) {
-                           BlockState defaultState = Blocks.OBSIDIAN.getDefaultState();
+                           BlockState defaultState = Blocks.OBSIDIAN.defaultBlockState();
                            if (BlockPosUtilsRespawn.canReplaceableAir(up)
-                              && world.canPlace(defaultState, up, ShapeContext.absent())
+                              && world.isUnobstructed(defaultState, up, CollisionContext.empty())
                               && !FloorMathUtilsBlock.canInterpolatorLerped(up, FloorMathUtilsBlock.getValueInt())) {
-                              BlockPos ofFloored = BlockPos.ofFloored(pos);
+                              BlockPos ofFloored = BlockPos.containing(pos);
                               boolean[] booleans = new boolean[HORIZONTAL_DIRECTIONS.length];
                               int directionsFaceLimit = -1;
 
                               for (int i = 0; i < HORIZONTAL_DIRECTIONS.length; i++) {
-                                 booleans[i] = !BlockPosUtilsRespawn.canReplaceableAir(ofFloored.offset(HORIZONTAL_DIRECTIONS[i]));
-                                 if (ofFloored.offset(HORIZONTAL_DIRECTIONS[i]).equals(up)) {
+                                 booleans[i] = !BlockPosUtilsRespawn.canReplaceableAir(ofFloored.relative(HORIZONTAL_DIRECTIONS[i]));
+                                 if (ofFloored.relative(HORIZONTAL_DIRECTIONS[i]).equals(up)) {
                                     directionsFaceLimit = i;
                                  }
                               }
@@ -365,22 +365,22 @@ public final class BlockPosHelperDefuse {
                               } else {
                                  boolean directionsFaceFlag = selfPopData.cfg() == null || selfPopData.cfg().buildObsidian();
                                  if (directionsFaceFlag && self.obsidian() > 0) {
-                                    int selectedSlot = this.inventorySelected.findSlotMatching(stack -> stack.isOf(Items.OBSIDIAN), false);
+                                    int selectedSlot = this.inventorySelected.findSlotMatching(stack -> stack.is(Items.OBSIDIAN), false);
                                     if (selectedSlot < 0) {
                                        return null;
                                     } else if (this.searchBudget != null && !this.searchBudget.tryReserveRays(45, 3)) {
                                        return null;
                                     } else {
                                        PosBlockUtilsBonus.Armor armor = self.armor() == null ? PosBlockUtilsBonus.Armor.INSTANCE : self.armor();
-                                       Vec3d vec3d2 = new Vec3d(spot.getX(), spot.getY(), spot.getZ());
+                                       Vec3 vec3d2 = new Vec3(spot.getX(), spot.getY(), spot.getZ());
                                        float toughnessEpf = PosBlockUtilsBonus.getToughnessEpf(
                                           BlockEntityUtils.getCreativeSpectator(entity, vec3d2, pos, self.box(), null, null, 6.0F), armor
                                        );
                                        if (!isDamageSignificant(toughnessEpf, self.getAbsorptionHealth())) {
                                           return null;
                                        } else {
-                                          Vec3d vec3d3 = target.eye() != null ? target.eye() : vec3d.add(0.0, 1.62, 0.0);
-                                          boolean directionsFaceFlag2 = world.isAir(up.up()) && vec3d3.distanceTo(Vec3d.ofCenter(up.up())) <= 4.6;
+                                          Vec3 vec3d3 = target.eye() != null ? target.eye() : vec3d.add(0.0, 1.62, 0.0);
+                                          boolean directionsFaceFlag2 = world.isEmptyBlock(up.above()) && vec3d3.distanceTo(Vec3.atCenterOf(up.above())) <= 4.6;
                                           float directionsFaceValue = directionsFaceFlag2
                                              ? PosBlockUtilsBonus.getToughnessEpf(
                                                 BlockEntityUtils.getCreativeSpectator(
@@ -406,7 +406,7 @@ public final class BlockPosHelperDefuse {
                                                 );
                                                 return new BlockPosHelperDefuse.Plan(
                                                    response,
-                                                   DefenseChooser.getWeightTier(getAimTurnAngle(entity.getEyePos(), eyeInstance.getPos(), squaredValue, amountFloat)),
+                                                   DefenseChooser.getWeightTier(getAimTurnAngle(entity.getEyePosition(), eyeInstance.getLocation(), squaredValue, amountFloat)),
                                                    selectedSlot,
                                                    null,
                                                    "face",
@@ -436,7 +436,7 @@ public final class BlockPosHelperDefuse {
       }
    }
 
-   private BlockPosHelperDefuse.ShieldPick findShieldForAnchor(SelfPopData selfPopData, HimEtaData himEtaData, ClientPlayerEntity entity, ClientWorld clientWorld, int intersectsValue) {
+   private BlockPosHelperDefuse.ShieldPick findShieldForAnchor(SelfPopData selfPopData, HimEtaData himEtaData, LocalPlayer entity, ClientLevel clientWorld, int intersectsValue) {
       BlockPos cell = himEtaData.cell();
       if (cell != null && !this.shieldedAnchorTicks.containsKey(cell.asLong())) {
          int intersectsLimit = DefenseChooser.getRemainingSlots(himEtaData.eta(), getSelfPingTicks(selfPopData));
@@ -446,31 +446,31 @@ public final class BlockPosHelperDefuse {
             AbsorptionPosData self = selfPopData.self();
             float absorptionHealth = self.getAbsorptionHealth();
             boolean intersectsFlag = selfPopData.cfg() == null || selfPopData.cfg().buildObsidian();
-            int intersectsLimit2 = self.glowstone() > 20 ? this.inventorySelected.findSlotMatching(stack -> stack.isOf(Items.GLOWSTONE), false) : -1;
-            int intersectsValue2 = intersectsFlag && self.obsidian() > 0 ? this.inventorySelected.findSlotMatching(stack2 -> stack2.isOf(Items.OBSIDIAN), false) : -1;
+            int intersectsLimit2 = self.glowstone() > 20 ? this.inventorySelected.findSlotMatching(stack -> stack.is(Items.GLOWSTONE), false) : -1;
+            int intersectsValue2 = intersectsFlag && self.obsidian() > 0 ? this.inventorySelected.findSlotMatching(stack2 -> stack2.is(Items.OBSIDIAN), false) : -1;
             if (intersectsLimit2 < 0 && intersectsValue2 < 0) {
                return BlockPosHelperDefuse.ShieldPick.INSTANCE;
             } else {
                boolean intersectsFlag2 = intersectsLimit2 >= 0;
                int intersectsValue3 = intersectsFlag2 ? intersectsLimit2 : intersectsValue2;
-               BlockState blockState = intersectsFlag2 ? Blocks.GLOWSTONE.getDefaultState() : Blocks.OBSIDIAN.getDefaultState();
+               BlockState blockState = intersectsFlag2 ? Blocks.GLOWSTONE.defaultBlockState() : Blocks.OBSIDIAN.defaultBlockState();
                boolean intersectsFlag3 = himEtaData.hitUs() >= absorptionHealth - 0.5F;
-               Box box = self.box();
-               Vec3d pos = self.pos();
-               Vec3d vec3d = self.velocity() == null ? Vec3d.ZERO : self.velocity();
-               Box expand = box.offset(vec3d.x * (intersectsLimit + 1), 0.0, vec3d.z * (intersectsLimit + 1)).expand(0.05);
+               AABB box = self.box();
+               Vec3 pos = self.pos();
+               Vec3 vec3d = self.velocity() == null ? Vec3.ZERO : self.velocity();
+               AABB expand = box.move(vec3d.x * (intersectsLimit + 1), 0.0, vec3d.z * (intersectsLimit + 1)).inflate(0.05);
                VecBlockingData target = selfPopData.target();
-               Box box2 = null;
-               Box boundingBox3 = null;
+               AABB box2 = null;
+               AABB boundingBox3 = null;
                if (target != null && target.entity() != null) {
                   boundingBox3 = target.entity().getBoundingBox();
                   box2 = BlockEntityUtils.getInterpolatorInstance(target.entity(), Math.max(1, Math.min(8, himEtaData.eta())), false, true).box();
                }
 
                List crystalAnchor = getComboOccupiedCells(this.getActiveCombo(selfPopData));
-               Vec3d center = Vec3d.ofCenter(cell);
+               Vec3 center = Vec3.atCenterOf(cell);
                double[][] doubles = DefenseChooser.getBoxSamplePoints(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ);
-               Vec3d center2 = box.getCenter();
+               Vec3 center2 = box.getCenter();
                int valueInt = FloorMathUtilsBlock.getValueInt();
                ArrayList arrayList = new ArrayList();
 
@@ -478,16 +478,16 @@ public final class BlockPosHelperDefuse {
                   for (int j = -1; j <= 1; j++) {
                      for (int k = -1; k <= 1; k++) {
                         if (i != 0 || j != 0 || k != 0) {
-                           BlockPos add = cell.add(i, j, k);
+                           BlockPos add = cell.offset(i, j, k);
                            int countRayHitsOnBlock = DefenseChooser.countRayHitsOnBlock(center.x, center.y, center.z, doubles, add.getX(), add.getY(), add.getZ());
                            if (countRayHitsOnBlock > 0 && BlockPosUtilsRespawn.canReplaceableAir(add) && !crystalAnchor.contains(add) && !isCooldownActive(this.avoidCellUntilTick, add, selfPopData.tick())) {
-                              Box boxForBlockPos = BlockEntityUtils.getBoxForBlockPos(add);
-                              if (!boxForBlockPos.intersects(box.expand(0.05))
+                              AABB boxForBlockPos = BlockEntityUtils.getBoxForBlockPos(add);
+                              if (!boxForBlockPos.intersects(box.inflate(0.05))
                                  && !boxForBlockPos.intersects(expand)
                                  && (box2 == null || !boxForBlockPos.intersects(box2))
                                  && (boundingBox3 == null || !boxForBlockPos.intersects(boundingBox3))
                                  && !FloorMathUtilsBlock.canInterpolatorLerped(add, valueInt)) {
-                                 arrayList.add(new BlockPosHelperDefuse.Candidate(add, countRayHitsOnBlock, Vec3d.ofCenter(add).squaredDistanceTo(center2)));
+                                 arrayList.add(new BlockPosHelperDefuse.Candidate(add, countRayHitsOnBlock, Vec3.atCenterOf(add).distanceToSqr(center2)));
                               }
                            }
                         }
@@ -499,16 +499,16 @@ public final class BlockPosHelperDefuse {
                   return BlockPosHelperDefuse.ShieldPick.INSTANCE;
                } else {
                   arrayList.sort(Comparator.<BlockPosHelperDefuse.Candidate>comparingInt(candidate -> -candidate.hits()).thenComparingDouble(BlockPosHelperDefuse.Candidate::dist));
-                  BlockPos floored = BlockPos.ofFloored(pos);
+                  BlockPos floored = BlockPos.containing(pos);
                   boolean[] booleans = new boolean[HORIZONTAL_DIRECTIONS.length];
 
                   for (int m = 0; m < HORIZONTAL_DIRECTIONS.length; m++) {
-                     booleans[m] = !BlockPosUtilsRespawn.canReplaceableAir(floored.offset(HORIZONTAL_DIRECTIONS[m]));
+                     booleans[m] = !BlockPosUtilsRespawn.canReplaceableAir(floored.relative(HORIZONTAL_DIRECTIONS[m]));
                   }
 
                   PosBlockUtilsBonus.Armor armor = self.armor() == null ? PosBlockUtilsBonus.Armor.INSTANCE : self.armor();
                   PosBlockUtilsBonus.Window window = new PosBlockUtilsBonus.Window(Math.max(0, selfPopData.selfClosedFor()), self.lastScaledTaken());
-                  Vec3d eyePos = entity.getEyePos();
+                  Vec3 eyePos = entity.getEyePosition();
                   double amountDouble = this.clientInstance.getAmountDouble();
                   float blockPosValue = this.clientInstance.getAmount();
                   float amountFloat = this.clientInstance.getAmountFloat();
@@ -526,14 +526,14 @@ public final class BlockPosHelperDefuse {
                      int constLimit = -1;
 
                      for (int p = 0; p < HORIZONTAL_DIRECTIONS.length; p++) {
-                        if (floored.offset(HORIZONTAL_DIRECTIONS[p]).equals(cell2)) {
+                        if (floored.relative(HORIZONTAL_DIRECTIONS[p]).equals(cell2)) {
                            constLimit = p;
                         }
                      }
 
                      if (DefenseChooser.isCountLow(DefenseChooser.countSetFlags(booleans, constLimit))
                         && (intersectsFlag2 || intersectsFlag3 || !this.canTargetPunishCell(cell2, clientWorld, pos, target, armor, entity))
-                        && clientWorld.canPlace(blockState, cell2, ShapeContext.absent())) {
+                        && clientWorld.isUnobstructed(blockState, cell2, CollisionContext.empty())) {
                         BlockPosHelperDefuse.SupportAim oppositeOffset = this.findSupportAim(cell2, cell, eyePos, amountDouble, blockPosValue, amountFloat);
                         if (!Double.isNaN(oppositeOffset.turn()) || oppositeOffset.now()) {
                            int distanceTier = DefenseChooser.getDistanceTier(oppositeOffset.turn(), oppositeOffset.now(), HumanAimRotator.getMaxStepDegrees());
@@ -582,12 +582,12 @@ public final class BlockPosHelperDefuse {
       return spot != null && pos != null && spot.x() == pos.getX() && spot.y() == pos.getY() && spot.z() == pos.getZ();
    }
 
-   private BlockPosHelperDefuse.SupportAim findSupportAim(BlockPos pos, BlockPos pos2, Vec3d vec, double oppositeOffsetValue, float blockPosValue, float amountFloat) {
+   private BlockPosHelperDefuse.SupportAim findSupportAim(BlockPos pos, BlockPos pos2, Vec3 vec, double oppositeOffsetValue, float blockPosValue, float amountFloat) {
       double naN = Double.NaN;
       boolean oppositeOffsetFlag = false;
 
       for (Direction direction : ALL_DIRECTIONS) {
-         BlockPos offset = pos.offset(direction);
+         BlockPos offset = pos.relative(direction);
          if (!offset.equals(pos2)
             && !BlockPosUtilsRespawn.canReplaceableAir(offset)
             && !FloorMathUtilsBlock.canInstanceWorld(offset)
@@ -600,7 +600,7 @@ public final class BlockPosHelperDefuse {
 
                BlockHitResult eyeInstance = BlockHitResolver.findBlockHitAmongFaces(offset, new Direction[]{opposite}, opposite, oppositeOffsetValue, blockPosValue, amountFloat);
                if (eyeInstance != null) {
-                  double aimTurnAngle = getAimTurnAngle(vec, eyeInstance.getPos(), blockPosValue, amountFloat);
+                  double aimTurnAngle = getAimTurnAngle(vec, eyeInstance.getLocation(), blockPosValue, amountFloat);
                   if (Double.isNaN(naN) || aimTurnAngle < naN) {
                      naN = aimTurnAngle;
                   }
@@ -629,17 +629,17 @@ public final class BlockPosHelperDefuse {
          : "-";
    }
 
-   private double findMinSupportTurn(BlockPos pos, BlockPos pos2, Vec3d vec, double oppositeOffsetValue, float blockPosValue, float amountFloat) {
+   private double findMinSupportTurn(BlockPos pos, BlockPos pos2, Vec3 vec, double oppositeOffsetValue, float blockPosValue, float amountFloat) {
       double naN = Double.NaN;
 
       for (Direction direction : ALL_DIRECTIONS) {
-         BlockPos offset = pos.offset(direction);
+         BlockPos offset = pos.relative(direction);
          if (!offset.equals(pos2) && !BlockPosUtilsRespawn.canReplaceableAir(offset)) {
             Direction opposite = direction.getOpposite();
             if (BlockEntityUtils.canBlockSquare(offset, opposite)) {
                BlockHitResult eyeInstance = BlockHitResolver.findBlockHitAmongFaces(offset, new Direction[]{opposite}, opposite, oppositeOffsetValue, blockPosValue, amountFloat);
                if (eyeInstance != null) {
-                  double aimTurnAngle = getAimTurnAngle(vec, eyeInstance.getPos(), blockPosValue, amountFloat);
+                  double aimTurnAngle = getAimTurnAngle(vec, eyeInstance.getLocation(), blockPosValue, amountFloat);
                   if (Double.isNaN(naN) || aimTurnAngle < naN) {
                      naN = aimTurnAngle;
                   }
@@ -700,14 +700,14 @@ public final class BlockPosHelperDefuse {
    }
 
    private BlockPosHelperDefuse.ShieldPick findShieldAroundSelf(
-      SelfPopData selfPopData, AmountConstTime.Spot spot, BlockPos pos, int directionsBound, ClientPlayerEntity entity, ClientWorld clientWorld, VecBlockingData vecBlockingData
+      SelfPopData selfPopData, AmountConstTime.Spot spot, BlockPos pos, int directionsBound, LocalPlayer entity, ClientLevel clientWorld, VecBlockingData vecBlockingData
    ) {
       AbsorptionPosData self = selfPopData.self();
-      Box box = self.box();
-      Vec3d pos2 = self.pos();
+      AABB box = self.box();
+      Vec3 pos2 = self.pos();
       float absorptionHealth = self.getAbsorptionHealth();
       PosBlockUtilsBonus.Armor armor = self.armor() == null ? PosBlockUtilsBonus.Armor.INSTANCE : self.armor();
-      Vec3d vec3d = new Vec3d(spot.getX(), spot.getY(), spot.getZ());
+      Vec3 vec3d = new Vec3(spot.getX(), spot.getY(), spot.getZ());
       if (pos2.distanceTo(vec3d) > 12.0) {
          return BlockPosHelperDefuse.ShieldPick.INSTANCE;
       } else if (this.searchBudget != null && !this.searchBudget.tryReserveRays(45, 3)) {
@@ -717,8 +717,8 @@ public final class BlockPosHelperDefuse {
          if (!isDamageSignificant(toughnessEpf, absorptionHealth)) {
             return BlockPosHelperDefuse.ShieldPick.INSTANCE;
          } else {
-            Box box2 = null;
-            Box boundingBox3 = null;
+            AABB box2 = null;
+            AABB boundingBox3 = null;
             if (vecBlockingData != null && vecBlockingData.entity() != null) {
                boundingBox3 = vecBlockingData.entity().getBoundingBox();
                box2 = BlockEntityUtils.getInterpolatorInstance(vecBlockingData.entity(), Math.max(1, Math.min(8, directionsBound)), false, true).box();
@@ -726,9 +726,9 @@ public final class BlockPosHelperDefuse {
 
             List crystalAnchor = getComboOccupiedCells(this.getActiveCombo(selfPopData));
             double[][] doubles = DefenseChooser.getBoxSamplePoints(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ);
-            Vec3d center = box.getCenter();
-            BlockPos floored = BlockPos.ofFloored(pos2);
-            BlockPos up = pos.up();
+            Vec3 center = box.getCenter();
+            BlockPos floored = BlockPos.containing(pos2);
+            BlockPos up = pos.above();
             int directionsValue = FloorMathUtilsBlock.getValueInt();
             ArrayList arrayList = new ArrayList();
 
@@ -736,19 +736,19 @@ public final class BlockPosHelperDefuse {
                for (int j = 0; j <= 1; j++) {
                   for (int k = -1; k <= 1; k++) {
                      if (i != 0 || k != 0) {
-                        BlockPos add = floored.add(i, j, k);
+                        BlockPos add = floored.offset(i, j, k);
                         if (!add.equals(pos) && !add.equals(up)) {
                            int directionsLimit = DefenseChooser.countRayHitsOnBlock(vec3d.x, vec3d.y, vec3d.z, doubles, add.getX(), add.getY(), add.getZ());
                            if (directionsLimit > 0
                               && BlockPosUtilsRespawn.canReplaceableAir(add)
                               && !crystalAnchor.contains(add)
                               && !isCooldownActive(this.avoidCellUntilTick, add, selfPopData.tick())) {
-                              Box boxForBlockPos = BlockEntityUtils.getBoxForBlockPos(add);
-                              if (!boxForBlockPos.intersects(box.expand(0.05))
+                              AABB boxForBlockPos = BlockEntityUtils.getBoxForBlockPos(add);
+                              if (!boxForBlockPos.intersects(box.inflate(0.05))
                                  && (box2 == null || !boxForBlockPos.intersects(box2))
                                  && (boundingBox3 == null || !boxForBlockPos.intersects(boundingBox3))
                                  && !FloorMathUtilsBlock.canInterpolatorLerped(add, directionsValue)) {
-                                 arrayList.add(new BlockPosHelperDefuse.Candidate(add, directionsLimit, Vec3d.ofCenter(add).squaredDistanceTo(center)));
+                                 arrayList.add(new BlockPosHelperDefuse.Candidate(add, directionsLimit, Vec3.atCenterOf(add).distanceToSqr(center)));
                               }
                            }
                         }
@@ -764,11 +764,11 @@ public final class BlockPosHelperDefuse {
                boolean[] booleans = new boolean[HORIZONTAL_DIRECTIONS.length];
 
                for (int m = 0; m < HORIZONTAL_DIRECTIONS.length; m++) {
-                  booleans[m] = !BlockPosUtilsRespawn.canReplaceableAir(floored.offset(HORIZONTAL_DIRECTIONS[m]));
+                  booleans[m] = !BlockPosUtilsRespawn.canReplaceableAir(floored.relative(HORIZONTAL_DIRECTIONS[m]));
                }
 
                boolean directionsFlag = selfPopData.cfg() == null || selfPopData.cfg().buildObsidian();
-               Vec3d eyePos = entity.getEyePos();
+               Vec3 eyePos = entity.getEyePosition();
                double amountDouble = this.clientInstance.getAmountDouble();
                float blockPosValue = this.clientInstance.getAmount();
                float amountFloat = this.clientInstance.getAmountFloat();
@@ -785,7 +785,7 @@ public final class BlockPosHelperDefuse {
                   int constLimit = -1;
 
                   for (int p = 0; p < HORIZONTAL_DIRECTIONS.length; p++) {
-                     if (floored.offset(HORIZONTAL_DIRECTIONS[p]).equals(cell)) {
+                     if (floored.relative(HORIZONTAL_DIRECTIONS[p]).equals(cell)) {
                         constLimit = p;
                      }
                   }
@@ -794,11 +794,11 @@ public final class BlockPosHelperDefuse {
                      boolean distanceServer = this.canTargetPunishCell(cell, clientWorld, pos2, vecBlockingData, armor, entity);
                      boolean hasTimeBudget = DefenseChooser.hasTimeBudget(distanceServer, directionsFlag ? self.obsidian() : 0, self.glowstone());
                      if (DefenseChooser.isChargeWindowOpen(hasTimeBudget, distanceServer, directionsFlag ? self.obsidian() : 0, self.glowstone())) {
-                        BlockState blockState = hasTimeBudget ? Blocks.GLOWSTONE.getDefaultState() : Blocks.OBSIDIAN.getDefaultState();
-                        if (clientWorld.canPlace(blockState, cell, ShapeContext.absent())) {
+                        BlockState blockState = hasTimeBudget ? Blocks.GLOWSTONE.defaultBlockState() : Blocks.OBSIDIAN.defaultBlockState();
+                        if (clientWorld.isUnobstructed(blockState, cell, CollisionContext.empty())) {
                            int directionsLimit2 = hasTimeBudget
-                              ? this.inventorySelected.findSlotMatching(stack -> stack.isOf(Items.GLOWSTONE), false)
-                              : this.inventorySelected.findSlotMatching(stack2 -> stack2.isOf(Items.OBSIDIAN), false);
+                              ? this.inventorySelected.findSlotMatching(stack -> stack.is(Items.GLOWSTONE), false)
+                              : this.inventorySelected.findSlotMatching(stack2 -> stack2.is(Items.OBSIDIAN), false);
                            if (directionsLimit2 >= 0) {
                               double oppositeOffset = this.findMinSupportTurn(cell, pos, eyePos, amountDouble, blockPosValue, amountFloat);
                               if (!Double.isNaN(oppositeOffset)) {
@@ -908,15 +908,15 @@ public final class BlockPosHelperDefuse {
       }
    }
 
-   private boolean canTargetPunishCell(BlockPos pos, ClientWorld clientWorld, Vec3d vec, VecBlockingData vecBlockingData, PosBlockUtilsBonus.Armor armor, ClientPlayerEntity entity) {
-      BlockPos up = pos.up();
-      if (!clientWorld.isAir(up)) {
+   private boolean canTargetPunishCell(BlockPos pos, ClientLevel clientWorld, Vec3 vec, VecBlockingData vecBlockingData, PosBlockUtilsBonus.Armor armor, LocalPlayer entity) {
+      BlockPos up = pos.above();
+      if (!clientWorld.isEmptyBlock(up)) {
          return false;
       } else {
-         Vec3d vec3d = BlockEntityUtils.getVec3d(pos);
+         Vec3 vec3d = BlockEntityUtils.getVec3d(pos);
          if (vecBlockingData != null) {
-            Vec3d vec3d2 = vecBlockingData.eye() != null ? vecBlockingData.eye() : (vecBlockingData.serverPos() != null ? vecBlockingData.serverPos().add(0.0, 1.62, 0.0) : null);
-            if (vec3d2 == null || vec3d2.distanceTo(Vec3d.ofCenter(up)) > 4.6) {
+            Vec3 vec3d2 = vecBlockingData.eye() != null ? vecBlockingData.eye() : (vecBlockingData.serverPos() != null ? vecBlockingData.serverPos().add(0.0, 1.62, 0.0) : null);
+            if (vec3d2 == null || vec3d2.distanceTo(Vec3.atCenterOf(up)) > 4.6) {
                return false;
             }
          }
@@ -935,9 +935,9 @@ public final class BlockPosHelperDefuse {
    }
 
    private BlockPosHelperDefuse.Plan computePlan(SelfPopData selfPopData) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      ClientPlayerEntity player = instance.player;
-      ClientWorld world = instance.world;
+      Minecraft instance = Minecraft.getInstance();
+      LocalPlayer player = instance.player;
+      ClientLevel world = instance.level;
       AbsorptionPosData self = selfPopData.self();
       if (player != null && world != null && self != null && self.pos() != null && self.box() != null) {
          long tick = selfPopData.tick();
@@ -1030,7 +1030,7 @@ public final class BlockPosHelperDefuse {
       }
 
       this.shieldedAnchorTicks.values().removeIf(tickx -> dequeArrayLimit < tickx || dequeArrayLimit - tickx > 200L);
-      this.shieldedAnchorTicks.keySet().removeIf(long2 -> !this.blockPosHelper.canFlag(BlockPos.fromLong(long2)));
+      this.shieldedAnchorTicks.keySet().removeIf(long2 -> !this.blockPosHelper.canFlag(BlockPos.of(long2)));
       this.shieldSpotPlacedTick.values().removeIf(long3 -> dequeArrayLimit < long3 || dequeArrayLimit - long3 > 60L);
       this.defuseFailedUntilTick.values().removeIf(until -> until < dequeArrayLimit);
       this.recentlyDefusedUntilTick.values().removeIf(until -> until < dequeArrayLimit);
@@ -1087,14 +1087,14 @@ public final class BlockPosHelperDefuse {
       boolean blockDefuseFlag;
       if (response.kind() == DefenseChooser.DefenseKind.DEFUSE) {
          int blockDefuseValue2 = 6 + getPingTicks();
-         blockDefuseFlag = this.blockPlacer.canImmutableFlag(response.cell(), plan.slot(), state -> !state.isOf(Blocks.RESPAWN_ANCHOR), blockDefuseValue2);
+         blockDefuseFlag = this.blockPlacer.canImmutableFlag(response.cell(), plan.slot(), state -> !state.is(Blocks.RESPAWN_ANCHOR), blockDefuseValue2);
       } else {
          if (response.kind() != DefenseChooser.DefenseKind.SHIELD) {
             return false;
          }
 
          int immutableBound = 4 + getPingTicks();
-         BlockState blockState = response.glowstone() ? Blocks.GLOWSTONE.getDefaultState() : Blocks.OBSIDIAN.getDefaultState();
+         BlockState blockState = response.glowstone() ? Blocks.GLOWSTONE.defaultBlockState() : Blocks.OBSIDIAN.defaultBlockState();
          blockDefuseFlag = this.blockPlacer.canImmutableFlag(response.cell(), plan.slot(), blockState, plan.anchor(), immutableBound);
          if (blockDefuseFlag) {
             this.blockPosHelper.handleImmutable(response.cell(), blockDefuseValue);
@@ -1109,7 +1109,7 @@ public final class BlockPosHelperDefuse {
          this.actionPerformed = false;
          this.sentKind = response.kind();
          this.sentCell = response.cell();
-         this.sentSupportPos = equals ? response.cell().down() : plan.anchor();
+         this.sentSupportPos = equals ? response.cell().below() : plan.anchor();
          this.sentSpotPlan = "spot".equals(plan.why()) || equals;
          this.facePlan = equals;
          this.block = "block".equals(plan.why());

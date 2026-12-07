@@ -14,18 +14,18 @@ import com.matrix.client.render.IcoGenUtils;
 import com.matrix.client.render.VertexTextureFont;
 import com.matrix.client.render.VertexTexturePeek;
 import java.awt.Color;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.resources.Identifier;
 import com.matrix.client.categories.visuals.ShowHUD;
 import com.matrix.client.categories.visuals.SpotifyHUD;
 import ai.auth.Module;
 import ai.auth.ModuleRegistry;
 import com.matrix.client.utils.ElytraStatus;
+import com.mojang.blaze3d.vertex.PoseStack;
 
 public final class ElytraStatusCard {
-   private final MatrixStack matrixStack = new MatrixStack();
+   private final PoseStack matrixStack = new PoseStack();
    private static final String DECIMAL_SEPARATOR = ".";
    private static final String CHECKED = "Checked";
    private long nanoTimeSmooth;
@@ -91,8 +91,8 @@ public final class ElytraStatusCard {
       return elytraStatusValue < 999.5 ? Math.round(elytraStatusValue) : 1000000L + Math.round(elytraStatusValue / 100.0);
    }
 
-   public void renderCard(DrawContext context, ElytraStatus elytraStatus) {
-      MinecraftClient instance = MinecraftClient.getInstance();
+   public void renderCard(GuiGraphics context, ElytraStatus elytraStatus) {
+      Minecraft instance = Minecraft.getInstance();
       if (context != null && instance.player != null) {
          if (elytraStatus == null) {
             elytraStatus = ElytraStatus.INSTANCE;
@@ -100,14 +100,14 @@ public final class ElytraStatusCard {
 
          MatrixClient.fontManager.setMatrixStack(this.matrixStack);
          MatrixPeekUtilsRender.handleMatrixStack(this.matrixStack);
-         double scaleFactor = instance.getWindow().getScaleFactor();
-         int calculateScaleFactor = instance.getWindow().calculateScaleFactor(ShowHUD.getMax(instance), instance.forcesUnicodeFont());
+         double scaleFactor = instance.getWindow().getGuiScale();
+         int calculateScaleFactor = instance.getWindow().calculateScale(ShowHUD.getMax(instance), instance.isEnforceUnicode());
          float scaledWidthDivisor = (float)(calculateScaleFactor / scaleFactor);
          boolean scaledWidthFlag = Math.abs(scaledWidthDivisor - 1.0F) > 1.0E-4F;
-         int scaledWidth = scaledWidthFlag ? Math.round(instance.getWindow().getScaledWidth() / scaledWidthDivisor) : instance.getWindow().getScaledWidth();
+         int scaledWidth = scaledWidthFlag ? Math.round(instance.getWindow().getGuiScaledWidth() / scaledWidthDivisor) : instance.getWindow().getGuiScaledWidth();
          if (scaledWidthFlag) {
             MatrixRoundedUtils.scaledWidth = scaledWidth;
-            MatrixRoundedUtils.scaledHeight = Math.round(instance.getWindow().getScaledHeight() / scaledWidthDivisor);
+            MatrixRoundedUtils.scaledHeight = Math.round(instance.getWindow().getGuiScaledHeight() / scaledWidthDivisor);
          }
 
          try {
@@ -158,7 +158,7 @@ public final class ElytraStatusCard {
       return vertexTexturePeek == null ? NativeHud.getAmount3(elytraStatusText, 0.9F) : vertexTexturePeek.getMatrixclientAmounts(elytraStatusText, 12.0F);
    }
 
-   private void renderCheckedRockets(DrawContext context, int checkedRocketsValue, float checkedRocketsValue2, long nanoTime) {
+   private void renderCheckedRockets(GuiGraphics context, int checkedRocketsValue, float checkedRocketsValue2, long nanoTime) {
       VertexTextureFont vertexTexture = NativeHud.getFontRenderer();
       if (vertexTexture != this.vertexTexture) {
          this.vertexTexture = vertexTexture;
@@ -245,7 +245,7 @@ public final class ElytraStatusCard {
          NativeHud.renderPopMatrices(context, translateMatrices);
          MatrixRoundedUtils.handlePanelOverlay(panelOverlay);
          if (hudHotbar != null) {
-            this.matrixStack.pop();
+            this.matrixStack.popPose();
          }
       }
    }

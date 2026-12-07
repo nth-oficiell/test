@@ -1,17 +1,17 @@
 package com.matrix.client.mixins;
 
-import net.minecraft.block.BlockState;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerInteractionManager;
-import net.minecraft.util.math.BlockPos;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import com.matrix.client.categories.misc.Fastbreak;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.MultiPlayerGameMode;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.BlockState;
 import ai.auth.ModuleRegistry;
 
-@Mixin({ClientPlayerInteractionManager.class})
+@Mixin({MultiPlayerGameMode.class})
 public abstract class MixinClientPlayerInteractionManagerProbe {
    @Inject(
       method = {"method_2899(Lnet/minecraft/class_2338;)Z"},
@@ -20,11 +20,11 @@ public abstract class MixinClientPlayerInteractionManagerProbe {
    private void matrixOnBreakBlock(BlockPos pos2, CallbackInfoReturnable<Boolean> callbackInfoReturnable) {
       Fastbreak fb = (Fastbreak)ModuleRegistry.getModule(Fastbreak.class);
       if (fb != null && fb.isEnabled() && fb.isBase()) {
-         MinecraftClient mc = MinecraftClient.getInstance();
-         if (mc.world != null) {
-            BlockState original = mc.world.getBlockState(pos2);
+         Minecraft mc = Minecraft.getInstance();
+         if (mc.level != null) {
+            BlockState original = mc.level.getBlockState(pos2);
             if (!original.isAir()) {
-               fb.handlePaceToggle(pos2.toImmutable(), original);
+               fb.handlePaceToggle(pos2.immutable(), original);
             }
          }
       }

@@ -17,16 +17,16 @@ import java.util.Map;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ThreadLocalRandom;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.network.packet.s2c.play.EntityStatusS2CPacket;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Camera;
+import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import com.matrix.client.utils.AutoVanish;
 import ai.auth.Module;
 import com.matrix.client.utils.IconsPngType;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 
 public class Particles extends Module {
    private final DoubleSetting doubleHelper;
@@ -40,13 +40,13 @@ public class Particles extends Module {
    private long lastNanoTime;
    private final BooleanSetting totemParticles;
    private final BooleanSetting hitParticles = new BooleanSetting("Hit Particles", "Spark burst when a living entity is hit.", true);
-   private final Queue<EntityStatusS2CPacket> queue;
+   private final Queue<ClientboundEntityEventPacket> queue;
    private final DoubleSetting lifetime;
 
    @Override
    public void onPacketReceive(AutoVanish autoVanish) {
       if (this.totemParticles.isEnabled()) {
-         if (autoVanish.packet instanceof EntityStatusS2CPacket entityStatusS2CPacket && entityStatusS2CPacket.getStatus() == 35) {
+         if (autoVanish.packet instanceof ClientboundEntityEventPacket entityStatusS2CPacket && entityStatusS2CPacket.getEventId() == 35) {
             this.queue.add(entityStatusS2CPacket);
          }
       }
@@ -72,14 +72,14 @@ public class Particles extends Module {
 
    @Override
    public void onReset() {
-      if (mc.world != null && mc.player != null) {
-         EntityStatusS2CPacket entityStatusS2CPacket;
+      if (mc.level != null && mc.player != null) {
+         ClientboundEntityEventPacket entityStatusS2CPacket;
          while ((entityStatusS2CPacket = this.queue.poll()) != null) {
             if (this.totemParticles.isEnabled()) {
                try {
-                  Entity entity = entityStatusS2CPacket.getEntity(mc.world);
+                  Entity entity = entityStatusS2CPacket.getEntity(mc.level);
                   if (entity != null) {
-                     this.handleAmountSpark(entity.getX(), entity.getY() + entity.getHeight() * 0.6, entity.getZ(), this.integerHelper.getValue() * 2, true);
+                     this.handleAmountSpark(entity.getX(), entity.getY() + entity.getBbHeight() * 0.6, entity.getZ(), this.integerHelper.getValue() * 2, true);
                   }
                } catch (Throwable e) {
                }
@@ -97,8 +97,8 @@ public class Particles extends Module {
                   int hurtTime = livingEntity.hurtTime;
                   Integer put = this.sparkRadiusMap.put(id, hurtTime);
                   int iIiValue = put == null ? 0 : put;
-                  if (hurtTime == livingEntity.maxHurtTime && iIiValue != livingEntity.maxHurtTime && getEntitiesItem.squaredDistanceTo(mc.player) < iIiLimit) {
-                     this.handleAmountSpark(getEntitiesItem.getX(), getEntitiesItem.getY() + getEntitiesItem.getHeight() * 0.5, getEntitiesItem.getZ(), this.integerHelper.getValue(), false);
+                  if (hurtTime == livingEntity.hurtDuration && iIiValue != livingEntity.hurtDuration && getEntitiesItem.distanceToSqr(mc.player) < iIiLimit) {
+                     this.handleAmountSpark(getEntitiesItem.getX(), getEntitiesItem.getY() + getEntitiesItem.getBbHeight() * 0.5, getEntitiesItem.getZ(), this.integerHelper.getValue(), false);
                   }
                }
             }
@@ -108,7 +108,7 @@ public class Particles extends Module {
       }
    }
 
-   private void handleAmounts(VertexConsumer vertices, Matrix4f matrix, Vec3d vec, double particlesValue, double particlesValue2, double particlesValue3, float particlesFactor, int valueForIntFloat) {
+   private void handleAmounts(VertexConsumer vertices, Matrix4f matrix, Vec3 vec, double particlesValue, double particlesValue2, double particlesValue3, float particlesFactor, int valueForIntFloat) {
       double particlesFactor2 = vec.x - particlesValue;
       double particlesFactor3 = vec.y - particlesValue2;
       double particlesFactor4 = vec.z - particlesValue3;
@@ -197,16 +197,16 @@ public class Particles extends Module {
 
    @Override
    public void onRender3D(QueueCommand queueCommand) {
-      if (!this.sparkRadiusItems.isEmpty() && mc.world != null) {
-         Camera camera = mc.gameRenderer.getCamera();
+      if (!this.sparkRadiusItems.isEmpty() && mc.level != null) {
+         Camera camera = mc.gameRenderer.getMainCamera();
          if (camera != null) {
-            Vec3d cameraPos = camera.getCameraPos();
+            Vec3 cameraPos = camera.position();
             long nanoTime = System.nanoTime();
             float particlesFactor = this.lastNanoTime == 0L ? 0.0F : (float)Math.min(0.1, (nanoTime - this.lastNanoTime) / 1.0E9);
             this.lastNanoTime = nanoTime;
-            queueCommand.matrices.push();
+            queueCommand.matrices.pushPose();
             queueCommand.matrices.translate(-cameraPos.x, -cameraPos.y, -cameraPos.z);
-            Matrix4f positionMatrix = queueCommand.matrices.peek().getPositionMatrix();
+            Matrix4f positionMatrix = queueCommand.matrices.last().pose();
             VertexConsumer vertexConsumer = this.booleanBase.isEnabled() ? VertexBuilderUtils.getBuffer4() : VertexBuilderUtils.getBuffer5();
             float exp = (float)Math.exp(-1.8 * particlesFactor);
             var iterator = this.sparkRadiusItems.iterator();
@@ -237,7 +237,7 @@ public class Particles extends Module {
                }
             }
 
-            queueCommand.matrices.pop();
+            queueCommand.matrices.popPose();
          }
       }
    }

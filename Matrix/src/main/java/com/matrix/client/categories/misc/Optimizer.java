@@ -8,15 +8,14 @@ import com.matrix.client.config.IntegerSetting;
 import com.matrix.client.config.KeybindSetting;
 import com.matrix.client.gui.ButtonBase;
 import com.matrix.client.utils.IconsPngType;
+import com.mojang.blaze3d.platform.FramerateLimitTracker;
 import java.util.Locale;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.option.InactivityFpsLimiter;
-import net.minecraft.client.render.Camera;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.text.Text;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Client performance module. Every setting here is consumed by a hot path:
@@ -159,7 +158,7 @@ public class Optimizer extends Module {
       }
       double distSq = offsetX * offsetX + offsetY * offsetY + offsetZ * offsetZ;
       // With Cull Players off a player is never skipped, not even outside the view cone.
-      boolean playerKept = entity instanceof PlayerEntity && !optimizer.cullPlayers.isEnabled();
+      boolean playerKept = entity instanceof Player && !optimizer.cullPlayers.isEnabled();
       if (!playerKept && optimizer.isOutsideView(offsetX, offsetY, offsetZ, distSq, 16.0D)) {
          culledEntities++;
          return true;
@@ -176,7 +175,7 @@ public class Optimizer extends Module {
    }
 
    /** Called from {@code BlockEntityRenderManager.render} for every block entity of the frame. */
-   public static boolean shouldCullBlockEntity(BlockPos pos, Vec3d cameraPos) {
+   public static boolean shouldCullBlockEntity(BlockPos pos, Vec3 cameraPos) {
       Optimizer optimizer = instance;
       if (optimizer == null || !optimizer.isEnabled()) {
          return false;
@@ -211,7 +210,7 @@ public class Optimizer extends Module {
          return false;
       }
       // The camera caches its own forward vector: (0, 0, -1) rotated by the camera rotation.
-      var look = mc.gameRenderer.getCamera().getHorizontalPlane();
+      var look = mc.gameRenderer.getMainCamera().forwardVector();
       if (look == null) {
          return false;
       }
@@ -232,10 +231,10 @@ public class Optimizer extends Module {
       if (optimizer == null || !optimizer.isEnabled() || !optimizer.particleCapEnabled.isEnabled()) {
          return false;
       }
-      if (mc == null || mc.inGameHud == null) {
+      if (mc == null || mc.gui == null) {
          return false;
       }
-      int tick = mc.inGameHud.getTicks();
+      int tick = mc.gui.getGuiTicks();
       if (tick != particleTick) {
          particleTick = tick;
          particleCount = 0;
@@ -343,9 +342,9 @@ public class Optimizer extends Module {
    }
 
    private static void report(String line) {
-      MinecraftClient client = mc;
+      Minecraft client = mc;
       if (client != null && client.player != null) {
-         client.player.sendMessage(Text.literal("\u00a7b[Optimizer]\u00a7r " + line), false);
+         client.player.displayClientMessage(Component.literal("\u00a7b[Optimizer]\u00a7r " + line), false);
       }
    }
 
@@ -369,15 +368,15 @@ public class Optimizer extends Module {
       if (!isDiagnostics() || !(fps > 0.0F)) {
          return;
       }
-      MinecraftClient client = mc;
-      if (client == null || client.world == null || client.player == null || !client.isWindowFocused()) {
+      Minecraft client = mc;
+      if (client == null || client.level == null || client.player == null || !client.isWindowActive()) {
          lowFpsSinceMs = 0L;
          return;
       }
       // The game throttles itself when minimised, AFK or out of the level: those frames say
       // nothing about what the modules cost and must never spend a report.
-      InactivityFpsLimiter limiter = client.getInactivityFpsLimiter();
-      if (limiter != null && limiter.getLimitReason() != InactivityFpsLimiter.LimitReason.NONE) {
+      FramerateLimitTracker limiter = client.getFramerateLimitTracker();
+      if (limiter != null && limiter.getThrottleReason() != FramerateLimitTracker.FramerateThrottleReason.NONE) {
          lowFpsSinceMs = 0L;
          return;
       }

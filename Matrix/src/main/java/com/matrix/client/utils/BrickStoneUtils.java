@@ -3,78 +3,78 @@ package com.matrix.client.utils;
 import java.util.Collections;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
-import net.minecraft.block.AbstractBannerBlock;
-import net.minecraft.block.AbstractCandleBlock;
-import net.minecraft.block.AbstractCauldronBlock;
-import net.minecraft.block.AbstractFurnaceBlock;
-import net.minecraft.block.AbstractPressurePlateBlock;
-import net.minecraft.block.AbstractRailBlock;
-import net.minecraft.block.AbstractSignBlock;
-import net.minecraft.block.AbstractSkullBlock;
-import net.minecraft.block.AttachedStemBlock;
-import net.minecraft.block.BambooBlock;
-import net.minecraft.block.BambooShootBlock;
-import net.minecraft.block.BedBlock;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.BulbBlock;
-import net.minecraft.block.ButtonBlock;
-import net.minecraft.block.CactusBlock;
-import net.minecraft.block.CampfireBlock;
-import net.minecraft.block.CandleCakeBlock;
-import net.minecraft.block.CarpetBlock;
-import net.minecraft.block.CaveVinesBodyBlock;
-import net.minecraft.block.CaveVinesHeadBlock;
-import net.minecraft.block.ChainBlock;
-import net.minecraft.block.ChestBlock;
-import net.minecraft.block.CocoaBlock;
-import net.minecraft.block.ComparatorBlock;
-import net.minecraft.block.CopperChestBlock;
-import net.minecraft.block.CopperGolemStatueBlock;
-import net.minecraft.block.CropBlock;
-import net.minecraft.block.DetectorRailBlock;
-import net.minecraft.block.DoorBlock;
-import net.minecraft.block.FarmlandBlock;
-import net.minecraft.block.FenceBlock;
-import net.minecraft.block.FenceGateBlock;
-import net.minecraft.block.HopperBlock;
-import net.minecraft.block.InfestedBlock;
-import net.minecraft.block.KelpBlock;
-import net.minecraft.block.KelpPlantBlock;
-import net.minecraft.block.LadderBlock;
-import net.minecraft.block.LanternBlock;
-import net.minecraft.block.LeverBlock;
-import net.minecraft.block.LightningRodBlock;
-import net.minecraft.block.NetherWartBlock;
-import net.minecraft.block.ObserverBlock;
-import net.minecraft.block.PaneBlock;
-import net.minecraft.block.PistonBlock;
-import net.minecraft.block.PitcherCropBlock;
-import net.minecraft.block.PlayerSkullBlock;
-import net.minecraft.block.PoweredRailBlock;
-import net.minecraft.block.RedstoneTorchBlock;
-import net.minecraft.block.RedstoneWireBlock;
-import net.minecraft.block.RepeaterBlock;
-import net.minecraft.block.ScaffoldingBlock;
-import net.minecraft.block.ShelfBlock;
-import net.minecraft.block.SlabBlock;
-import net.minecraft.block.StairsBlock;
-import net.minecraft.block.StemBlock;
-import net.minecraft.block.SugarCaneBlock;
-import net.minecraft.block.SweetBerryBushBlock;
-import net.minecraft.block.TorchBlock;
-import net.minecraft.block.TrapdoorBlock;
-import net.minecraft.block.WallBlock;
-import net.minecraft.registry.Registries;
-import net.minecraft.state.property.IntProperty;
-import net.minecraft.state.property.Properties;
-import net.minecraft.state.property.Property;
-import net.minecraft.util.math.Direction.Axis;
+import net.minecraft.core.Direction.Axis;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.level.block.AbstractBannerBlock;
+import net.minecraft.world.level.block.AbstractCandleBlock;
+import net.minecraft.world.level.block.AbstractCauldronBlock;
+import net.minecraft.world.level.block.AbstractFurnaceBlock;
+import net.minecraft.world.level.block.AbstractSkullBlock;
+import net.minecraft.world.level.block.AttachedStemBlock;
+import net.minecraft.world.level.block.BambooSaplingBlock;
+import net.minecraft.world.level.block.BambooStalkBlock;
+import net.minecraft.world.level.block.BasePressurePlateBlock;
+import net.minecraft.world.level.block.BaseRailBlock;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ButtonBlock;
+import net.minecraft.world.level.block.CactusBlock;
+import net.minecraft.world.level.block.CampfireBlock;
+import net.minecraft.world.level.block.CandleCakeBlock;
+import net.minecraft.world.level.block.CarpetBlock;
+import net.minecraft.world.level.block.CaveVinesBlock;
+import net.minecraft.world.level.block.CaveVinesPlantBlock;
+import net.minecraft.world.level.block.ChainBlock;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.CocoaBlock;
+import net.minecraft.world.level.block.ComparatorBlock;
+import net.minecraft.world.level.block.CopperBulbBlock;
+import net.minecraft.world.level.block.CopperChestBlock;
+import net.minecraft.world.level.block.CopperGolemStatueBlock;
+import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.DetectorRailBlock;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.FarmBlock;
+import net.minecraft.world.level.block.FenceBlock;
+import net.minecraft.world.level.block.FenceGateBlock;
+import net.minecraft.world.level.block.HopperBlock;
+import net.minecraft.world.level.block.InfestedBlock;
+import net.minecraft.world.level.block.IronBarsBlock;
+import net.minecraft.world.level.block.KelpBlock;
+import net.minecraft.world.level.block.KelpPlantBlock;
+import net.minecraft.world.level.block.LadderBlock;
+import net.minecraft.world.level.block.LanternBlock;
+import net.minecraft.world.level.block.LeverBlock;
+import net.minecraft.world.level.block.LightningRodBlock;
+import net.minecraft.world.level.block.NetherWartBlock;
+import net.minecraft.world.level.block.ObserverBlock;
+import net.minecraft.world.level.block.PitcherCropBlock;
+import net.minecraft.world.level.block.PlayerHeadBlock;
+import net.minecraft.world.level.block.PoweredRailBlock;
+import net.minecraft.world.level.block.RedStoneWireBlock;
+import net.minecraft.world.level.block.RedstoneTorchBlock;
+import net.minecraft.world.level.block.RepeaterBlock;
+import net.minecraft.world.level.block.ScaffoldingBlock;
+import net.minecraft.world.level.block.ShelfBlock;
+import net.minecraft.world.level.block.SignBlock;
+import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.StemBlock;
+import net.minecraft.world.level.block.SugarCaneBlock;
+import net.minecraft.world.level.block.SweetBerryBushBlock;
+import net.minecraft.world.level.block.TorchBlock;
+import net.minecraft.world.level.block.TrapDoorBlock;
+import net.minecraft.world.level.block.WallBlock;
+import net.minecraft.world.level.block.piston.PistonBaseBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
+import net.minecraft.world.level.block.state.properties.Property;
 import com.matrix.client.utils.ExcavationCraftedType;
 
 public final class BrickStoneUtils {
-   private static final ConcurrentHashMap<Block, Optional<IntProperty>> AGE_PROPERTY_CACHE = new ConcurrentHashMap<>();
+   private static final ConcurrentHashMap<Block, Optional<IntegerProperty>> AGE_PROPERTY_CACHE = new ConcurrentHashMap<>();
    static final BrickStoneUtils.Info FARM_SENSOR_INFO_OF = infoOf(ExcavationCraftedType.FARM, 1, 109);
    static final BrickStoneUtils.Info CRAFTED_SENSOR_INFO_OF = infoOf(ExcavationCraftedType.CRAFTED, 1, 99);
    static final BrickStoneUtils.Info UTILITY_SENSOR_INFO_OF = infoOf(ExcavationCraftedType.UTILITY, 2, 92);
@@ -106,7 +106,7 @@ public final class BrickStoneUtils {
    public static int classifyBlockState(BlockState state) {
       if (state.isAir()) {
          return 0;
-      } else if (state.isLiquid()) {
+      } else if (state.liquid()) {
          return 1;
       } else {
          BrickStoneUtils.Info ifAbsent = getBlockInfo(state.getBlock());
@@ -122,10 +122,10 @@ public final class BrickStoneUtils {
       return isSolidWithInfo(state, getBlockInfo(state.getBlock()));
    }
 
-   public static IntProperty getAgeProperty(Block block) {
+   public static IntegerProperty getAgeProperty(Block block) {
       return AGE_PROPERTY_CACHE.computeIfAbsent(block, blk -> {
-         for (Property property : blk.getDefaultState().getProperties()) {
-            if (property instanceof IntProperty intProperty && "age".equals(intProperty.getName())) {
+         for (Property property : blk.defaultBlockState().getProperties()) {
+            if (property instanceof IntegerProperty intProperty && "age".equals(intProperty.getName())) {
                return Optional.of(intProperty);
             }
          }
@@ -153,10 +153,10 @@ public final class BrickStoneUtils {
    }
 
    public static int getAxisIndex(BlockState state) {
-      if (state.contains(Properties.AXIS)) {
-         return axisToIndex(state.get(Properties.AXIS));
+      if (state.hasProperty(BlockStateProperties.AXIS)) {
+         return axisToIndex(state.getValue(BlockStateProperties.AXIS));
       } else {
-         return state.contains(Properties.HORIZONTAL_AXIS) ? axisToIndex(state.get(Properties.HORIZONTAL_AXIS)) : -1;
+         return state.hasProperty(BlockStateProperties.HORIZONTAL_AXIS) ? axisToIndex(state.getValue(BlockStateProperties.HORIZONTAL_AXIS)) : -1;
       }
    }
 
@@ -195,7 +195,7 @@ public final class BrickStoneUtils {
          return new BrickStoneUtils.Info(ExcavationCraftedType.UTILITY, 2, 0, 24, 45, 0);
       } else if (block instanceof CampfireBlock) {
          return new BrickStoneUtils.Info(ExcavationCraftedType.UTILITY, 2, 0, 18, block == Blocks.SOUL_CAMPFIRE ? 36 : 35, 0);
-      } else if (block instanceof AbstractSignBlock) {
+      } else if (block instanceof SignBlock) {
          return new BrickStoneUtils.Info(ExcavationCraftedType.UTILITY, 2, 0, 13, 37, 0);
       } else if (block instanceof AbstractBannerBlock) {
          return new BrickStoneUtils.Info(ExcavationCraftedType.UTILITY, 2, 0, 14, 38, 0);
@@ -204,7 +204,7 @@ public final class BrickStoneUtils {
       } else if (block instanceof AbstractCauldronBlock) {
          return infoOf(ExcavationCraftedType.UTILITY, 2, 40);
       } else if (block instanceof AbstractSkullBlock) {
-         return !(block instanceof PlayerSkullBlock) && !utilityTableText.startsWith("player_")
+         return !(block instanceof PlayerHeadBlock) && !utilityTableText.startsWith("player_")
             ? new BrickStoneUtils.Info(ExcavationCraftedType.UTILITY, 1, 0, 28, 41, 0)
             : new BrickStoneUtils.Info(ExcavationCraftedType.UTILITY, 3, 0, 28, 42, 0);
       } else if (block == Blocks.FLOWER_POT || utilityTableText.startsWith("potted_")) {
@@ -334,12 +334,12 @@ public final class BrickStoneUtils {
    }
 
    public static boolean isFullyGrown(BlockState state) {
-      IntProperty orElse = getAgeProperty(state.getBlock());
+      IntegerProperty orElse = getAgeProperty(state.getBlock());
       if (orElse == null) {
          return false;
       } else {
-         int blockLimit = state.get(orElse);
-         return blockLimit >= Collections.max(orElse.getValues());
+         int blockLimit = state.getValue(orElse);
+         return blockLimit >= Collections.max(orElse.getPossibleValues());
       }
    }
 
@@ -348,11 +348,11 @@ public final class BrickStoneUtils {
    }
 
    public static boolean isLit(BlockState state) {
-      return state.contains(Properties.LIT) && state.get(Properties.LIT);
+      return state.hasProperty(BlockStateProperties.LIT) && state.getValue(BlockStateProperties.LIT);
    }
 
    static boolean isSolidWithInfo(BlockState state, BrickStoneUtils.Info info) {
-      if (!state.isOpaqueFullCube()) {
+      if (!state.isSolidRender()) {
          return false;
       } else if (info == EMPTY_INFO) {
          return true;
@@ -367,7 +367,7 @@ public final class BrickStoneUtils {
             case 145:
                return true;
             default:
-               return info.biomeCraftedValue == 19 && (!state.contains(Properties.AXIS) || state.get(Properties.AXIS) == Axis.Y);
+               return info.biomeCraftedValue == 19 && (!state.hasProperty(BlockStateProperties.AXIS) || state.getValue(BlockStateProperties.AXIS) == Axis.Y);
          }
       }
    }
@@ -389,17 +389,17 @@ public final class BrickStoneUtils {
    }
 
    public static int getFacingIndex(BlockState state) {
-      if (state.contains(Properties.FACING)) {
-         return state.get(Properties.FACING).ordinal();
-      } else if (state.contains(Properties.HORIZONTAL_FACING)) {
-         return state.get(Properties.HORIZONTAL_FACING).ordinal();
+      if (state.hasProperty(BlockStateProperties.FACING)) {
+         return state.getValue(BlockStateProperties.FACING).ordinal();
+      } else if (state.hasProperty(BlockStateProperties.HORIZONTAL_FACING)) {
+         return state.getValue(BlockStateProperties.HORIZONTAL_FACING).ordinal();
       } else {
-         return state.contains(Properties.HOPPER_FACING) ? state.get(Properties.HOPPER_FACING).ordinal() : -1;
+         return state.hasProperty(BlockStateProperties.FACING_HOPPER) ? state.getValue(BlockStateProperties.FACING_HOPPER).ordinal() : -1;
       }
    }
 
    private static int getShapeVariantIndex(Block block) {
-      if (block instanceof StairsBlock) {
+      if (block instanceof StairBlock) {
          return 1;
       } else if (block instanceof SlabBlock) {
          return 2;
@@ -407,9 +407,9 @@ public final class BrickStoneUtils {
          return 3;
       } else if (block instanceof DoorBlock) {
          return 4;
-      } else if (block instanceof TrapdoorBlock) {
+      } else if (block instanceof TrapDoorBlock) {
          return 5;
-      } else if (block instanceof PaneBlock) {
+      } else if (block instanceof IronBarsBlock) {
          return 6;
       } else {
          return !(block instanceof FenceBlock) && !(block instanceof FenceGateBlock) ? 0 : 7;
@@ -421,14 +421,14 @@ public final class BrickStoneUtils {
       if (ifAbsent.excavationCraftedType != null) {
          return true;
       } else if (ifAbsent.biomeCraftedValue == 19) {
-         return blockState.contains(Properties.AXIS) && blockState.get(Properties.AXIS) != Axis.Y;
+         return blockState.hasProperty(BlockStateProperties.AXIS) && blockState.getValue(BlockStateProperties.AXIS) != Axis.Y;
       } else {
          return ifAbsent.biomeCraftedValue != 0 ? true : ifAbsent.sensorId != 0 && STRUCTURE_SENSOR_FLAGS[ifAbsent.sensorId];
       }
    }
 
    private static BrickStoneUtils.Info computeBlockInfo(Block block) {
-      String path = Registries.BLOCK.getId(block).getPath();
+      String path = BuiltInRegistries.BLOCK.getKey(block).getPath();
       if (path.endsWith("_ore") || block == Blocks.ANCIENT_DEBRIS) {
          return sensorOnlyInfo(145);
       } else if (block == Blocks.TRIAL_SPAWNER || block == Blocks.VAULT) {
@@ -501,7 +501,7 @@ public final class BrickStoneUtils {
          return new BrickStoneUtils.Info(ExcavationCraftedType.REDSTONE, 3, 0, 22, 15, 0);
       } else if (block == Blocks.PISTON_HEAD || block == Blocks.MOVING_PISTON) {
          return EMPTY_INFO;
-      } else if (block instanceof PistonBlock) {
+      } else if (block instanceof PistonBaseBlock) {
          return new BrickStoneUtils.Info(ExcavationCraftedType.REDSTONE, 2, 10, 0, 10, 0);
       } else if (block instanceof ObserverBlock) {
          return new BrickStoneUtils.Info(ExcavationCraftedType.REDSTONE, 2, 9, 0, 11, 0);
@@ -509,13 +509,13 @@ public final class BrickStoneUtils {
          return new BrickStoneUtils.Info(ExcavationCraftedType.REDSTONE, 2, 12, 0, 11, 0);
       } else if (block instanceof ComparatorBlock) {
          return new BrickStoneUtils.Info(ExcavationCraftedType.REDSTONE, 2, 0, 0, 11, 0);
-      } else if (block instanceof RedstoneWireBlock || block instanceof RedstoneTorchBlock || block == Blocks.REDSTONE_BLOCK || block == Blocks.DAYLIGHT_DETECTOR) {
+      } else if (block instanceof RedStoneWireBlock || block instanceof RedstoneTorchBlock || block == Blocks.REDSTONE_BLOCK || block == Blocks.DAYLIGHT_DETECTOR) {
          return infoOf(ExcavationCraftedType.REDSTONE, 1, 11);
       } else if (block == Blocks.TARGET) {
          return infoOf(ExcavationCraftedType.REDSTONE, 1, 19);
       } else if (block instanceof LeverBlock
          || block instanceof ButtonBlock
-         || block instanceof AbstractPressurePlateBlock
+         || block instanceof BasePressurePlateBlock
          || block == Blocks.TRIPWIRE_HOOK
          || block == Blocks.TRIPWIRE) {
          return infoOf(ExcavationCraftedType.REDSTONE, 1, 12);
@@ -531,7 +531,7 @@ public final class BrickStoneUtils {
          return infoOf(ExcavationCraftedType.REDSTONE, 2, 16);
       } else if (block instanceof PoweredRailBlock || block instanceof DetectorRailBlock) {
          return infoOf(ExcavationCraftedType.REDSTONE, 2, 17);
-      } else if (block instanceof AbstractRailBlock) {
+      } else if (block instanceof BaseRailBlock) {
          return infoOf(ExcavationCraftedType.CRAFTED, 1, 18);
       } else if (block == Blocks.GLOWSTONE) {
          return new BrickStoneUtils.Info(ExcavationCraftedType.LIGHTING, 3, 0, 0, 54, 1);
@@ -545,7 +545,7 @@ public final class BrickStoneUtils {
          return infoOf(ExcavationCraftedType.LIGHTING, 3, 61);
       } else if (block == Blocks.SEA_LANTERN) {
          return infoOf(ExcavationCraftedType.LIGHTING, 3, 55);
-      } else if (block instanceof BulbBlock) {
+      } else if (block instanceof CopperBulbBlock) {
          return new BrickStoneUtils.Info(ExcavationCraftedType.LIGHTING, 3, 0, 0, 60, 23);
       } else if (block instanceof LanternBlock) {
          return new BrickStoneUtils.Info(ExcavationCraftedType.LIGHTING, 3, 13, 0, block == Blocks.SOUL_LANTERN ? 52 : 53, 0);
@@ -585,7 +585,7 @@ public final class BrickStoneUtils {
    }
 
    private static BrickStoneUtils.Info getFarmBlockInfo(Block block) {
-      if (block instanceof FarmlandBlock) {
+      if (block instanceof FarmBlock) {
          return infoOf(ExcavationCraftedType.FARM, 1, 101);
       } else if (block instanceof CropBlock || block instanceof PitcherCropBlock) {
          return new BrickStoneUtils.Info(ExcavationCraftedType.FARM, 1, 0, 0, 102, 21);
@@ -599,7 +599,7 @@ public final class BrickStoneUtils {
          return infoOf(ExcavationCraftedType.FARM, 1, 104);
       } else if (block instanceof CactusBlock) {
          return biomeOnlyInfo(7);
-      } else if (block instanceof BambooBlock || block instanceof BambooShootBlock) {
+      } else if (block instanceof BambooStalkBlock || block instanceof BambooSaplingBlock) {
          return biomeOnlyInfo(8);
       } else if (block instanceof KelpBlock || block instanceof KelpPlantBlock) {
          return biomeOnlyInfo(9);
@@ -608,7 +608,7 @@ public final class BrickStoneUtils {
       } else if (block instanceof SweetBerryBushBlock) {
          return biomeOnlyInfo(11);
       } else {
-         return !(block instanceof CaveVinesHeadBlock) && !(block instanceof CaveVinesBodyBlock) ? null : biomeOnlyInfo(12);
+         return !(block instanceof CaveVinesBlock) && !(block instanceof CaveVinesPlantBlock) ? null : biomeOnlyInfo(12);
       }
    }
 

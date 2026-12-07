@@ -5,10 +5,10 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Direction.Axis;
-import net.minecraft.util.math.Direction.AxisDirection;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Direction.Axis;
+import net.minecraft.core.Direction.AxisDirection;
 
 public final class PosBlockDirection {
    private int wallSliceUpdateCount;
@@ -73,7 +73,7 @@ public final class PosBlockDirection {
    private static String formatText(BlockPos pos, Direction direction, BlockPos pos2, PosBlockDirection.Failure failure) {
       return pos.asLong()
          + "/"
-         + (direction == null ? "?" : direction.getId())
+         + (direction == null ? "?" : direction.getName())
          + "/"
          + (pos2 == null ? "?" : Long.toString(pos2.asLong()))
          + (failure == null ? "" : "/" + failure);
@@ -277,7 +277,7 @@ public final class PosBlockDirection {
 
          for (int i = 0; i < pollFirst.timesCentreExpected.length; i++) {
             if (pollFirst.centreExpectedFlags[i]) {
-               BlockPos long2 = BlockPos.fromLong(pollFirst.timesCentreExpected[i]);
+               BlockPos long2 = BlockPos.of(pollFirst.timesCentreExpected[i]);
                if (!cellWorld.canFlag3(long2.getX(), long2.getY(), long2.getZ())) {
                   Integer integer = this.possAdvanceIntegerMap.get(pollFirst.timesCentreExpected[i]);
                   if (integer == null) {
@@ -441,7 +441,7 @@ public final class PosBlockDirection {
    }
 
    private Direction getDirection() {
-      return Direction.from(
+      return Direction.fromAxisAndDirection(
          this.directionAxis.getDepth(), this.directionAxis.getDirectionAdvance(this.directionSliceCount) > 0 ? AxisDirection.POSITIVE : AxisDirection.NEGATIVE
       );
    }
@@ -477,7 +477,7 @@ public final class PosBlockDirection {
       int planes = this.directionAxis.getPlanes(this.directionSliceCount, this.sliceWallValue);
       int directionAxisValue2 = this.directionAxis.getAxisHelper().getValue(this.directionAxis.getSweep());
       int valueForAxis = this.directionAxis.getAxisHelper().getValueForAxis(this.directionAxis.getSweep());
-      Direction from = Direction.from(this.directionAxis.getDepth2(), AxisDirection.POSITIVE);
+      Direction from = Direction.fromAxisAndDirection(this.directionAxis.getDepth2(), AxisDirection.POSITIVE);
 
       for (int i = directionAxisValue; i <= directionAxisLimit; i++) {
          for (int j = directionAxisValue2; j <= valueForAxis; j++) {
@@ -532,7 +532,7 @@ public final class PosBlockDirection {
       BlockPos[] blockPos = new BlockPos[]{null};
       AxisPosUtils.handleAxis(
          pos,
-         Direction.from(this.directionAxis.getDepth2(), AxisDirection.POSITIVE),
+         Direction.fromAxisAndDirection(this.directionAxis.getDepth2(), AxisDirection.POSITIVE),
          (x2, y2, z2) -> {
             if (blockPos[0] == null && DirectionOffsetUtilsUseful.canOffset(cellWorld, x2, y2, z2)) {
                if (!DirectionOffsetUtilsUseful.canFlag(
@@ -731,7 +731,7 @@ public final class PosBlockDirection {
    }
 
    private static boolean canPossDown(PosBlockDirection.Pending pending, BlockPos pos) {
-      BlockPos down = pos.down();
+      BlockPos down = pos.below();
 
       for (BlockPos blockPos : pending.blockPoss) {
          if (blockPos.equals(down)) {
@@ -766,7 +766,7 @@ public final class PosBlockDirection {
       } else {
          BlockPos blockPos = this.directionAxis.getBlockPos(this.directionSliceCount, this.sliceWallValue, this.directionBandValue, this.stateDirectionValue);
          boolean[] booleans = new boolean[]{false};
-         AxisPosUtils.handleAxis(blockPos, Direction.from(this.directionAxis.getDepth2(), AxisDirection.POSITIVE), (x2, y2, open) -> {
+         AxisPosUtils.handleAxis(blockPos, Direction.fromAxisAndDirection(this.directionAxis.getDepth2(), AxisDirection.POSITIVE), (x2, y2, open) -> {
             if (!booleans[0] && cellWorld.canFlag(x2, y2, open) && canOffset(cellWorld, new BlockPos(x2, y2, open), this.directionAxis.getDepth2())) {
                booleans[0] = true;
             }
@@ -777,8 +777,8 @@ public final class PosBlockDirection {
 
    private static boolean canOffset(DirectionOffsetUtilsUseful.CellWorld cellWorld, BlockPos pos, Axis axis) {
       for (AxisDirection axisDirection : AxisDirection.values()) {
-         Direction from = Direction.from(axis, axisDirection);
-         if (!cellWorld.canFlag3(pos.getX() + from.getOffsetX(), pos.getY() + from.getOffsetY(), pos.getZ() + from.getOffsetZ())) {
+         Direction from = Direction.fromAxisAndDirection(axis, axisDirection);
+         if (!cellWorld.canFlag3(pos.getX() + from.getStepX(), pos.getY() + from.getStepY(), pos.getZ() + from.getStepZ())) {
             return true;
          }
       }
@@ -972,7 +972,7 @@ public final class PosBlockDirection {
          return cellWorld.canFlag5(pos.getX(), pos.getY(), pos.getZ()) ? null : pos;
       } else {
          BlockPos[] blockPos = new BlockPos[]{null};
-         AxisPosUtils.handleAxis(pos, Direction.from(this.directionAxis.getDepth2(), AxisDirection.POSITIVE), (out, y, z2) -> {
+         AxisPosUtils.handleAxis(pos, Direction.fromAxisAndDirection(this.directionAxis.getDepth2(), AxisDirection.POSITIVE), (out, y, z2) -> {
             if (blockPos[0] == null && cellWorld.canFlag(out, y, z2) && !cellWorld.canFlag5(out, y, z2)) {
                blockPos[0] = new BlockPos(out, y, z2);
             }

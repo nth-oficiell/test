@@ -1,27 +1,27 @@
 package com.matrix.client.entity;
 
 import com.matrix.client.inventory.BlockEntityUtils;
-import net.minecraft.entity.decoration.EndCrystalEntity;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
 
 public final class ImmutablePos {
    private ImmutablePos.Kind breakObsidianType;
    private final int sequenceIndex;
    private final BlockPos immutable;
    private long actionTimeMs;
-   private EndCrystalEntity endCrystalEntity;
+   private EndCrystal endCrystalEntity;
    private final BlockPos blockPos;
    private long breakValue = Long.MIN_VALUE;
    private final Direction direction;
    private double plannedScore;
 
-   public static ImmutablePos getImmutableBreak(EndCrystalEntity endCrystalEntity, double immutableBreakValue, long posDownValue, int immutableBreakValue3) {
-      return new ImmutablePos(ImmutablePos.Kind.BREAK, BlockEntityUtils.getDown(endCrystalEntity).toImmutable(), endCrystalEntity, immutableBreakValue, posDownValue, immutableBreakValue3);
+   public static ImmutablePos getImmutableBreak(EndCrystal endCrystalEntity, double immutableBreakValue, long posDownValue, int immutableBreakValue3) {
+      return new ImmutablePos(ImmutablePos.Kind.BREAK, BlockEntityUtils.getDown(endCrystalEntity).immutable(), endCrystalEntity, immutableBreakValue, posDownValue, immutableBreakValue3);
    }
 
    public static ImmutablePos getImmutableObsidian(BlockPos pos, double immutableObsidianValue, long posDownValue, int immutableObsidianValue3) {
-      return new ImmutablePos(ImmutablePos.Kind.OBSIDIAN, pos.toImmutable(), null, immutableObsidianValue, posDownValue, immutableObsidianValue3);
+      return new ImmutablePos(ImmutablePos.Kind.OBSIDIAN, pos.immutable(), null, immutableObsidianValue, posDownValue, immutableObsidianValue3);
    }
 
    public ImmutablePos.Kind getBreakObsidianTypeKind() {
@@ -29,18 +29,18 @@ public final class ImmutablePos {
    }
 
    public static ImmutablePos getImmutablePlace(BlockPos pos, double immutablePlaceValue, long posDownValue, int immutablePlaceValue3) {
-      return new ImmutablePos(ImmutablePos.Kind.PLACE, pos.toImmutable(), null, immutablePlaceValue, posDownValue, immutablePlaceValue3);
+      return new ImmutablePos(ImmutablePos.Kind.PLACE, pos.immutable(), null, immutablePlaceValue, posDownValue, immutablePlaceValue3);
    }
 
    public static ImmutablePos getImmutableObsidian(BlockPos pos, double immutableObsidianValue, long posDownValue, int immutableObsidianValue3, BlockPos pos2, Direction direction) {
-      return new ImmutablePos(ImmutablePos.Kind.OBSIDIAN, pos.toImmutable(), null, immutableObsidianValue, posDownValue, immutableObsidianValue3, pos2, direction);
+      return new ImmutablePos(ImmutablePos.Kind.OBSIDIAN, pos.immutable(), null, immutableObsidianValue, posDownValue, immutableObsidianValue3, pos2, direction);
    }
 
-   private ImmutablePos(ImmutablePos.Kind kind2, BlockPos pos, EndCrystalEntity endCrystalEntity, double immutablePosValue, long immutablePosValue2, int immutablePosValue3) {
+   private ImmutablePos(ImmutablePos.Kind kind2, BlockPos pos, EndCrystal endCrystalEntity, double immutablePosValue, long immutablePosValue2, int immutablePosValue3) {
       this(kind2, pos, endCrystalEntity, immutablePosValue, immutablePosValue2, immutablePosValue3, null, null);
    }
 
-   public void handleBreakTime(EndCrystalEntity endCrystalEntity, long time) {
+   public void handleBreakTime(EndCrystal endCrystalEntity, long time) {
       this.breakObsidianType = ImmutablePos.Kind.BREAK;
       this.endCrystalEntity = endCrystalEntity;
       this.breakValue = Long.MIN_VALUE;
@@ -48,7 +48,7 @@ public final class ImmutablePos {
    }
 
    public BlockPos getDown() {
-      return this.blockPos != null ? this.blockPos : this.immutable.down();
+      return this.blockPos != null ? this.blockPos : this.immutable.below();
    }
 
    public BlockPos getImmutable() {
@@ -56,7 +56,7 @@ public final class ImmutablePos {
    }
 
    private ImmutablePos(
-      ImmutablePos.Kind breakObsidianType, BlockPos immutable, EndCrystalEntity endCrystalEntity, double amount, long time, int value, BlockPos pos, Direction direction
+      ImmutablePos.Kind breakObsidianType, BlockPos immutable, EndCrystal endCrystalEntity, double amount, long time, int value, BlockPos pos, Direction direction
    ) {
       this.breakObsidianType = breakObsidianType;
       this.immutable = immutable;
@@ -65,7 +65,7 @@ public final class ImmutablePos {
       this.actionTimeMs = time;
       this.sequenceIndex = value;
       boolean immutablePosFlag = pos != null && direction != null;
-      this.blockPos = immutablePosFlag ? pos.toImmutable() : null;
+      this.blockPos = immutablePosFlag ? pos.immutable() : null;
       this.direction = immutablePosFlag ? direction : null;
    }
 
@@ -109,7 +109,7 @@ public final class ImmutablePos {
       return this.breakValue;
    }
 
-   public EndCrystalEntity getEndCrystalEntity() {
+   public EndCrystal getEndCrystalEntity() {
       return this.endCrystalEntity;
    }
 

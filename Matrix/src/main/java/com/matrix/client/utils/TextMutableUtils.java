@@ -5,9 +5,9 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import net.minecraft.text.MutableText;
-import net.minecraft.text.Style;
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
 
 public final class TextMutableUtils {
    private static final String[] SUFFIX_LOWER = new String[]{"qt", "q", "t", "b", "m", "k"};
@@ -42,7 +42,7 @@ public final class TextMutableUtils {
    private TextMutableUtils() {
    }
 
-   private static Text replaceNumberInText(Text literalAppend, String literalAppendText, boolean literalAppendFlag) {
+   private static Component replaceNumberInText(Component literalAppend, String literalAppendText, boolean literalAppendFlag) {
       ArrayList arrayList = new ArrayList();
       ArrayList arrayList2 = new ArrayList();
       literalAppend.visit((style, str) -> {
@@ -62,7 +62,7 @@ public final class TextMutableUtils {
       } else {
          int literalAppendBound = literalAppendValues[0];
          int rocketsBuyBound = literalAppendValues[1];
-         MutableText empty = Text.empty();
+         MutableComponent empty = Component.empty();
          int aggroPreemptBound = 0;
          boolean literalAppendFlag2 = false;
 
@@ -72,24 +72,24 @@ public final class TextMutableUtils {
             int literalAppendLimit = aggroPreemptBound + literalAppendText3.length();
             int min2 = Math.min(literalAppendLimit, literalAppendBound);
             if (min2 > aggroPreemptBound) {
-               empty.append(Text.literal(literalAppendText3.substring(0, min2 - aggroPreemptBound)).setStyle(style2));
+               empty.append(Component.literal(literalAppendText3.substring(0, min2 - aggroPreemptBound)).setStyle(style2));
             }
 
             if (!literalAppendFlag2 && literalAppendBound >= aggroPreemptBound && literalAppendBound < literalAppendLimit) {
-               empty.append(Text.literal(literalAppendText).setStyle(style2));
+               empty.append(Component.literal(literalAppendText).setStyle(style2));
                literalAppendFlag2 = true;
             }
 
             int literalAppendValue = Math.max(aggroPreemptBound, rocketsBuyBound);
             if (literalAppendLimit > literalAppendValue) {
-               empty.append(Text.literal(literalAppendText3.substring(literalAppendValue - aggroPreemptBound)).setStyle(style2));
+               empty.append(Component.literal(literalAppendText3.substring(literalAppendValue - aggroPreemptBound)).setStyle(style2));
             }
 
             aggroPreemptBound = literalAppendLimit;
          }
 
          if (!literalAppendFlag2) {
-            empty.append(Text.literal(literalAppendText));
+            empty.append(Component.literal(literalAppendText));
          }
 
          return empty;
@@ -104,7 +104,7 @@ public final class TextMutableUtils {
       return Long.toString((long)Math.floor(mutableValue));
    }
 
-   public static Text replaceFromFirstDigit(Text text, String mutableText) {
+   public static Component replaceFromFirstDigit(Component text, String mutableText) {
       return replaceNumberInText(text, mutableText, true);
    }
 
@@ -154,7 +154,7 @@ public final class TextMutableUtils {
       return compileValue < 0 ? null : new int[]{compileValue, compileValue2};
    }
 
-   public static Text replaceLastNumber(Text text, String mutableText) {
+   public static Component replaceLastNumber(Component text, String mutableText) {
       return replaceNumberInText(text, mutableText, false);
    }
 }

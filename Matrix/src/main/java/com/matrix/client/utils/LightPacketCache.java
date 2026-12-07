@@ -4,21 +4,21 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicInteger;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.s2c.play.ChunkDataS2CPacket;
-import net.minecraft.network.packet.s2c.play.LightData;
-import net.minecraft.network.packet.s2c.play.LightUpdateS2CPacket;
-import net.minecraft.util.math.ChunkPos;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
+import net.minecraft.network.protocol.game.ClientboundLightUpdatePacket;
+import net.minecraft.network.protocol.game.ClientboundLightUpdatePacketData;
+import net.minecraft.world.level.ChunkPos;
 import com.matrix.client.utils.ChunkLightSnapshot;
 import com.matrix.client.utils.LightDataClassifier;
 
 public final class LightPacketCache {
    private final ConcurrentLinkedQueue<LightPacketCache.PendingLight> pendingQueue;
    public static final LightPacketCache INSTANCE = new LightPacketCache();
-   private ClientWorld world;
+   private ClientLevel world;
    private final AtomicInteger pendingCount;
    public final Map<Long, ChunkLightSnapshot> sectionsCoordChunkLightSnaps = new ConcurrentHashMap<>();
 
@@ -31,7 +31,7 @@ public final class LightPacketCache {
       return concurrentlinkedqueue;
    }
 
-   private void enqueueLight(int atomicIntegerValue, int atomicIntegerValue2, LightData lightData) {
+   private void enqueueLight(int atomicIntegerValue, int atomicIntegerValue2, ClientboundLightUpdatePacketData lightData) {
       if (lightData != null) {
          if (this.pendingCount.get() < 5000) {
             this.pendingCount.incrementAndGet();
@@ -41,8 +41,8 @@ public final class LightPacketCache {
    }
 
    public void processPendingLight() {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      ClientWorld world = instance.world;
+      Minecraft instance = Minecraft.getInstance();
+      ClientLevel world = instance.level;
       if (world != this.world) {
          this.sectionsCoordChunkLightSnaps.clear();
          this.pendingQueue.clear();
@@ -51,8 +51,8 @@ public final class LightPacketCache {
       }
 
       if (world != null) {
-         int countVerticalSections = world.countVerticalSections();
-         int bottomSectionCoord = world.getBottomSectionCoord();
+         int countVerticalSections = world.getSectionsCount();
+         int bottomSectionCoord = world.getMinSectionY();
          int sectionsCoordCounter = 0;
          long nanoTimeOffset = System.nanoTime() + 1000000L;
 
@@ -66,13 +66,13 @@ public final class LightPacketCache {
          }
 
          if (this.sectionsCoordChunkLightSnaps.size() > 8000) {
-            ClientPlayerEntity player = instance.player;
+            LocalPlayer player = instance.player;
             if (player != null) {
                int sectionsCoordValue = player.getBlockX() >> 4;
                int sectionsCoordValue2 = player.getBlockZ() >> 4;
                this.sectionsCoordChunkLightSnaps.keySet().removeIf(key -> {
-                  int var3x = ChunkPos.getPackedX(key);
-                  int var4x = ChunkPos.getPackedZ(key);
+                  int var3x = ChunkPos.getX(key);
+                  int var4x = ChunkPos.getZ(key);
                   return Math.abs(var3x - sectionsCoordValue) > 40 || Math.abs(var4x - sectionsCoordValue2) > 40;
                });
             }
@@ -87,7 +87,7 @@ public final class LightPacketCache {
    }
 
    private void applyPendingLight(LightPacketCache.PendingLight pendingLight, int chunkSectionsValue, int bottomSectionCoord) {
-      long long2 = ChunkPos.toLong(pendingLight.chunkX(), pendingLight.chunkZ());
+      long long2 = ChunkPos.asLong(pendingLight.chunkX(), pendingLight.chunkZ());
       ChunkLightSnapshot chunkLightSnapshot = this.sectionsCoordChunkLightSnaps.get(long2);
       if (chunkLightSnapshot == null || chunkLightSnapshot.verticalSections != chunkSectionsValue || chunkLightSnapshot.sectionCoord != bottomSectionCoord) {
          chunkLightSnapshot = new ChunkLightSnapshot(pendingLight.chunkX(), pendingLight.chunkZ(), chunkSectionsValue, bottomSectionCoord);
@@ -101,13 +101,13 @@ public final class LightPacketCache {
    }
 
    public static void onLightPacket(Packet<?> packet) {
-      if (packet instanceof LightUpdateS2CPacket lightUpdateS2CPacket) {
-         INSTANCE.enqueueLight(lightUpdateS2CPacket.getChunkX(), lightUpdateS2CPacket.getChunkZ(), lightUpdateS2CPacket.getData());
-      } else if (packet instanceof ChunkDataS2CPacket chunkDataS2CPacket) {
-         INSTANCE.enqueueLight(chunkDataS2CPacket.getChunkX(), chunkDataS2CPacket.getChunkZ(), chunkDataS2CPacket.getLightData());
+      if (packet instanceof ClientboundLightUpdatePacket lightUpdateS2CPacket) {
+         INSTANCE.enqueueLight(lightUpdateS2CPacket.getX(), lightUpdateS2CPacket.getZ(), lightUpdateS2CPacket.getLightData());
+      } else if (packet instanceof ClientboundLevelChunkWithLightPacket chunkDataS2CPacket) {
+         INSTANCE.enqueueLight(chunkDataS2CPacket.getX(), chunkDataS2CPacket.getZ(), chunkDataS2CPacket.getLightData());
       }
    }
 
-   private record PendingLight(int chunkX, int chunkZ, LightData data, long arrivalNanos) {
+   private record PendingLight(int chunkX, int chunkZ, ClientboundLightUpdatePacketData data, long arrivalNanos) {
    }
 }

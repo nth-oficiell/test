@@ -11,23 +11,23 @@ import com.matrix.client.mixins.AccessorClientPlayerInteractionManager;
 import com.matrix.client.world.MathClampUtils;
 import java.util.HashSet;
 import java.util.Set;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.text.Text;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult.Type;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.RaycastContext;
-import net.minecraft.world.RaycastContext.FluidHandling;
-import net.minecraft.world.RaycastContext.ShapeType;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.ClipContext.Block;
+import net.minecraft.world.level.ClipContext.Fluid;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult.Type;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.categories.misc.FakeCoordinates;
 import ai.auth.Module;
 import com.matrix.client.utils.ToolBreakerUtils;
@@ -137,7 +137,7 @@ public class SpawnerProtect extends Module {
 
    private void setSneakHeld(boolean flag) {
       if (flag || this.sneakHeld) {
-         ElytraAutoUtils.handleRawPressed(mc.options.sneakKey, flag);
+         ElytraAutoUtils.handleRawPressed(mc.options.keyShift, flag);
          this.sneakHeld = flag;
       }
    }
@@ -152,7 +152,7 @@ public class SpawnerProtect extends Module {
    }
 
    private boolean isSpawnerAt(BlockPos pos) {
-      return mc.world.getBlockState(pos).isOf(Blocks.SPAWNER);
+      return mc.level.getBlockState(pos).is(Blocks.SPAWNER);
    }
 
    private void startMining() {
@@ -182,15 +182,15 @@ public class SpawnerProtect extends Module {
    }
 
    private void selectBestTool(BlockPos pos) {
-      PlayerInventory inventory = mc.player.getInventory();
-      BlockState blockState = mc.world.getBlockState(pos);
-      float[] floats = new float[PlayerInventory.getHotbarSize()];
+      Inventory inventory = mc.player.getInventory();
+      BlockState blockState = mc.level.getBlockState(pos);
+      float[] floats = new float[Inventory.getSelectionSize()];
       boolean[] booleans = new boolean[floats.length];
 
       for (int i = 0; i < floats.length; i++) {
-         ItemStack stack = inventory.getStack(i);
-         floats[i] = stack.getMiningSpeedMultiplier(blockState);
-         booleans[i] = stack.isSuitableFor(blockState);
+         ItemStack stack = inventory.getItem(i);
+         floats[i] = stack.getDestroySpeed(blockState);
+         booleans[i] = stack.isCorrectToolForDrops(blockState);
       }
 
       int selectedSlot = ToolBreakerUtils.selectBestToolIndex(floats, booleans, inventory.getSelectedSlot());
@@ -210,10 +210,10 @@ public class SpawnerProtect extends Module {
             this.breakingSide = side;
          }
 
-         AccessorClientPlayerInteractionManager interactionManager = (AccessorClientPlayerInteractionManager)mc.interactionManager;
+         AccessorClientPlayerInteractionManager interactionManager = (AccessorClientPlayerInteractionManager)mc.gameMode;
          this.spawnerCountBeforeBreak = this.countSpawnersInInventory();
-         if (mc.interactionManager.updateBlockBreakingProgress(blockPos, this.breakingSide)) {
-            mc.player.swingHand(Hand.MAIN_HAND);
+         if (mc.gameMode.continueDestroyBlock(blockPos, this.breakingSide)) {
+            mc.player.swing(InteractionHand.MAIN_HAND);
          }
 
          this.breakingActive = true;
@@ -256,12 +256,12 @@ public class SpawnerProtect extends Module {
       this.resetState();
    }
 
-   private BlockHitResult raycastFromEye(Vec3d vec, float degrees, float degrees2, double raycastMultiplyValue) {
+   private BlockHitResult raycastFromEye(Vec3 vec, float degrees, float degrees2, double raycastMultiplyValue) {
       double angle = Math.toRadians(degrees);
       double radians = Math.toRadians(degrees2);
-      Vec3d vec3d = new Vec3d(-Math.sin(angle) * Math.cos(radians), -Math.sin(radians), Math.cos(angle) * Math.cos(radians));
-      Vec3d add = vec.add(vec3d.multiply(raycastMultiplyValue));
-      return mc.world.raycast(new RaycastContext(vec, add, ShapeType.COLLIDER, FluidHandling.NONE, mc.player));
+      Vec3 vec3d = new Vec3(-Math.sin(angle) * Math.cos(radians), -Math.sin(radians), Math.cos(angle) * Math.cos(radians));
+      Vec3 add = vec.add(vec3d.scale(raycastMultiplyValue));
+      return mc.level.clip(new ClipContext(vec, add, Block.COLLIDER, Fluid.NONE, mc.player));
    }
 
    private void onBlockBroken() {
@@ -278,7 +278,7 @@ public class SpawnerProtect extends Module {
 
    @Override
    protected void onReset() {
-      if (mc.player != null && mc.world != null && mc.interactionManager != null) {
+      if (mc.player != null && mc.level != null && mc.gameMode != null) {
          this.rotatingActive = false;
          if (this.reactivateCooldownTicks > 0) {
             this.reactivateCooldownTicks--;
@@ -299,14 +299,14 @@ public class SpawnerProtect extends Module {
       }
    }
 
-   private float[] computeAimAngles(Vec3d vec) {
-      float[] wrapDegrees = MathClampUtils.getWrapDegrees(mc.player.getEyePos(), vec);
+   private float[] computeAimAngles(Vec3 vec) {
+      float[] wrapDegrees = MathClampUtils.getWrapDegrees(mc.player.getEyePosition(), vec);
       return this.rotateToward(wrapDegrees[0], wrapDegrees[1]);
    }
 
    private void cancelBreaking() {
       if (this.breakingActive) {
-         mc.interactionManager.cancelBlockBreaking();
+         mc.gameMode.stopDestroyBlock();
          this.breakingActive = false;
       }
 
@@ -318,8 +318,8 @@ public class SpawnerProtect extends Module {
    protected void onCameraAngle(DeltaAngle deltaAngle) {
       if (this.rotatingActive && mc.player != null) {
          float tickDelta = deltaAngle.getTickDelta();
-         deltaAngle.setAngleDegrees(MathHelper.lerpAngleDegrees(tickDelta, this.yaw, this.targetYaw));
-         deltaAngle.setLerp(MathHelper.lerp(tickDelta, this.pitch, this.targetPitch));
+         deltaAngle.setAngleDegrees(Mth.rotLerp(tickDelta, this.yaw, this.targetYaw));
+         deltaAngle.setLerp(Mth.lerp(tickDelta, this.pitch, this.targetPitch));
       }
    }
 
@@ -329,7 +329,7 @@ public class SpawnerProtect extends Module {
          this.enterWaitPhase();
       } else {
          this.setSneakHeld(this.sneakMine.isEnabled());
-         ((AccessorClientPlayerInteractionManager)mc.interactionManager).setBlockBreakingCooldown(0);
+         ((AccessorClientPlayerInteractionManager)mc.gameMode).setBlockBreakingCooldown(0);
          if (this.actionCooldownTicks > 0) {
             this.actionCooldownTicks--;
          } else {
@@ -362,12 +362,12 @@ public class SpawnerProtect extends Module {
                   }
                }
 
-               if (!this.sneakMine.isEnabled() || mc.player.isSneaking()) {
+               if (!this.sneakMine.isEnabled() || mc.player.isShiftKeyDown()) {
                   if (this.autoTool.isEnabled()) {
                      this.selectBestTool(this.targetSpawnerPos);
                   }
 
-                  float[] eyePos = this.computeAimAngles(Vec3d.ofCenter(this.targetSpawnerPos));
+                  float[] eyePos = this.computeAimAngles(Vec3.atCenterOf(this.targetSpawnerPos));
                   if (this.breakingActive && this.targetSpawnerPos.equals(this.breakingPos)) {
                      if (++this.breakAttemptTicks > 300) {
                         this.skipCurrentTarget();
@@ -377,9 +377,9 @@ public class SpawnerProtect extends Module {
                   } else if (++this.aimStuckTicks > 60) {
                      this.skipCurrentTarget();
                   } else {
-                     BlockHitResult raycastMultiply = this.raycastFromEye(mc.player.getEyePos(), eyePos[0], eyePos[1], 6.0);
+                     BlockHitResult raycastMultiply = this.raycastFromEye(mc.player.getEyePosition(), eyePos[0], eyePos[1], 6.0);
                      if (raycastMultiply.getType() == Type.BLOCK && raycastMultiply.getBlockPos().equals(this.targetSpawnerPos)) {
-                        this.continueBreaking(this.targetSpawnerPos, raycastMultiply.getSide());
+                        this.continueBreaking(this.targetSpawnerPos, raycastMultiply.getDirection());
                      }
                   }
                }
@@ -411,8 +411,8 @@ public class SpawnerProtect extends Module {
    private int countSpawnersInInventory() {
       int stacksIterator = 0;
 
-      for (ItemStack itemStack : mc.player.getInventory().getMainStacks()) {
-         if (itemStack.isOf(Items.SPAWNER)) {
+      for (ItemStack itemStack : mc.player.getInventory().getNonEquipmentItems()) {
+         if (itemStack.is(Items.SPAWNER)) {
             stacksIterator += itemStack.getCount();
          }
       }
@@ -432,15 +432,15 @@ public class SpawnerProtect extends Module {
    }
 
    private float[] rotateToward(float pitchYawValue, float wrapDegreesValue) {
-      this.yaw = mc.player.getYaw();
-      this.pitch = mc.player.getPitch();
+      this.yaw = mc.player.getYRot();
+      this.pitch = mc.player.getXRot();
       this.rotatingActive = true;
       float pitchYawValue3 = (float)this.rotateSpeed.getValue();
-      float clamp = MathHelper.clamp(pitchYawValue3 / 150.0F, 0.08F, 0.9F);
+      float clamp = Mth.clamp(pitchYawValue3 / 150.0F, 0.08F, 0.9F);
       float amount = WrapDegreesUtils.stepAngleProportional(this.yaw, pitchYawValue, clamp, pitchYawValue3, 0.05F);
-      float clamp2 = MathHelper.clamp(WrapDegreesUtils.stepAngleProportional(this.pitch, wrapDegreesValue, clamp, pitchYawValue3, 0.05F), -90.0F, 90.0F);
-      mc.player.setYaw(amount);
-      mc.player.setPitch(clamp2);
+      float clamp2 = Mth.clamp(WrapDegreesUtils.stepAngleProportional(this.pitch, wrapDegreesValue, clamp, pitchYawValue3, 0.05F), -90.0F, 90.0F);
+      mc.player.setYRot(amount);
+      mc.player.setXRot(clamp2);
       this.targetYaw = amount;
       this.targetPitch = clamp2;
       return new float[]{amount, clamp2};
@@ -454,8 +454,8 @@ public class SpawnerProtect extends Module {
          grabbingProtectText = "SpawnerProtect - Player Nearby";
       }
 
-      if (mc.getNetworkHandler() != null) {
-         mc.getNetworkHandler().getConnection().disconnect(Text.literal(grabbingProtectText));
+      if (mc.getConnection() != null) {
+         mc.getConnection().getConnection().disconnect(Component.literal(grabbingProtectText));
       }
 
       this.phase = SpawnerProtect.Phase.IDLE;
@@ -476,7 +476,7 @@ public class SpawnerProtect extends Module {
 
    private boolean isInReach(BlockPos pos) {
       double centerSquaredFactor = this.spawnerRangeSetting.getValue();
-      return mc.player.getEyePos().squaredDistanceTo(Vec3d.ofCenter(pos)) <= centerSquaredFactor * centerSquaredFactor;
+      return mc.player.getEyePosition().distanceToSqr(Vec3.atCenterOf(pos)) <= centerSquaredFactor * centerSquaredFactor;
    }
 
    private void resetState() {
@@ -507,11 +507,11 @@ public class SpawnerProtect extends Module {
       double spectatorPlayersFactor = this.detectRange.getValue();
       double spectatorPlayersLimit = spectatorPlayersFactor * spectatorPlayersFactor;
 
-      for (AbstractClientPlayerEntity abstractClientPlayerEntity : FrameSnapshot.players()) {
+      for (AbstractClientPlayer abstractClientPlayerEntity : FrameSnapshot.players()) {
          if (abstractClientPlayerEntity != mc.player
             && !abstractClientPlayerEntity.isSpectator()
             && (!this.ignoreFriendsSetting.isEnabled() || !FriendNameStore.canFlag(abstractClientPlayerEntity))
-            && abstractClientPlayerEntity.squaredDistanceTo(mc.player) <= spectatorPlayersLimit) {
+            && abstractClientPlayerEntity.distanceToSqr(mc.player) <= spectatorPlayersLimit) {
             return true;
          }
       }
@@ -520,26 +520,26 @@ public class SpawnerProtect extends Module {
    }
 
    private void sendChatFeedback(String hudGameText) {
-      if (this.chatFeedback.isEnabled() && mc.inGameHud != null) {
-         mc.inGameHud.getChatHud().addMessage(FakeCoordinates.getLiteral(Text.literal("\u00a78[\u00a7bSpawnerProtect\u00a78] \u00a77" + hudGameText)));
+      if (this.chatFeedback.isEnabled() && mc.gui != null) {
+         mc.gui.getChat().addMessage(FakeCoordinates.getLiteral(Component.literal("\u00a78[\u00a7bSpawnerProtect\u00a78] \u00a77" + hudGameText)));
       }
    }
 
    private BlockPos findNearestSpawner() {
-      Vec3d eyePos = mc.player.getEyePos();
+      Vec3 eyePos = mc.player.getEyePosition();
       double spawnerProtectFactor = this.spawnerRangeSetting.getValue();
       double spawnerProtectValue = spawnerProtectFactor * spawnerProtectFactor;
       int spawnerProtectLimit = (int)Math.ceil(spawnerProtectFactor);
-      BlockPos blockPos = mc.player.getBlockPos();
+      BlockPos blockPos = mc.player.blockPosition();
       BlockPos add = null;
       double maxValue = Double.MAX_VALUE;
 
       for (int i = -spawnerProtectLimit; i <= spawnerProtectLimit; i++) {
          for (int j = -spawnerProtectLimit; j <= spawnerProtectLimit; j++) {
             for (int k = -spawnerProtectLimit; k <= spawnerProtectLimit; k++) {
-               BlockPos goodsSlot = blockPos.add(i, j, k);
-               if (!this.skippedSpawnerPositions.contains(goodsSlot) && mc.world.getBlockState(goodsSlot).isOf(Blocks.SPAWNER)) {
-                  double squaredDistanceTo = eyePos.squaredDistanceTo(Vec3d.ofCenter(goodsSlot));
+               BlockPos goodsSlot = blockPos.offset(i, j, k);
+               if (!this.skippedSpawnerPositions.contains(goodsSlot) && mc.level.getBlockState(goodsSlot).is(Blocks.SPAWNER)) {
+                  double squaredDistanceTo = eyePos.distanceToSqr(Vec3.atCenterOf(goodsSlot));
                   if (!(squaredDistanceTo > spawnerProtectValue) && squaredDistanceTo < maxValue) {
                      maxValue = squaredDistanceTo;
                      add = goodsSlot;

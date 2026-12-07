@@ -10,30 +10,29 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.FallingBlock;
-import net.minecraft.block.FluidBlock;
-import net.minecraft.block.ShapeContext;
-import net.minecraft.fluid.FluidState;
-import net.minecraft.fluid.LavaFluid;
-import net.minecraft.fluid.WaterFluid;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.hit.HitResult.Type;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.BlockPos.Mutable;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.BlockView;
-import net.minecraft.world.RaycastContext;
-import net.minecraft.world.RaycastContext.FluidHandling;
-import net.minecraft.world.RaycastContext.ShapeType;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.BlockPos.MutableBlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.util.Mth;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.ClipContext.Fluid;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.FallingBlock;
+import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.material.LavaFluid;
+import net.minecraft.world.level.material.WaterFluid;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.HitResult.Type;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 
 public final class BlockStateUtilsFluid {
    private static final Direction[] fluidDirections = new Direction[]{Direction.DOWN, Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
@@ -129,13 +128,13 @@ public final class BlockStateUtilsFluid {
       return isLava(fluidState) && isLava(fluidState2) || isWater(fluidState) && isWater(fluidState2);
    }
 
-   public static boolean isStandingOverLava(BlockView blockView, Box box, BlockPos pos2, boolean floorFlag) {
-      int y = MathHelper.floor(box.minY - 0.01);
+   public static boolean isStandingOverLava(BlockGetter blockView, AABB box, BlockPos pos2, boolean floorFlag) {
+      int y = Mth.floor(box.minY - 0.01);
       if (pos2.getY() >= y - (floorFlag ? 1 : 0) && pos2.getY() <= y + (floorFlag ? 1 : 0)) {
-         int floorValue = MathHelper.floor(box.minX + 0.001);
-         int floorLimit = MathHelper.floor(box.maxX - 0.001);
-         int floor = MathHelper.floor(box.minZ + 0.001);
-         int floor2 = MathHelper.floor(box.maxZ - 0.001);
+         int floorValue = Mth.floor(box.minX + 0.001);
+         int floorLimit = Mth.floor(box.maxX - 0.001);
+         int floor = Mth.floor(box.minZ + 0.001);
+         int floor2 = Mth.floor(box.maxZ - 0.001);
 
          for (int i = floorValue; i <= floorLimit; i++) {
             for (int j = floor; j <= floor2; j++) {
@@ -155,13 +154,13 @@ public final class BlockStateUtilsFluid {
       }
    }
 
-   public static boolean isSolidPlaceableBlock(BlockView blockView, BlockPos pos2) {
+   public static boolean isSolidPlaceableBlock(BlockGetter blockView, BlockPos pos2) {
       BlockState blockState = blockView.getBlockState(pos2);
-      if (!blockState.isAir() && !blockState.isReplaceable() && !(blockState.getBlock() instanceof FluidBlock) && !blockState.hasBlockEntity()) {
-         if (blockState.getOutlineShape(blockView, pos2).isEmpty()) {
+      if (!blockState.isAir() && !blockState.canBeReplaced() && !(blockState.getBlock() instanceof LiquidBlock) && !blockState.hasBlockEntity()) {
+         if (blockState.getShape(blockView, pos2).isEmpty()) {
             return false;
          } else {
-            String translationKey = blockState.getBlock().getTranslationKey();
+            String translationKey = blockState.getBlock().getDescriptionId();
 
             for (String blockTranslationText : INTERACTABLE_BLOCK_KEYS) {
                if (translationKey.contains(blockTranslationText)) {
@@ -176,10 +175,10 @@ public final class BlockStateUtilsFluid {
       }
    }
 
-   public static boolean hasAdjacentFluid(BlockView blockView, BlockPos pos, boolean fluidFlag, Predicate<BlockPos> predicate) {
-      if (!isLavaOrWater(blockView.getFluidState(pos.up())) || fluidFlag && predicate.test(pos.up())) {
+   public static boolean hasAdjacentFluid(BlockGetter blockView, BlockPos pos, boolean fluidFlag, Predicate<BlockPos> predicate) {
+      if (!isLavaOrWater(blockView.getFluidState(pos.above())) || fluidFlag && predicate.test(pos.above())) {
          for (Direction direction : HORIZONTAL_DIRECTIONS) {
-            BlockPos offset = pos.offset(direction);
+            BlockPos offset = pos.relative(direction);
             if (isLavaOrWater(blockView.getFluidState(offset)) && (!fluidFlag || !predicate.test(offset))) {
                return true;
             }
@@ -191,10 +190,10 @@ public final class BlockStateUtilsFluid {
       }
    }
 
-   public static List<BlockStateUtilsFluid.Target> findFluidTargets(BlockView blockView, BlockPos pos, Box box, Vec3d vec, Vec3d vec2) {
+   public static List<BlockStateUtilsFluid.Target> findFluidTargets(BlockGetter blockView, BlockPos pos, AABB box, Vec3 vec, Vec3 vec2) {
       LinkedHashSet linkedHashSet = new LinkedHashSet();
       ArrayList arrayList = new ArrayList();
-      Mutable mutable = new Mutable();
+      MutableBlockPos mutable = new MutableBlockPos();
 
       for (int i = 4; i >= -3; i--) {
          for (int j = -5; j <= 5; j++) {
@@ -202,8 +201,8 @@ public final class BlockStateUtilsFluid {
                mutable.set(pos.getX() + j, pos.getY() + i, pos.getZ() + k);
                FluidState fluidState = blockView.getFluidState(mutable);
                if (isLavaOrWater(fluidState)) {
-                  BlockPos immutable = mutable.toImmutable();
-                  if (fluidState.isStill()) {
+                  BlockPos immutable = mutable.immutable();
+                  if (fluidState.isSource()) {
                      if (hasReplaceableNeighbor(blockView, immutable, fluidState)) {
                         linkedHashSet.add(immutable);
                      }
@@ -218,7 +217,7 @@ public final class BlockStateUtilsFluid {
       HashSet hashSet = new HashSet();
       HashSet hashSet2 = new HashSet();
 
-      for (BlockPos blockPos : (Iterable<net.minecraft.util.math.BlockPos>) (arrayList)) {
+      for (BlockPos blockPos : (Iterable<net.minecraft.core.BlockPos>) (arrayList)) {
          if (isFluidSupplied(blockView, blockPos, blockView.getFluidState(blockPos))) {
             hashSet2.add(blockPos);
             if (!hashSet.contains(blockPos)) {
@@ -229,28 +228,28 @@ public final class BlockStateUtilsFluid {
 
       HashMap hashMap = new HashMap();
 
-      for (BlockPos blockPos2 : (Iterable<net.minecraft.util.math.BlockPos>) (linkedHashSet)) {
+      for (BlockPos blockPos2 : (Iterable<net.minecraft.core.BlockPos>) (linkedHashSet)) {
          FluidState fluidState2 = blockView.getFluidState(blockPos2);
          boolean fluid = isLava(fluidState2);
          addTargetIfReplaceable(hashMap, blockView, box, vec, vec2, blockPos2, blockPos2, BlockStateUtilsFluid.Kind.SOURCE, fluid, 9);
 
          for (Direction direction : fluidDirections) {
-            BlockPos offset = blockPos2.offset(direction);
+            BlockPos offset = blockPos2.relative(direction);
             if (isReplaceableForFluid(blockView, offset, fluidState2)) {
                addTargetIfReplaceable(hashMap, blockView, box, vec, vec2, offset, blockPos2, BlockStateUtilsFluid.Kind.SEAL, fluid, 9);
             }
          }
       }
 
-      Box expand = box.expand(1.25);
+      AABB expand = box.inflate(1.25);
 
-      for (BlockPos tickx : (Iterable<net.minecraft.util.math.BlockPos>) (arrayList)) {
+      for (BlockPos tickx : (Iterable<net.minecraft.core.BlockPos>) (arrayList)) {
          FluidState fluidState3 = blockView.getFluidState(tickx);
          boolean lava = isLava(fluidState3);
          if (hashSet2.contains(tickx)) {
-            addTargetIfReplaceable(hashMap, blockView, box, vec, vec2, tickx, tickx, BlockStateUtilsFluid.Kind.FLOW, lava, fluidState3.getLevel());
-         } else if (expand.intersects(new Box(tickx))) {
-            addTargetIfReplaceable(hashMap, blockView, box, vec, vec2, tickx, tickx, BlockStateUtilsFluid.Kind.RECEDING, lava, fluidState3.getLevel());
+            addTargetIfReplaceable(hashMap, blockView, box, vec, vec2, tickx, tickx, BlockStateUtilsFluid.Kind.FLOW, lava, fluidState3.getAmount());
+         } else if (expand.intersects(new AABB(tickx))) {
+            addTargetIfReplaceable(hashMap, blockView, box, vec, vec2, tickx, tickx, BlockStateUtilsFluid.Kind.RECEDING, lava, fluidState3.getAmount());
          }
       }
 
@@ -267,22 +266,22 @@ public final class BlockStateUtilsFluid {
       }
    }
 
-   public static BlockStateUtilsFluid.Placement findPlacementToward(BlockView blockView, Vec3d vec, double offsetAbsentFactor, BlockPos pos, Set<Long> set) {
+   public static BlockStateUtilsFluid.Placement findPlacementToward(BlockGetter blockView, Vec3 vec, double offsetAbsentFactor, BlockPos pos, Set<Long> set) {
       double offsetAbsentValue = offsetAbsentFactor * offsetAbsentFactor;
       BlockStateUtilsFluid.Placement offsetAbsent = null;
       double maxValue = Double.MAX_VALUE;
 
       for (Direction direction : Direction.values()) {
-         BlockPos offset = pos.offset(direction);
+         BlockPos offset = pos.relative(direction);
          Direction opposite = direction.getOpposite();
          if ((set == null || !set.contains(encodePosDirectionKey(pos, opposite))) && isSolidPlaceableBlock(blockView, offset)) {
             for (double[] offsetAbsentValues : AIM_OFFSET_PAIRS) {
-               Vec3d offsetAxis = getFaceAimPoint(offset, opposite, offsetAbsentValues[0], offsetAbsentValues[1]);
-               double squaredDistanceTo = vec.squaredDistanceTo(offsetAxis);
+               Vec3 offsetAxis = getFaceAimPoint(offset, opposite, offsetAbsentValues[0], offsetAbsentValues[1]);
+               double squaredDistanceTo = vec.distanceToSqr(offsetAxis);
                if (!(squaredDistanceTo > offsetAbsentValue) && !(squaredDistanceTo >= maxValue)) {
-                  double offsetAbsentValue3 = opposite.getOffsetX() * (vec.x - offsetAxis.x) + opposite.getOffsetY() * (vec.y - offsetAxis.y) + opposite.getOffsetZ() * (vec.z - offsetAxis.z);
+                  double offsetAbsentValue3 = opposite.getStepX() * (vec.x - offsetAxis.x) + opposite.getStepY() * (vec.y - offsetAxis.y) + opposite.getStepZ() * (vec.z - offsetAxis.z);
                   if (!(offsetAbsentValue3 <= 0.05)) {
-                     BlockHitResult raycast = blockView.raycast(new RaycastContext(vec, offsetAxis, ShapeType.OUTLINE, FluidHandling.NONE, ShapeContext.absent()));
+                     BlockHitResult raycast = blockView.clip(new ClipContext(vec, offsetAxis, net.minecraft.world.level.ClipContext.Block.OUTLINE, Fluid.NONE, CollisionContext.empty()));
                      if (hitMatchesPlacement(raycast, offset, opposite, pos)) {
                         offsetAbsent = new BlockStateUtilsFluid.Placement(offset, opposite, offsetAxis, pos);
                         maxValue = squaredDistanceTo;
@@ -308,27 +307,27 @@ public final class BlockStateUtilsFluid {
       if (!(hitResult instanceof BlockHitResult blockHitResult && hitResult.getType() == Type.BLOCK)) {
          return false;
       } else {
-         return blockHitResult.getBlockPos().equals(pos) && blockHitResult.getSide() == direction ? true : blockHitResult.getBlockPos().offset(blockHitResult.getSide()).equals(pos2);
+         return blockHitResult.getBlockPos().equals(pos) && blockHitResult.getDirection() == direction ? true : blockHitResult.getBlockPos().relative(blockHitResult.getDirection()).equals(pos2);
       }
    }
 
-   static boolean isReplaceableForFluid(BlockView blockView, BlockPos pos, FluidState fluidState) {
+   static boolean isReplaceableForFluid(BlockGetter blockView, BlockPos pos, FluidState fluidState) {
       BlockState blockState = blockView.getBlockState(pos);
       FluidState fluidState2 = blockState.getFluidState();
-      return !fluidState2.isEmpty() ? isSameFluidKind(fluidState2, fluidState) && !fluidState2.isStill() : blockState.isAir() || blockState.isReplaceable();
+      return !fluidState2.isEmpty() ? isSameFluidKind(fluidState2, fluidState) && !fluidState2.isSource() : blockState.isAir() || blockState.canBeReplaced();
    }
 
    public static int getBlockPlacementPriority(ItemStack stack, boolean oreBurnableFlag) {
       if (stack != null && !stack.isEmpty() && stack.getItem() instanceof BlockItem blockItem) {
          Block block = blockItem.getBlock();
-         BlockState defaultState = block.getDefaultState();
-         if (block == Blocks.TNT || !defaultState.isOpaqueFullCube() || defaultState.hasBlockEntity()) {
+         BlockState defaultState = block.defaultBlockState();
+         if (block == Blocks.TNT || !defaultState.isSolidRender() || defaultState.hasBlockEntity()) {
             return -1;
-         } else if (oreBurnableFlag && defaultState.isBurnable()) {
+         } else if (oreBurnableFlag && defaultState.ignitedByLava()) {
             return -1;
          } else if (CHEAP_FILLER_BLOCKS.contains(block)) {
             return 4;
-         } else if (VALUABLE_BLOCKS.contains(block) || block.getTranslationKey().contains("_ore")) {
+         } else if (VALUABLE_BLOCKS.contains(block) || block.getDescriptionId().contains("_ore")) {
             return 0;
          } else {
             return block instanceof FallingBlock ? 1 : 2;
@@ -338,15 +337,15 @@ public final class BlockStateUtilsFluid {
       }
    }
 
-   public static boolean isFluidSupplied(BlockView blockView, BlockPos pos, FluidState fluidState) {
-      if (fluidState.isStill()) {
+   public static boolean isFluidSupplied(BlockGetter blockView, BlockPos pos, FluidState fluidState) {
+      if (fluidState.isSource()) {
          return true;
-      } else if (isSameFluidKind(blockView.getFluidState(pos.up()), fluidState)) {
+      } else if (isSameFluidKind(blockView.getFluidState(pos.above()), fluidState)) {
          return true;
       } else {
          for (Direction direction : HORIZONTAL_DIRECTIONS) {
-            FluidState fluidState2 = blockView.getFluidState(pos.offset(direction));
-            if (isSameFluidKind(fluidState2, fluidState) && (fluidState2.isStill() || fluidState2.getLevel() > fluidState.getLevel())) {
+            FluidState fluidState2 = blockView.getFluidState(pos.relative(direction));
+            if (isSameFluidKind(fluidState2, fluidState) && (fluidState2.isSource() || fluidState2.getAmount() > fluidState.getAmount())) {
                return true;
             }
          }
@@ -357,18 +356,18 @@ public final class BlockStateUtilsFluid {
 
    private static void addTargetIfReplaceable(
       Map<BlockPos, BlockStateUtilsFluid.Target> map,
-      BlockView blockView,
-      Box box,
-      Vec3d vec,
-      Vec3d vec2,
+      BlockGetter blockView,
+      AABB box,
+      Vec3 vec,
+      Vec3 vec2,
       BlockPos pos,
       BlockPos pos2,
       BlockStateUtilsFluid.Kind kind,
       boolean intersectsReplaceableFlag,
       int intersectsReplaceableValue
    ) {
-      if (!box.intersects(new Box(pos))) {
-         if (blockView.getBlockState(pos).isReplaceable()) {
+      if (!box.intersects(new AABB(pos))) {
+         if (blockView.getBlockState(pos).canBeReplaced()) {
             double productDot = computeTargetScore(kind, intersectsReplaceableFlag, intersectsReplaceableValue, pos, vec, vec2);
             BlockStateUtilsFluid.Target blockStateUtilsFluidTarget = (BlockStateUtilsFluid.Target)map.get(pos);
             if (blockStateUtilsFluidTarget == null || productDot < blockStateUtilsFluidTarget.score()) {
@@ -379,16 +378,16 @@ public final class BlockStateUtilsFluid {
    }
 
    public static boolean isWater(FluidState fluidState) {
-      return fluidState != null && fluidState.getFluid() instanceof WaterFluid;
+      return fluidState != null && fluidState.getType() instanceof WaterFluid;
    }
 
-   public static boolean isLavaAdjacent(BlockView blockView, BlockPos pos2) {
+   public static boolean isLavaAdjacent(BlockGetter blockView, BlockPos pos2) {
       return hasAdjacentFluid(blockView, pos2, false, null);
    }
 
-   public static boolean hasReplaceableNeighbor(BlockView blockView, BlockPos pos, FluidState fluidState) {
+   public static boolean hasReplaceableNeighbor(BlockGetter blockView, BlockPos pos, FluidState fluidState) {
       for (Direction direction : fluidDirections) {
-         if (isReplaceableForFluid(blockView, pos.offset(direction), fluidState)) {
+         if (isReplaceableForFluid(blockView, pos.relative(direction), fluidState)) {
             return true;
          }
       }
@@ -396,26 +395,26 @@ public final class BlockStateUtilsFluid {
       return false;
    }
 
-   static double computeTargetScore(BlockStateUtilsFluid.Kind kind, boolean productDotFlag, int productDotValue, BlockPos pos, Vec3d vec, Vec3d vec2) {
+   static double computeTargetScore(BlockStateUtilsFluid.Kind kind, boolean productDotFlag, int productDotValue, BlockPos pos, Vec3 vec, Vec3 vec2) {
       double productDotTotal = (productDotFlag ? 0.0 : 4000000.0) + kind.ordinal() * 1000000.0;
       if (kind == BlockStateUtilsFluid.Kind.FLOW || kind == BlockStateUtilsFluid.Kind.RECEDING) {
          productDotTotal -= productDotValue * 10000.0;
       }
 
-      Vec3d center = Vec3d.ofCenter(pos);
-      double squaredDistanceTo = vec.squaredDistanceTo(center);
+      Vec3 center = Vec3.atCenterOf(pos);
+      double squaredDistanceTo = vec.distanceToSqr(center);
       double degrees2 = 0.0;
       if (vec2 != null && squaredDistanceTo > 1.0E-6) {
-         Vec3d normalize = center.subtract(vec).normalize();
-         degrees2 = Math.toDegrees(Math.acos(MathHelper.clamp(normalize.dotProduct(vec2), -1.0, 1.0)));
+         Vec3 normalize = center.subtract(vec).normalize();
+         degrees2 = Math.toDegrees(Math.acos(Mth.clamp(normalize.dot(vec2), -1.0, 1.0)));
       }
 
       return productDotTotal + squaredDistanceTo * 10.0 + degrees2 * 2.0 - (pos.getY() - vec.y) * 20.0;
    }
 
-   public static boolean hasLavaBelow(BlockView blockView, BlockPos pos) {
+   public static boolean hasLavaBelow(BlockGetter blockView, BlockPos pos) {
       for (int i = 1; i <= 6; i++) {
-         BlockPos down = pos.down(i);
+         BlockPos down = pos.below(i);
          BlockState blockState = blockView.getBlockState(down);
          FluidState fluidState = blockState.getFluidState();
          if (isLava(fluidState)) {
@@ -435,26 +434,26 @@ public final class BlockStateUtilsFluid {
    }
 
    public static boolean isLava(FluidState fluidState) {
-      return fluidState != null && fluidState.getFluid() instanceof LavaFluid;
+      return fluidState != null && fluidState.getType() instanceof LavaFluid;
    }
 
    public static long encodePosDirectionKey(BlockPos pos, Direction direction) {
       return pos.asLong() * 7L + direction.ordinal();
    }
 
-   public static boolean hasLavaNearby(BlockView blockView, BlockPos pos2, boolean fluidFlag) {
+   public static boolean hasLavaNearby(BlockGetter blockView, BlockPos pos2, boolean fluidFlag) {
       int fluidLimit = fluidFlag ? 1 : 0;
 
       for (int i = -fluidLimit; i <= fluidLimit; i++) {
          for (int j = -fluidLimit; j <= fluidLimit; j++) {
             for (int k = -fluidLimit; k <= fluidLimit; k++) {
-               BlockPos add = pos2.add(i, j, k);
+               BlockPos add = pos2.offset(i, j, k);
                if (fluidFlag && isLava(blockView.getFluidState(add))) {
                   return true;
                }
 
                for (Direction direction : Direction.values()) {
-                  if (isLava(blockView.getFluidState(add.offset(direction)))) {
+                  if (isLava(blockView.getFluidState(add.relative(direction)))) {
                      return true;
                   }
                }
@@ -465,10 +464,10 @@ public final class BlockStateUtilsFluid {
       return false;
    }
 
-   static Vec3d getFaceAimPoint(BlockPos pos, Direction direction, double offsetAxisValue, double offsetAxisValue2) {
-      double x = pos.getX() + 0.5 + direction.getOffsetX() * 0.49;
-      double y = pos.getY() + 0.5 + direction.getOffsetY() * 0.49;
-      double z = pos.getZ() + 0.5 + direction.getOffsetZ() * 0.49;
+   static Vec3 getFaceAimPoint(BlockPos pos, Direction direction, double offsetAxisValue, double offsetAxisValue2) {
+      double x = pos.getX() + 0.5 + direction.getStepX() * 0.49;
+      double y = pos.getY() + 0.5 + direction.getStepY() * 0.49;
+      double z = pos.getZ() + 0.5 + direction.getStepZ() * 0.49;
       switch (direction.getAxis()) {
          case X:
             y += offsetAxisValue;
@@ -483,10 +482,10 @@ public final class BlockStateUtilsFluid {
             y += offsetAxisValue2;
       }
 
-      return new Vec3d(x, y, z);
+      return new Vec3(x, y, z);
    }
 
-   static void floodFillFlowingFluid(BlockView blockView, BlockPos pos, BlockPos pos2, Set<BlockPos> set, Set<BlockPos> hashSet) {
+   static void floodFillFlowingFluid(BlockGetter blockView, BlockPos pos, BlockPos pos2, Set<BlockPos> set, Set<BlockPos> hashSet) {
       ArrayDeque arrayDeque = new ArrayDeque();
       arrayDeque.add(pos);
       hashSet.add(pos);
@@ -496,18 +495,18 @@ public final class BlockStateUtilsFluid {
          BlockPos blockPos = (BlockPos)arrayDeque.poll();
          FluidState fluidState = blockView.getFluidState(blockPos);
          if (isLavaOrWater(fluidState)) {
-            if (fluidState.isStill()) {
+            if (fluidState.isSource()) {
                set.add(blockPos);
             } else {
-               BlockPos up = blockPos.up();
+               BlockPos up = blockPos.above();
                if (isSameFluidKind(blockView.getFluidState(up), fluidState)) {
                   enqueueIfInRange(up, pos2, arrayDeque, hashSet);
                }
 
                for (Direction direction : HORIZONTAL_DIRECTIONS) {
-                  BlockPos offset = blockPos.offset(direction);
+                  BlockPos offset = blockPos.relative(direction);
                   FluidState fluidState2 = blockView.getFluidState(offset);
-                  if (isSameFluidKind(fluidState2, fluidState) && (fluidState2.isStill() || fluidState2.getLevel() > fluidState.getLevel())) {
+                  if (isSameFluidKind(fluidState2, fluidState) && (fluidState2.isSource() || fluidState2.getAmount() > fluidState.getAmount())) {
                      enqueueIfInRange(offset, pos2, arrayDeque, hashSet);
                   }
                }
@@ -523,7 +522,7 @@ public final class BlockStateUtilsFluid {
       RECEDING;
    }
 
-   public record Placement(BlockPos anchor, Direction face, Vec3d aim, BlockPos cell) {
+   public record Placement(BlockPos anchor, Direction face, Vec3 aim, BlockPos cell) {
    }
 
    public record Target(BlockPos cell, BlockPos fluid, BlockStateUtilsFluid.Kind kind, boolean lava, int level, double score) {

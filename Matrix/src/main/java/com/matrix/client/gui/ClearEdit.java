@@ -1,7 +1,7 @@
 package com.matrix.client.gui;
 
 import com.matrix.client.render.MatrixIdentifierUtils;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.GuiGraphics;
 
 public final class ClearEdit {
    private double displayedAmount = Double.NaN;
@@ -15,7 +15,7 @@ public final class ClearEdit {
       this.timeMillis = System.currentTimeMillis();
    }
 
-   public void renderAmountTime(DrawContext context, float amount, int editValue, int n4, int editValue3, double matrixIdentifierFactor) {
+   public void renderAmountTime(GuiGraphics context, float amount, int editValue, int n4, int editValue3, double matrixIdentifierFactor) {
       if (Double.isNaN(this.displayedAmount)) {
          this.displayedAmount = amount;
       }

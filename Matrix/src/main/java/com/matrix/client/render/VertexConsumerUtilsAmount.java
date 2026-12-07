@@ -1,9 +1,9 @@
 package com.matrix.client.render;
 
 import com.matrix.client.gui.VertexGuiUtils;
-import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat.Mode;
 import java.util.ArrayList;
-import net.minecraft.client.render.VertexConsumer;
 import org.joml.Matrix4f;
 
 public final class VertexConsumerUtilsAmount {
@@ -79,12 +79,12 @@ public final class VertexConsumerUtilsAmount {
       if (!(vertexColorValue3 < 0.01F)) {
          byte vertexColorLimit = 20;
          int vertexColorValue7 = getValue((int)(vertexColorValue3 * 255.0F), 0, 255);
-         VertexConsumer beginBuffer = VertexGuiUtils.getBeginBuffer(DrawMode.TRIANGLE_STRIP);
+         VertexConsumer beginBuffer = VertexGuiUtils.getBeginBuffer(Mode.TRIANGLE_STRIP);
 
          for (int i = 0; i <= vertexColorLimit; i++) {
             double angle = (Math.PI * 2) * i / vertexColorLimit;
-            beginBuffer.vertex(matrix, vertexColorValue, vertexColorValue2, 0.0F).color(vertexColorValue4, vertexColorValue5, vertexConsumerValue, vertexColorValue7);
-            beginBuffer.vertex(matrix, vertexColorValue + (float)Math.cos(angle) * vertexColorFactor, vertexColorValue2 + (float)Math.sin(angle) * vertexColorFactor, 0.0F).color(vertexColorValue4, vertexColorValue5, vertexConsumerValue, 0);
+            beginBuffer.addVertex(matrix, vertexColorValue, vertexColorValue2, 0.0F).setColor(vertexColorValue4, vertexColorValue5, vertexConsumerValue, vertexColorValue7);
+            beginBuffer.addVertex(matrix, vertexColorValue + (float)Math.cos(angle) * vertexColorFactor, vertexColorValue2 + (float)Math.sin(angle) * vertexColorFactor, 0.0F).setColor(vertexColorValue4, vertexColorValue5, vertexConsumerValue, 0);
          }
 
          VertexGuiUtils.updateBufferClose();
@@ -104,7 +104,7 @@ public final class VertexConsumerUtilsAmount {
 
    private static void handleVertexColor(Matrix4f matrix, ArrayList<float[]> arrayList, int vertexColorValue, int vertexColorLimit, float vertexConsumerFactor, float vertexColorFactor, float vertexColorFactor2, int vertexColorValue3, int vertexColorValue4, int vertexColorValue5) {
       int vertexColorDivisor = 2 * vertexColorLimit;
-      VertexConsumer beginBuffer = VertexGuiUtils.getBeginBuffer(DrawMode.TRIANGLE_STRIP);
+      VertexConsumer beginBuffer = VertexGuiUtils.getBeginBuffer(Mode.TRIANGLE_STRIP);
 
       for (int i = -vertexColorLimit; i <= vertexColorLimit; i++) {
          int vertexColorValue6 = (i % vertexColorValue + vertexColorValue) % vertexColorValue;
@@ -112,8 +112,8 @@ public final class VertexConsumerUtilsAmount {
          float vertexColorValue8 = vertexColorFactor2 * getAmount(vertexConsumerLimit, vertexConsumerFactor);
          int vertexColorValue9 = getValue((int)(vertexColorValue8 * 255.0F), 0, 255);
          float[] vertexColorValues = (float[])arrayList.get(vertexColorValue6);
-         beginBuffer.vertex(matrix, vertexColorValues[0], vertexColorValues[1], 0.0F).color(vertexColorValue3, vertexColorValue4, vertexColorValue5, vertexColorValue9);
-         beginBuffer.vertex(matrix, vertexColorValues[0] + vertexColorValues[2] * vertexColorFactor, vertexColorValues[1] + vertexColorValues[3] * vertexColorFactor, 0.0F).color(vertexColorValue3, vertexColorValue4, vertexColorValue5, 0);
+         beginBuffer.addVertex(matrix, vertexColorValues[0], vertexColorValues[1], 0.0F).setColor(vertexColorValue3, vertexColorValue4, vertexColorValue5, vertexColorValue9);
+         beginBuffer.addVertex(matrix, vertexColorValues[0] + vertexColorValues[2] * vertexColorFactor, vertexColorValues[1] + vertexColorValues[3] * vertexColorFactor, 0.0F).setColor(vertexColorValue3, vertexColorValue4, vertexColorValue5, 0);
       }
 
       VertexGuiUtils.updateBufferClose();

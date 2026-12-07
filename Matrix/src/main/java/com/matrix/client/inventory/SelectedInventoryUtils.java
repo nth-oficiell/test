@@ -1,13 +1,13 @@
 package com.matrix.client.inventory;
 
 import java.util.function.Predicate;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 
 public final class SelectedInventoryUtils {
-   private static final MinecraftClient selectedInventoryMinecraftCl = MinecraftClient.getInstance();
+   private static final Minecraft selectedInventoryMinecraftCl = Minecraft.getInstance();
    private static int selectedSlot = -1;
 
    private SelectedInventoryUtils() {
@@ -15,7 +15,7 @@ public final class SelectedInventoryUtils {
 
    public static void updateSelectedSlot() {
       if (selectedSlot != -1 && selectedInventoryMinecraftCl.player != null) {
-         PlayerInventory inventory = selectedInventoryMinecraftCl.player.getInventory();
+         Inventory inventory = selectedInventoryMinecraftCl.player.getInventory();
          if (inventory.getSelectedSlot() != selectedSlot) {
             inventory.setSelectedSlot(selectedSlot);
          }
@@ -27,7 +27,7 @@ public final class SelectedInventoryUtils {
    }
 
    public static int getValue(Item requiredItem) {
-      return getInstanceInventory(itemx -> itemx.isOf(requiredItem));
+      return getInstanceInventory(itemx -> itemx.is(requiredItem));
    }
 
    public static boolean isSelectedSlot() {
@@ -38,10 +38,10 @@ public final class SelectedInventoryUtils {
       if (selectedInventoryMinecraftCl.player == null) {
          return -1;
       } else {
-         PlayerInventory inventory = selectedInventoryMinecraftCl.player.getInventory();
+         Inventory inventory = selectedInventoryMinecraftCl.player.getInventory();
 
          for (int i = 0; i < 9; i++) {
-            ItemStack stack = inventory.getStack(i);
+            ItemStack stack = inventory.getItem(i);
             if (!stack.isEmpty() && predicate.test(stack)) {
                return i;
             }
@@ -53,7 +53,7 @@ public final class SelectedInventoryUtils {
 
    public static void handleSelectedSlot(int selectedSlot2) {
       if (selectedInventoryMinecraftCl.player != null && selectedSlot2 >= 0 && selectedSlot2 <= 8) {
-         PlayerInventory inventory = selectedInventoryMinecraftCl.player.getInventory();
+         Inventory inventory = selectedInventoryMinecraftCl.player.getInventory();
          if (selectedSlot == -1) {
             selectedSlot = inventory.getSelectedSlot();
          }

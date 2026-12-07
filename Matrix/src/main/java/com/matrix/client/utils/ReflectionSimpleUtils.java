@@ -1,15 +1,15 @@
 package com.matrix.client.utils;
 
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.GpuTextureView;
-import net.minecraft.client.gl.Framebuffer;
-import net.minecraft.client.gl.SimpleFramebuffer;
 import com.matrix.client.categories.visuals.CustomSky;
 
 public final class ReflectionSimpleUtils {
    private static boolean reflectionSkyFlag;
    private static boolean reflectionSkyActive;
-   private static SimpleFramebuffer simpleFramebuffer;
+   private static TextureTarget simpleFramebuffer;
    private static long reflectionSkyTime;
 
    private ReflectionSimpleUtils() {
@@ -25,13 +25,13 @@ public final class ReflectionSimpleUtils {
          } else {
             try {
                if (simpleFramebuffer == null) {
-                  simpleFramebuffer = new SimpleFramebuffer("matrix_sky_reflection", 512, 512, false);
+                  simpleFramebuffer = new TextureTarget("matrix_sky_reflection", 512, 512, false);
                   reflectionSkyFlag = false;
                }
 
                if (!reflectionSkyFlag || transformsDynamicValue - reflectionSkyTime >= 33000000L) {
-                  RenderSystem.getDevice().createCommandEncoder().clearColorTexture(simpleFramebuffer.getColorAttachment(), -16777216);
-                  reflectionSkyFlag = customSky.canWorldPlayer(simpleFramebuffer.getColorAttachmentView(), 512);
+                  RenderSystem.getDevice().createCommandEncoder().clearColorTexture(simpleFramebuffer.getColorTexture(), -16777216);
+                  reflectionSkyFlag = customSky.canWorldPlayer(simpleFramebuffer.getColorTextureView(), 512);
                   reflectionSkyTime = transformsDynamicValue;
                }
 
@@ -46,19 +46,19 @@ public final class ReflectionSimpleUtils {
    }
 
    public static GpuTextureView getAttachmentView() {
-      return simpleFramebuffer == null ? null : simpleFramebuffer.getColorAttachmentView();
+      return simpleFramebuffer == null ? null : simpleFramebuffer.getColorTextureView();
    }
 
    public static void updateSimpleFramebuffer() {
       if (simpleFramebuffer != null) {
-         simpleFramebuffer.delete();
+         simpleFramebuffer.destroyBuffers();
          simpleFramebuffer = null;
       }
 
       reflectionSkyFlag = false;
    }
 
-   public static Framebuffer getReflectionSimple() {
+   public static RenderTarget getReflectionSimple() {
       return reflectionSkyFlag ? simpleFramebuffer : null;
    }
 }

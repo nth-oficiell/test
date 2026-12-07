@@ -3,21 +3,21 @@ package com.matrix.client.categories.settings;
 import com.matrix.client.config.FriendNameStore;
 import com.matrix.client.gui.Button;
 import com.matrix.client.gui.DisabledEnabled;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.hit.EntityHitResult;
 import ai.auth.Module;
 import com.matrix.client.utils.IconsPngType;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.EntityHitResult;
 
 public class MiddleClickFriend extends Module {
    @Override
    protected void onButtonClick(Button button) {
       if (button.getValue() == 1) {
          if (button.getButton() == 2) {
-            if (mc.currentScreen == null && mc.player != null) {
-               if (mc.crosshairTarget instanceof EntityHitResult entityHitResult) {
+            if (mc.screen == null && mc.player != null) {
+               if (mc.hitResult instanceof EntityHitResult entityHitResult) {
                   Entity entity = entityHitResult.getEntity();
-                  if (entity instanceof PlayerEntity && entity != mc.player) {
+                  if (entity instanceof Player && entity != mc.player) {
                      String middleClickText = entity.getName().getString();
                      boolean rootLinked = FriendNameStore.containsFriendIgnoreCase(middleClickText);
                      FriendNameStore.toggleFriend(middleClickText);

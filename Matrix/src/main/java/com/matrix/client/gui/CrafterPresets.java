@@ -3,14 +3,14 @@ package com.matrix.client.gui;
 import com.matrix.client.config.ModuleConfigAutosave;
 import com.matrix.client.config.ModulePresetList;
 import java.util.List;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.minecraft.client.input.KeyInput;
-import net.minecraft.text.Text;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
 import com.matrix.client.utils.DisabledMaskData;
 
 public class CrafterPresets extends Screen implements GuiClickApi {
@@ -18,7 +18,7 @@ public class CrafterPresets extends Screen implements GuiClickApi {
    private final int toggleCellValue;
    private int presetToggleValue;
    private int disabledSlotsValue;
-   private TextFieldWidget textFieldWidget;
+   private EditBox textFieldWidget;
    private final ModulePresetList presetsJson;
    private int presetsValue;
    private String renameEmptyText = "";
@@ -33,7 +33,7 @@ public class CrafterPresets extends Screen implements GuiClickApi {
    }
 
    @Override
-   public boolean mouseClicked(Click click, boolean mouseClickedFlag) {
+   public boolean mouseClicked(MouseButtonEvent click, boolean mouseClickedFlag) {
       int x = (int)click.x();
       int y = (int)click.y();
 
@@ -54,7 +54,7 @@ public class CrafterPresets extends Screen implements GuiClickApi {
             ModulePresetList.Preset preset = (ModulePresetList.Preset)unmodifiableList.get(j);
             this.renameNothingText = preset.name();
             this.disabledSlotsValue = preset.mask();
-            this.textFieldWidget.setText(preset.name());
+            this.textFieldWidget.setValue(preset.name());
             if (mouseClickedFlag) {
                this.presetsJson.selectPreset(preset.name());
                this.renameEmptyText = "selected '" + preset.name() + "'";
@@ -69,9 +69,9 @@ public class CrafterPresets extends Screen implements GuiClickApi {
    }
 
    @Override
-   public boolean keyPressed(KeyInput keyInput) {
+   public boolean keyPressed(KeyEvent keyInput) {
       if (keyInput.key() == 256) {
-         this.close();
+         this.onClose();
          return true;
       } else {
          return super.keyPressed(keyInput);
@@ -82,7 +82,7 @@ public class CrafterPresets extends Screen implements GuiClickApi {
       if (this.renameNothingText == null) {
          this.renameEmptyText = "nothing to rename";
       } else {
-         String renameNothingText = this.textFieldWidget.getText();
+         String renameNothingText = this.textFieldWidget.getValue();
          if (this.presetsJson.renamePreset(this.renameNothingText, renameNothingText)) {
             this.renameNothingText = ModulePresetList.sanitizePresetName(renameNothingText);
             this.renameEmptyText = "renamed to '" + this.renameNothingText + "'";
@@ -94,7 +94,7 @@ public class CrafterPresets extends Screen implements GuiClickApi {
    }
 
    @Override
-   public void render(DrawContext context, int crafterPresetsLimit, int crafterPresetsLimit2, float crafterPresetsValue) {
+   public void render(GuiGraphics context, int crafterPresetsLimit, int crafterPresetsLimit2, float crafterPresetsValue) {
       int min2 = Math.min(400, this.width - 20);
       int min3 = Math.min(230, this.height - 20);
       int x1 = (this.width - min2) / 2;
@@ -102,7 +102,7 @@ public class CrafterPresets extends Screen implements GuiClickApi {
       context.fill(0, 0, this.width, this.height, -1610612736);
       context.fill(x1, y1, x1 + min2, y1 + min3, -267119072);
       context.fill(x1, y1, x1 + min2, y1 + 1, 1090519039);
-      context.drawText(this.textRenderer, "Crafter Presets  " + this.presetsJson.getSummaryString(), x1 + 10, y1 + 9, -1, false);
+      context.drawString(this.font, "Crafter Presets  " + this.presetsJson.getSummaryString(), x1 + 10, y1 + 9, -1, false);
       List unmodifiableList = this.presetsJson.getPresetList();
       String presets = this.presetsJson.getSelectedPresetName();
 
@@ -118,12 +118,12 @@ public class CrafterPresets extends Screen implements GuiClickApi {
             );
          }
 
-         context.drawText(this.textRenderer, (equalsIgnoreCase2 ? "\u2605 " : "  ") + preset.name(), this.presetsValue, crafterPresetsValue4 + 2, equalsIgnoreCase2 ? -10406 : -1644826, false);
-         context.drawText(this.textRenderer, DisabledMaskData.formatText(preset.mask()), this.presetsValue + this.crafterPresetsValue - 60, crafterPresetsValue4 + 2, -6643540, false);
+         context.drawString(this.font, (equalsIgnoreCase2 ? "\u2605 " : "  ") + preset.name(), this.presetsValue, crafterPresetsValue4 + 2, equalsIgnoreCase2 ? -10406 : -1644826, false);
+         context.drawString(this.font, DisabledMaskData.formatText(preset.mask()), this.presetsValue + this.crafterPresetsValue - 60, crafterPresetsValue4 + 2, -6643540, false);
       }
 
       if (unmodifiableList.isEmpty()) {
-         context.drawText(this.textRenderer, "no presets yet", this.presetsValue, this.mouseClickedValue + 2, -6643540, false);
+         context.drawString(this.font, "no presets yet", this.presetsValue, this.mouseClickedValue + 2, -6643540, false);
       }
 
       for (int j = 0; j < 9; j++) {
@@ -136,11 +136,11 @@ public class CrafterPresets extends Screen implements GuiClickApi {
             context.fill(x12, y12, x12 + this.toggleCellValue - 2, y12 + this.toggleCellValue - 2, 822083583);
          }
 
-         context.drawText(this.textRenderer, canFlag ? "X" : j + 1 + "", x12 + 7, y12 + 6, -1, false);
+         context.drawString(this.font, canFlag ? "X" : j + 1 + "", x12 + 7, y12 + 6, -1, false);
       }
 
-      context.drawText(
-         this.textRenderer,
+      context.drawString(
+         this.font,
          "disabled slots: "
             + DisabledMaskData.formatText(this.disabledSlotsValue)
             + (this.renameNothingText == null ? "  (new)" : "  (" + this.renameNothingText + ")"),
@@ -149,10 +149,10 @@ public class CrafterPresets extends Screen implements GuiClickApi {
          -5195576,
          false
       );
-      context.drawText(
-         this.textRenderer, "click a cell to toggle", this.renameDeleteValue + 3 * this.toggleCellValue + 8, this.presetToggleValue + 14, -6643540, false
+      context.drawString(
+         this.font, "click a cell to toggle", this.renameDeleteValue + 3 * this.toggleCellValue + 8, this.presetToggleValue + 14, -6643540, false
       );
-      context.drawText(this.textRenderer, this.renameEmptyText, x1 + 10, y1 + min3 - 38, -6631169, false);
+      context.drawString(this.font, this.renameEmptyText, x1 + 10, y1 + min3 - 38, -6631169, false);
       super.render(context, crafterPresetsLimit, crafterPresetsLimit2, crafterPresetsValue);
    }
 
@@ -164,7 +164,7 @@ public class CrafterPresets extends Screen implements GuiClickApi {
    }
 
    @Override
-   public boolean shouldPause() {
+   public boolean isPauseScreen() {
       return false;
    }
 
@@ -179,46 +179,46 @@ public class CrafterPresets extends Screen implements GuiClickApi {
       this.crafterPresetsValue = 150;
       this.renameDeleteValue = crafterPresetsValue3 + 190;
       this.presetToggleValue = crafterPresetsValue4 + 28;
-      this.textFieldWidget = new TextFieldWidget(
-         this.textRenderer, this.renameDeleteValue, this.presetToggleValue + 3 * this.toggleCellValue + 8, 190, 16, Text.literal("Preset name")
+      this.textFieldWidget = new EditBox(
+         this.font, this.renameDeleteValue, this.presetToggleValue + 3 * this.toggleCellValue + 8, 190, 16, Component.literal("Preset name")
       );
       this.textFieldWidget.setMaxLength(24);
       if (this.renameNothingText != null) {
-         this.textFieldWidget.setText(this.renameNothingText);
+         this.textFieldWidget.setValue(this.renameNothingText);
       }
 
-      this.addDrawableChild(this.textFieldWidget);
+      this.addRenderableWidget(this.textFieldWidget);
       int crafterPresetsValue5 = this.presetToggleValue + 3 * this.toggleCellValue + 30;
       byte crafterPresetsValue6 = 60;
       byte crafterPresetsValue7 = 16;
-      this.addDrawableChild(
-         ButtonWidget.builder(Text.literal("Save"), buttonWidget -> this.updateRenameLibrary()).dimensions(this.renameDeleteValue, crafterPresetsValue5, crafterPresetsValue6, crafterPresetsValue7).build()
+      this.addRenderableWidget(
+         Button.builder(Component.literal("Save"), buttonWidget -> this.updateRenameLibrary()).bounds(this.renameDeleteValue, crafterPresetsValue5, crafterPresetsValue6, crafterPresetsValue7).build()
       );
-      this.addDrawableChild(
-         ButtonWidget.builder(Text.literal("Rename"), buttonWidget2 -> this.updateRenameNothing()).dimensions(this.renameDeleteValue + 65, crafterPresetsValue5, crafterPresetsValue6, crafterPresetsValue7).build()
+      this.addRenderableWidget(
+         Button.builder(Component.literal("Rename"), buttonWidget2 -> this.updateRenameNothing()).bounds(this.renameDeleteValue + 65, crafterPresetsValue5, crafterPresetsValue6, crafterPresetsValue7).build()
       );
-      this.addDrawableChild(
-         ButtonWidget.builder(Text.literal("Delete"), buttonWidget3 -> this.updateRenameNothingRenameNothingText()).dimensions(this.renameDeleteValue + 130, crafterPresetsValue5, crafterPresetsValue6, crafterPresetsValue7).build()
+      this.addRenderableWidget(
+         Button.builder(Component.literal("Delete"), buttonWidget3 -> this.updateRenameNothingRenameNothingText()).bounds(this.renameDeleteValue + 130, crafterPresetsValue5, crafterPresetsValue6, crafterPresetsValue7).build()
       );
-      this.addDrawableChild(
-         ButtonWidget.builder(Text.literal("Select"), buttonWidget4 -> this.updateRenamePreset()).dimensions(this.renameDeleteValue, crafterPresetsValue5 + 20, crafterPresetsValue6, crafterPresetsValue7).build()
+      this.addRenderableWidget(
+         Button.builder(Component.literal("Select"), buttonWidget4 -> this.updateRenamePreset()).bounds(this.renameDeleteValue, crafterPresetsValue5 + 20, crafterPresetsValue6, crafterPresetsValue7).build()
       );
-      this.addDrawableChild(ButtonWidget.builder(Text.literal(this.getAppend()), buttonWidget5 -> {
+      this.addRenderableWidget(Button.builder(Component.literal(this.getAppend()), buttonWidget5 -> {
          this.presetsJson.setAutoApply(!this.presetsJson.isAutoApply());
-         buttonWidget5.setMessage(Text.literal(this.getAppend()));
+         buttonWidget5.setMessage(Component.literal(this.getAppend()));
          update();
-      }).dimensions(this.renameDeleteValue + 65, crafterPresetsValue5 + 20, 90, crafterPresetsValue7).build());
-      this.addDrawableChild(ButtonWidget.builder(Text.literal("Close"), buttonWidget6 -> this.close()).dimensions(crafterPresetsValue3 + crafterPresetsValue - 60, crafterPresetsValue4 + min2 - 24, 50, crafterPresetsValue7).build());
-      this.addDrawableChild(ButtonWidget.builder(Text.literal("New"), buttonWidget7 -> {
+      }).bounds(this.renameDeleteValue + 65, crafterPresetsValue5 + 20, 90, crafterPresetsValue7).build());
+      this.addRenderableWidget(Button.builder(Component.literal("Close"), buttonWidget6 -> this.onClose()).bounds(crafterPresetsValue3 + crafterPresetsValue - 60, crafterPresetsValue4 + min2 - 24, 50, crafterPresetsValue7).build());
+      this.addRenderableWidget(Button.builder(Component.literal("New"), buttonWidget7 -> {
          this.renameNothingText = null;
          this.disabledSlotsValue = 0;
-         this.textFieldWidget.setText("");
+         this.textFieldWidget.setValue("");
          this.renameEmptyText = "new preset";
-      }).dimensions(this.presetsValue, crafterPresetsValue4 + min2 - 24, 50, crafterPresetsValue7).build());
+      }).bounds(this.presetsValue, crafterPresetsValue4 + min2 - 24, 50, crafterPresetsValue7).build());
    }
 
    public CrafterPresets(Screen currentScreen, ModulePresetList presetsJson, Integer integer) {
-      super(Text.literal("Crafter Presets"));
+      super(Component.literal("Crafter Presets"));
       this.toggleCellValue = 22;
       this.currentScreen = currentScreen;
       this.presetsJson = presetsJson;
@@ -233,7 +233,7 @@ public class CrafterPresets extends Screen implements GuiClickApi {
    }
 
    private void updateRenameLibrary() {
-      String renameLibraryText = this.textFieldWidget.getText();
+      String renameLibraryText = this.textFieldWidget.getValue();
       if (this.presetsJson.savePreset(renameLibraryText, this.disabledSlotsValue)) {
          this.renameNothingText = ModulePresetList.sanitizePresetName(renameLibraryText);
          this.renameEmptyText = "saved '" + this.renameNothingText + "'";
@@ -261,7 +261,7 @@ public class CrafterPresets extends Screen implements GuiClickApi {
          if (this.presetsJson.deletePreset(this.renameNothingText)) {
             this.renameEmptyText = "deleted '" + this.renameNothingText + "'";
             this.renameNothingText = null;
-            this.textFieldWidget.setText("");
+            this.textFieldWidget.setValue("");
             this.disabledSlotsValue = 0;
             update();
          }
@@ -269,7 +269,7 @@ public class CrafterPresets extends Screen implements GuiClickApi {
    }
 
    @Override
-   public void close() {
-      MinecraftClient.getInstance().setScreen(this.currentScreen);
+   public void onClose() {
+      Minecraft.getInstance().setScreen(this.currentScreen);
    }
 }

@@ -32,9 +32,8 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import javax.sound.sampled.AudioFormat;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.sound.StaticSound;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.resources.Identifier;
 import com.matrix.client.gui.DisabledEnabled;
 import org.lwjgl.stb.STBVorbis;
 import org.lwjgl.stb.STBVorbisInfo;
@@ -46,6 +45,7 @@ import com.matrix.client.utils.C2Butterfly;
 import com.matrix.client.utils.C2Knife;
 import com.matrix.client.utils.C2Clips;
 import com.matrix.client.utils.KnifeSoundCues;
+import com.mojang.blaze3d.audio.SoundBuffer;
 
 public final class C2PackAudio {
    static final String SOUNDS_PACK = "sounds/c2pack/";
@@ -94,7 +94,7 @@ public final class C2PackAudio {
    }
 
    private static void toastInChat(String text, boolean success) {
-      MinecraftClient.getInstance().execute(() -> DisabledEnabled.getInstance().handleDisabledEnabled("Knife Pack", text, success));
+      Minecraft.getInstance().execute(() -> DisabledEnabled.getInstance().handleDisabledEnabled("Knife Pack", text, success));
    }
 
    public static String formatCompile(String compileText) {
@@ -312,7 +312,7 @@ public final class C2PackAudio {
       }
    }
 
-   public static CompletableFuture<StaticSound> getSupplyAsync(Identifier id) {
+   public static CompletableFuture<SoundBuffer> getSupplyAsync(Identifier id) {
       String packKnifeText = formatMatrixclientOgg(id);
       return CompletableFuture.supplyAsync(() -> {
          try {
@@ -331,7 +331,7 @@ public final class C2PackAudio {
                   packMuchTime = packMuchTime + packKnife.data().limit();
                }
 
-               return new StaticSound(packKnife.data(), packKnife.format());
+               return new SoundBuffer(packKnife.data(), packKnife.format());
             }
          } catch (IOException | RuntimeException e) {
             String text = packKnifeText == null ? String.valueOf(id) : packKnifeText;
@@ -549,7 +549,7 @@ public final class C2PackAudio {
          MATRIXCLIENT_OGG_MAP.put(identifierText, matrixclient_ogg_map);
       }
 
-      return Identifier.of("matrixclient", "c2pack/" + matrixclient_ogg_map);
+      return Identifier.fromNamespaceAndPath("matrixclient", "c2pack/" + matrixclient_ogg_map);
    }
 
    public static synchronized void updatePlayed() {

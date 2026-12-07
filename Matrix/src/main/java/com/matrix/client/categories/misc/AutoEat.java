@@ -5,10 +5,10 @@ import com.matrix.client.config.BooleanSetting;
 import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.IntegerSetting;
 import com.matrix.client.utils.IconsPngType;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.util.Hand;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 /**
  * Eats from the hotbar once hunger drops to the configured level, then puts the slot you were
@@ -32,7 +32,7 @@ public class AutoEat extends Module {
 
    @Override
    protected void onReset() {
-      if (mc.player == null || mc.interactionManager == null) {
+      if (mc.player == null || mc.gameMode == null) {
          this.stopEating();
          return;
       }
@@ -43,7 +43,7 @@ public class AutoEat extends Module {
 
       if (this.eating) {
          if (mc.player.isUsingItem()) {
-            mc.options.useKey.setPressed(true);
+            mc.options.keyUse.setDown(true);
             return;
          }
 
@@ -52,11 +52,11 @@ public class AutoEat extends Module {
          return;
       }
 
-      if (mc.currentScreen != null || this.cooldown > 0) {
+      if (mc.screen != null || this.cooldown > 0) {
          return;
       }
 
-      int foodLevel = mc.player.getHungerManager().getFoodLevel();
+      int foodLevel = mc.player.getFoodData().getFoodLevel();
       if (foodLevel > this.eatAt.getValue()) {
          return;
       }
@@ -68,19 +68,19 @@ public class AutoEat extends Module {
 
       this.previousSlot = mc.player.getInventory().getSelectedSlot();
       mc.player.getInventory().setSelectedSlot(slot);
-      mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
-      mc.options.useKey.setPressed(true);
+      mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
+      mc.options.keyUse.setDown(true);
       this.eating = true;
    }
 
    private int findFoodSlot(int foodLevel) {
       for (int slot = 0; slot < 9; slot++) {
-         ItemStack stack = mc.player.getInventory().getStack(slot);
-         if (stack.isEmpty() || !stack.contains(DataComponentTypes.FOOD)) {
+         ItemStack stack = mc.player.getInventory().getItem(slot);
+         if (stack.isEmpty() || !stack.has(DataComponents.FOOD)) {
             continue;
          }
 
-         boolean golden = stack.isOf(Items.GOLDEN_APPLE) || stack.isOf(Items.ENCHANTED_GOLDEN_APPLE);
+         boolean golden = stack.is(Items.GOLDEN_APPLE) || stack.is(Items.ENCHANTED_GOLDEN_APPLE);
          if (golden && !this.goldenApples.isEnabled() && foodLevel > 6) {
             continue;
          }
@@ -93,7 +93,7 @@ public class AutoEat extends Module {
 
    private void stopEating() {
       if (this.eating) {
-         mc.options.useKey.setPressed(false);
+         mc.options.keyUse.setDown(false);
          this.eating = false;
       }
 

@@ -1,12 +1,12 @@
 package com.matrix.client.render;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.awt.Color;
-import net.minecraft.client.util.math.MatrixStack;
 import org.joml.Matrix4f;
 
 public class PeekMatrixUtils {
    public static void handle(
-      float peekMatrixValue, float peekMatrixValue2, float n3, float n4, float iconSize, Color color, float f2, float panelSamplerValue, boolean peekMatrixFlag, MatrixStack matrixStack
+      float peekMatrixValue, float peekMatrixValue2, float n3, float n4, float iconSize, Color color, float f2, float panelSamplerValue, boolean peekMatrixFlag, PoseStack matrixStack
    ) {
       handlePeekPosition(peekMatrixValue, peekMatrixValue2, n3, n4, iconSize, color, f2, panelSamplerValue, peekMatrixFlag, matrixStack, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F);
    }
@@ -21,7 +21,7 @@ public class PeekMatrixUtils {
       float f2,
       float panelSamplerValue,
       boolean peekPositionFlag,
-      MatrixStack matrixStack,
+      PoseStack matrixStack,
       float peekPositionValue8,
       float peekPositionValue9,
       float peekPositionValue10,
@@ -35,7 +35,7 @@ public class PeekMatrixUtils {
       int peekPositionValue15 = (int)(peekPositionValue2 + n4);
       float framebufferHeight = MatrixRoundedUtils.getFramebufferHeight();
       float max16 = Math.max(2.0F, f2 + 2.0F);
-      Matrix4f positionMatrix = matrixStack.peek().getPositionMatrix();
+      Matrix4f positionMatrix = matrixStack.last().pose();
       MatrixRoundedUtils.handleRectRounded(
          positionMatrix,
          glowSize2 - max16,

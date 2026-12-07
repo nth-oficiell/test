@@ -9,11 +9,11 @@ import com.matrix.client.entity.EntityPlayerUtilsLiving;
 import com.matrix.client.entity.EntityPlayerUtilsLiving.Options;
 import com.matrix.client.world.MathClampUtils;
 import java.util.concurrent.ThreadLocalRandom;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.s2c.play.EntityVelocityUpdateS2CPacket;
-import net.minecraft.network.packet.s2c.play.ExplosionS2CPacket;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundExplodePacket;
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import com.matrix.client.utils.KnockbackMath;
 import ai.auth.Module;
 import com.matrix.client.utils.DisconnectMultiplayerHandler;
@@ -24,7 +24,7 @@ import com.matrix.client.utils.IconsPngType;
 public class KnockbackDelay extends Module implements DisconnectMultiplayerHandler {
    private final BooleanSetting booleanBase;
    private final RangeSetting groundDelay;
-   private ClientPlayerEntity player;
+   private LocalPlayer player;
    private volatile long waterKnockbackTime;
    private volatile long waterKnockbackTimeKnockbackW;
    private int groundTicks;
@@ -71,7 +71,7 @@ public class KnockbackDelay extends Module implements DisconnectMultiplayerHandl
       this.updateKnockbackWater();
    }
 
-   private void handleKnockbackWater(ClientPlayerEntity clientPlayerEntity) {
+   private void handleKnockbackWater(LocalPlayer clientPlayerEntity) {
       long waterKnockbackTime = this.waterKnockbackTimeKnockbackW;
       if (waterKnockbackTime >= 0L) {
          if (waterKnockbackTime != this.knockbackWaterValue) {
@@ -94,20 +94,20 @@ public class KnockbackDelay extends Module implements DisconnectMultiplayerHandl
    }
 
    private static boolean canKnockbackEntity(Packet<?> packet, int knockbackEntityValue) {
-      return packet instanceof EntityVelocityUpdateS2CPacket entityVelocityUpdateS2CPacke
-         ? entityVelocityUpdateS2CPacke.getEntityId() == knockbackEntityValue
-         : packet instanceof ExplosionS2CPacket explosionS2CPacket && explosionS2CPacket.playerKnockback().isPresent();
+      return packet instanceof ClientboundSetEntityMotionPacket entityVelocityUpdateS2CPacke
+         ? entityVelocityUpdateS2CPacke.getId() == knockbackEntityValue
+         : packet instanceof ClientboundExplodePacket explosionS2CPacket && explosionS2CPacket.playerKnockback().isPresent();
    }
 
-   private boolean canYawPlayers(ClientPlayerEntity player) {
-      double yawPlayersValue = MathClampUtils.isClampActive() ? MathClampUtils.getYaw() : player.getYaw();
+   private boolean canYawPlayers(LocalPlayer player) {
+      double yawPlayersValue = MathClampUtils.isClampActive() ? MathClampUtils.getYaw() : player.getYRot();
 
-      for (AbstractClientPlayerEntity abstractClientPlayerEntity : FrameSnapshot.players()) {
+      for (AbstractClientPlayer abstractClientPlayerEntity : FrameSnapshot.players()) {
          if (abstractClientPlayerEntity != player
             && EntityPlayerUtilsLiving.canSpectatorDead(abstractClientPlayerEntity, Options.INSTANCE2)
             && !(player.distanceTo(abstractClientPlayerEntity) >= 5.0)
             && KnockbackMath.isFacingWithinDegrees(yawPlayersValue, player.getX(), player.getZ(), abstractClientPlayerEntity.getX(), abstractClientPlayerEntity.getZ(), 45.0)
-            && KnockbackMath.isFacingWithinDegrees(abstractClientPlayerEntity.getYaw(), abstractClientPlayerEntity.getX(), abstractClientPlayerEntity.getZ(), player.getX(), player.getZ(), 90.0)) {
+            && KnockbackMath.isFacingWithinDegrees(abstractClientPlayerEntity.getYRot(), abstractClientPlayerEntity.getX(), abstractClientPlayerEntity.getZ(), player.getX(), player.getZ(), 90.0)) {
             return true;
          }
       }
@@ -117,8 +117,8 @@ public class KnockbackDelay extends Module implements DisconnectMultiplayerHandl
 
    @Override
    protected void onReset() {
-      ClientPlayerEntity player = mc.player;
-      if (player != null && mc.world != null) {
+      LocalPlayer player = mc.player;
+      if (player != null && mc.level != null) {
          if (player != this.player) {
             if (this.player != null) {
                ConnectionTimeUtils.Inbound.handle(this);
@@ -128,7 +128,7 @@ public class KnockbackDelay extends Module implements DisconnectMultiplayerHandl
             this.groundTicks = 0;
          }
 
-         this.groundTicks = player.isOnGround() ? Math.min(this.groundTicks + 1, 1000) : 0;
+         this.groundTicks = player.onGround() ? Math.min(this.groundTicks + 1, 1000) : 0;
          this.iIiPlan = this.canTouchingWater(player)
             ? new KnockbackDelay.Plan(
                player.getId(),
@@ -173,11 +173,11 @@ public class KnockbackDelay extends Module implements DisconnectMultiplayerHandl
       this.updateKnockbackWater();
    }
 
-   private boolean canTouchingWater(ClientPlayerEntity player2) {
+   private boolean canTouchingWater(LocalPlayer player2) {
       if (this.integerHelper.getValue() <= 0) {
          return false;
       } else {
-         return this.booleanBase.isEnabled() && player2.isTouchingWater() ? false : this.canYawPlayers(player2);
+         return this.booleanBase.isEnabled() && player2.isInWater() ? false : this.canYawPlayers(player2);
       }
    }
 

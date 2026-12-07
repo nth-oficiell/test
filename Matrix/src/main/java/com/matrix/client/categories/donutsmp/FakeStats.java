@@ -7,9 +7,9 @@ import com.matrix.client.config.StringBase;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.regex.Pattern;
-import net.minecraft.text.MutableText;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import ai.auth.Module;
 import com.matrix.client.utils.TextMutableUtils;
 import com.matrix.client.utils.IconsPngType;
@@ -97,11 +97,11 @@ public class FakeStats extends Module {
                return false;
             } else {
                String formatTexts = TextMutableUtils.formatAbbreviatedNumber(this.getFakeBalance());
-               MutableText append = Text.empty()
-                  .append(Text.literal("You have ").formatted(Formatting.GRAY))
-                  .append(Text.literal(formatTexts).formatted(Formatting.GREEN));
-               mc.player.sendMessage(append, false);
-               mc.player.sendMessage(append, true);
+               MutableComponent append = Component.empty()
+                  .append(Component.literal("You have ").withStyle(ChatFormatting.GRAY))
+                  .append(Component.literal(formatTexts).withStyle(ChatFormatting.GREEN));
+               mc.player.displayClientMessage(append, false);
+               mc.player.displayClientMessage(append, true);
                return true;
             }
          }
@@ -110,7 +110,7 @@ public class FakeStats extends Module {
       }
    }
 
-   private Text rewriteSidebarLine(Text base, boolean fakeStatsFlag) {
+   private Component rewriteSidebarLine(Component base, boolean fakeStatsFlag) {
       if (this.isEnabled() && this.sidebar.isEnabled()) {
          String replaceAll = stripColorCodes(base.getString());
          if (replaceAll.isBlank()) {
@@ -124,7 +124,7 @@ public class FakeStats extends Module {
       }
    }
 
-   public Text rewriteLineFirstPass(Text text) {
+   public Component rewriteLineFirstPass(Component text) {
       return this.rewriteSidebarLine(text, true);
    }
 
@@ -184,7 +184,7 @@ public class FakeStats extends Module {
       this.fakeBalance = Math.max(0.0, this.fakeBalance - Math.max(0.0, fakeStatsBound));
    }
 
-   private Text replaceLineValue(int fakeStatsValue, String fakeStatsText, Text base) {
+   private Component replaceLineValue(int fakeStatsValue, String fakeStatsText, Component base) {
       if (!this.moneyInput.getCurrentText().isBlank() && this.matchesSidebarLine(this.moneyLine.getValue(), fakeStatsValue, fakeStatsText, MONEY_KEYWORDS)) {
          return TextMutableUtils.replaceLastNumber(base, this.getFormattedBalance());
       } else if (!this.shards.getCurrentText().isBlank() && this.matchesSidebarLine(this.shardsLine.getValue(), fakeStatsValue, fakeStatsText, SHARD_KEYWORDS)) {
@@ -210,7 +210,7 @@ public class FakeStats extends Module {
       this.refreshBalanceFromInput();
    }
 
-   public Text rewriteLineSecondPass(Text text) {
+   public Component rewriteLineSecondPass(Component text) {
       return this.rewriteSidebarLine(text, false);
    }
 }

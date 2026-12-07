@@ -3,9 +3,9 @@ package com.matrix.client.config;
 import com.matrix.client.inventory.IngotBallUtils;
 import com.matrix.client.inventory.OfferTrade;
 import com.matrix.client.inventory.ProtectionCurseUtils;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 import com.google.gson.JsonObject;
-import net.minecraft.item.Item;
-import net.minecraft.item.Items;
 
 public final class VillagerTradeRule {
    public String enchant;

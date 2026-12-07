@@ -7,12 +7,9 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.command.OrderedRenderCommandQueue;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.client.util.math.MatrixStack.Entry;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import com.matrix.client.utils.C2Knife;
@@ -21,6 +18,9 @@ import com.matrix.client.utils.C2Model;
 import com.matrix.client.utils.KnifeFinish;
 import com.matrix.client.utils.KnifeFinishTextures;
 import com.matrix.client.utils.KnifeRig;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.PoseStack.Pose;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.matrix.client.utils.C2PackAudio;
 import com.matrix.client.utils.C2Assets;
 import com.matrix.client.utils.C2Frame;
@@ -77,7 +77,7 @@ public final class C2Preview {
    }
 
    public static boolean canButterfly(
-      MatrixStack matrixStack, OrderedRenderCommandQueue orderedRenderCommandQueue, KnifeFinish.Finish finish, String butterflyText, float butterflyValue, boolean butterflyFlag, int bladeCustomValue
+      PoseStack matrixStack, SubmitNodeCollector orderedRenderCommandQueue, KnifeFinish.Finish finish, String butterflyText, float butterflyValue, boolean butterflyFlag, int bladeCustomValue
    ) {
       return canMatrixPop(C2Knife.BUTTERFLY, matrixStack, orderedRenderCommandQueue, finish, butterflyText, butterflyValue, butterflyFlag, bladeCustomValue);
    }
@@ -131,14 +131,14 @@ public final class C2Preview {
       }
    }
 
-   private static void handleLightNormal(float[] lightNormalValues, Entry entry, VertexConsumer vertices, int lightNormalValue) {
+   private static void handleLightNormal(float[] lightNormalValues, Pose entry, VertexConsumer vertices, int lightNormalValue) {
       for (int i = 0; i < lightNormalValues.length; i += 8) {
-         vertices.vertex(entry, lightNormalValues[i], lightNormalValues[i + 1], lightNormalValues[i + 2])
-            .color(-1)
-            .texture(lightNormalValues[i + 3], lightNormalValues[i + 4])
-            .overlay(OverlayTexture.DEFAULT_UV)
-            .light(lightNormalValue)
-            .normal(entry, lightNormalValues[i + 5], lightNormalValues[i + 6], lightNormalValues[i + 7]);
+         vertices.addVertex(entry, lightNormalValues[i], lightNormalValues[i + 1], lightNormalValues[i + 2])
+            .setColor(-1)
+            .setUv(lightNormalValues[i + 3], lightNormalValues[i + 4])
+            .setOverlay(OverlayTexture.NO_OVERLAY)
+            .setLight(lightNormalValue)
+            .setNormal(entry, lightNormalValues[i + 5], lightNormalValues[i + 6], lightNormalValues[i + 7]);
       }
    }
 
@@ -156,7 +156,7 @@ public final class C2Preview {
    }
 
    private static boolean canBladeCustom(
-      C2Model c2Model, Matrix4f[] matrix4fs, MatrixStack matrixStack, OrderedRenderCommandQueue orderedRenderCommandQueue, int bladeCustomValue, KnifeFinishTextures.Skin skin2
+      C2Model c2Model, Matrix4f[] matrix4fs, PoseStack matrixStack, SubmitNodeCollector orderedRenderCommandQueue, int bladeCustomValue, KnifeFinishTextures.Skin skin2
    ) {
       int bladeCustomLimit = C2Frame.downBladeTexts.length;
       Matrix4f[] matrixModel = C2Renderer.getMatrixModel(c2Model);
@@ -172,16 +172,16 @@ public final class C2Preview {
          int bladeTexts = C2Frame.getBladeTexts(c2Model, j);
          KnifeMesh texturesKnife2 = KnifeMesh.getTexturesKnife(C2Frame.downBladeTexts[j]);
          KnifeFinish.Skin skins = skin2.getSkins(j);
-         matrixStack.push();
+         matrixStack.pushPose();
 
          try {
-            matrixStack.multiplyPositionMatrix(MATRIX4F.set(matrix4fs[bladeTexts]).mul(matrixModel[j]));
-            orderedRenderCommandQueue.submitCustom(matrixStack, skin2.renderLayerMatrixrenderKnife, (entry, skin) -> texturesKnife2.handleAmountsLight(entry, skin, bladeCustomValue, OverlayTexture.DEFAULT_UV, skins));
+            matrixStack.mulPose(MATRIX4F.set(matrix4fs[bladeTexts]).mul(matrixModel[j]));
+            orderedRenderCommandQueue.submitCustomGeometry(matrixStack, skin2.renderLayerMatrixrenderKnife, (entry, skin) -> texturesKnife2.handleAmountsLight(entry, skin, bladeCustomValue, OverlayTexture.NO_OVERLAY, skins));
             if (skin2.canLayerRender(j)) {
-               orderedRenderCommandQueue.getBatchingQueue(1).submitCustom(matrixStack, skin2.renderLayer, (skin, mesh) -> texturesKnife2.handleAmounts(skin, mesh, skins));
+               orderedRenderCommandQueue.order(1).submitCustomGeometry(matrixStack, skin2.renderLayer, (skin, mesh) -> texturesKnife2.handleAmounts(skin, mesh, skins));
             }
          } finally {
-            matrixStack.pop();
+            matrixStack.popPose();
          }
       }
 
@@ -200,7 +200,7 @@ public final class C2Preview {
    }
 
    public static boolean canMatrixPop(
-      C2Knife c2Knife, MatrixStack matrixStack, OrderedRenderCommandQueue orderedRenderCommandQueue, KnifeFinish.Finish finish, String matrixPopText, float matrixPopValue, boolean matrixPopFlag, int bladeCustomValue
+      C2Knife c2Knife, PoseStack matrixStack, SubmitNodeCollector orderedRenderCommandQueue, KnifeFinish.Finish finish, String matrixPopText, float matrixPopValue, boolean matrixPopFlag, int bladeCustomValue
    ) {
       if (!canFlag(c2Knife)) {
          return false;
@@ -216,30 +216,30 @@ public final class C2Preview {
          }
 
          MATRIX4_FMATRIX4F.translate(-frame.matrixPopVector3f.x, -frame.matrixPopVector3f.y, -frame.matrixPopVector3f.z).mul(MATRIX4F4);
-         matrixStack.push();
+         matrixStack.pushPose();
 
          try {
-            matrixStack.multiplyPositionMatrix(MATRIX4_FMATRIX4F);
+            matrixStack.mulPose(MATRIX4_FMATRIX4F);
             KnifeFinishTextures.Skin skin = c2Knife.isClassics() ? KnifeFinishTextures.getTimeRigs(KnifeRig.INSTANCE, finish) : null;
             if (skin == null || !canBladeCustom(c2Model, matrix4fs, matrixStack, orderedRenderCommandQueue, bladeCustomValue, skin)) {
-               RenderLayer noCull = C2Renderer.getNoCull(frame.loaded);
+               RenderType noCull = C2Renderer.getNoCull(frame.loaded);
 
                for (int i = 0; i < c2Model.meshModelBones.length; i++) {
                   if (frame.matrixPopFlags[i] && !(Math.abs(matrix4fs[i].determinant3x3()) < 1.0E-10F)) {
                      float[] vertices = c2Model.meshModelBones[i].vertices();
-                     matrixStack.push();
+                     matrixStack.pushPose();
 
                      try {
-                        matrixStack.multiplyPositionMatrix(matrix4fs[i]);
-                        orderedRenderCommandQueue.submitCustom(matrixStack, noCull, (lightx, vertices2) -> handleLightNormal(vertices, lightx, vertices2, bladeCustomValue));
+                        matrixStack.mulPose(matrix4fs[i]);
+                        orderedRenderCommandQueue.submitCustomGeometry(matrixStack, noCull, (lightx, vertices2) -> handleLightNormal(vertices, lightx, vertices2, bladeCustomValue));
                      } finally {
-                        matrixStack.pop();
+                        matrixStack.popPose();
                      }
                   }
                }
             }
          } finally {
-            matrixStack.pop();
+            matrixStack.popPose();
          }
 
          return true;

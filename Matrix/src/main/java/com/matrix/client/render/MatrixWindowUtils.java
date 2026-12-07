@@ -2,10 +2,10 @@ package com.matrix.client.render;
 
 import com.matrix.client.gui.MatrixPeekUtilsRender;
 import com.mojang.blaze3d.systems.RenderPass;
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.ArrayDeque;
 import java.util.Deque;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.client.Minecraft;
 import org.joml.Matrix4f;
 
 public final class MatrixWindowUtils {
@@ -36,16 +36,16 @@ public final class MatrixWindowUtils {
    }
 
    public static void handleDequeWindow(int dequeWindowFactor, int dequeWindowFactor2, int dequeWindowFactor3, int dequeWindowFactor4) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      double scaleFactor = instance.getWindow().getScaleFactor();
-      int framebufferHeight = instance.getWindow().getFramebufferHeight();
+      Minecraft instance = Minecraft.getInstance();
+      double scaleFactor = instance.getWindow().getGuiScale();
+      int framebufferHeight = instance.getWindow().getHeight();
       double y12 = dequeWindowFactor;
       double x22 = dequeWindowFactor2;
       double y22 = dequeWindowFactor3;
       double x12 = dequeWindowFactor4;
-      MatrixStack matrixStack = MatrixPeekUtilsRender.getMatrixStack();
+      PoseStack matrixStack = MatrixPeekUtilsRender.getMatrixStack();
       if (matrixStack != null) {
-         Matrix4f positionMatrix = matrixStack.peek().getPositionMatrix();
+         Matrix4f positionMatrix = matrixStack.last().pose();
          if (MatrixRoundedUtils.canFlag(positionMatrix)) {
             y12 = dequeWindowFactor * positionMatrix.m00() + positionMatrix.m30();
             y22 = dequeWindowFactor3 * positionMatrix.m00() + positionMatrix.m30();

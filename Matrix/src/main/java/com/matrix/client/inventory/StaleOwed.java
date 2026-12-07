@@ -20,19 +20,19 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.function.Predicate;
-import net.minecraft.block.Blocks;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.BlockPos.Mutable;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.BlockPos.MutableBlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.HumanAimRotator;
 import com.matrix.client.utils.HotbarSlotSwitcher;
 import com.matrix.client.utils.HotbarSlotRules;
@@ -69,7 +69,7 @@ public final class StaleOwed {
    private float costOwedPlan;
    private PosBlockUtilsSelf.Plan posBlockData;
    private final Map<Long, StaleOwed.Strike> forcedRefusedStrikeMap = new HashMap<>();
-   private Predicate<Vec3d> predicate;
+   private Predicate<Vec3> predicate;
    public static final String STALE_HIT = "stale hit";
    private StaleOwed.Fire firedFire;
    private long idleTimeVecPos;
@@ -80,7 +80,7 @@ public final class StaleOwed {
    private final UnsafeCharge nether;
    public static final String UNPLACED = "unplaced";
    public static final String ARMED = "armed";
-   private Vec3d vecPosVec3d;
+   private Vec3 vecPosVec3d;
    private long startIdleTime;
    private boolean killGoneFlag;
    public static final String PLACED = "placed";
@@ -120,7 +120,7 @@ public final class StaleOwed {
    }
 
    private static float getSelfInstance(SelfPopData selfPopData, BlockPos pos, int selfValue) {
-      ClientPlayerEntity player = MinecraftClient.getInstance().player;
+      LocalPlayer player = Minecraft.getInstance().player;
       if (player != null && selfPopData.self() != null) {
          float boxBounding = EntityCenterUtils.getBoxBounding(pos, null, null);
          return PosBlockUtilsBonus.getScaledInstance(
@@ -260,8 +260,8 @@ public final class StaleOwed {
          } else {
             VecBlockingData target = selfPopData.target();
             AbsorptionPosData self = selfPopData.self();
-            Vec3d pos = self.pos();
-            Vec3d vec3d = self.eye() != null ? self.eye() : pos;
+            Vec3 pos = self.pos();
+            Vec3 vec3d = self.eye() != null ? self.eye() : pos;
             boolean staleNetherFlag = pos != null
                && vec3d != null
                && canFlag(BlockEntityUtils.getMinMax(vec3d, BlockEntityUtils.getBoxForBlockPos(immutable)), BlockPosUtilsRespawn.getRangeInteraction());
@@ -285,8 +285,8 @@ public final class StaleOwed {
                float armorEntity = this.getArmorEntity(target, immutable, getValue(getValue(this.nether.getCoverArmedType(), chargesRespawn), selfPopData.targetReadyIn()));
                boolean staleNetherFlag2 = this.canFreshTaken(selfPopData) && !canFlagForLong(this.startIdleTime, this.clientInstance.getTime()) && !this.netherDoneActive;
                boolean staleNetherFlag3 = canFlagForInt(chargesRespawn, selfPopData.targetReadyIn()) || chargesRespawn >= 1 && this.canEntityArmor(selfPopData, immutable);
-               Vec3d vec3d2 = self.velocity() == null ? Vec3d.ZERO : self.velocity();
-               Vec3d vec3d3 = target.pos() != null ? target.pos() : target.entity().getEntityPos();
+               Vec3 vec3d2 = self.velocity() == null ? Vec3.ZERO : self.velocity();
+               Vec3 vec3d3 = target.pos() != null ? target.pos() : target.entity().position();
                boolean staleNetherFlag4 = pos != null
                   && vec3d3 != null
                   && canFlag(pos.x, pos.z, vec3d2.x, vec3d2.z, vec3d3.x, vec3d3.z, immutable.getX() + 0.5, immutable.getZ() + 0.5);
@@ -336,16 +336,16 @@ public final class StaleOwed {
       }
    }
 
-   private Predicate<Vec3d> getPredicate(Predicate<Vec3d> predicate, ClientWorld world) {
+   private Predicate<Vec3> getPredicate(Predicate<Vec3> predicate, ClientLevel world) {
       return anchorsOnlyx -> {
          if (anchorsOnlyx == null) {
             return true;
          } else {
-            BlockPos floored = BlockPos.ofFloored(anchorsOnlyx);
+            BlockPos floored = BlockPos.containing(anchorsOnlyx);
             if (this.canForcedPos(floored)) {
                return true;
             } else {
-               return world != null && !world.getBlockState(floored).isOf(Blocks.RESPAWN_ANCHOR) ? true : predicate != null && predicate.test(anchorsOnlyx);
+               return world != null && !world.getBlockState(floored).is(Blocks.RESPAWN_ANCHOR) ? true : predicate != null && predicate.test(anchorsOnlyx);
             }
          }
       };
@@ -370,14 +370,14 @@ public final class StaleOwed {
       }
    }
 
-   private static boolean canEyeEntity(Box box, Vec3d vec, List<VecBlockingData> list) {
+   private static boolean canEyeEntity(AABB box, Vec3 vec, List<VecBlockingData> list) {
       if (vec != null && BlockEntityUtils.getMinMax(vec, box) <= 4.5) {
          return true;
       } else if (list == null) {
          return false;
       } else {
          for (VecBlockingData vecBlockingData : list) {
-            Vec3d vec3d = vecBlockingData == null ? null : (vecBlockingData.eye() != null ? vecBlockingData.eye() : (vecBlockingData.entity() != null ? vecBlockingData.entity().getEyePos() : null));
+            Vec3 vec3d = vecBlockingData == null ? null : (vecBlockingData.eye() != null ? vecBlockingData.eye() : (vecBlockingData.entity() != null ? vecBlockingData.entity().getEyePosition() : null));
             if (vec3d != null && BlockEntityUtils.getMinMax(vec3d, box) <= 4.5) {
                return true;
             }
@@ -427,7 +427,7 @@ public final class StaleOwed {
       }
    }
 
-   public Vec3d getVecPos(SelfPopData selfPopData, ComboTradeData comboTradeData, CenterVecData centerVecData) {
+   public Vec3 getVecPos(SelfPopData selfPopData, ComboTradeData comboTradeData, CenterVecData centerVecData) {
       if (!this.nether.isCoverArmedType() && selfPopData != null && comboTradeData != null && selfPopData.target() != null) {
          PosBlockUtilsSelf.Plan posBlockData = this.posBlockData;
          if (posBlockData == null || posBlockData.anchor() == null || this.formatGlowstoneSneaking(selfPopData) != null) {
@@ -451,22 +451,22 @@ public final class StaleOwed {
       }
    }
 
-   static Vec3d getPosFloored(VecBlockingData vecBlockingData, AbsorptionPosData absorptionPosData, ClientWorld world) {
+   static Vec3 getPosFloored(VecBlockingData vecBlockingData, AbsorptionPosData absorptionPosData, ClientLevel world) {
       if (vecBlockingData != null && absorptionPosData != null && world != null && absorptionPosData.pos() != null && vecBlockingData.onGround()) {
          BowGappleType main = vecBlockingData.main();
          if (main != BowGappleType.CRYSTAL && main != BowGappleType.OBSIDIAN && main != BowGappleType.ANCHOR && main != BowGappleType.GLOWSTONE) {
             return null;
          } else {
-            Vec3d vec3d = vecBlockingData.serverPos() != null ? vecBlockingData.serverPos() : vecBlockingData.pos();
+            Vec3 vec3d = vecBlockingData.serverPos() != null ? vecBlockingData.serverPos() : vecBlockingData.pos();
             if (vec3d == null) {
                return null;
-            } else if (!IframeComboUtils.canFlag(BlockStateUtilsDirections.getOffsetDirections(world, BlockPos.ofFloored(vec3d.x, vec3d.y + 0.001, vec3d.z)), true)) {
+            } else if (!IframeComboUtils.canFlag(BlockStateUtilsDirections.getOffsetDirections(world, BlockPos.containing(vec3d.x, vec3d.y + 0.001, vec3d.z)), true)) {
                return null;
             } else {
                double deltaX = absorptionPosData.pos().x - vec3d.x;
                double deltaZ = absorptionPosData.pos().z - vec3d.z;
                double hypot = Math.hypot(deltaX, deltaZ);
-               return hypot > 1.0E-6 && !(hypot > 6.0) ? new Vec3d(deltaX / hypot, 0.0, deltaZ / hypot) : null;
+               return hypot > 1.0E-6 && !(hypot > 6.0) ? new Vec3(deltaX / hypot, 0.0, deltaZ / hypot) : null;
             }
          }
       } else {
@@ -574,33 +574,33 @@ public final class StaleOwed {
          this.longValue = null;
          this.firedFire = StaleOwed.Fire.INSTANCE;
          this.owedAmountFired = 0.0;
-         ClientPlayerEntity player = MinecraftClient.getInstance().player;
-         if (!this.doneFiredMap.isEmpty() && selfPopData.target() != null && selfPopData.target().entity() != null && player != null && MinecraftClient.getInstance().world != null) {
+         LocalPlayer player = Minecraft.getInstance().player;
+         if (!this.doneFiredMap.isEmpty() && selfPopData.target() != null && selfPopData.target().entity() != null && player != null && Minecraft.getInstance().level != null) {
             long tick = selfPopData.tick();
             this.doneFiredMap
                .entrySet()
-               .removeIf(entry -> BlockPosUtilsRespawn.getChargesRespawn(BlockPos.fromLong(entry.getKey())) < 0 || tick - entry.getValue().since() > 200L);
-            Vec3d eyePos = player.getEyePos();
+               .removeIf(entry -> BlockPosUtilsRespawn.getChargesRespawn(BlockPos.of(entry.getKey())) < 0 || tick - entry.getValue().since() > 200L);
+            Vec3 eyePos = player.getEyePosition();
             double rangeInteraction = BlockPosUtilsRespawn.getRangeInteraction();
-            Vec3d entityPos = selfPopData.target().entity().getEntityPos();
+            Vec3 entityPos = selfPopData.target().entity().position();
             ArrayList arrayList = new ArrayList(this.doneFiredMap.size());
 
             for (Entry entryItem : this.doneFiredMap.entrySet()) {
-               BlockPos long2 = BlockPos.fromLong((Long)entryItem.getKey());
+               BlockPos long2 = BlockPos.of((Long)entryItem.getKey());
                StaleOwed.Owed owed = (StaleOwed.Owed)entryItem.getValue();
                if (tick >= owed.retryAt()
                   && !this.canPosBlock(long2)
                   && !(BlockEntityUtils.getMinMax(eyePos, BlockEntityUtils.getBoxForBlockPos(long2)) > rangeInteraction)
-                  && (this.predicate == null || !this.predicate.test(Vec3d.ofCenter(long2)))) {
+                  && (this.predicate == null || !this.predicate.test(Vec3.atCenterOf(long2)))) {
                   arrayList.add(entryItem);
                }
             }
 
-            arrayList.sort(Comparator.comparingDouble(his -> Vec3d.ofCenter(BlockPos.fromLong((Long)((java.util.Map.Entry) his).getKey())).squaredDistanceTo(entityPos)));
+            arrayList.sort(Comparator.comparingDouble(his -> Vec3.atCenterOf(BlockPos.of((Long)((java.util.Map.Entry) his).getKey())).distanceToSqr(entityPos)));
             int firedCounter = 0;
 
             for (Entry entry3 : (Iterable<java.util.Map.Entry>) (arrayList)) {
-               BlockPos longValue = BlockPos.fromLong((Long)entry3.getKey());
+               BlockPos longValue = BlockPos.of((Long)entry3.getKey());
                StaleOwed.Owed staleOwedOwed = (StaleOwed.Owed)entry3.getValue();
                if (firedCounter >= 2) {
                   break;
@@ -609,7 +609,7 @@ public final class StaleOwed {
                firedCounter++;
                if (this.canTimeTick(selfPopData, longValue, staleOwedOwed.since())) {
                   StaleOwed.Fire data = this.tickFireMap.get(longValue.asLong());
-                  float[] wrapDegrees = MathClampUtils.getWrapDegrees(eyePos, Vec3d.ofCenter(longValue));
+                  float[] wrapDegrees = MathClampUtils.getWrapDegrees(eyePos, Vec3.atCenterOf(longValue));
                   double owedAmount = BoxLengthUtils.getAmount(this.clientInstance.getAmount(), this.clientInstance.getAmountFloat(), wrapDegrees[0], wrapDegrees[1]);
                   if (!canFlag(owedAmount, data.pops())
                      && BlockHitResolver.findNearestRotationHit(longValue, rangeInteraction, this.clientInstance.getAmount(), this.clientInstance.getAmountFloat()) != null
@@ -679,20 +679,20 @@ public final class StaleOwed {
          );
    }
 
-   private boolean canFlooredCenter(ClientPlayerEntity player, ClientWorld world) {
-      Vec3d eyePos = player.getEyePos();
+   private boolean canFlooredCenter(LocalPlayer player, ClientLevel world) {
+      Vec3 eyePos = player.getEyePosition();
       double rangeInteraction = BlockPosUtilsRespawn.getRangeInteraction();
       int flooredCenterLimit = (int)Math.ceil(rangeInteraction);
-      BlockPos floored = BlockPos.ofFloored(eyePos);
-      Mutable mutable = new Mutable();
+      BlockPos floored = BlockPos.containing(eyePos);
+      MutableBlockPos mutable = new MutableBlockPos();
 
       for (int i = -flooredCenterLimit; i <= flooredCenterLimit; i++) {
          for (int j = -flooredCenterLimit; j <= flooredCenterLimit; j++) {
             for (int k = -flooredCenterLimit; k <= flooredCenterLimit; k++) {
                mutable.set(floored.getX() + i, floored.getY() + j, floored.getZ() + k);
-               if (world.getBlockState(mutable).isOf(Blocks.RESPAWN_ANCHOR)
+               if (world.getBlockState(mutable).is(Blocks.RESPAWN_ANCHOR)
                   && BlockPosUtilsRespawn.getChargesRespawn(mutable) > 0
-                  && !(Vec3d.ofCenter(mutable).distanceTo(eyePos) > rangeInteraction + 0.5)
+                  && !(Vec3.atCenterOf(mutable).distanceTo(eyePos) > rangeInteraction + 0.5)
                   && (!this.canForcedPos(mutable) || this.canFiredDone(mutable))) {
                   return true;
                }
@@ -904,26 +904,26 @@ public final class StaleOwed {
       return this.idleValue;
    }
 
-   private Vec3d getPos(PosBlockUtilsSelf.Plan plan) {
-      ClientPlayerEntity player = MinecraftClient.getInstance().player;
-      if (player != null && MinecraftClient.getInstance().world != null) {
+   private Vec3 getPos(PosBlockUtilsSelf.Plan plan) {
+      LocalPlayer player = Minecraft.getInstance().player;
+      if (player != null && Minecraft.getInstance().level != null) {
          BlockPos anchor = plan.anchor();
          float posValue = this.clientInstance.getAmount();
          float amountFloat = this.clientInstance.getAmountFloat();
          double amountDouble = this.clientInstance.getAmountDouble();
          if (plan.placeAnchor() && BlockPosUtilsRespawn.getChargesRespawn(anchor) < 0) {
-            Vec3d eyePos = player.getEyePos();
+            Vec3 eyePos = player.getEyePosition();
             BlockHitResult blockHitResult = null;
             double posLimit = Double.MAX_VALUE;
 
             for (Direction direction : posDirections) {
-               BlockPos offset = anchor.offset(direction);
+               BlockPos offset = anchor.relative(direction);
                if (!BlockPosUtilsRespawn.canReplaceableAir(offset)) {
                   Direction opposite = direction.getOpposite();
                   if (BlockEntityUtils.canBlockSquare(offset, opposite)) {
                      BlockHitResult eyeInstance = BlockHitResolver.findBlockHitAmongFaces(offset, new Direction[]{opposite}, opposite, amountDouble, posValue, amountFloat);
                      if (eyeInstance != null) {
-                        float[] wrapDegrees = MathClampUtils.getWrapDegrees(eyePos, eyeInstance.getPos());
+                        float[] wrapDegrees = MathClampUtils.getWrapDegrees(eyePos, eyeInstance.getLocation());
                         double posValue4 = BoxLengthUtils.getAmount(posValue, amountFloat, wrapDegrees[0], wrapDegrees[1]);
                         if (posValue4 < posLimit) {
                            posLimit = posValue4;
@@ -938,15 +938,15 @@ public final class StaleOwed {
                return null;
             } else {
                BlockHitResult posCenter = BlockHitResolver.chooseLessRotationHit(
-                  blockHitResult, new Direction[]{blockHitResult.getSide()}, blockHitResult.getSide(), amountDouble, posValue, amountFloat, anchor, HumanAimRotator.getMaxStepDegrees()
+                  blockHitResult, new Direction[]{blockHitResult.getDirection()}, blockHitResult.getDirection(), amountDouble, posValue, amountFloat, anchor, HumanAimRotator.getMaxStepDegrees()
                );
-               return posCenter == null ? null : posCenter.getPos();
+               return posCenter == null ? null : posCenter.getLocation();
             }
          } else {
             BlockHitResult chooseLessRotationHit = BlockHitResolver.chooseLessRotationHit(
                BlockHitResolver.findNearestRotationHit(anchor, amountDouble, posValue, amountFloat), posDirections, null, amountDouble, posValue, amountFloat, anchor, HumanAimRotator.getMaxStepDegrees()
             );
-            return chooseLessRotationHit == null ? null : chooseLessRotationHit.getPos();
+            return chooseLessRotationHit == null ? null : chooseLessRotationHit.getLocation();
          }
       } else {
          return null;
@@ -972,7 +972,7 @@ public final class StaleOwed {
       return canDetonateCharge(this.nether.getCoverArmedType());
    }
 
-   public CaseMaxData getNetherOwed(SelfPopData data, ComboTradeData data2, Predicate<Vec3d> predicate) {
+   public CaseMaxData getNetherOwed(SelfPopData data, ComboTradeData data2, Predicate<Vec3> predicate) {
       this.predicate = predicate;
       this.data2Idle = data2;
       this.hitStartSelfPopData = data;
@@ -1120,7 +1120,7 @@ public final class StaleOwed {
    private int getSneakingTotem(SelfPopData selfPopData, PosBlockUtilsSelf.Plan plan) {
       boolean sneakingTotemFlag = selfPopData.self() != null && selfPopData.self().totemConfirmed();
       if (plan.needsTotem() && !sneakingTotemFlag) {
-         int selectedSlot = this.sneaking.findSlotMatching(stack -> stack.isOf(Items.TOTEM_OF_UNDYING), true);
+         int selectedSlot = this.sneaking.findSlotMatching(stack -> stack.is(Items.TOTEM_OF_UNDYING), true);
          return selectedSlot >= 0 && !AutoInventoryTotem.isSlotInPendingSwap(selectedSlot) ? selectedSlot : -1;
       } else {
          int slotMatching = this.sneaking.findSlotMatching(InventoryStackUtilsEmpty::canSwordsEmpty, false);
@@ -1141,16 +1141,16 @@ public final class StaleOwed {
    }
 
    private PosBlockUtilsSelf.Plan getSelfCalibration(SelfPopData selfPopData, BlockPos pos, boolean selfCalibrationFlag, BlockEntityUtils.Predicted predicted) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      ClientPlayerEntity player = instance.player;
-      ClientWorld world = instance.world;
+      Minecraft instance = Minecraft.getInstance();
+      LocalPlayer player = instance.player;
+      ClientLevel world = instance.level;
       VecBlockingData target = selfPopData.target();
       AbsorptionPosData self = selfPopData.self();
       if (player != null && world != null && target != null && target.entity() != null && self != null) {
          int selfCalibrationValue = Math.max(2, Math.min(8, selfPopData.targetReadyIn()));
          BlockEntityUtils.Predicted predicted2 = predicted != null ? predicted : BlockEntityUtils.getInterpolatorInstance(target.entity(), selfCalibrationValue, false, true);
          BlockEntityUtils.Predicted predicted3 = self.pos() != null && self.box() != null ? new BlockEntityUtils.Predicted(self.pos(), self.box()) : null;
-         Vec3d posFloored = getPosFloored(target, self, world);
+         Vec3 posFloored = getPosFloored(target, self, world);
          ComboTradeData data2Idle07 = this.data2Idle;
          BonusLevelData minData = BonusLevelData.getMinData();
          float maxSelfDamage2;
@@ -1177,8 +1177,8 @@ public final class StaleOwed {
          }
 
          float selfCalibrationDivisor = target.calibration() > 0.0F && Float.isFinite(target.calibration()) ? target.calibration() : 1.0F;
-         int selectedSlot = this.sneaking.findSlotMatching(stack -> stack.isOf(Items.RESPAWN_ANCHOR), false);
-         int slotMatching = this.sneaking.findSlotMatching(stack2 -> stack2.isOf(Items.GLOWSTONE), false);
+         int selectedSlot = this.sneaking.findSlotMatching(stack -> stack.is(Items.RESPAWN_ANCHOR), false);
+         int slotMatching = this.sneaking.findSlotMatching(stack2 -> stack2.is(Items.GLOWSTONE), false);
          int selfCalibrationValue4 = slotMatching < 0 ? 0 : getInventoryGlowstone(player);
          Predicate predicate = this.getPredicate(this.predicate, selectedSlot < 0 ? world : null);
          PosBlockUtilsSelf.Request request = new PosBlockUtilsSelf.Request(
@@ -1236,14 +1236,14 @@ public final class StaleOwed {
       return this.idleTime == ClientThreadUtils.getTime();
    }
 
-   private static int getInventoryGlowstone(ClientPlayerEntity player) {
+   private static int getInventoryGlowstone(LocalPlayer player) {
       int[] ints = new int[9];
       boolean[] booleans = new boolean[9];
       boolean[] selectedShieldFlags = new boolean[9];
 
       for (int i = 0; i < 9; i++) {
-         ItemStack stack = player.getInventory().getStack(i);
-         ints[i] = stack.isOf(Items.GLOWSTONE) ? stack.getCount() : 0;
+         ItemStack stack = player.getInventory().getItem(i);
+         ints[i] = stack.is(Items.GLOWSTONE) ? stack.getCount() : 0;
          booleans[i] = AutoInventoryTotem.wasTotemSlot(i);
          selectedShieldFlags[i] = AutoInventoryTotem.isSlotInPendingSwap(i);
       }
@@ -1290,15 +1290,15 @@ public final class StaleOwed {
       } else if (this.nether.isCoverArmedType()) {
          return null;
       } else {
-         MinecraftClient instance = MinecraftClient.getInstance();
-         ClientPlayerEntity player = instance.player;
-         ClientWorld world = instance.world;
+         Minecraft instance = Minecraft.getInstance();
+         LocalPlayer player = instance.player;
+         ClientLevel world = instance.level;
          if (player != null && world != null) {
-            if (player.getOffHandStack().isOf(Items.GLOWSTONE)) {
+            if (player.getOffhandItem().is(Items.GLOWSTONE)) {
                return "glowstone in offhand";
-            } else if (!player.isSneaking() && !this.clientInstance.isSprintSneak()) {
-               boolean glowstoneSneakingFlag = this.sneaking.findSlotMatching(stack -> stack.isOf(Items.RESPAWN_ANCHOR), false) >= 0;
-               boolean glowstoneSneakingFlag2 = this.sneaking.findSlotMatching(stack2 -> stack2.isOf(Items.GLOWSTONE), false) >= 0;
+            } else if (!player.isShiftKeyDown() && !this.clientInstance.isSprintSneak()) {
+               boolean glowstoneSneakingFlag = this.sneaking.findSlotMatching(stack -> stack.is(Items.RESPAWN_ANCHOR), false) >= 0;
+               boolean glowstoneSneakingFlag2 = this.sneaking.findSlotMatching(stack2 -> stack2.is(Items.GLOWSTONE), false) >= 0;
                if (glowstoneSneakingFlag && glowstoneSneakingFlag2) {
                   return null;
                } else if (!this.canFlooredCenter(player, world)) {
@@ -1315,19 +1315,19 @@ public final class StaleOwed {
       }
    }
 
-   public List<BlockPos> getFiredPos(Vec3d vec, List<VecBlockingData> list) {
+   public List<BlockPos> getFiredPos(Vec3 vec, List<VecBlockingData> list) {
       boolean posBlock = this.canPosBlock(this.blockPosForcedPos);
       if (vec != null && (!this.doneFiredMap.isEmpty() || posBlock)) {
          SelfPopData hitStartSelfPopData02 = this.hitStartSelfPopData;
          LivingEntity livingEntity = hitStartSelfPopData02 != null && hitStartSelfPopData02.target() != null ? hitStartSelfPopData02.target().entity() : null;
-         Vec3d vec3d = livingEntity == null ? null : livingEntity.getEyePos();
+         Vec3 vec3d = livingEntity == null ? null : livingEntity.getEyePosition();
          double rangeInteractionOffset = BlockPosUtilsRespawn.getRangeInteraction() + 0.5;
          ArrayList arrayList = new ArrayList();
 
          for (long firedPosValue : this.doneFiredMap.keySet()) {
-            BlockPos long2 = BlockPos.fromLong(firedPosValue);
+            BlockPos long2 = BlockPos.of(firedPosValue);
             if (BlockPosUtilsRespawn.getChargesRespawn(long2) >= 0) {
-               Box box = BlockEntityUtils.getBoxForBlockPos(long2);
+               AABB box = BlockEntityUtils.getBoxForBlockPos(long2);
                if (!(BlockEntityUtils.getMinMax(vec, box) > rangeInteractionOffset) && !canEyeEntity(box, vec3d, list)) {
                   arrayList.add(long2);
                }
@@ -1378,7 +1378,7 @@ public final class StaleOwed {
 
    private StaleOwed.Fire getSelfTaken(SelfPopData selfPopData, BlockPos pos, long selfTakenValue) {
       VecBlockingData target = selfPopData.target();
-      ClientPlayerEntity player = MinecraftClient.getInstance().player;
+      LocalPlayer player = Minecraft.getInstance().player;
       if (target != null && target.entity() != null && player != null && selfPopData.self() != null) {
          LivingEntity entity = target.entity();
          int selfTakenLimit = BlockPosUtilsRespawn.getChargesRespawn(pos) >= 1 ? 1 : 2;
@@ -1395,7 +1395,7 @@ public final class StaleOwed {
          PosBlockUtilsBonus.Armor attributeArmor = BlockEntityUtils.getAttributeArmor(player);
          float toughnessEpf = PosBlockUtilsBonus.getToughnessEpf(boxBounding, attributeArmor);
          float scaledInstance2 = PosBlockUtilsBonus.getScaledInstance(boxBounding, attributeArmor, new PosBlockUtilsBonus.Window(selfPopData.selfClosedFor(), selfPopData.self().lastScaledTaken()), 1);
-         boolean selfTakenFlag2 = BlockEntityUtils.getMinMax(entity.getEyePos(), BlockEntityUtils.getBoxForBlockPos(pos)) <= 4.5;
+         boolean selfTakenFlag2 = BlockEntityUtils.getMinMax(entity.getEyePosition(), BlockEntityUtils.getBoxForBlockPos(pos)) <= 4.5;
          boolean selfTakenFlag3 = scaledInstance >= 1.0F || difficultyInstance >= 0.25F;
          boolean selfTakenFlag4 = canTerminator(selfPopData) || selfPopData.targetReadyIn() <= 0 || canFlag(scaledInstance, calibration) || selfPopData.tick() - selfTakenValue >= 10L;
          float staleOwedValue = player.getHealth() + player.getAbsorptionAmount();
@@ -1430,12 +1430,12 @@ public final class StaleOwed {
    }
 
    private boolean canStartSneaking(SelfPopData selfPopData, PosBlockUtilsSelf.Plan plan, boolean sneakingFlag) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      ClientPlayerEntity player = instance.player;
-      if (player != null && instance.world != null && plan.anchor() != null) {
+      Minecraft instance = Minecraft.getInstance();
+      LocalPlayer player = instance.player;
+      if (player != null && instance.level != null && plan.anchor() != null) {
          int chargesRespawn = BlockPosUtilsRespawn.getChargesRespawn(plan.anchor());
-         int selectedSlot = this.sneaking.findSlotMatching(stack -> stack.isOf(Items.RESPAWN_ANCHOR), false);
-         int slotMatching = this.sneaking.findSlotMatching(stack2 -> stack2.isOf(Items.GLOWSTONE), false);
+         int selectedSlot = this.sneaking.findSlotMatching(stack -> stack.is(Items.RESPAWN_ANCHOR), false);
+         int slotMatching = this.sneaking.findSlotMatching(stack2 -> stack2.is(Items.GLOWSTONE), false);
          int sneakingTotem = this.getSneakingTotem(selfPopData, plan);
          if (!canFlag(chargesRespawn < 0, chargesRespawn, selectedSlot, slotMatching, sneakingTotem)) {
             return false;
@@ -1470,7 +1470,7 @@ public final class StaleOwed {
          SelfPopData selfPopData = this.hitStartSelfPopData;
          if (selfPopData == null || selfPopData.tick() != this.clientInstance.getTime() || this.staleNetherValue == this.clientInstance.getTime() || !this.canStaleNether(selfPopData)) {
             BlockPos blockPos = this.nether.getImmutable();
-            if (blockPos != null && this.predicate != null && this.predicate.test(Vec3d.ofCenter(blockPos))) {
+            if (blockPos != null && this.predicate != null && this.predicate.test(Vec3.atCenterOf(blockPos))) {
                this.nether.updateUnsafeCharge();
                this.posBlockData = null;
                this.vetoedDoneFlag = false;
@@ -1638,7 +1638,7 @@ public final class StaleOwed {
 
    private boolean canOwedVetoed(SelfPopData selfPopData) {
       BlockPos firedInstance = this.getFiredInstance(selfPopData);
-      ClientPlayerEntity player = MinecraftClient.getInstance().player;
+      LocalPlayer player = Minecraft.getInstance().player;
       if (firedInstance != null && player != null) {
          this.posBlockData = this.getOwedAmount(firedInstance, player.getHealth() + player.getAbsorptionAmount());
          this.vetoedDoneFlag = true;
@@ -1686,7 +1686,7 @@ public final class StaleOwed {
             this.entityIdleTime = ClientThreadUtils.getTime();
             return false;
          } else {
-            BlockPos immutable = anchorStep.cell().toImmutable();
+            BlockPos immutable = anchorStep.cell().immutable();
             if (this.canForcedPos(immutable)) {
                this.entityIdleTime = ClientThreadUtils.getTime();
                return false;

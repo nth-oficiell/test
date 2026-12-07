@@ -5,9 +5,9 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.entity.projectile.thrown.EnderPearlEntity;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 
 public final class VecMax {
    private final LinkedHashMap<Integer, Long> vecPositionMap;
@@ -68,14 +68,14 @@ public final class VecMax {
       return vecMax;
    }
 
-   public boolean canVecSquared(Vec3d vec, double vecSquaredFactor, int vecSquaredValue) {
+   public boolean canVecSquared(Vec3 vec, double vecSquaredFactor, int vecSquaredValue) {
       if (vec == null) {
          return false;
       } else {
          double vecSquaredLimit = vecSquaredFactor * vecSquaredFactor;
 
          for (VecMax.Entry entry : this.vecEntryMap.values()) {
-            if (entry.value != vecSquaredValue && entry.maxVecData != null && entry.maxVecData.landing().squaredDistanceTo(vec) <= vecSquaredLimit) {
+            if (entry.value != vecSquaredValue && entry.maxVecData != null && entry.maxVecData.landing().distanceToSqr(vec) <= vecSquaredLimit) {
                return true;
             }
          }
@@ -89,7 +89,7 @@ public final class VecMax {
       return entry != null ? entry.maxVecData : this.vecForecastMap.get(vecValue);
    }
 
-   public void handleVecMax(long time, World world) {
+   public void handleVecMax(long time, Level world) {
       this.handle(time);
       if (world != null && !this.vecEntryMap.isEmpty()) {
          boolean vecFlag = this.lastUpdateTick == Long.MIN_VALUE || time - this.lastUpdateTick >= 2L || time < this.lastUpdateTick;
@@ -98,7 +98,7 @@ public final class VecMax {
          while (iterator.hasNext()) {
             VecMax.Entry entry = (VecMax.Entry)((Map.Entry)iterator.next()).getValue();
             if (vecFlag || entry.maxVecData == null) {
-               if (world.getEntityById(entry.value2) instanceof EnderPearlEntity enderPearlEntity && !enderPearlEntity.isRemoved()) {
+               if (world.getEntity(entry.value2) instanceof ThrownEnderpearl enderPearlEntity && !enderPearlEntity.isRemoved()) {
                   FloorMathUtilsDirection.Result touchingOwner = FloorMathUtilsDirection.getTouchingOwner(enderPearlEntity, true, 200);
                   if (touchingOwner != null && touchingOwner.directionVecActive && touchingOwner.vec3d3VecMoved != null) {
                      List list = touchingOwner.vecVec3dList;
@@ -106,7 +106,7 @@ public final class VecMax {
                      int vecValue = Math.max(0, list.size() - 3 - 1);
 
                      for (int i = vecValue; i < list.size(); i++) {
-                        arrayList.add((Vec3d)list.get(i));
+                        arrayList.add((Vec3)list.get(i));
                      }
 
                      entry.maxVecData = new VecMax.Forecast(entry.value2, entry.value, touchingOwner.vec3d3VecMoved, Math.max(0, touchingOwner.flightTicks), List.copyOf(arrayList), time);
@@ -201,6 +201,6 @@ public final class VecMax {
       }
    }
 
-   public record Forecast(int pearlId, int ownerId, Vec3d landing, int eta, List<Vec3d> tail, long seenTick) {
+   public record Forecast(int pearlId, int ownerId, Vec3 landing, int eta, List<Vec3> tail, long seenTick) {
    }
 }

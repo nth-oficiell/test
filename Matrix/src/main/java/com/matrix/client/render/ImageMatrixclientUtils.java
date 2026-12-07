@@ -1,5 +1,6 @@
 package com.matrix.client.render;
 
+import com.mojang.blaze3d.platform.NativeImage;
 import java.io.InputStream;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -9,10 +10,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Set;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.texture.NativeImageBackedTexture;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.resources.Identifier;
 
 public final class ImageMatrixclientUtils {
    private static final String MATRIXCLIENT = "matrixclient";
@@ -22,7 +22,7 @@ public final class ImageMatrixclientUtils {
 
    private static NativeImage getRead(Identifier id) {
       if (id.getPath().startsWith("gen/")) {
-         return MinecraftClient.getInstance().getTextureManager().getTexture(id) instanceof NativeImageBackedTexture nativeImageBackedTexture ? nativeImageBackedTexture.getImage() : null;
+         return Minecraft.getInstance().getTextureManager().getTexture(id) instanceof DynamicTexture nativeImageBackedTexture ? nativeImageBackedTexture.getPixels() : null;
       } else {
          NativeImage read = IMAGE_CACHE.get(id);
          if (read != null) {
@@ -30,7 +30,7 @@ public final class ImageMatrixclientUtils {
          } else {
             try {
                NativeImage botCrystalValue2;
-               try (InputStream open = MinecraftClient.getInstance().getResourceManager().open(id)) {
+               try (InputStream open = Minecraft.getInstance().getResourceManager().open(id)) {
                   NativeImage botCrystalValue = NativeImage.read(open);
                   IMAGE_CACHE.put(id, botCrystalValue);
                   botCrystalValue2 = botCrystalValue;
@@ -52,7 +52,7 @@ public final class ImageMatrixclientUtils {
          while (MATRIXCLIENT_MAP.size() > 160 && iterator.hasNext()) {
             Identifier identifier = (Identifier)((Entry)iterator.next()).getValue();
             iterator.remove();
-            MinecraftClient.getInstance().getTextureManager().destroyTexture(identifier);
+            Minecraft.getInstance().getTextureManager().release(identifier);
          }
       }
    }
@@ -93,7 +93,7 @@ public final class ImageMatrixclientUtils {
                      double argbColorFactor4 = Math.min(coverageValue, (double)(m + 1)) - Math.max(hashRegistryValue, (double)m);
                      if (!(argbColorFactor4 <= 0.0)) {
                         double argbColorFactor5 = argbColorFactor4 * argbColorFactor3;
-                        int colorArgb = nativeImage.getColorArgb(m, k);
+                        int colorArgb = nativeImage.getPixel(m, k);
                         double argbColorFactor6 = (colorArgb >>> 24 & 0xFF) / 255.0;
                         argbColorTotal += argbColorFactor5;
                         argbColorDivisor3 += argbColorFactor5 * argbColorFactor6;
@@ -115,7 +115,7 @@ public final class ImageMatrixclientUtils {
                min6 = getMin(argbColorTotal4 / argbColorDivisor3);
             }
 
-            nativeImage2.setColorArgb(j, i, getMin(imageMatrixclientValue) << 24 | min4 << 16 | min5 << 8 | min6);
+            nativeImage2.setPixel(j, i, getMin(imageMatrixclientValue) << 24 | min4 << 16 | min5 << 8 | min6);
          }
       }
 
@@ -164,8 +164,8 @@ public final class ImageMatrixclientUtils {
                } else {
                   try {
                      NativeImage argbColor = getArgbColor(read, matrixclientTextureLimit, round);
-                     Identifier finish = Identifier.of("matrixclient", "fit/" + formatPathRoot(matrixclientTexture) + "_" + matrixclientTextureLimit + "x" + round);
-                     MinecraftClient.getInstance().getTextureManager().registerTexture(finish, new NativeImageBackedTexture(() -> "matrix_fit_" + matrixclientTextureText, argbColor));
+                     Identifier finish = Identifier.fromNamespaceAndPath("matrixclient", "fit/" + formatPathRoot(matrixclientTexture) + "_" + matrixclientTextureLimit + "x" + round);
+                     Minecraft.getInstance().getTextureManager().register(finish, new DynamicTexture(() -> "matrix_fit_" + matrixclientTextureText, argbColor));
                      MATRIXCLIENT_MAP.put(matrixclientTextureText, finish);
                      updateMatrixclientTexture();
                      return finish;

@@ -5,14 +5,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.passive.VillagerEntity;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.TrackedVillager;
 
 public final class VillagerTracker {
-   private static final MinecraftClient CLIENT = MinecraftClient.getInstance();
+   private static final Minecraft CLIENT = Minecraft.getInstance();
    private final Map<UUID, TrackedVillager> trackedVillagers = new HashMap<>();
 
    public List<TrackedVillager> getAllVillagers() {
@@ -28,12 +28,12 @@ public final class VillagerTracker {
    }
 
    public void scanNearbyVillagers(long uuidValue, double uuidFactor) {
-      if (CLIENT.world != null && CLIENT.player != null) {
+      if (CLIENT.level != null && CLIENT.player != null) {
          double uuidValue2 = uuidFactor * uuidFactor;
 
-         for (Entity entity : CLIENT.world.getEntities()) {
-            if (entity instanceof VillagerEntity villagerEntity && villagerEntity.isAlive() && !villagerEntity.isRemoved() && !(villagerEntity.squaredDistanceTo(CLIENT.player) > uuidValue2)) {
-               this.trackedVillagers.computeIfAbsent(villagerEntity.getUuid(), TrackedVillager::new).updateFromEntity(villagerEntity, uuidValue);
+         for (Entity entity : CLIENT.level.entitiesForRendering()) {
+            if (entity instanceof Villager villagerEntity && villagerEntity.isAlive() && !villagerEntity.isRemoved() && !(villagerEntity.distanceToSqr(CLIENT.player) > uuidValue2)) {
+               this.trackedVillagers.computeIfAbsent(villagerEntity.getUUID(), TrackedVillager::new).updateFromEntity(villagerEntity, uuidValue);
             }
          }
 
@@ -47,17 +47,17 @@ public final class VillagerTracker {
 
    public List<TrackedVillager> getSortedByDistance() {
       List instanceZero = this.getAllVillagers();
-      Vec3d vec3d = CLIENT.player != null ? CLIENT.player.getEntityPos() : Vec3d.ZERO;
-      instanceZero.sort((obj, obj2) -> Double.compare(((com.matrix.client.utils.TrackedVillager) obj).entityPos.squaredDistanceTo(vec3d), ((com.matrix.client.utils.TrackedVillager) obj2).entityPos.squaredDistanceTo(vec3d)));
+      Vec3 vec3d = CLIENT.player != null ? CLIENT.player.position() : Vec3.ZERO;
+      instanceZero.sort((obj, obj2) -> Double.compare(((com.matrix.client.utils.TrackedVillager) obj).entityPos.distanceToSqr(vec3d), ((com.matrix.client.utils.TrackedVillager) obj2).entityPos.distanceToSqr(vec3d)));
       return instanceZero;
    }
 
-   public VillagerEntity findVillagerEntity(UUID uUID) {
-      if (CLIENT.world != null && uUID != null) {
+   public Villager findVillagerEntity(UUID uUID) {
+      if (CLIENT.level != null && uUID != null) {
          TrackedVillager villagerExperience = this.trackedVillagers.get(uUID);
-         if (villagerExperience != null && CLIENT.world.getEntityById(villagerExperience.entityId) instanceof VillagerEntity byId && uUID.equals(byId.getUuid())) {
+         if (villagerExperience != null && CLIENT.level.getEntity(villagerExperience.entityId) instanceof Villager byId && uUID.equals(byId.getUUID())) {
             return byId;
-         } else if (CLIENT.world.getEntity(uUID) instanceof VillagerEntity byId2) {
+         } else if (CLIENT.level.getEntity(uUID) instanceof Villager byId2) {
             if (villagerExperience != null) {
                villagerExperience.entityId = byId2.getId();
             }

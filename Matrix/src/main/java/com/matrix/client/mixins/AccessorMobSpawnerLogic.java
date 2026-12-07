@@ -1,12 +1,12 @@
 package com.matrix.client.mixins;
 
-import net.minecraft.block.spawner.MobSpawnerEntry;
-import net.minecraft.block.spawner.MobSpawnerLogic;
+import net.minecraft.world.level.BaseSpawner;
+import net.minecraft.world.level.SpawnData;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
-@Mixin({MobSpawnerLogic.class})
+@Mixin({BaseSpawner.class})
 public interface AccessorMobSpawnerLogic {
-   @Accessor("spawnEntry")
-   MobSpawnerEntry matrix$getSpawnEntry();
+   @Accessor("nextSpawnData")
+   SpawnData matrix$getSpawnEntry();
 }

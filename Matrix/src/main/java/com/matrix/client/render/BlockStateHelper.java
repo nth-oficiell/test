@@ -2,6 +2,7 @@ package com.matrix.client.render;
 
 import com.matrix.client.inventory.BlockStateUtilsBucket;
 import com.matrix.client.world.ElseBuilder;
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -10,18 +11,17 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.FluidBlock;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.command.OrderedRenderCommandQueue;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.item.Items;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.util.BlockMirror;
-import net.minecraft.util.BlockRotation;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import com.matrix.client.utils.RebuildFms;
 
@@ -47,7 +47,7 @@ public final class BlockStateHelper {
    private int boxMaxZ;
    private final HashOpenSchem hashOpen;
    private final HashMap<Long, Integer> elseIntegerMap = new HashMap<>();
-   private final HashMap<Long, NbtCompound> elseBlockEntityMap = new HashMap<>();
+   private final HashMap<Long, CompoundTag> elseBlockEntityMap = new HashMap<>();
    private static volatile boolean includeAir = true;
    private int boxMinX;
 
@@ -137,28 +137,28 @@ public final class BlockStateHelper {
       } else {
          switch (rotateMirrorValue) {
             case 1:
-               rotateMirror = rotateMirror.mirror(BlockMirror.FRONT_BACK);
+               rotateMirror = rotateMirror.mirror(Mirror.FRONT_BACK);
                break;
             case 2:
-               rotateMirror = rotateMirror.mirror(BlockMirror.LEFT_RIGHT);
+               rotateMirror = rotateMirror.mirror(Mirror.LEFT_RIGHT);
          }
 
          switch (n4) {
             case 1:
-               rotateMirror = rotateMirror.rotate(BlockRotation.CLOCKWISE_90);
+               rotateMirror = rotateMirror.rotate(Rotation.CLOCKWISE_90);
                break;
             case 2:
-               rotateMirror = rotateMirror.rotate(BlockRotation.CLOCKWISE_180);
+               rotateMirror = rotateMirror.rotate(Rotation.CLOCKWISE_180);
                break;
             case 3:
-               rotateMirror = rotateMirror.rotate(BlockRotation.COUNTERCLOCKWISE_90);
+               rotateMirror = rotateMirror.rotate(Rotation.COUNTERCLOCKWISE_90);
          }
 
          return rotateMirror;
       }
    }
 
-   private void handle(Matrix4f matrix, Vec3d vec, int blockValue, int blockValue2, int blockValue3) {
+   private void handle(Matrix4f matrix, Vec3 vec, int blockValue, int blockValue2, int blockValue3) {
       float vertexBuilderValue = (float)(blockValue - vec.x);
       float f2 = (float)(blockValue2 - vec.y);
       float amountForDouble = (float)(blockValue3 - vec.z);
@@ -196,13 +196,13 @@ public final class BlockStateHelper {
    }
 
    public void handleMinCamera(
-      MatrixStack matrixStack, OrderedRenderCommandQueue orderedRenderCommandQueue, ElseBuilder elseBuilder, int cameraValue, int cameraValue2, int cameraValue3, int n4, int n5, OpacityColorData opacityColorData
+      PoseStack matrixStack, SubmitNodeCollector orderedRenderCommandQueue, ElseBuilder elseBuilder, int cameraValue, int cameraValue2, int cameraValue3, int n4, int n5, OpacityColorData opacityColorData
    ) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      if (instance.world != null && instance.player != null) {
+      Minecraft instance = Minecraft.getInstance();
+      if (instance.level != null && instance.player != null) {
          this.handleElseMin(elseBuilder, cameraValue, cameraValue2, cameraValue3, n4, n5);
-         Matrix4f positionMatrix = matrixStack.peek().getPositionMatrix();
-         Vec3d cameraPos = instance.getEntityRenderDispatcher().camera.getCameraPos();
+         Matrix4f positionMatrix = matrixStack.last().pose();
+         Vec3 cameraPos = instance.getEntityRenderDispatcher().camera.position();
          if (opacityColorData.showOrigin()) {
             this.handle(positionMatrix, cameraPos, cameraValue, cameraValue2, cameraValue3);
          }
@@ -227,7 +227,7 @@ public final class BlockStateHelper {
                this.cameraValue = this.elseCount;
             }
 
-            float tickProgress = instance.getRenderTickCounter().getTickProgress(false);
+            float tickProgress = instance.getDeltaTracker().getGameTimeDeltaPartialTick(false);
             this.hashOpen.canFmsRebuild(opacityColorData, cameraPos, this.elseBlockPosList, this.cameraBlockStateList, getReleaseRight(255), orderedRenderCommandQueue, tickProgress);
             VertexBuilderUtils.updateDrawImmediate();
          } else {
@@ -245,7 +245,7 @@ public final class BlockStateHelper {
    }
 
    /** Block entity NBT (chest/crafter contents...) by absolute cell position. */
-   public Map<Long, NbtCompound> getBlockEntities() {
+   public Map<Long, CompoundTag> getBlockEntities() {
       return this.elseBlockEntityMap;
    }
 
@@ -304,8 +304,8 @@ public final class BlockStateHelper {
                                  continue;
                               }
                            } else if (statesBlock.getBlock() == Blocks.BUBBLE_COLUMN) {
-                              statesBlock = Blocks.WATER.getDefaultState();
-                           } else if (!(statesBlock.getBlock() instanceof FluidBlock) && BlockStateUtilsBucket.getAir(statesBlock) == Items.AIR) {
+                              statesBlock = Blocks.WATER.defaultBlockState();
+                           } else if (!(statesBlock.getBlock() instanceof LiquidBlock) && BlockStateUtilsBucket.getAir(statesBlock) == Items.AIR) {
                               continue;
                            }
 
@@ -339,7 +339,7 @@ public final class BlockStateHelper {
                            int z = value3 + elseValue7;
                            if (hashSet.add(BlockPos.asLong(x, y, z))) {
                               this.elseBlockPosList.add(new BlockPos(x, y, z));
-                              NbtCompound blockEntityData = region.getBlockEntity(k, i, j);
+                              CompoundTag blockEntityData = region.getBlockEntity(k, i, j);
                               if (blockEntityData != null) {
                                  this.elseBlockEntityMap.put(BlockPos.asLong(x, y, z), blockEntityData);
                               }

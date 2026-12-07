@@ -6,15 +6,15 @@ import com.matrix.client.utils.RelogPlan.Verdict;
 import com.matrix.client.gui.DisabledEnabled;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.TitleScreen;
-import net.minecraft.client.gui.screen.multiplayer.ConnectScreen;
-import net.minecraft.client.gui.screen.multiplayer.MultiplayerScreen;
-import net.minecraft.client.network.ServerAddress;
-import net.minecraft.client.network.ServerInfo;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.network.ClientConnection;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.screens.ConnectScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.client.multiplayer.resolver.ServerAddress;
+import net.minecraft.network.Connection;
+import net.minecraft.network.chat.Component;
 import com.matrix.client.utils.RelogPlan;
 import com.matrix.client.categories.settings.Notifications;
 import ai.auth.Module;
@@ -22,14 +22,14 @@ import com.matrix.client.utils.IconsPngType;
 
 public class Relog extends Module {
    private static long lastRelogStartMillis;
-   private ClientConnection connection;
+   private Connection connection;
    private long relogStartMillis;
    private Relog.Phase phase;
    private int attemptGeneration;
    private final IntegerSetting waitSeconds = new IntegerSetting(
       "Wait", "Seconds to wait before joining again. 0 joins right away; raise it if the server says you joined too fast.", 0, 0, 10
    );
-   private ServerInfo serverInfo;
+   private ServerData serverInfo;
 
    public Relog() {
       super("Relog Method", IconsPngType.DONUTSMP);
@@ -63,7 +63,7 @@ public class Relog extends Module {
    private void sendRelogMessage(String relogMessageText, boolean relogMessageFlag) {
       if (!Notifications.isInstanceBase()) {
          if (mc.player != null) {
-            mc.player.sendMessage(Text.literal("\u00a77[Relog]\u00a7r " + relogMessageText), false);
+            mc.player.displayClientMessage(Component.literal("\u00a77[Relog]\u00a7r " + relogMessageText), false);
          }
       } else {
          DisabledEnabled.getInstance().handleDisabledEnabled("Relog Method", relogMessageText, relogMessageFlag);
@@ -72,12 +72,12 @@ public class Relog extends Module {
 
    @Override
    protected void onReset() {
-      if (this.phase == Relog.Phase.JOINING && mc.player != null && mc.getNetworkHandler() != null) {
-         if (mc.getNetworkHandler().getConnection() != this.connection) {
-            ServerInfo currentServerEntry = mc.getCurrentServerEntry();
+      if (this.phase == Relog.Phase.JOINING && mc.player != null && mc.getConnection() != null) {
+         if (mc.getConnection().getConnection() != this.connection) {
+            ServerData currentServerEntry = mc.getCurrentServer();
             long elapsedMillis = System.currentTimeMillis() - this.relogStartMillis;
-            String previousServerAddress = this.serverInfo == null ? null : this.serverInfo.address;
-            if (RelogPlan.isRejoinedSameServer(previousServerAddress, currentServerEntry == null ? null : currentServerEntry.address, elapsedMillis)) {
+            String previousServerAddress = this.serverInfo == null ? null : this.serverInfo.ip;
+            if (RelogPlan.isRejoinedSameServer(previousServerAddress, currentServerEntry == null ? null : currentServerEntry.ip, elapsedMillis)) {
                this.finishRelog("Relogged into " + getServerDisplayName(this.serverInfo) + ".", true);
             } else {
                this.finishRelog(null, false);
@@ -88,21 +88,21 @@ public class Relog extends Module {
 
    private void beginDisconnect(int screenNetworkValue) {
       if (screenNetworkValue == this.attemptGeneration && this.phase == Relog.Phase.LEAVING && this.isEnabled() && this.serverInfo != null) {
-         if (mc.world != null
-            && mc.getNetworkHandler() != null
-            && mc.getNetworkHandler().getConnection() == this.connection) {
+         if (mc.level != null
+            && mc.getConnection() != null
+            && mc.getConnection().getConnection() == this.connection) {
             this.phase = Relog.Phase.JOINING;
-            mc.disconnect(ClientWorld.QUITTING_MULTIPLAYER_TEXT);
-            MultiplayerScreen screen = mc.currentScreen instanceof MultiplayerScreen multiplayerScreen ? multiplayerScreen : new MultiplayerScreen(new TitleScreen());
+            mc.disconnectFromWorld(ClientLevel.DEFAULT_QUIT_MESSAGE);
+            JoinMultiplayerScreen screen = mc.screen instanceof JoinMultiplayerScreen multiplayerScreen ? multiplayerScreen : new JoinMultiplayerScreen(new TitleScreen());
             long waitSecondsToMillis = RelogPlan.waitSecondsToMillis(this.waitSeconds.getValue());
             if (waitSecondsToMillis <= 0L) {
                this.reconnectToServer(screenNetworkValue, screen, null);
             } else {
-               if (mc.currentScreen != screen) {
+               if (mc.screen != screen) {
                   mc.setScreen(screen);
                }
 
-               Screen currentScreen = mc.currentScreen;
+               Screen currentScreen = mc.screen;
                CompletableFuture.delayedExecutor(waitSecondsToMillis, TimeUnit.MILLISECONDS)
                   .execute(() -> mc.execute(() -> this.reconnectToServer(screenNetworkValue, screen, currentScreen)));
             }
@@ -114,19 +114,19 @@ public class Relog extends Module {
 
    private void reconnectToServer(int serverConnectValue, Screen screen, Screen previousScreen) {
       if (serverConnectValue == this.attemptGeneration && this.phase == Relog.Phase.JOINING && this.isEnabled() && this.serverInfo != null) {
-         if (mc.world == null && (previousScreen == null || mc.currentScreen == previousScreen)) {
-            ConnectScreen.connect(screen, mc, ServerAddress.parse(this.serverInfo.address), this.serverInfo, false, null);
+         if (mc.level == null && (previousScreen == null || mc.screen == previousScreen)) {
+            ConnectScreen.startConnecting(screen, mc, ServerAddress.parseString(this.serverInfo.ip), this.serverInfo, false, null);
          } else {
             this.finishRelog(null, false);
          }
       }
    }
 
-   private static String getServerDisplayName(ServerInfo serverInfo) {
+   private static String getServerDisplayName(ServerData serverInfo) {
       if (serverInfo == null) {
          return "the server";
       } else {
-         return serverInfo.name != null && !serverInfo.name.isBlank() ? serverInfo.name : serverInfo.address;
+         return serverInfo.name != null && !serverInfo.name.isBlank() ? serverInfo.name : serverInfo.ip;
       }
    }
 
@@ -138,14 +138,14 @@ public class Relog extends Module {
          this.serverInfo = null;
          this.connection = null;
          long currentTimeMillis = System.currentTimeMillis();
-         boolean relogFlag = mc.player != null && mc.world != null && mc.getNetworkHandler() != null;
-         ServerInfo serverInfo = relogFlag ? mc.getCurrentServerEntry() : null;
+         boolean relogFlag = mc.player != null && mc.level != null && mc.getConnection() != null;
+         ServerData serverInfo = relogFlag ? mc.getCurrentServer() : null;
          Verdict realmSingleplayer = RelogPlan.checkRelogAllowed(
-            relogFlag, mc.isInSingleplayer(), serverInfo == null ? null : serverInfo.address, serverInfo != null && serverInfo.isRealm(), currentTimeMillis, lastRelogStartMillis
+            relogFlag, mc.isLocalServer(), serverInfo == null ? null : serverInfo.ip, serverInfo != null && serverInfo.isRealm(), currentTimeMillis, lastRelogStartMillis
          );
          if (realmSingleplayer != Verdict.GO) {
             String formatHappenedRelog = RelogPlan.getVerdictMessage(realmSingleplayer);
-            mc.send(() -> {
+            mc.schedule(() -> {
                if (relogValue == this.attemptGeneration) {
                   this.finishRelog(formatHappenedRelog, false);
                }
@@ -153,10 +153,10 @@ public class Relog extends Module {
          } else {
             lastRelogStartMillis = currentTimeMillis;
             this.serverInfo = serverInfo;
-            this.connection = mc.getNetworkHandler().getConnection();
+            this.connection = mc.getConnection().getConnection();
             this.relogStartMillis = currentTimeMillis;
             this.phase = Relog.Phase.LEAVING;
-            mc.send(() -> this.beginDisconnect(relogValue));
+            mc.schedule(() -> this.beginDisconnect(relogValue));
          }
       }
    }

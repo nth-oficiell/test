@@ -6,10 +6,10 @@ import com.matrix.client.config.RangeSetting;
 import com.matrix.client.entity.ClientThreadUtils;
 import com.matrix.client.entity.TimeInstanceUtils;
 import java.util.concurrent.ThreadLocalRandom;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.EntityHitResult;
-import net.minecraft.util.hit.HitResult.Type;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult.Type;
 import org.lwjgl.glfw.GLFW;
 import ai.auth.Module;
 import com.matrix.client.categories.combat.SilentAim;
@@ -34,18 +34,18 @@ public class AutoClicker extends Module {
    private void swingOrAttack(boolean handSwingFlag) {
       if (!SilentAim.tryAttackLockedTarget(false)) {
          if (SilentAim.isTargetLocked()) {
-            mc.player.swingHand(Hand.MAIN_HAND);
-         } else if (!handSwingFlag && mc.crosshairTarget instanceof EntityHitResult entityHitResult && entityHitResult.getEntity() instanceof LivingEntity livingEntity) {
+            mc.player.swing(InteractionHand.MAIN_HAND);
+         } else if (!handSwingFlag && mc.hitResult instanceof EntityHitResult entityHitResult && entityHitResult.getEntity() instanceof LivingEntity livingEntity) {
             if (!TimeInstanceUtils.canTimeMin(livingEntity)) {
-               mc.player.swingHand(Hand.MAIN_HAND);
+               mc.player.swing(InteractionHand.MAIN_HAND);
             } else if (ClientThreadUtils.canPassFlag(this, livingEntity)) {
                TimeInstanceUtils.updateDequeArray();
-               mc.interactionManager.attackEntity(mc.player, livingEntity);
-               mc.player.swingHand(Hand.MAIN_HAND);
-               mc.player.resetTicksSinceLastAttack();
+               mc.gameMode.attack(mc.player, livingEntity);
+               mc.player.swing(InteractionHand.MAIN_HAND);
+               mc.player.resetOnlyAttackStrengthTicker();
             }
          } else {
-            mc.player.swingHand(Hand.MAIN_HAND);
+            mc.player.swing(InteractionHand.MAIN_HAND);
          }
       }
    }
@@ -60,8 +60,8 @@ public class AutoClicker extends Module {
 
    @Override
    public void onReset() {
-      if (mc.player != null && mc.world != null && mc.interactionManager != null && mc.currentScreen == null) {
-         if (GLFW.glfwGetMouseButton(mc.getWindow().getHandle(), 0) != 1) {
+      if (mc.player != null && mc.level != null && mc.gameMode != null && mc.screen == null) {
+         if (GLFW.glfwGetMouseButton(mc.getWindow().handle(), 0) != 1) {
             this.mouseHeld = false;
          } else if (!this.mouseHeld) {
             this.mouseHeld = true;
@@ -71,7 +71,7 @@ public class AutoClicker extends Module {
          } else if (this.clickDelayTicks > 0) {
             this.clickDelayTicks--;
          } else {
-            boolean iIiFlag = mc.crosshairTarget != null && mc.crosshairTarget.getType() == Type.BLOCK;
+            boolean iIiFlag = mc.hitResult != null && mc.hitResult.getType() == Type.BLOCK;
             if (!iIiFlag || this.mineBlocks.isEnabled()) {
                this.swingOrAttack(iIiFlag);
                this.clicksThisHold++;

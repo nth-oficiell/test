@@ -9,8 +9,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
 import com.matrix.client.utils.DimensionPosData;
 import com.matrix.client.utils.ChestTrappedType;
 
@@ -44,11 +44,11 @@ public final class JsonDim {
       this.entriesSnapshot = List.of();
    }
 
-   public synchronized List<DimensionPosData> removeStaleEntriesInLoadedChunks(ClientWorld clientWorld) {
+   public synchronized List<DimensionPosData> removeStaleEntriesInLoadedChunks(ClientLevel clientWorld) {
       if (clientWorld == null) {
          return List.of();
       } else {
-         String registryLoadedText = clientWorld.getRegistryKey().getValue().toString();
+         String registryLoadedText = clientWorld.dimension().identifier().toString();
          ArrayList registryLoaded = null;
          Iterator iterator = this.entryMap.entrySet().iterator();
 
@@ -56,7 +56,7 @@ public final class JsonDim {
             DimensionPosData dimensionPosData = (DimensionPosData)((Entry)iterator.next()).getValue();
             if (dimensionPosData.dimension().equals(registryLoadedText)) {
                BlockPos long2 = dimensionPosData.getLong();
-               if (clientWorld.isChunkLoaded(long2.getX() >> 4, long2.getZ() >> 4) && ChestTrappedType.getChestTrapped(clientWorld.getBlockState(long2).getBlock()) == null) {
+               if (clientWorld.hasChunk(long2.getX() >> 4, long2.getZ() >> 4) && ChestTrappedType.getChestTrapped(clientWorld.getBlockState(long2).getBlock()) == null) {
                   iterator.remove();
                   if (registryLoaded == null) {
                      registryLoaded = new ArrayList();

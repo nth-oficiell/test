@@ -2,13 +2,13 @@ package com.matrix.client.utils;
 
 import com.matrix.client.inventory.IngotBallUtils;
 import com.matrix.client.inventory.ProtectionCurseUtils;
+import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
 import com.google.gson.JsonObject;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.ItemEnchantmentsComponent;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.entry.RegistryEntry;
 
 public final class EnchantJsonKeep {
    public EnchantJsonKeep.Kind kind;
@@ -24,10 +24,10 @@ public final class EnchantJsonKeep {
          return switch (this.kind) {
             case ITEM -> {
                Item defaultedRegistry = IngotBallUtils.getDefaultedRegistry(this.item);
-               yield defaultedRegistry != null && itemStack.isOf(defaultedRegistry);
+               yield defaultedRegistry != null && itemStack.is(defaultedRegistry);
             }
             case BOOK_ENCHANT -> hasStoredEnchantmentAtLeast(itemStack, this.enchant, Math.max(1, this.enchantLevel));
-            case ANY_ENCHANTED_BOOK -> itemStack.isOf(Items.ENCHANTED_BOOK);
+            case ANY_ENCHANTED_BOOK -> itemStack.is(Items.ENCHANTED_BOOK);
          };
       } else {
          return false;
@@ -65,10 +65,10 @@ public final class EnchantJsonKeep {
    }
 
    public static boolean hasStoredEnchantmentAtLeast(ItemStack itemStack, String enchantmentsDefaultText, int enchantmentsDefaultValue) {
-      if (itemStack != null && !itemStack.isEmpty() && itemStack.isOf(Items.ENCHANTED_BOOK)) {
-         ItemEnchantmentsComponent orDefault = itemStack.getOrDefault(DataComponentTypes.STORED_ENCHANTMENTS, ItemEnchantmentsComponent.DEFAULT);
+      if (itemStack != null && !itemStack.isEmpty() && itemStack.is(Items.ENCHANTED_BOOK)) {
+         ItemEnchantments orDefault = itemStack.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY);
 
-         for (RegistryEntry registryEntry : orDefault.getEnchantments()) {
+         for (Holder registryEntry : orDefault.keySet()) {
             if (ProtectionCurseUtils.canMatchesProtection(registryEntry, enchantmentsDefaultText) && orDefault.getLevel(registryEntry) >= enchantmentsDefaultValue) {
                return true;
             }

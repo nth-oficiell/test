@@ -2,15 +2,15 @@ package com.matrix.client.utils;
 
 import java.util.List;
 import java.util.function.BiFunction;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.client.render.command.OrderedRenderCommandQueue;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.Hand;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
 import com.matrix.client.utils.C2Knife;
 import com.matrix.client.utils.KnifeFinish;
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.matrix.client.utils.C2Renderer;
 import com.matrix.client.utils.C2Cues;
 import com.matrix.client.utils.C2Animator;
@@ -18,11 +18,11 @@ import com.matrix.client.utils.C2Assets;
 
 public final class C2Butterfly {
    private static boolean c2ButterflyActive;
-   private static final BiFunction<AbstractClientPlayerEntity, ItemStack, C2Knife> BI_FUNCTION = (stack, player) -> C2Knife.BUTTERFLY;
-   private static BiFunction<AbstractClientPlayerEntity, ItemStack, C2Knife> biFunction = C2Butterfly.BI_FUNCTION;
+   private static final BiFunction<AbstractClientPlayer, ItemStack, C2Knife> BI_FUNCTION = (stack, player) -> C2Knife.BUTTERFLY;
+   private static BiFunction<AbstractClientPlayer, ItemStack, C2Knife> biFunction = C2Butterfly.BI_FUNCTION;
 
    public static void handle(
-      AbstractClientPlayerEntity abstractClientPlayerEntity, MatrixStack matrixStack, OrderedRenderCommandQueue orderedRenderCommandQueue, int c2ButterflyValue, KnifeFinish.Finish finish, boolean c2ButterflyFlag
+      AbstractClientPlayer abstractClientPlayerEntity, PoseStack matrixStack, SubmitNodeCollector orderedRenderCommandQueue, int c2ButterflyValue, KnifeFinish.Finish finish, boolean c2ButterflyFlag
    ) {
       C2Renderer.handleModelPop(abstractClientPlayerEntity, matrixStack, orderedRenderCommandQueue, c2ButterflyValue, finish, c2ButterflyFlag);
    }
@@ -32,8 +32,8 @@ public final class C2Butterfly {
    }
 
    static C2Knife getPlayerHand() {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      return instance.player == null ? null : getFunction(instance.player, instance.player.getMainHandStack());
+      Minecraft instance = Minecraft.getInstance();
+      return instance.player == null ? null : getFunction(instance.player, instance.player.getMainHandItem());
    }
 
    public static void handleFlag(boolean swappedSlotFlag) {
@@ -57,7 +57,7 @@ public final class C2Butterfly {
       return C2Assets.canVisualsLoad(c2Knife);
    }
 
-   public static void handleFunction(BiFunction<AbstractClientPlayerEntity, ItemStack, C2Knife> biFunction2) {
+   public static void handleFunction(BiFunction<AbstractClientPlayer, ItemStack, C2Knife> biFunction2) {
       biFunction = biFunction2 == null ? BI_FUNCTION : biFunction2;
    }
 
@@ -78,7 +78,7 @@ public final class C2Butterfly {
          }
       }
 
-      C2Animator.handleHandFocused(MinecraftClient.getInstance(), c2ButterflyFlag);
+      C2Animator.handleHandFocused(Minecraft.getInstance(), c2ButterflyFlag);
    }
 
    public static void update() {
@@ -97,7 +97,7 @@ public final class C2Butterfly {
       }
    }
 
-   public static boolean canFlag(LivingEntity livingEntity, Hand hand) {
+   public static boolean canFlag(LivingEntity livingEntity, InteractionHand hand) {
       return C2Animator.canStaticLoaded(livingEntity, hand);
    }
 
@@ -109,11 +109,11 @@ public final class C2Butterfly {
       return C2Animator.getLoadedKnife();
    }
 
-   public static boolean canFlag(AbstractClientPlayerEntity abstractClientPlayerEntity, Hand hand, ItemStack itemStack) {
+   public static boolean canFlag(AbstractClientPlayer abstractClientPlayerEntity, InteractionHand hand, ItemStack itemStack) {
       return C2Renderer.canRiptidePerspective(abstractClientPlayerEntity, hand, itemStack);
    }
 
-   static C2Knife getFunction(AbstractClientPlayerEntity abstractClientPlayerEntity, ItemStack itemStack) {
+   static C2Knife getFunction(AbstractClientPlayer abstractClientPlayerEntity, ItemStack itemStack) {
       return abstractClientPlayerEntity != null && itemStack != null ? biFunction.apply(abstractClientPlayerEntity, itemStack) : null;
    }
 
@@ -124,7 +124,7 @@ public final class C2Butterfly {
       return C2Animator.getClipTime();
    }
 
-   public static void handle(AbstractClientPlayerEntity abstractClientPlayerEntity, MatrixStack matrixStack, OrderedRenderCommandQueue orderedRenderCommandQueue, int c2ButterflyValue) {
+   public static void handle(AbstractClientPlayer abstractClientPlayerEntity, PoseStack matrixStack, SubmitNodeCollector orderedRenderCommandQueue, int c2ButterflyValue) {
       C2Renderer.handle(abstractClientPlayerEntity, matrixStack, orderedRenderCommandQueue, c2ButterflyValue);
    }
 

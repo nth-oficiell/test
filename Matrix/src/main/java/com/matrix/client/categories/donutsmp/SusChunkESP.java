@@ -19,18 +19,18 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.objects.ObjectIterator;
 import java.util.Iterator;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
-import net.minecraft.block.BeehiveBlock;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.state.property.Properties;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.world.chunk.ChunkSection;
-import net.minecraft.world.chunk.WorldChunk;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.BeehiveBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import org.joml.Matrix4f;
 
 public class SusChunkESP extends Module {
@@ -81,7 +81,7 @@ public class SusChunkESP extends Module {
    private Long2IntOpenHashMap visible = new Long2IntOpenHashMap();
    private boolean visibleDirty = true;
    private int visibleAge;
-   private ClientWorld lastLevel;
+   private ClientLevel lastLevel;
    private int appliedRadius;
    private long lastNanos;
    private int ticks;
@@ -128,7 +128,7 @@ public class SusChunkESP extends Module {
    @Override
    protected void onEnable() {
       this.clearAll();
-      this.lastLevel = mc.world;
+      this.lastLevel = mc.level;
       this.queueLoadedChunks();
    }
 
@@ -157,14 +157,14 @@ public class SusChunkESP extends Module {
    }
 
    private void queueLoadedChunks() {
-      if (mc.world != null && mc.player != null) {
-         int radius = MinecraftClient.getInstance().options.getViewDistance().getValue() + 1;
-         ChunkPos center = mc.player.getChunkPos();
+      if (mc.level != null && mc.player != null) {
+         int radius = Minecraft.getInstance().options.renderDistance().get() + 1;
+         ChunkPos center = mc.player.chunkPosition();
 
          for (int x = center.x - radius; x <= center.x + radius; x++) {
             for (int z = center.z - radius; z <= center.z + radius; z++) {
-               if (isLoaded(mc.world, x, z)) {
-                  this.enqueue(ChunkPos.toLong(x, z));
+               if (isLoaded(mc.level, x, z)) {
+                  this.enqueue(ChunkPos.asLong(x, z));
                }
             }
          }
@@ -179,7 +179,7 @@ public class SusChunkESP extends Module {
 
    @Override
    protected void onReset() {
-      ClientWorld level = mc.world;
+      ClientLevel level = mc.level;
       if (level != this.lastLevel) {
          this.clearAll();
          this.lastLevel = level;
@@ -203,8 +203,8 @@ public class SusChunkESP extends Module {
          while (!this.queue.isEmpty() && System.nanoTime() < deadline) {
             long key = this.queue.dequeueLong();
             this.queued.remove(key);
-            int cx = ChunkPos.getPackedX(key);
-            int cz = ChunkPos.getPackedZ(key);
+            int cx = ChunkPos.getX(key);
+            int cz = ChunkPos.getZ(key);
             if (!isLoaded(level, cx, cz)) {
                this.queued.remove(key);
             } else {
@@ -229,15 +229,15 @@ public class SusChunkESP extends Module {
 
    private void pruneFar() {
       if (mc.player != null) {
-         int reach = MinecraftClient.getInstance().options.getViewDistance().getValue() + 2 * this.simDistance.getValue() + 4;
-         int px = mc.player.getChunkPos().x;
-         int pz = mc.player.getChunkPos().z;
+         int reach = Minecraft.getInstance().options.renderDistance().get() + 2 * this.simDistance.getValue() + 4;
+         int px = mc.player.chunkPosition().x;
+         int pz = mc.player.chunkPosition().z;
          LongOpenHashSet far = new LongOpenHashSet();
          it.unimi.dsi.fastutil.longs.LongIterator i = this.scannedChunks.iterator();
 
          while (i.hasNext()) {
             long key = i.nextLong();
-            if (Math.max(Math.abs(ChunkPos.getPackedX(key) - px), Math.abs(ChunkPos.getPackedZ(key) - pz)) > reach) {
+            if (Math.max(Math.abs(ChunkPos.getX(key) - px), Math.abs(ChunkPos.getZ(key) - pz)) > reach) {
                far.add(key);
             }
          }
@@ -256,8 +256,8 @@ public class SusChunkESP extends Module {
 
    private void forget(long key) {
       int r = this.simDistance.getValue();
-      int cx = ChunkPos.getPackedX(key);
-      int cz = ChunkPos.getPackedZ(key);
+      int cx = ChunkPos.getX(key);
+      int cz = ChunkPos.getZ(key);
       int[] grown = this.chunkGrown.remove(key);
       this.withdraw(cx, cz, r, grown, this.chunkUngrown.remove(key));
       this.chunkHasPacket.remove(key);
@@ -265,10 +265,10 @@ public class SusChunkESP extends Module {
       this.shown.remove(key);
    }
 
-   private void updateChunk(long key, WorldChunk chunk) {
+   private void updateChunk(long key, LevelChunk chunk) {
       int r = this.simDistance.getValue();
-      int cx = ChunkPos.getPackedX(key);
-      int cz = ChunkPos.getPackedZ(key);
+      int cx = ChunkPos.getX(key);
+      int cz = ChunkPos.getZ(key);
       int[] previous = this.chunkGrown.remove(key);
       this.withdraw(cx, cz, r, previous, this.chunkUngrown.remove(key));
       this.chunkHasPacket.put(key, hasBlocksInRange(chunk, PACKET_MIN_Y, PACKET_MAX_Y));
@@ -312,7 +312,7 @@ public class SusChunkESP extends Module {
    private static void forArea(int cx, int cz, int r, java.util.function.LongConsumer action) {
       for (int dx = -r; dx <= r; dx++) {
          for (int dz = -r; dz <= r; dz++) {
-            action.accept(ChunkPos.toLong(cx + dx, cz + dz));
+            action.accept(ChunkPos.asLong(cx + dx, cz + dz));
          }
       }
    }
@@ -326,17 +326,17 @@ public class SusChunkESP extends Module {
       }
    }
 
-   private int scoreChunk(WorldChunk chunk, int[] grown) {
-      ChunkSection[] sections = chunk.getSectionArray();
-      int minSectionY = chunk.getBottomSectionCoord();
+   private int scoreChunk(LevelChunk chunk, int[] grown) {
+      LevelChunkSection[] sections = chunk.getSections();
+      int minSectionY = chunk.getMinSectionY();
       ChunkPos pos = chunk.getPos();
       int counted = this.countedKinds();
       int ungrown = 0;
-      BlockPos.Mutable cursor = new BlockPos.Mutable();
+      BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
 
       for (int i = 0; i < sections.length; i++) {
-         ChunkSection section = sections[i];
-         if (section != null && !section.isEmpty() && section.hasAny(state -> isCounted(state, counted))) {
+         LevelChunkSection section = sections[i];
+         if (section != null && !section.hasOnlyAir() && section.maybeHas(state -> isCounted(state, counted))) {
             int baseY = minSectionY + i << 4;
 
             for (int x = 0; x < 16; x++) {
@@ -345,8 +345,8 @@ public class SusChunkESP extends Module {
                      BlockState state = section.getBlockState(x, y, z);
                      int kind = growthKind(state);
                      if (kind >= 0 && (counted & 1 << kind) != 0) {
-                        cursor.set(pos.getStartX() + x, baseY + y, pos.getStartZ() + z);
-                        int sign = readSign(mc.world, cursor.toImmutable(), state, kind);
+                        cursor.set(pos.getMinBlockX() + x, baseY + y, pos.getMinBlockZ() + z);
+                        int sign = readSign(mc.level, cursor.immutable(), state, kind);
                         if (sign == GROWN) {
                            grown[kind]++;
                         } else if (sign == UNGROWN) {
@@ -403,48 +403,48 @@ public class SusChunkESP extends Module {
       }
    }
 
-   private static int readSign(ClientWorld level, BlockPos at, BlockState state, int kind) {
+   private static int readSign(ClientLevel level, BlockPos at, BlockState state, int kind) {
       return switch (kind) {
          case AMETHYST -> {
-            if (state.isOf(Blocks.AMETHYST_CLUSTER)) {
+            if (state.is(Blocks.AMETHYST_CLUSTER)) {
                yield GROWN;
-            } else if (!state.contains(Properties.FACING)) {
+            } else if (!state.hasProperty(BlockStateProperties.FACING)) {
                yield NO_SIGN;
             } else {
-               Direction facing = state.get(Properties.FACING);
-               yield level.getBlockState(at.offset(facing.getOpposite())).isOf(Blocks.BUDDING_AMETHYST) ? UNGROWN : GROWN;
+               Direction facing = state.getValue(BlockStateProperties.FACING);
+               yield level.getBlockState(at.relative(facing.getOpposite())).is(Blocks.BUDDING_AMETHYST) ? UNGROWN : GROWN;
             }
          }
-         case KELP -> state.get(Properties.AGE_25) != 25 && level.getBlockState(at.up()).isOf(Blocks.KELP_PLANT) ? UNGROWN : GROWN;
-         case CAVE_VINES -> state.get(Properties.AGE_25) != 25 && level.getBlockState(at.down()).isAir() ? UNGROWN : GROWN;
+         case KELP -> state.getValue(BlockStateProperties.AGE_25) != 25 && level.getBlockState(at.above()).is(Blocks.KELP_PLANT) ? UNGROWN : GROWN;
+         case CAVE_VINES -> state.getValue(BlockStateProperties.AGE_25) != 25 && level.getBlockState(at.below()).isAir() ? UNGROWN : GROWN;
          case VINES -> {
-            BlockState below = level.getBlockState(at.down());
-            yield below.isOf(Blocks.VINE) ? NO_SIGN : (!below.isAir() ? GROWN : (hangsFromSide(state) ? UNGROWN : GROWN));
+            BlockState below = level.getBlockState(at.below());
+            yield below.is(Blocks.VINE) ? NO_SIGN : (!below.isAir() ? GROWN : (hangsFromSide(state) ? UNGROWN : GROWN));
          }
          case BAMBOO -> bambooSign(level, at, state);
-         case COCOA -> state.get(Properties.AGE_2) == 2 ? GROWN : UNGROWN;
-         case BEE_NEST -> state.get(BeehiveBlock.HONEY_LEVEL) == 5 ? GROWN : UNGROWN;
+         case COCOA -> state.getValue(BlockStateProperties.AGE_2) == 2 ? GROWN : UNGROWN;
+         case BEE_NEST -> state.getValue(BeehiveBlock.HONEY_LEVEL) == 5 ? GROWN : UNGROWN;
          default -> NO_SIGN;
       };
    }
 
    private static boolean hangsFromSide(BlockState vine) {
-      return vine.get(Properties.EAST)
-         || vine.get(Properties.WEST)
-         || vine.get(Properties.NORTH)
-         || vine.get(Properties.SOUTH);
+      return vine.getValue(BlockStateProperties.EAST)
+         || vine.getValue(BlockStateProperties.WEST)
+         || vine.getValue(BlockStateProperties.NORTH)
+         || vine.getValue(BlockStateProperties.SOUTH);
    }
 
-   private static int bambooSign(ClientWorld level, BlockPos at, BlockState state) {
-      BlockState above = level.getBlockState(at.up());
-      if (above.isOf(Blocks.BAMBOO)) {
+   private static int bambooSign(ClientLevel level, BlockPos at, BlockState state) {
+      BlockState above = level.getBlockState(at.above());
+      if (above.is(Blocks.BAMBOO)) {
          return NO_SIGN;
-      } else if (state.get(Properties.AGE_1) == 1) {
+      } else if (state.getValue(BlockStateProperties.AGE_1) == 1) {
          return GROWN;
-      } else if (above.isAir() && level.getBaseLightLevel(at, 0) >= 9) {
+      } else if (above.isAir() && level.getRawBrightness(at, 0) >= 9) {
          int height = 1;
 
-         while (height < 16 && level.getBlockState(at.down(height)).isOf(Blocks.BAMBOO)) {
+         while (height < 16 && level.getBlockState(at.below(height)).is(Blocks.BAMBOO)) {
             height++;
          }
 
@@ -454,13 +454,13 @@ public class SusChunkESP extends Module {
       }
    }
 
-   private static boolean hasBlocksInRange(WorldChunk chunk, int minY, int maxY) {
-      ChunkSection[] sections = chunk.getSectionArray();
-      int minSectionY = chunk.getBottomSectionCoord();
+   private static boolean hasBlocksInRange(LevelChunk chunk, int minY, int maxY) {
+      LevelChunkSection[] sections = chunk.getSections();
+      int minSectionY = chunk.getMinSectionY();
 
       for (int i = 0; i < sections.length; i++) {
-         ChunkSection section = sections[i];
-         if (section != null && !section.isEmpty()) {
+         LevelChunkSection section = sections[i];
+         if (section != null && !section.hasOnlyAir()) {
             int baseY = minSectionY + i << 4;
             if (baseY + 15 >= minY && baseY <= maxY) {
                for (int y = 0; y < 16; y++) {
@@ -482,7 +482,7 @@ public class SusChunkESP extends Module {
       return false;
    }
 
-   private Long2IntOpenHashMap computeVisible(ClientWorld level) {
+   private Long2IntOpenHashMap computeVisible(ClientLevel level) {
       Long2IntOpenHashMap total = new Long2IntOpenHashMap();
 
       for (int kind = 0; kind < GROWTH_KINDS; kind++) {
@@ -503,8 +503,8 @@ public class SusChunkESP extends Module {
       while (entries.hasNext()) {
          Long2IntMap.Entry entry = entries.next();
          long key = entry.getLongKey();
-         int cx = ChunkPos.getPackedX(key);
-         int cz = ChunkPos.getPackedZ(key);
+         int cx = ChunkPos.getX(key);
+         int cz = ChunkPos.getZ(key);
          if (isLoaded(level, cx, cz) && this.scannedNeighbours(cx, cz) >= MIN_SCANNED_NEIGHBOURS) {
             eligible.put(key, entry.getIntValue());
          }
@@ -533,12 +533,12 @@ public class SusChunkESP extends Module {
    }
 
    private static boolean isPeak(Long2IntOpenHashMap field, long key, int value, int reach) {
-      int cx = ChunkPos.getPackedX(key);
-      int cz = ChunkPos.getPackedZ(key);
+      int cx = ChunkPos.getX(key);
+      int cz = ChunkPos.getZ(key);
 
       for (int dx = -reach; dx <= reach; dx++) {
          for (int dz = -reach; dz <= reach; dz++) {
-            if ((dx != 0 || dz != 0) && field.get(ChunkPos.toLong(cx + dx, cz + dz)) > value) {
+            if ((dx != 0 || dz != 0) && field.get(ChunkPos.asLong(cx + dx, cz + dz)) > value) {
                return false;
             }
          }
@@ -552,7 +552,7 @@ public class SusChunkESP extends Module {
 
       for (int dx = -1; dx <= 1; dx++) {
          for (int dz = -1; dz <= 1; dz++) {
-            if ((dx != 0 || dz != 0) && this.scannedChunks.contains(ChunkPos.toLong(cx + dx, cz + dz))) {
+            if ((dx != 0 || dz != 0) && this.scannedChunks.contains(ChunkPos.asLong(cx + dx, cz + dz))) {
                count++;
             }
          }
@@ -563,7 +563,7 @@ public class SusChunkESP extends Module {
 
    @Override
    protected void onRender3D(QueueCommand queueCommand) {
-      if (mc.world == null || this.visible.isEmpty() && this.shown.isEmpty()) {
+      if (mc.level == null || this.visible.isEmpty() && this.shown.isEmpty()) {
          return;
       }
 
@@ -620,8 +620,8 @@ public class SusChunkESP extends Module {
          if (!(progress <= 0.001F)) {
             float size = easeOut(progress);
             long key = entry.getLongKey();
-            int cx = ChunkPos.getPackedX(key);
-            int cz = ChunkPos.getPackedZ(key);
+            int cx = ChunkPos.getX(key);
+            int cz = ChunkPos.getZ(key);
             double mx = (cx << 4) + 8.0D;
             double mz = (cz << 4) + 8.0D;
             double half = 8.0D * size;
@@ -654,7 +654,7 @@ public class SusChunkESP extends Module {
       }
 
       if (this.tracers.isEnabled()) {
-         net.minecraft.util.math.Vec3d camPos = mc.gameRenderer.getCamera().getCameraPos();
+         net.minecraft.world.phys.Vec3 camPos = mc.gameRenderer.getMainCamera().position();
          int tracerColor = 0xFF000000 | r << 16 | g << 8 | b;
          ObjectIterator<Long2FloatMap.Entry> tracerEntries = this.shown.long2FloatEntrySet().iterator();
 
@@ -662,8 +662,8 @@ public class SusChunkESP extends Module {
             Long2FloatMap.Entry entry = tracerEntries.next();
             if (!(entry.getFloatValue() <= 0.001F)) {
                long key = entry.getLongKey();
-               double tx = (ChunkPos.getPackedX(key) << 4) + 8.0D;
-               double tz = (ChunkPos.getPackedZ(key) << 4) + 8.0D;
+               double tx = (ChunkPos.getX(key) << 4) + 8.0D;
+               double tz = (ChunkPos.getZ(key) << 4) + 8.0D;
                if (!VertexBuilderUtils.canVector(tx, MARKER_Y, tz, 128.0F)) {
                   VertexBuilderUtils.handle(
                      matrix,
@@ -690,7 +690,7 @@ public class SusChunkESP extends Module {
       return 1.0F - inv * inv * inv;
    }
 
-   private static boolean isLoaded(ClientWorld level, int chunkX, int chunkZ) {
-      return level.getChunkManager().isChunkLoaded(chunkX, chunkZ);
+   private static boolean isLoaded(ClientLevel level, int chunkX, int chunkZ) {
+      return level.getChunkSource().hasChunk(chunkX, chunkZ);
    }
 }

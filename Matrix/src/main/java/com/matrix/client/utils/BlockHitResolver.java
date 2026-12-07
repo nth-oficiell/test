@@ -3,60 +3,60 @@ package com.matrix.client.utils;
 import com.matrix.client.inventory.BlockEntityUtils;
 import com.matrix.client.world.BoxLengthUtils;
 import com.matrix.client.world.MathClampUtils;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.ActionResult.Success;
-import net.minecraft.util.ActionResult.SwingSource;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionResult.Success;
+import net.minecraft.world.InteractionResult.SwingSource;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 
 public final class BlockHitResolver {
    public static BlockHitResult findBlockHitAmongFaces(BlockPos pos, Direction[] directions, Direction direction, double eyeValue, float squaredValue, float amountFloat) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      ClientPlayerEntity player = instance.player;
-      return player != null && instance.world != null && pos != null && directions != null
-         ? BlockEntityUtils.getAmountsSquared(pos, directions, direction, player.getEyePos(), squaredValue, amountFloat, eyeValue)
+      Minecraft instance = Minecraft.getInstance();
+      LocalPlayer player = instance.player;
+      return player != null && instance.level != null && pos != null && directions != null
+         ? BlockEntityUtils.getAmountsSquared(pos, directions, direction, player.getEyePosition(), squaredValue, amountFloat, eyeValue)
          : null;
    }
 
    public static BlockHitResult findBlockHitOnFace(BlockPos pos, Direction direction, double eyeValue, float multiplySquaredValue, float amountFloat) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      ClientPlayerEntity player = instance.player;
-      if (player != null && instance.world != null && pos != null) {
-         Vec3d eyePos = player.getEyePos();
+      Minecraft instance = Minecraft.getInstance();
+      LocalPlayer player = instance.player;
+      if (player != null && instance.level != null && pos != null) {
+         Vec3 eyePos = player.getEyePosition();
          return BlockEntityUtils.getPosBlock(BlockEntityUtils.getMultiplySquared(eyePos, multiplySquaredValue, amountFloat), pos, direction, eyePos, eyeValue);
       } else {
          return null;
       }
    }
 
-   public static ActionResult interactWithBlock(BlockHitResult blockHitResult) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      ClientPlayerEntity player = instance.player;
-      if (player != null && instance.interactionManager != null && blockHitResult != null) {
-         ActionResult interactBlock = instance.interactionManager.interactBlock(player, Hand.MAIN_HAND, blockHitResult);
+   public static InteractionResult interactWithBlock(BlockHitResult blockHitResult) {
+      Minecraft instance = Minecraft.getInstance();
+      LocalPlayer player = instance.player;
+      if (player != null && instance.gameMode != null && blockHitResult != null) {
+         InteractionResult interactBlock = instance.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, blockHitResult);
          if (interactBlock instanceof Success success && success.swingSource() == SwingSource.CLIENT) {
-            player.swingHand(Hand.MAIN_HAND);
+            player.swing(InteractionHand.MAIN_HAND);
          }
 
          return interactBlock;
       } else {
-         return ActionResult.PASS;
+         return InteractionResult.PASS;
       }
    }
 
    public static BlockHitResult chooseLessRotationHit(
       BlockHitResult posCenter, Direction[] directions, Direction direction, double posCenterValue, float posValue, float amountFloat, BlockPos pos, float posCenterLimit
    ) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      ClientPlayerEntity player = instance.player;
+      Minecraft instance = Minecraft.getInstance();
+      LocalPlayer player = instance.player;
       if (posCenter != null && pos != null && player != null && posCenterLimit > 0.0F) {
-         Vec3d eyePos = player.getEyePos();
-         float[] wrapDegrees = MathClampUtils.getWrapDegrees(eyePos, Vec3d.ofCenter(pos));
+         Vec3 eyePos = player.getEyePosition();
+         float[] wrapDegrees = MathClampUtils.getWrapDegrees(eyePos, Vec3.atCenterOf(pos));
          BlockHitResult eyeInstance = findBlockHitAmongFaces(posCenter.getBlockPos(), directions, direction, posCenterValue, wrapDegrees[0], wrapDegrees[1]);
          if (eyeInstance == null) {
             return posCenter;
@@ -71,8 +71,8 @@ public final class BlockHitResolver {
    private BlockHitResolver() {
    }
 
-   static double computeRotationSteps(Vec3d vec, BlockHitResult blockHitResult, float posValue, float clamp, float posDivisor) {
-      float[] wrapDegrees = MathClampUtils.getWrapDegrees(vec, blockHitResult.getPos());
+   static double computeRotationSteps(Vec3 vec, BlockHitResult blockHitResult, float posValue, float clamp, float posDivisor) {
+      float[] wrapDegrees = MathClampUtils.getWrapDegrees(vec, blockHitResult.getLocation());
       return Math.ceil(BoxLengthUtils.getAmount(posValue, clamp, wrapDegrees[0], wrapDegrees[1]) / posDivisor);
    }
 
@@ -81,17 +81,17 @@ public final class BlockHitResolver {
       if (eyeInstance != null) {
          return eyeInstance;
       } else {
-         MinecraftClient instance = MinecraftClient.getInstance();
-         ClientPlayerEntity player = instance.player;
-         if (player != null && instance.world != null && pos != null) {
-            Vec3d eyePos = player.getEyePos();
+         Minecraft instance = Minecraft.getInstance();
+         LocalPlayer player = instance.player;
+         if (player != null && instance.level != null && pos != null) {
+            Vec3 eyePos = player.getEyePosition();
             BlockHitResult posEye = null;
             double posEyeLimit = Double.MAX_VALUE;
 
             for (Direction direction : Direction.values()) {
                BlockHitResult blockHitAmongFaces = findBlockHitAmongFaces(pos, new Direction[]{direction}, null, posEyeValue, boxLengthValue, amountFloat);
                if (blockHitAmongFaces != null) {
-                  float[] wrapDegrees = MathClampUtils.getWrapDegrees(eyePos, blockHitAmongFaces.getPos());
+                  float[] wrapDegrees = MathClampUtils.getWrapDegrees(eyePos, blockHitAmongFaces.getLocation());
                   double posEyeValue4 = BoxLengthUtils.getAmount(boxLengthValue, amountFloat, wrapDegrees[0], wrapDegrees[1]);
                   if (posEyeValue4 < posEyeLimit) {
                      posEyeLimit = posEyeValue4;

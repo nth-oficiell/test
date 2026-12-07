@@ -1,29 +1,29 @@
 package com.matrix.client.mixins;
 
 import com.matrix.client.entity.ClientThreadUtils;
-import net.minecraft.client.network.ClientPlayNetworkHandler;
-import net.minecraft.network.packet.s2c.play.EntityVelocityUpdateS2CPacket;
-import net.minecraft.network.packet.s2c.play.ExplosionS2CPacket;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.network.protocol.game.ClientboundExplodePacket;
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin({ClientPlayNetworkHandler.class})
+@Mixin({ClientPacketListener.class})
 public class MixinClientPlayNetworkHandlerCombat {
    @Inject(
       method = {"method_11132(Lnet/minecraft/class_2743;)V"},
       at = {@At("TAIL")}
    )
-   private void matrixSelfVelocity(EntityVelocityUpdateS2CPacket entityVelocityUpdateS2CPacke, CallbackInfo callbackInfo) {
-      ClientThreadUtils.handleInstanceThread(entityVelocityUpdateS2CPacke.getEntityId());
+   private void matrixSelfVelocity(ClientboundSetEntityMotionPacket entityVelocityUpdateS2CPacke, CallbackInfo callbackInfo) {
+      ClientThreadUtils.handleInstanceThread(entityVelocityUpdateS2CPacke.getId());
    }
 
    @Inject(
       method = {"method_11124(Lnet/minecraft/class_2664;)V"},
       at = {@At("TAIL")}
    )
-   private void matrixSelfExplosion(ExplosionS2CPacket explosionS2CPacket, CallbackInfo callbackInfo) {
+   private void matrixSelfExplosion(ClientboundExplodePacket explosionS2CPacket, CallbackInfo callbackInfo) {
       explosionS2CPacket.playerKnockback().ifPresent(ClientThreadUtils::handleThreadInstance);
    }
 }

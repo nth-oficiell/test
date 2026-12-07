@@ -1,12 +1,12 @@
 package com.matrix.client.world;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
 
 public final class MathClampUtils {
    private static boolean clampActive;
-   private static final MinecraftClient mathClampMinecraftClient = MinecraftClient.getInstance();
+   private static final Minecraft mathClampMinecraftClient = Minecraft.getInstance();
    private static boolean mathClampActive;
    private static boolean wrapDegreesActive;
    private static float clamp;
@@ -20,14 +20,14 @@ public final class MathClampUtils {
    private static float pitchClamp;
    private static boolean clampSettled;
 
-   public static Vec3d getCosSin(float cosSinValue, float eyeProduct) {
+   public static Vec3 getCosSin(float cosSinValue, float eyeProduct) {
       float angle = -cosSinValue * (float) (Math.PI / 180.0) - (float) Math.PI;
       float angle2 = -eyeProduct * (float) (Math.PI / 180.0);
-      float cos = MathHelper.cos(angle);
-      float sin = MathHelper.sin(angle);
-      float cos2 = -MathHelper.cos(angle2);
-      float sin2 = MathHelper.sin(angle2);
-      return new Vec3d(sin * cos2, sin2, cos * cos2);
+      float cos = Mth.cos(angle);
+      float sin = Mth.sin(angle);
+      float cos2 = -Mth.cos(angle2);
+      float sin2 = Mth.sin(angle2);
+      return new Vec3(sin * cos2, sin2, cos * cos2);
    }
 
    public static void updateFlag() {
@@ -44,8 +44,8 @@ public final class MathClampUtils {
          if (!rotationOverrideActive || eyeValue >= overridePriority) {
             rotationOverrideActive = true;
             overridePriority = eyeValue;
-            wrapDegrees = MathHelper.wrapDegrees(degrees);
-            clamp = MathHelper.clamp(f2, -90.0F, 90.0F);
+            wrapDegrees = Mth.wrapDegrees(degrees);
+            clamp = Mth.clamp(f2, -90.0F, 90.0F);
             wrapDegreesActive = flag;
             equals = equals2;
             wrapAimActive = flag2;
@@ -65,47 +65,47 @@ public final class MathClampUtils {
       return clampApplied;
    }
 
-   public static void handleInstanceEye(Object obj, Vec3d vec, int eyeValue, boolean eyeFlag, boolean eyeFlag2, boolean eyeFlag3) {
+   public static void handleInstanceEye(Object obj, Vec3 vec, int eyeValue, boolean eyeFlag, boolean eyeFlag2, boolean eyeFlag3) {
       if (mathClampMinecraftClient.player != null) {
-         float[] wrapDegrees = getWrapDegrees(mathClampMinecraftClient.player.getEyePos(), vec);
+         float[] wrapDegrees = getWrapDegrees(mathClampMinecraftClient.player.getEyePosition(), vec);
          handleWrapDegrees(obj, wrapDegrees[0], wrapDegrees[1], eyeValue, eyeFlag, eyeFlag2, eyeFlag3);
       }
    }
 
    public static void updateFlagClamp() {
-      if (mathClampMinecraftClient.player != null && mathClampMinecraftClient.getNetworkHandler() != null) {
-         float yaw2 = mathClampMinecraftClient.player.getYaw();
-         float pitch = mathClampMinecraftClient.player.getPitch();
+      if (mathClampMinecraftClient.player != null && mathClampMinecraftClient.getConnection() != null) {
+         float yaw2 = mathClampMinecraftClient.player.getYRot();
+         float pitch = mathClampMinecraftClient.player.getXRot();
          float sensitivityMouse = ClampMath.getSensitivityMouse();
          float clampValue = 25.0F;
          if (sensitivityMouse > 0.0F && Float.isFinite(sensitivityMouse)) {
             clampValue = (float)(Math.floor(clampValue / sensitivityMouse) * sensitivityMouse);
          }
 
-         boolean clampFlag = !rotationOverrideActive && clampActive && (Math.abs(MathHelper.wrapDegrees(yaw - yaw2)) > clampValue || Math.abs(pitchClamp - pitch) > clampValue);
+         boolean clampFlag = !rotationOverrideActive && clampActive && (Math.abs(Mth.wrapDegrees(yaw - yaw2)) > clampValue || Math.abs(pitchClamp - pitch) > clampValue);
          if (!rotationOverrideActive && !clampFlag) {
             clampApplied = false;
             clampActive = false;
             clampSettled = false;
             mathClampActive = false;
-            yaw = mathClampMinecraftClient.player.getYaw();
-            pitchClamp = mathClampMinecraftClient.player.getPitch();
+            yaw = mathClampMinecraftClient.player.getYRot();
+            pitchClamp = mathClampMinecraftClient.player.getXRot();
          } else {
             boolean clampFlag2 = (!rotationOverrideActive || wrapDegreesActive) && clampActive;
-            float clampValue2 = clampFlag2 ? yaw2 + MathHelper.wrapDegrees(yaw - yaw2) : yaw2;
+            float clampValue2 = clampFlag2 ? yaw2 + Mth.wrapDegrees(yaw - yaw2) : yaw2;
             float clampValue3 = clampFlag2 ? pitchClamp : pitch;
-            float planValuesItem = MathHelper.wrapDegrees((rotationOverrideActive ? wrapDegrees : yaw2) - clampValue2);
+            float planValuesItem = Mth.wrapDegrees((rotationOverrideActive ? wrapDegrees : yaw2) - clampValue2);
             if (Math.abs(planValuesItem) > clampValue) {
                planValuesItem = Math.copySign(clampValue, planValuesItem);
             }
 
-            float copySign4 = (rotationOverrideActive ? MathHelper.clamp(clamp, -90.0F, 90.0F) : pitch) - clampValue3;
+            float copySign4 = (rotationOverrideActive ? Mth.clamp(clamp, -90.0F, 90.0F) : pitch) - clampValue3;
             if (Math.abs(copySign4) > clampValue) {
                copySign4 = Math.copySign(clampValue, copySign4);
             }
 
             yaw = clampValue2 + planValuesItem;
-            pitchClamp = MathHelper.clamp(clampValue3 + copySign4, -90.0F, 90.0F);
+            pitchClamp = Mth.clamp(clampValue3 + copySign4, -90.0F, 90.0F);
             clampApplied = true;
             if (!rotationOverrideActive) {
                mathClampActive = false;
@@ -114,8 +114,8 @@ public final class MathClampUtils {
                clampSettled = wrapDegreesActive && equals;
                mathClampActive = wrapAimActive;
                if (!wrapDegreesActive) {
-                  mathClampMinecraftClient.player.setYaw(yaw);
-                  mathClampMinecraftClient.player.setPitch(pitchClamp);
+                  mathClampMinecraftClient.player.setYRot(yaw);
+                  mathClampMinecraftClient.player.setXRot(pitchClamp);
                }
             }
          }
@@ -135,14 +135,14 @@ public final class MathClampUtils {
       return clampActive;
    }
 
-   public static float[] getWrapDegrees(Vec3d vec, Vec3d vec2) {
+   public static float[] getWrapDegrees(Vec3 vec, Vec3 vec2) {
       double deltaX = vec2.x - vec.x;
       double deltaY = vec2.y - vec.y;
       double deltaZ = vec2.z - vec.z;
       double distance = Math.sqrt(deltaX * deltaX + deltaZ * deltaZ);
       float degrees = (float)Math.toDegrees(Math.atan2(-deltaX, deltaZ));
       float degrees2 = (float)Math.toDegrees(Math.atan2(-deltaY, distance));
-      return new float[]{MathHelper.wrapDegrees(degrees), MathHelper.clamp(degrees2, -90.0F, 90.0F)};
+      return new float[]{Mth.wrapDegrees(degrees), Mth.clamp(degrees2, -90.0F, 90.0F)};
    }
 
    public static float getYaw() {
@@ -160,9 +160,9 @@ public final class MathClampUtils {
    private MathClampUtils() {
    }
 
-   public static void handleInstanceEye(Object obj, Vec3d vec, int eyeValue, boolean eyeFlag) {
+   public static void handleInstanceEye(Object obj, Vec3 vec, int eyeValue, boolean eyeFlag) {
       if (mathClampMinecraftClient.player != null) {
-         float[] wrapDegrees = getWrapDegrees(mathClampMinecraftClient.player.getEyePos(), vec);
+         float[] wrapDegrees = getWrapDegrees(mathClampMinecraftClient.player.getEyePosition(), vec);
          handle(obj, wrapDegrees[0], wrapDegrees[1], eyeValue, eyeFlag);
       }
    }

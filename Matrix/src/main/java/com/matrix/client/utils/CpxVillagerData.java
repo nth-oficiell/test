@@ -1,6 +1,6 @@
 package com.matrix.client.utils;
 
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.Identifier;
 
 public record CpxVillagerData(
    String id,
@@ -23,7 +23,7 @@ public record CpxVillagerData(
    CpxVillagerData.Act act
 ) {
    public static final String EYES = "_eyes";
-   public static final Identifier vanilla = Identifier.ofVanilla("textures/entity/villager/villager.png");
+   public static final Identifier vanilla = Identifier.withDefaultNamespace("textures/entity/villager/villager.png");
    public static final String MATRIXCLIENT = "matrixclient";
    public static final String TEXTURES_BOTS = "textures/bots/";
    public static final String CPX = "cpx01";
@@ -81,7 +81,7 @@ public record CpxVillagerData(
    }
 
    public static Identifier getIdentifier(String id) {
-      return id == null ? null : Identifier.of(id);
+      return id == null ? null : Identifier.parse(id);
    }
 
    public static CpxVillagerData getPvpNone(String mainHand, String tagline, String id, String code, String skinKey) {
@@ -258,7 +258,7 @@ public record CpxVillagerData(
    }
 
    public static Identifier getIdentifierForString(String key) {
-      return Identifier.of("matrixclient", "textures/bots/" + key + ".png");
+      return Identifier.fromNamespaceAndPath("matrixclient", "textures/bots/" + key + ".png");
    }
 
    public static enum Act {

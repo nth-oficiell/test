@@ -1,27 +1,27 @@
 package com.matrix.client.utils;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.FoodComponent;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.util.Hand;
 import com.matrix.client.utils.Drill;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.food.FoodProperties;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 public final class HotbarFoodEater {
    private int trackedFoodLevel = 20;
    private int foodLevelBeforeEating;
-   private final MinecraftClient minecraftClient;
+   private final Minecraft minecraftClient;
    private boolean eating;
    private final Drill drillSettings;
    private int eatCooldownTicks;
    private int previousSlot = -1;
 
    public boolean tickAutoEat() {
-      ClientPlayerEntity player = this.minecraftClient.player;
-      if (player == null || this.minecraftClient.interactionManager == null) {
+      LocalPlayer player = this.minecraftClient.player;
+      if (player == null || this.minecraftClient.gameMode == null) {
          return false;
       } else if (!this.drillSettings.autoEatEnabled) {
          if (this.eating) {
@@ -30,10 +30,10 @@ public final class HotbarFoodEater {
 
          return false;
       } else {
-         int foodLevel = player.getHungerManager().getFoodLevel();
+         int foodLevel = player.getFoodData().getFoodLevel();
          if (this.eating) {
             if (player.isUsingItem()) {
-               this.minecraftClient.options.useKey.setPressed(true);
+               this.minecraftClient.options.keyUse.setDown(true);
                return true;
             } else {
                if (foodLevel <= this.foodLevelBeforeEating) {
@@ -66,23 +66,23 @@ public final class HotbarFoodEater {
             } else {
                this.previousSlot = player.getInventory().getSelectedSlot();
                player.getInventory().setSelectedSlot(selectedSlot);
-               this.minecraftClient.interactionManager.interactItem(player, Hand.MAIN_HAND);
+               this.minecraftClient.gameMode.useItem(player, InteractionHand.MAIN_HAND);
                this.foodLevelBeforeEating = foodLevel;
                this.eating = true;
-               this.minecraftClient.options.useKey.setPressed(player.isUsingItem());
+               this.minecraftClient.options.keyUse.setDown(player.isUsingItem());
                return true;
             }
          }
       }
    }
 
-   private static int findBestFoodSlot(ClientPlayerEntity player) {
+   private static int findBestFoodSlot(LocalPlayer player) {
       int nutritionApple = -1;
       int nutritionAppleValue = Integer.MIN_VALUE;
 
       for (int i = 0; i < 9; i++) {
-         ItemStack stack = player.getInventory().getStack(i);
-         FoodComponent foodComponent = stack.isEmpty() ? null : stack.get(DataComponentTypes.FOOD);
+         ItemStack stack = player.getInventory().getItem(i);
+         FoodProperties foodComponent = stack.isEmpty() ? null : stack.get(DataComponents.FOOD);
          if (foodComponent != null) {
             Item item = stack.getItem();
             if (item != Items.GOLDEN_APPLE
@@ -104,15 +104,15 @@ public final class HotbarFoodEater {
       return nutritionApple;
    }
 
-   public HotbarFoodEater(MinecraftClient minecraftClient, Drill drill) {
+   public HotbarFoodEater(Minecraft minecraftClient, Drill drill) {
       this.foodLevelBeforeEating = 20;
       this.minecraftClient = minecraftClient;
       this.drillSettings = drill;
    }
 
-   private static int findGoldenAppleSlot(ClientPlayerEntity player) {
+   private static int findGoldenAppleSlot(LocalPlayer player) {
       for (int i = 0; i < 9; i++) {
-         ItemStack stack = player.getInventory().getStack(i);
+         ItemStack stack = player.getInventory().getItem(i);
          if (stack.getItem() == Items.GOLDEN_APPLE || stack.getItem() == Items.ENCHANTED_GOLDEN_APPLE) {
             return i;
          }
@@ -123,11 +123,11 @@ public final class HotbarFoodEater {
 
    public void resetEating() {
       if (this.eating) {
-         ClientPlayerEntity player = this.minecraftClient.player;
+         LocalPlayer player = this.minecraftClient.player;
          if (player != null) {
             this.restorePreviousSlot(player);
          } else {
-            this.minecraftClient.options.useKey.setPressed(false);
+            this.minecraftClient.options.keyUse.setDown(false);
          }
       }
 
@@ -138,13 +138,13 @@ public final class HotbarFoodEater {
       this.eatCooldownTicks = 0;
    }
 
-   private void restorePreviousSlot(ClientPlayerEntity player) {
+   private void restorePreviousSlot(LocalPlayer player) {
       if (this.previousSlot >= 0 && this.previousSlot < 9) {
          player.getInventory().setSelectedSlot(this.previousSlot);
       }
 
       this.eating = false;
       this.previousSlot = -1;
-      this.minecraftClient.options.useKey.setPressed(false);
+      this.minecraftClient.options.keyUse.setDown(false);
    }
 }

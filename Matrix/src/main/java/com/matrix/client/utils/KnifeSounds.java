@@ -6,17 +6,16 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.sound.MovingSoundInstance;
-import net.minecraft.client.sound.Sound;
-import net.minecraft.client.sound.Sound.RegistrationType;
-import net.minecraft.client.sound.SoundInstance.AttenuationType;
-import net.minecraft.client.sound.SoundManager;
-import net.minecraft.client.sound.WeightedSoundSet;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.sound.SoundEvent;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.random.LocalRandom;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
+import net.minecraft.client.resources.sounds.Sound;
+import net.minecraft.client.resources.sounds.Sound.Type;
+import net.minecraft.client.sounds.SoundManager;
+import net.minecraft.client.sounds.WeighedSoundEvents;
+import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.level.levelgen.SingleThreadedRandomSource;
 import com.matrix.client.utils.KnifeSoundCues;
 import com.matrix.client.utils.KnifeSoundVariety;
 import com.matrix.client.utils.C2PackAudio;
@@ -41,7 +40,7 @@ public final class KnifeSounds {
 
    public static void handleMinecraftPlay(String minecraftPlayText, String packText, float minecraftPlayLimit, float minecraftPlayValue, long deployKnifeValue) {
       if (!"Off".equals(minecraftPlayText) && minecraftPlayLimit > 0.0F) {
-         MinecraftClient instance = MinecraftClient.getInstance();
+         Minecraft instance = Minecraft.getInstance();
          if (instance != null) {
             SoundManager soundManager = instance.getSoundManager();
             if (soundManager != null) {
@@ -65,7 +64,7 @@ public final class KnifeSounds {
                      longYValue = "matrixclient:knife." + packText;
                   }
 
-                  SoundEvent ifAbsent = DEPLOY_KNIFE_MAP.computeIfAbsent(longYValue, minecraftPlayText4 -> SoundEvent.of(Identifier.of(minecraftPlayText4)));
+                  SoundEvent ifAbsent = DEPLOY_KNIFE_MAP.computeIfAbsent(longYValue, minecraftPlayText4 -> SoundEvent.createVariableRangeEvent(Identifier.parse(minecraftPlayText4)));
                   KnifeSounds.Voice voice = new KnifeSounds.Voice(
                      ifAbsent, Math.min(1.0F, minecraftPlayBound), Math.max(0.5F, Math.min(2.0F, hashHuntBound)), deployKnifeValue, longYValue, current.nextDouble(), current.nextLong()
                   );
@@ -90,11 +89,11 @@ public final class KnifeSounds {
    private static void handleDeployKnife(SoundManager soundManager, String deployKnifeText, float deployKnifeBound, long deployKnifeValue, ThreadLocalRandom threadLocalRandom) {
       Identifier identifier = C2PackAudio.getIdentifier(deployKnifeText);
       if (identifier != null) {
-         SoundEvent ifAbsent = DEPLOY_KNIFE_MAP.computeIfAbsent("matrixclient:knife.deploy", deployKnifeText2 -> SoundEvent.of(Identifier.of(deployKnifeText2)));
+         SoundEvent ifAbsent = DEPLOY_KNIFE_MAP.computeIfAbsent("matrixclient:knife.deploy", deployKnifeText2 -> SoundEvent.createVariableRangeEvent(Identifier.parse(deployKnifeText2)));
          KnifeSounds.Voice voice = new KnifeSounds.Voice(
             ifAbsent, Math.min(1.0F, deployKnifeBound), 1.0F, deployKnifeValue, "matrixclient:knife.deploy", threadLocalRandom.nextDouble(), threadLocalRandom.nextLong()
          );
-         voice.soundEntry = new Sound(identifier, random2 -> 1.0F, random3 -> 1.0F, 1, RegistrationType.FILE, false, false, 16);
+         voice.soundEntry = new Sound(identifier, random2 -> 1.0F, random3 -> 1.0F, 1, Type.FILE, false, false, 16);
          handle(soundManager);
          soundManager.play(voice);
          C2PackAudio.updatePlayed();
@@ -112,7 +111,7 @@ public final class KnifeSounds {
             }
          }
 
-         MinecraftClient instance = MinecraftClient.getInstance();
+         Minecraft instance = Minecraft.getInstance();
          if (instance != null && instance.getSoundManager() != null) {
             handle(instance.getSoundManager());
          }
@@ -120,7 +119,7 @@ public final class KnifeSounds {
    }
 
    private static void handle(SoundManager soundManager) {
-      ACTIVE_VOICES.removeIf(soundsx -> soundsx.isDone() || !soundManager.isPlaying(soundsx));
+      ACTIVE_VOICES.removeIf(soundsx -> soundsx.isStopped() || !soundManager.isActive(soundsx));
 
       while (ACTIVE_VOICES.size() > 24) {
          ACTIVE_VOICES.remove(0);
@@ -131,7 +130,7 @@ public final class KnifeSounds {
       handleMinecraftPlay(knifeSoundsText, packText, knifeSoundsValue, minecraftPlayValue, 0L);
    }
 
-   static final class Pick extends LocalRandom {
+   static final class Pick extends SingleThreadedRandomSource {
       private final double nextDouble;
       private final String intText;
       private boolean intActive;
@@ -153,19 +152,19 @@ public final class KnifeSounds {
       }
    }
 
-   static final class Voice extends MovingSoundInstance {
+   static final class Voice extends AbstractTickableSoundInstance {
       Sound soundEntry;
       private boolean voiceActive;
       final long startSequence;
 
       Voice(SoundEvent soundEvent, float volume, float pitch, long time, String voiceText, double voiceValue, long voiceValue2) {
-         super(soundEvent, SoundCategory.PLAYERS, new KnifeSounds.Pick(voiceValue2, voiceText, voiceValue));
+         super(soundEvent, SoundSource.PLAYERS, new KnifeSounds.Pick(voiceValue2, voiceText, voiceValue));
          this.volume = volume;
          this.pitch = pitch;
          this.startSequence = time;
-         this.repeat = false;
-         this.repeatDelay = 0;
-         this.attenuationType = AttenuationType.NONE;
+         this.looping = false;
+         this.delay = 0;
+         this.attenuation = Attenuation.NONE;
          this.relative = true;
          this.x = 0.0;
          this.y = 0.0;
@@ -177,8 +176,8 @@ public final class KnifeSounds {
       }
 
       @Override
-      public WeightedSoundSet getSoundSet(SoundManager soundManager) {
-         WeightedSoundSet soundSet = super.getSoundSet(soundManager);
+      public WeighedSoundEvents resolve(SoundManager soundManager) {
+         WeighedSoundEvents soundSet = super.resolve(soundManager);
          if (this.soundEntry != null && soundSet != null) {
             super.sound = this.soundEntry;
          }
@@ -191,7 +190,7 @@ public final class KnifeSounds {
          if (this.voiceActive) {
             this.volume *= 0.3F;
             if (this.volume < 0.01F) {
-               this.setDone();
+               this.stop();
             }
          }
       }

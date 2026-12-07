@@ -8,17 +8,17 @@ import com.matrix.client.inventory.InventoryStackUtilsHandle;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.function.Predicate;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.enchantment.Enchantments;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.tag.ItemTags;
-import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import com.matrix.client.utils.StackEmptyUtilsAbilities;
 import com.matrix.client.utils.BlockBreakMath;
 
@@ -38,10 +38,10 @@ public final class HotbarKitRestocker {
    }
 
    private static double getSwordScore(ItemStack stack) {
-      double damageSwordValue = stack.isDamageable() && stack.getMaxDamage() > 0 ? 1.0 - (double)stack.getDamage() / stack.getMaxDamage() : 1.0;
+      double damageSwordValue = stack.isDamageableItem() && stack.getMaxDamage() > 0 ? 1.0 - (double)stack.getDamageValue() / stack.getMaxDamage() : 1.0;
       int enchantmentsDefault = InventoryStackUtilsEmpty.getEnchantmentsDefault(stack, Enchantments.KNOCKBACK);
       int enchantmentsDefault2 = InventoryStackUtilsEmpty.getEnchantmentsDefault(stack, Enchantments.SHARPNESS);
-      double damageSwordValue2 = stack.isOf(Items.NETHERITE_SWORD) ? 3.0 : (stack.isOf(Items.DIAMOND_SWORD) ? 2.0 : (stack.isOf(Items.IRON_SWORD) ? 1.0 : 0.0));
+      double damageSwordValue2 = stack.is(Items.NETHERITE_SWORD) ? 3.0 : (stack.is(Items.DIAMOND_SWORD) ? 2.0 : (stack.is(Items.IRON_SWORD) ? 1.0 : 0.0));
       return damageSwordValue2 * 4.0 + enchantmentsDefault * 3.0 + enchantmentsDefault2 + damageSwordValue;
    }
 
@@ -115,8 +115,8 @@ public final class HotbarKitRestocker {
    static HotbarKitRestocker.Slot classifyStack(ItemStack stack, boolean gappleFoodFlag) {
       if (stack == null || stack.isEmpty()) {
          return new HotbarKitRestocker.Slot(HotbarKitRestocker.SlotClass.EMPTY, null, 0, 64, 0.0, gappleFoodFlag);
-      } else if (stack.isOf(Items.TOTEM_OF_UNDYING)) {
-         return new HotbarKitRestocker.Slot(HotbarKitRestocker.SlotClass.TOTEM, null, stack.getCount(), stack.getMaxCount(), 0.0, gappleFoodFlag);
+      } else if (stack.is(Items.TOTEM_OF_UNDYING)) {
+         return new HotbarKitRestocker.Slot(HotbarKitRestocker.SlotClass.TOTEM, null, stack.getCount(), stack.getMaxStackSize(), 0.0, gappleFoodFlag);
       } else {
          HotbarKitRestocker.Kind kind = null;
 
@@ -134,11 +134,11 @@ public final class HotbarKitRestocker {
             cls = HotbarKitRestocker.SlotClass.GAPPLE;
          } else if (kind == HotbarKitRestocker.Kind.XP) {
             cls = HotbarKitRestocker.SlotClass.XP;
-         } else if (InventoryStackUtilsEmpty.canAxesEmpty(stack) || stack.isOf(Items.SHIELD)) {
+         } else if (InventoryStackUtilsEmpty.canAxesEmpty(stack) || stack.is(Items.SHIELD)) {
             cls = HotbarKitRestocker.SlotClass.WEAPON;
          } else if (StackEmptyUtilsAbilities.canEmptyStream(stack)) {
             cls = HotbarKitRestocker.SlotClass.PROTECTED;
-         } else if (stack.contains(DataComponentTypes.FOOD)) {
+         } else if (stack.has(DataComponents.FOOD)) {
             cls = HotbarKitRestocker.SlotClass.FOOD;
          } else {
             cls = HotbarKitRestocker.SlotClass.OTHER;
@@ -147,7 +147,7 @@ public final class HotbarKitRestocker {
          double gappleFoodValue = kind == HotbarKitRestocker.Kind.SWORD
             ? getSwordScore(stack)
             : (kind == HotbarKitRestocker.Kind.PICKAXE ? getPickaxeScore(stack) : stack.getCount());
-         return new HotbarKitRestocker.Slot(cls, kind, stack.getCount(), stack.getMaxCount(), gappleFoodValue, gappleFoodFlag);
+         return new HotbarKitRestocker.Slot(cls, kind, stack.getCount(), stack.getMaxStackSize(), gappleFoodValue, gappleFoodFlag);
       }
    }
 
@@ -201,9 +201,9 @@ public final class HotbarKitRestocker {
       if (kind == null) {
          return false;
       } else {
-         MinecraftClient instance = MinecraftClient.getInstance();
-         ClientPlayerEntity player = instance.player;
-         if (player != null && instance.world != null && instance.interactionManager != null) {
+         Minecraft instance = Minecraft.getInstance();
+         LocalPlayer player = instance.player;
+         if (player != null && instance.level != null && instance.gameMode != null) {
             HotbarKitRestocker.Slot[] inventoryStack = snapshotInventory(player);
             if (hotbarContainsKind(inventoryStack, kind)) {
                return true;
@@ -245,27 +245,27 @@ public final class HotbarKitRestocker {
       }
    }
 
-   private boolean tryScheduleSwap(ClientPlayerEntity player, HotbarKitRestocker.Move move) {
+   private boolean tryScheduleSwap(LocalPlayer player, HotbarKitRestocker.Move move) {
       int source = move.source();
       int target = move.target();
-      ItemStack copy = player.getInventory().getStack(source).copy();
-      ItemStack itemStack = player.getInventory().getStack(target).copy();
+      ItemStack copy = player.getInventory().getItem(source).copy();
+      ItemStack itemStack = player.getInventory().getItem(target).copy();
       Runnable kitGapple = this.registerKindAction(() -> {
-         MinecraftClient var5x = MinecraftClient.getInstance();
-         ClientPlayerEntity var6x = var5x.player;
-         if (var6x != null && var5x.interactionManager != null) {
+         Minecraft var5x = Minecraft.getInstance();
+         LocalPlayer var6x = var5x.player;
+         if (var6x != null && var5x.gameMode != null) {
             if (StackEmptyUtilsAbilities.canFlag(var5x, this.lockOwner)) {
                if (!InventoryStackUtilsConst.canFlagForInt(source) && !InventoryStackUtilsConst.canFlagForInt(target) && !InventoryStackUtilsConst.canFlag(target)) {
-                  PlayerInventory var7x = var6x.getInventory();
+                  Inventory var7x = var6x.getInventory();
                   if (target != var7x.getSelectedSlot()) {
-                     ItemStack stack = var7x.getStack(source);
-                     ItemStack stack2 = var7x.getStack(target);
+                     ItemStack stack = var7x.getItem(source);
+                     ItemStack stack2 = var7x.getItem(target);
                      if (StackEmptyUtilsAbilities.canEmptyEqual(stack, copy) && StackEmptyUtilsAbilities.canEmptyEqual(stack2, itemStack)) {
-                        if (!stack.isOf(Items.TOTEM_OF_UNDYING) && !stack2.isOf(Items.TOTEM_OF_UNDYING)) {
+                        if (!stack.is(Items.TOTEM_OF_UNDYING) && !stack2.is(Items.TOTEM_OF_UNDYING)) {
                            if (InventoryStackUtilsHandle.canFlagForObject(this.lockOwner)) {
                               try {
-                                 int syncId = var6x.playerScreenHandler.syncId;
-                                 var5x.interactionManager.clickSlot(syncId, StackEmptyUtilsAbilities.getValue(source), target, SlotActionType.SWAP, var6x);
+                                 int syncId = var6x.inventoryMenu.containerId;
+                                 var5x.gameMode.handleInventoryMouseClick(syncId, StackEmptyUtilsAbilities.getValue(source), target, ClickType.SWAP, var6x);
                                  StackEmptyUtilsAbilities.handleNetworkHandler(var5x, syncId);
                               } finally {
                                  InventoryStackUtilsHandle.handle(this.lockOwner);
@@ -296,8 +296,8 @@ public final class HotbarKitRestocker {
    }
 
    public CaseMaxData getKitStatus(SelfPopData selfPopData) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      ClientPlayerEntity player = instance.player;
+      Minecraft instance = Minecraft.getInstance();
+      LocalPlayer player = instance.player;
       if (player == null) {
          return CaseMaxData.getCaseMaxData(SurroundKitType.KIT, "no player");
       } else if (!StackEmptyUtilsAbilities.canFlag(instance, this.lockOwner)) {
@@ -323,7 +323,7 @@ public final class HotbarKitRestocker {
       }
    }
 
-   public static HotbarKitRestocker.Move getNextSwapMove(ClientPlayerEntity player, boolean selectedSlotFlag) {
+   public static HotbarKitRestocker.Move getNextSwapMove(LocalPlayer player, boolean selectedSlotFlag) {
       return player == null ? null : findSwapMove(snapshotInventory(player), player.getInventory().getSelectedSlot(), selectedSlotFlag, false, false, null);
    }
 
@@ -338,13 +338,13 @@ public final class HotbarKitRestocker {
       return false;
    }
 
-   static HotbarKitRestocker.Slot[] snapshotInventory(ClientPlayerEntity player) {
-      PlayerInventory inventory = player.getInventory();
+   static HotbarKitRestocker.Slot[] snapshotInventory(LocalPlayer player) {
+      Inventory inventory = player.getInventory();
       HotbarKitRestocker.Slot[] slots = new HotbarKitRestocker.Slot[36];
 
       for (int i = 0; i < 36; i++) {
          boolean inventoryStackFlag = InventoryStackUtilsConst.canFlagForInt(i) || i < 9 && InventoryStackUtilsConst.canFlag(i);
-         slots[i] = classifyStack(inventory.getStack(i), inventoryStackFlag);
+         slots[i] = classifyStack(inventory.getItem(i), inventoryStackFlag);
       }
 
       return slots;
@@ -368,9 +368,9 @@ public final class HotbarKitRestocker {
       if (!busyGappleFlag) {
          return false;
       } else {
-         MinecraftClient instance = MinecraftClient.getInstance();
-         ClientPlayerEntity player = instance.player;
-         if (player == null || instance.world == null || instance.interactionManager == null) {
+         Minecraft instance = Minecraft.getInstance();
+         LocalPlayer player = instance.player;
+         if (player == null || instance.level == null || instance.gameMode == null) {
             return false;
          } else if (!StackEmptyUtilsAbilities.canFlag(instance, this.lockOwner)) {
             return false;
@@ -412,9 +412,9 @@ public final class HotbarKitRestocker {
    }
 
    private static double getPickaxeScore(ItemStack stack) {
-      BlockState defaultState = Blocks.OBSIDIAN.getDefaultState();
+      BlockState defaultState = Blocks.OBSIDIAN.defaultBlockState();
       int enchantmentsDefault = InventoryStackUtilsEmpty.getEnchantmentsDefault(stack, Enchantments.EFFICIENCY);
-      return scoreMiningTicks(stack.getMiningSpeedMultiplier(defaultState), enchantmentsDefault, stack.isSuitableFor(defaultState));
+      return scoreMiningTicks(stack.getDestroySpeed(defaultState), enchantmentsDefault, stack.isCorrectToolForDrops(defaultState));
    }
 
    static int findBestInventorySlotOfKind(HotbarKitRestocker.Slot[] slots, HotbarKitRestocker.Kind kind) {
@@ -445,15 +445,15 @@ public final class HotbarKitRestocker {
    }
 
    public static enum Kind {
-      CRYSTAL(stack -> stack.isOf(Items.END_CRYSTAL), false, true),
-      OBSIDIAN(stack -> stack.isOf(Items.OBSIDIAN), false, true),
+      CRYSTAL(stack -> stack.is(Items.END_CRYSTAL), false, true),
+      OBSIDIAN(stack -> stack.is(Items.OBSIDIAN), false, true),
       SWORD(stack -> InventoryStackUtilsEmpty.canSwordsEmpty(stack), false, true),
-      PEARL(stack -> stack.isOf(Items.ENDER_PEARL), false, true),
-      ANCHOR(stack -> stack.isOf(Items.RESPAWN_ANCHOR), true, true),
-      GLOWSTONE(stack -> stack.isOf(Items.GLOWSTONE), true, true),
-      PICKAXE(stack -> stack.isIn(ItemTags.PICKAXES), false, true),
-      GAPPLE(stack -> stack.isOf(Items.GOLDEN_APPLE) || stack.isOf(Items.ENCHANTED_GOLDEN_APPLE), false, false),
-      XP(stack -> stack.isOf(Items.EXPERIENCE_BOTTLE), false, false);
+      PEARL(stack -> stack.is(Items.ENDER_PEARL), false, true),
+      ANCHOR(stack -> stack.is(Items.RESPAWN_ANCHOR), true, true),
+      GLOWSTONE(stack -> stack.is(Items.GLOWSTONE), true, true),
+      PICKAXE(stack -> stack.is(ItemTags.PICKAXES), false, true),
+      GAPPLE(stack -> stack.is(Items.GOLDEN_APPLE) || stack.is(Items.ENCHANTED_GOLDEN_APPLE), false, false),
+      XP(stack -> stack.is(Items.EXPERIENCE_BOTTLE), false, false);
       public final Predicate<ItemStack> predicate;
       public final boolean anchorRelated;
       public final boolean coreItem;

@@ -7,10 +7,10 @@ import com.matrix.client.config.DoubleSetting;
 import com.matrix.client.config.IntegerSetting;
 import com.matrix.client.entity.ClientThreadUtils;
 import com.matrix.client.world.MathClampUtils;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.decoration.EndCrystalEntity;
-import net.minecraft.util.Hand;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
+import net.minecraft.world.phys.Vec3;
 import ai.auth.Module;
 import com.matrix.client.utils.MillisCooldownTimer;
 import com.matrix.client.utils.IconsPngType;
@@ -35,19 +35,19 @@ public class AutoHitCrystal extends Module {
 
    @Override
    public void onReset() {
-      if (mc.player != null && mc.interactionManager != null && mc.world != null) {
-         if (mc.currentScreen == null) {
+      if (mc.player != null && mc.gameMode != null && mc.level != null) {
+         if (mc.screen == null) {
             if (!mc.player.isUsingItem()) {
                if (!ClientThreadUtils.isFlag4() && !ClientThreadUtils.isFlag6() && !ClientThreadUtils.isEntityActive()) {
                   if (this.hitTimer.hasElapsed(this.hitDelayMs.getValue())) {
-                     Vec3d eyePos = mc.player.getEyePos();
+                     Vec3 eyePos = mc.player.getEyePosition();
                      double iIiLimit = this.range.getValue() * this.range.getValue();
-                     EndCrystalEntity endCrystalEntity = null;
+                     EndCrystal endCrystalEntity = null;
                      double maxValue = Double.MAX_VALUE;
 
                      for (Entity entity : FrameSnapshot.entities()) {
-                        if (entity instanceof EndCrystalEntity endCrystalEntity2 && endCrystalEntity2.isAlive()) {
-                           double squaredDistanceTo = eyePos.squaredDistanceTo(endCrystalEntity2.getEntityPos());
+                        if (entity instanceof EndCrystal endCrystalEntity2 && endCrystalEntity2.isAlive()) {
+                           double squaredDistanceTo = eyePos.distanceToSqr(endCrystalEntity2.position());
                            if (squaredDistanceTo <= iIiLimit && squaredDistanceTo < maxValue) {
                               endCrystalEntity = endCrystalEntity2;
                               maxValue = squaredDistanceTo;
@@ -57,7 +57,7 @@ public class AutoHitCrystal extends Module {
 
                      if (endCrystalEntity != null) {
                         if (this.rotate.isEnabled()) {
-                           MathClampUtils.handleInstanceEye(this, endCrystalEntity.getEntityPos(), 60, true, true, false);
+                           MathClampUtils.handleInstanceEye(this, endCrystalEntity.position(), 60, true, true, false);
                            long crystalMinimumTime = ClientThreadUtils.getTime();
                            boolean iIiFlag = this.lastCrystalEntityId == endCrystalEntity.getId() && this.lastTargetTime == crystalMinimumTime - 1L;
                            this.lastCrystalEntityId = endCrystalEntity.getId();
@@ -67,8 +67,8 @@ public class AutoHitCrystal extends Module {
                            }
                         }
 
-                        mc.interactionManager.attackEntity(mc.player, endCrystalEntity);
-                        mc.player.swingHand(Hand.MAIN_HAND);
+                        mc.gameMode.attack(mc.player, endCrystalEntity);
+                        mc.player.swing(InteractionHand.MAIN_HAND);
                         this.hitTimer.restart();
                      }
                   }

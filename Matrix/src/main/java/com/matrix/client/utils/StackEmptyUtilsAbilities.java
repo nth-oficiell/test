@@ -4,21 +4,6 @@ import com.matrix.client.entity.ClientThreadUtils;
 import com.matrix.client.inventory.InventoryStackUtilsConst;
 import com.matrix.client.inventory.InventoryStackUtilsHandle;
 import com.matrix.client.inventory.SelectedInventoryUtils;
-import net.minecraft.block.ShulkerBoxBlock;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.client.gui.screen.ingame.InventoryScreen;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.BundleContentsComponent;
-import net.minecraft.component.type.ContainerComponent;
-import net.minecraft.component.type.PotionContentsComponent;
-import net.minecraft.entity.effect.StatusEffectCategory;
-import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.network.packet.c2s.play.CloseHandledScreenC2SPacket;
 import com.matrix.client.categories.bots.AutoElytraPilot;
 import com.matrix.client.categories.combat.AutoInventoryTotem;
 import com.matrix.client.categories.bots.AutoAreaMiner;
@@ -28,6 +13,21 @@ import com.matrix.client.categories.movement.Scaffold;
 import ai.auth.Module;
 import ai.auth.ModuleRegistry;
 import com.matrix.client.utils.InventoryPlayerUtils;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
+import net.minecraft.world.effect.MobEffectCategory;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.component.BundleContents;
+import net.minecraft.world.item.component.ItemContainerContents;
+import net.minecraft.world.level.block.ShulkerBoxBlock;
 
 public final class StackEmptyUtilsAbilities {
    public static boolean isFlag() {
@@ -35,7 +35,7 @@ public final class StackEmptyUtilsAbilities {
    }
 
    public static boolean canEmptyEqual(ItemStack stack, ItemStack itemStack) {
-      return !stack.isEmpty() && !itemStack.isEmpty() ? stack.getCount() == itemStack.getCount() && ItemStack.areItemsAndComponentsEqual(stack, itemStack) : stack.isEmpty() && itemStack.isEmpty();
+      return !stack.isEmpty() && !itemStack.isEmpty() ? stack.getCount() == itemStack.getCount() && ItemStack.isSameItemSameComponents(stack, itemStack) : stack.isEmpty() && itemStack.isEmpty();
    }
 
    private StackEmptyUtilsAbilities() {
@@ -45,38 +45,38 @@ public final class StackEmptyUtilsAbilities {
       return canFlag(AutoBuilder.class) || canFlag(AutoAreaMiner.class) || canFlag(AutoElytraFinder.class) || canFlag(AutoElytraPilot.class);
    }
 
-   public static boolean canAbilitiesInteraction(MinecraftClient client, Object obj) {
-      ClientPlayerEntity player = client.player;
-      if (player == null || client.world == null || client.interactionManager == null) {
+   public static boolean canAbilitiesInteraction(Minecraft client, Object obj) {
+      LocalPlayer player = client.player;
+      if (player == null || client.level == null || client.gameMode == null) {
          return false;
-      } else if (!player.isAlive() || player.isSpectator() || player.getAbilities().creativeMode || player.hasVehicle()) {
+      } else if (!player.isAlive() || player.isSpectator() || player.getAbilities().instabuild || player.isPassenger()) {
          return false;
-      } else if (client.currentScreen != null && !(client.currentScreen instanceof InventoryScreen)) {
+      } else if (client.screen != null && !(client.screen instanceof InventoryScreen)) {
          return false;
-      } else if (client.interactionManager.isBreakingBlock() || !canHandlerScreen(player)) {
+      } else if (client.gameMode.isDestroying() || !canHandlerScreen(player)) {
          return false;
       } else {
          return InventoryStackUtilsHandle.canFlag(obj) && !isFlag3() && !InventoryStackUtilsConst.isFlag() ? !isFlag2() : false;
       }
    }
 
-   public static void handleNetworkHandler(MinecraftClient client, int networkValue) {
-      if (!(client.currentScreen instanceof HandledScreen)) {
-         if (client.getNetworkHandler() != null) {
-            client.getNetworkHandler().sendPacket(new CloseHandledScreenC2SPacket(networkValue));
+   public static void handleNetworkHandler(Minecraft client, int networkValue) {
+      if (!(client.screen instanceof AbstractContainerScreen)) {
+         if (client.getConnection() != null) {
+            client.getConnection().send(new ServerboundContainerClosePacket(networkValue));
          }
       }
    }
 
-   private static boolean canAbilitiesInteractionForMinecraftClientObject(MinecraftClient client, Object obj) {
-      ClientPlayerEntity player = client.player;
-      if (player == null || client.world == null || client.interactionManager == null) {
+   private static boolean canAbilitiesInteractionForMinecraftClientObject(Minecraft client, Object obj) {
+      LocalPlayer player = client.player;
+      if (player == null || client.level == null || client.gameMode == null) {
          return false;
-      } else if (!player.isAlive() || player.isSpectator() || player.getAbilities().creativeMode || player.hasVehicle()) {
+      } else if (!player.isAlive() || player.isSpectator() || player.getAbilities().instabuild || player.isPassenger()) {
          return false;
-      } else if (client.currentScreen != null && !(client.currentScreen instanceof InventoryScreen)) {
+      } else if (client.screen != null && !(client.screen instanceof InventoryScreen)) {
          return false;
-      } else if (client.interactionManager.isBreakingBlock() || !canHandlerScreen(player)) {
+      } else if (client.gameMode.isDestroying() || !canHandlerScreen(player)) {
          return false;
       } else {
          return InventoryStackUtilsHandle.canFlag(obj) && !canFlag(obj) && !InventoryStackUtilsConst.isFlag() ? !isFlag2() : false;
@@ -84,22 +84,22 @@ public final class StackEmptyUtilsAbilities {
    }
 
    public static boolean canPotionEffects(ItemStack stack) {
-      if (!stack.isOf(Items.POTION) && !stack.isOf(Items.SPLASH_POTION) && !stack.isOf(Items.LINGERING_POTION)) {
+      if (!stack.is(Items.POTION) && !stack.is(Items.SPLASH_POTION) && !stack.is(Items.LINGERING_POTION)) {
          return false;
       } else {
-         PotionContentsComponent potionContentsComponent = stack.get(DataComponentTypes.POTION_CONTENTS);
+         PotionContents potionContentsComponent = stack.get(DataComponents.POTION_CONTENTS);
          if (potionContentsComponent == null) {
             return false;
          } else {
             boolean potionEffects = false;
 
-            for (StatusEffectInstance statusEffectInstance : potionContentsComponent.getEffects()) {
-               StatusEffectCategory category = statusEffectInstance.getEffectType().value().getCategory();
-               if (category == StatusEffectCategory.BENEFICIAL) {
+            for (MobEffectInstance statusEffectInstance : potionContentsComponent.getAllEffects()) {
+               MobEffectCategory category = statusEffectInstance.getEffect().value().getCategory();
+               if (category == MobEffectCategory.BENEFICIAL) {
                   return false;
                }
 
-               if (category == StatusEffectCategory.HARMFUL) {
+               if (category == MobEffectCategory.HARMFUL) {
                   potionEffects = true;
                }
             }
@@ -109,7 +109,7 @@ public final class StackEmptyUtilsAbilities {
       }
    }
 
-   public static boolean canFlag(MinecraftClient client, Object obj) {
+   public static boolean canFlag(Minecraft client, Object obj) {
       return !ExtUtils.isAction() && canAbilitiesInteractionForMinecraftClientObject(client, obj);
    }
 
@@ -123,21 +123,21 @@ public final class StackEmptyUtilsAbilities {
    public static boolean canEmptyStream(ItemStack stack) {
       if (stack.isEmpty()) {
          return false;
-      } else if (stack.isOf(Items.TOTEM_OF_UNDYING) || stack.contains(DataComponentTypes.DEATH_PROTECTION)) {
+      } else if (stack.is(Items.TOTEM_OF_UNDYING) || stack.has(DataComponents.DEATH_PROTECTION)) {
          return true;
-      } else if (stack.isOf(Items.ELYTRA) || stack.contains(DataComponentTypes.GLIDER)) {
+      } else if (stack.is(Items.ELYTRA) || stack.has(DataComponents.GLIDER)) {
          return true;
-      } else if (stack.isOf(Items.ENCHANTED_BOOK) || stack.isOf(Items.ENDER_CHEST)) {
+      } else if (stack.is(Items.ENCHANTED_BOOK) || stack.is(Items.ENDER_CHEST)) {
          return true;
-      } else if (!stack.contains(DataComponentTypes.CUSTOM_NAME) && !stack.contains(DataComponentTypes.LODESTONE_TRACKER)) {
+      } else if (!stack.has(DataComponents.CUSTOM_NAME) && !stack.has(DataComponents.LODESTONE_TRACKER)) {
          if (stack.getItem() instanceof BlockItem blockItem && blockItem.getBlock() instanceof ShulkerBoxBlock) {
             return true;
          } else {
-            ContainerComponent containerComponent = stack.get(DataComponentTypes.CONTAINER);
-            if (containerComponent != null && containerComponent.streamNonEmpty().findAny().isPresent()) {
+            ItemContainerContents containerComponent = stack.get(DataComponents.CONTAINER);
+            if (containerComponent != null && containerComponent.nonEmptyStream().findAny().isPresent()) {
                return true;
             } else {
-               BundleContentsComponent bundleContentsComponent = stack.get(DataComponentTypes.BUNDLE_CONTENTS);
+               BundleContents bundleContentsComponent = stack.get(DataComponents.BUNDLE_CONTENTS);
                return bundleContentsComponent != null && !bundleContentsComponent.isEmpty();
             }
          }
@@ -146,8 +146,8 @@ public final class StackEmptyUtilsAbilities {
       }
    }
 
-   public static boolean canHandlerScreen(ClientPlayerEntity player) {
-      return player.currentScreenHandler == player.playerScreenHandler && player.currentScreenHandler.getCursorStack().isEmpty() && !player.isUsingItem();
+   public static boolean canHandlerScreen(LocalPlayer player) {
+      return player.containerMenu == player.inventoryMenu && player.containerMenu.getCarried().isEmpty() && !player.isUsingItem();
    }
 
    public static boolean isFlag3() {
@@ -164,20 +164,20 @@ public final class StackEmptyUtilsAbilities {
    }
 
    public static boolean canAppleGolden(ItemStack stack) {
-      return stack.contains(DataComponentTypes.FOOD) && !stack.isOf(Items.GOLDEN_APPLE) && !stack.isOf(Items.ENCHANTED_GOLDEN_APPLE);
+      return stack.has(DataComponents.FOOD) && !stack.is(Items.GOLDEN_APPLE) && !stack.is(Items.ENCHANTED_GOLDEN_APPLE);
    }
 
-   public static boolean canFlagForMinecraftClientObject(MinecraftClient client, Object obj) {
+   public static boolean canFlagForMinecraftClientObject(Minecraft client, Object obj) {
       return !ExtUtils.isAction() && canAbilitiesInteraction(client, obj);
    }
 
-   public static int getEqualComponents(ClientPlayerEntity player, ItemStack stack) {
+   public static int getEqualComponents(LocalPlayer player, ItemStack stack) {
       int equalComponents = 0;
 
       for (int i = 0; i <= 40; i++) {
          if (i < 36 || i >= 40) {
-            ItemStack stack2 = player.getInventory().getStack(i);
-            if (!stack2.isEmpty() && ItemStack.areItemsAndComponentsEqual(stack2, stack)) {
+            ItemStack stack2 = player.getInventory().getItem(i);
+            if (!stack2.isEmpty() && ItemStack.isSameItemSameComponents(stack2, stack)) {
                equalComponents += stack2.getCount();
             }
          }
@@ -186,11 +186,11 @@ public final class StackEmptyUtilsAbilities {
       return equalComponents;
    }
 
-   public static boolean canSprinting(ClientPlayerEntity player) {
+   public static boolean canSprinting(LocalPlayer player) {
       return ExtUtils.getActionValue() >= 3 && !player.isSprinting();
    }
 
-   public static boolean isModifyWorld(ClientPlayerEntity player) {
-      return player.getAbilities().allowModifyWorld;
+   public static boolean isModifyWorld(LocalPlayer player) {
+      return player.getAbilities().mayBuild;
    }
 }

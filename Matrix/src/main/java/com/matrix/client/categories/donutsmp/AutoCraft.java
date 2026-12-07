@@ -6,18 +6,18 @@ import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.IntegerSetting;
 import com.matrix.client.inventory.InventorySelectedUtils;
 import com.matrix.client.utils.IconsPngType;
-import net.minecraft.block.Blocks;
-import net.minecraft.client.gui.screen.ingame.CraftingScreen;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.item.SpawnEggItem;
-import net.minecraft.screen.CraftingScreenHandler;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.text.Text;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult.Type;
+import net.minecraft.client.gui.screens.inventory.CraftingScreen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.CraftingMenu;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.SpawnEggItem;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult.Type;
 
 /**
  * AutoCraft - compacts bones into bone blocks at a crafting table.
@@ -66,12 +66,12 @@ public class AutoCraft extends Module {
 
    @Override
    public void onReset() {
-      if (mc.player == null || mc.interactionManager == null || mc.world == null) {
+      if (mc.player == null || mc.gameMode == null || mc.level == null) {
          return;
       }
 
-      if (mc.currentScreen instanceof CraftingScreen && mc.player != null
-         && mc.player.currentScreenHandler instanceof CraftingScreenHandler handler) {
+      if (mc.screen instanceof CraftingScreen && mc.player != null
+         && mc.player.containerMenu instanceof CraftingMenu handler) {
          this.openAttempts = 0;
          if (this.waitTicks > 0) {
             this.waitTicks--;
@@ -92,14 +92,14 @@ public class AutoCraft extends Module {
          return;
       }
 
-      if (mc.currentScreen != null || System.currentTimeMillis() < this.nextActionTimeMs) {
+      if (mc.screen != null || System.currentTimeMillis() < this.nextActionTimeMs) {
          return;
       }
       if (this.countBones() < BONES_PER_BLOCK) {
          return;
       }
-      if (!(mc.crosshairTarget instanceof BlockHitResult hit) || hit.getType() != Type.BLOCK
-         || !mc.world.getBlockState(hit.getBlockPos()).isOf(Blocks.CRAFTING_TABLE)) {
+      if (!(mc.hitResult instanceof BlockHitResult hit) || hit.getType() != Type.BLOCK
+         || !mc.level.getBlockState(hit.getBlockPos()).is(Blocks.CRAFTING_TABLE)) {
          if (!this.warnedNoTable && this.notifications.isEnabled()) {
             this.warnedNoTable = true;
             this.notifyPlayer("look at a crafting table to compact your bones.");
@@ -117,9 +117,9 @@ public class AutoCraft extends Module {
       if (!this.ensureSafeHand()) {
          return;
       }
-      mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, hit);
+      mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, hit);
       this.openAttempts++;
-      mc.player.swingHand(Hand.MAIN_HAND);
+      mc.player.swing(InteractionHand.MAIN_HAND);
       this.openedTable = true;
       this.waitTicks = 4;
       // No second use-item before the screen opens: vanilla's use-item cooldown is a few ticks.
@@ -127,19 +127,19 @@ public class AutoCraft extends Module {
    }
 
    /** Shift-clicking a stack into the 3x3 grid puts one item in each empty slot. */
-   private void fillGrid(CraftingScreenHandler handler) {
+   private void fillGrid(CraftingMenu handler) {
       for (int i = 10; i < handler.slots.size(); i++) {
-         ItemStack stack = handler.getSlot(i).getStack();
-         if (stack.isOf(Items.BONE)) {
-            mc.interactionManager.clickSlot(handler.syncId, i, 0, SlotActionType.QUICK_MOVE, mc.player);
+         ItemStack stack = handler.getSlot(i).getItem();
+         if (stack.is(Items.BONE)) {
+            mc.gameMode.handleInventoryMouseClick(handler.containerId, i, 0, ClickType.QUICK_MOVE, mc.player);
          }
       }
    }
 
-   private void takeResult(CraftingScreenHandler handler) {
-      ItemStack result = handler.getSlot(0).getStack();
-      if (!result.isEmpty() && result.isOf(Items.BONE_BLOCK)) {
-         mc.interactionManager.clickSlot(handler.syncId, 0, 0, SlotActionType.QUICK_MOVE, mc.player);
+   private void takeResult(CraftingMenu handler) {
+      ItemStack result = handler.getSlot(0).getItem();
+      if (!result.isEmpty() && result.is(Items.BONE_BLOCK)) {
+         mc.gameMode.handleInventoryMouseClick(handler.containerId, 0, 0, ClickType.QUICK_MOVE, mc.player);
       }
    }
 
@@ -149,9 +149,9 @@ public class AutoCraft extends Module {
       }
 
       int bones = 0;
-      for (int i = 0; i < mc.player.getInventory().size(); i++) {
-         ItemStack stack = mc.player.getInventory().getStack(i);
-         if (stack.isOf(Items.BONE)) {
+      for (int i = 0; i < mc.player.getInventory().getContainerSize(); i++) {
+         ItemStack stack = mc.player.getInventory().getItem(i);
+         if (stack.is(Items.BONE)) {
             bones += stack.getCount();
          }
       }
@@ -161,13 +161,13 @@ public class AutoCraft extends Module {
 
    /** Right-clicking a table with a block or a spawn egg would place it: hold an empty slot. */
    private boolean ensureSafeHand() {
-      ItemStack held = mc.player.getMainHandStack();
+      ItemStack held = mc.player.getMainHandItem();
       if (!this.isUnsafeToPlace(held)) {
          return true;
       }
 
       for (int i = 0; i < 9; i++) {
-         ItemStack stack = mc.player.getInventory().getStack(i);
+         ItemStack stack = mc.player.getInventory().getItem(i);
          if (!this.isUnsafeToPlace(stack)) {
             InventorySelectedUtils.handleSelectedSlot(i);
             return true;
@@ -182,16 +182,16 @@ public class AutoCraft extends Module {
    }
 
    private void closeTable() {
-      if (mc.player != null && mc.currentScreen instanceof CraftingScreen
-         && mc.player.currentScreenHandler != mc.player.playerScreenHandler) {
-         mc.player.closeHandledScreen();
+      if (mc.player != null && mc.screen instanceof CraftingScreen
+         && mc.player.containerMenu != mc.player.inventoryMenu) {
+         mc.player.closeContainer();
       }
       this.openedTable = false;
    }
 
    private void notifyPlayer(String text) {
       if (mc.player != null) {
-         mc.player.sendMessage(Text.literal("\u00a7b[AutoCraft]\u00a7r " + text), false);
+         mc.player.displayClientMessage(Component.literal("\u00a7b[AutoCraft]\u00a7r " + text), false);
       }
    }
 }

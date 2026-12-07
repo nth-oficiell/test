@@ -3,27 +3,27 @@ package com.matrix.client.utils;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.damage.DamageType;
-import net.minecraft.network.packet.BundlePacket;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.s2c.play.BlockBreakingProgressS2CPacket;
-import net.minecraft.network.packet.s2c.play.BlockUpdateS2CPacket;
-import net.minecraft.network.packet.s2c.play.ChunkDeltaUpdateS2CPacket;
-import net.minecraft.network.packet.s2c.play.EntitiesDestroyS2CPacket;
-import net.minecraft.network.packet.s2c.play.EntityAnimationS2CPacket;
-import net.minecraft.network.packet.s2c.play.EntityDamageS2CPacket;
-import net.minecraft.network.packet.s2c.play.EntitySpawnS2CPacket;
-import net.minecraft.network.packet.s2c.play.EntityStatusS2CPacket;
-import net.minecraft.network.packet.s2c.play.ExplosionS2CPacket;
-import net.minecraft.network.packet.s2c.play.WorldTimeUpdateS2CPacket;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.network.protocol.BundlePacket;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
+import net.minecraft.network.protocol.game.ClientboundAnimatePacket;
+import net.minecraft.network.protocol.game.ClientboundBlockDestructionPacket;
+import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
+import net.minecraft.network.protocol.game.ClientboundDamageEventPacket;
+import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
+import net.minecraft.network.protocol.game.ClientboundExplodePacket;
+import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
+import net.minecraft.network.protocol.game.ClientboundSectionBlocksUpdatePacket;
+import net.minecraft.network.protocol.game.ClientboundSetTimePacket;
+import net.minecraft.world.damagesource.DamageType;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.ConnectionTimeUtils;
 
 public final class ServerPacketEventQueue {
@@ -50,10 +50,10 @@ public final class ServerPacketEventQueue {
       return blockState == null
          ? false
          : blockState.isAir()
-            || blockState.isOf(Blocks.RESPAWN_ANCHOR)
-            || blockState.isOf(Blocks.GLOWSTONE)
-            || blockState.isOf(Blocks.OBSIDIAN)
-            || blockState.isOf(Blocks.CRYING_OBSIDIAN);
+            || blockState.is(Blocks.RESPAWN_ANCHOR)
+            || blockState.is(Blocks.GLOWSTONE)
+            || blockState.is(Blocks.OBSIDIAN)
+            || blockState.is(Blocks.CRYING_OBSIDIAN);
    }
 
    public ServerPacketEventQueue() {
@@ -62,42 +62,42 @@ public final class ServerPacketEventQueue {
 
    private void queueEventFromPacket(Packet<?> packet) {
       if (packet != null) {
-         if (packet instanceof EntityStatusS2CPacket entityStatusS2CPacket) {
-            if (entityStatusS2CPacket.getStatus() == 35) {
+         if (packet instanceof ClientboundEntityEventPacket entityStatusS2CPacket) {
+            if (entityStatusS2CPacket.getEventId() == 35) {
                this.enqueueEvent(entityStatusS2CPacket);
             }
-         } else if (packet instanceof EntityDamageS2CPacket entityDamageS2CPacket) {
+         } else if (packet instanceof ClientboundDamageEventPacket entityDamageS2CPacket) {
             this.enqueueEvent(
                new ServerPacketEventQueue.EntityDamage(
                   entityDamageS2CPacket.entityId(), entityDamageS2CPacket.sourceCauseId(), entityDamageS2CPacket.sourceDirectId(), entityDamageS2CPacket.sourcePosition().orElse(null), getDamageTypeName(entityDamageS2CPacket.sourceType())
                )
             );
-         } else if (packet instanceof EntitySpawnS2CPacket entitySpawnS2CPacket) {
-            EntityType entityType = entitySpawnS2CPacket.getEntityType();
+         } else if (packet instanceof ClientboundAddEntityPacket entitySpawnS2CPacket) {
+            EntityType entityType = entitySpawnS2CPacket.getType();
             if (entityType == EntityType.END_CRYSTAL || entityType == EntityType.ENDER_PEARL) {
-               this.enqueueEvent(new ServerPacketEventQueue.Spawn(entitySpawnS2CPacket.getEntityId(), entityType, entitySpawnS2CPacket.getX(), entitySpawnS2CPacket.getY(), entitySpawnS2CPacket.getZ(), entitySpawnS2CPacket.getEntityData()));
+               this.enqueueEvent(new ServerPacketEventQueue.Spawn(entitySpawnS2CPacket.getId(), entityType, entitySpawnS2CPacket.getX(), entitySpawnS2CPacket.getY(), entitySpawnS2CPacket.getZ(), entitySpawnS2CPacket.getData()));
             }
-         } else if (packet instanceof EntitiesDestroyS2CPacket entitiesDestroyS2CPacket) {
+         } else if (packet instanceof ClientboundRemoveEntitiesPacket entitiesDestroyS2CPacket) {
             this.enqueueEvent(new ServerPacketEventQueue.Destroy(entitiesDestroyS2CPacket.getEntityIds().toIntArray()));
-         } else if (packet instanceof ExplosionS2CPacket explosionS2CPacket) {
+         } else if (packet instanceof ClientboundExplodePacket explosionS2CPacket) {
             this.enqueueEvent(new ServerPacketEventQueue.Boom(explosionS2CPacket.center(), explosionS2CPacket.radius()));
-         } else if (packet instanceof EntityAnimationS2CPacket entityAnimationS2CPacket) {
-            if (entityAnimationS2CPacket.getAnimationId() == 0) {
-               this.enqueueEvent(new ServerPacketEventQueue.Swing(entityAnimationS2CPacket.getEntityId()));
+         } else if (packet instanceof ClientboundAnimatePacket entityAnimationS2CPacket) {
+            if (entityAnimationS2CPacket.getAction() == 0) {
+               this.enqueueEvent(new ServerPacketEventQueue.Swing(entityAnimationS2CPacket.getId()));
             }
-         } else if (packet instanceof WorldTimeUpdateS2CPacket) {
+         } else if (packet instanceof ClientboundSetTimePacket) {
             this.enqueueEvent(new ServerPacketEventQueue.TimeUpdate(ConnectionTimeUtils.getTimeTimeMillis()));
-         } else if (packet instanceof BlockUpdateS2CPacket blockUpdateS2CPacket) {
-            this.queueBlockChange(blockUpdateS2CPacket.getPos(), blockUpdateS2CPacket.getState());
-         } else if (packet instanceof ChunkDeltaUpdateS2CPacket chunkDeltaUpdateS2CPacket) {
-            chunkDeltaUpdateS2CPacket.visitUpdates(this::queueBlockChange);
-         } else if (packet instanceof BlockBreakingProgressS2CPacket blockBreakingProgressS2CPack && blockBreakingProgressS2CPack.getPos() != null) {
-            this.enqueueEvent(new ServerPacketEventQueue.Dig(blockBreakingProgressS2CPack.getEntityId(), blockBreakingProgressS2CPack.getPos().toImmutable(), blockBreakingProgressS2CPack.getProgress()));
+         } else if (packet instanceof ClientboundBlockUpdatePacket blockUpdateS2CPacket) {
+            this.queueBlockChange(blockUpdateS2CPacket.getPos(), blockUpdateS2CPacket.getBlockState());
+         } else if (packet instanceof ClientboundSectionBlocksUpdatePacket chunkDeltaUpdateS2CPacket) {
+            chunkDeltaUpdateS2CPacket.runUpdates(this::queueBlockChange);
+         } else if (packet instanceof ClientboundBlockDestructionPacket blockBreakingProgressS2CPack && blockBreakingProgressS2CPack.getPos() != null) {
+            this.enqueueEvent(new ServerPacketEventQueue.Dig(blockBreakingProgressS2CPack.getId(), blockBreakingProgressS2CPack.getPos().immutable(), blockBreakingProgressS2CPack.getProgress()));
          }
       }
    }
 
-   public int drainEvents(World world, Consumer<ServerPacketEventQueue.Event> consumer, int atomicConcurrentLimit) {
+   public int drainEvents(Level world, Consumer<ServerPacketEventQueue.Event> consumer, int atomicConcurrentLimit) {
       if (consumer == null) {
          return 0;
       } else {
@@ -121,8 +121,8 @@ public final class ServerPacketEventQueue {
       }
    }
 
-   static String getDamageTypeName(RegistryEntry<DamageType> registryEntry) {
-      return registryEntry == null ? "?" : registryEntry.getKey().map(registryKey -> registryKey.getValue().getPath()).orElse("?");
+   static String getDamageTypeName(Holder<DamageType> registryEntry) {
+      return registryEntry == null ? "?" : registryEntry.unwrapKey().map(registryKey -> registryKey.identifier().getPath()).orElse("?");
    }
 
    public static boolean isOutsideZeroToNine(int cpacketEntityLimit) {
@@ -133,7 +133,7 @@ public final class ServerPacketEventQueue {
       if (!(packet instanceof BundlePacket bundlePacket)) {
          this.queueEventFromPacket(packet);
       } else {
-         for (Packet packet3 : (Iterable<net.minecraft.network.packet.Packet>) (bundlePacket.getPackets())) {
+         for (Packet packet3 : (Iterable<net.minecraft.network.protocol.Packet>) (bundlePacket.subPackets())) {
             this.queueEventFromPacket(packet3);
          }
       }
@@ -141,14 +141,14 @@ public final class ServerPacketEventQueue {
 
    private void queueBlockChange(BlockPos pos2, BlockState blockState) {
       if (pos2 != null && isRelevantBlockState(blockState)) {
-         this.enqueueEvent(new ServerPacketEventQueue.BlockChange(pos2.toImmutable(), blockState));
+         this.enqueueEvent(new ServerPacketEventQueue.BlockChange(pos2.immutable(), blockState));
       }
    }
 
-   private static ServerPacketEventQueue.Event toEvent(World world, Object obj) {
+   private static ServerPacketEventQueue.Event toEvent(Level world, Object obj) {
       if (obj instanceof ServerPacketEventQueue.Event entity) {
          return entity;
-      } else if (obj instanceof EntityStatusS2CPacket entityStatusS2CPacket) {
+      } else if (obj instanceof ClientboundEntityEventPacket entityStatusS2CPacket) {
          if (world == null) {
             return null;
          } else {
@@ -163,7 +163,7 @@ public final class ServerPacketEventQueue {
    public record BlockChange(BlockPos pos, BlockState state) implements ServerPacketEventQueue.Event {
    }
 
-   public record Boom(Vec3d center, float radius) implements ServerPacketEventQueue.Event {
+   public record Boom(Vec3 center, float radius) implements ServerPacketEventQueue.Event {
    }
 
    public record Destroy(int[] ids) implements ServerPacketEventQueue.Event {
@@ -184,8 +184,8 @@ public final class ServerPacketEventQueue {
       ServerPacketEventQueue.Dig {
    }
 
-   public record EntityDamage(int entityId, int causeId, int directId, Vec3d source, String type) implements ServerPacketEventQueue.Event {
-      public EntityDamage(int causeId, int entityId, int directId, Vec3d source) {
+   public record EntityDamage(int entityId, int causeId, int directId, Vec3 source, String type) implements ServerPacketEventQueue.Event {
+      public EntityDamage(int causeId, int entityId, int directId, Vec3 source) {
          this(causeId, entityId, directId, source, "?");
       }
    }

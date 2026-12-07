@@ -1,8 +1,8 @@
 package com.matrix.client.world;
 
 import com.google.gson.JsonObject;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.Vec3;
 
 public final class RoleDimension {
    public transient long overworldMinecraftTime;
@@ -68,8 +68,8 @@ public final class RoleDimension {
       return this.role == RoleDimension.Role.MATERIALS || this.role == RoleDimension.Role.ANY;
    }
 
-   public Vec3d getVec3d() {
-      return new Vec3d(this.asIntRoleDimension + 0.5, this.intValue + 0.5, this.asInt + 0.5);
+   public Vec3 getVec3d() {
+      return new Vec3(this.asIntRoleDimension + 0.5, this.intValue + 0.5, this.asInt + 0.5);
    }
 
    public boolean isRoleOutputs() {

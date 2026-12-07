@@ -15,22 +15,22 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicInteger;
-import net.minecraft.client.gui.screen.DeathScreen;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.client.network.ClientPlayNetworkHandler;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.network.PlayerListEntry;
-import net.minecraft.item.ItemStack;
-import net.minecraft.network.ClientConnection;
-import net.minecraft.network.packet.BundlePacket;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.s2c.play.GameMessageS2CPacket;
-import net.minecraft.network.packet.s2c.play.OverlayMessageS2CPacket;
-import net.minecraft.network.packet.s2c.play.SubtitleS2CPacket;
-import net.minecraft.network.packet.s2c.play.TitleS2CPacket;
-import net.minecraft.screen.GenericContainerScreenHandler;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.screens.DeathScreen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.Connection;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.BundlePacket;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.ItemStack;
 import com.matrix.client.categories.bots.AutoTpaHere;
 import com.matrix.client.utils.HomeHop;
 import com.matrix.client.utils.AutoVanish;
@@ -48,7 +48,7 @@ import com.matrix.client.utils.TpaFlow;
 
 public class SilentHome extends Module {
    private final EnumSetting regionSetting;
-   private ClientConnection connection;
+   private Connection connection;
    private final ConcurrentLinkedQueue<String> pendingMessages;
    private HomeHop homeHop;
    private final RtpRegions rtpRegions;
@@ -64,10 +64,10 @@ public class SilentHome extends Module {
    private long stopAtMs;
 
    private void sendSuppressedCommand(String chatCommandText) {
-      ClientPlayNetworkHandler networkHandler = mc.getNetworkHandler();
+      ClientPacketListener networkHandler = mc.getConnection();
       if (networkHandler != null && chatCommandText != null && !chatCommandText.isBlank()) {
          this.suppressUntilMs = System.currentTimeMillis() + 2000L;
-         networkHandler.sendChatCommand(chatCommandText);
+         networkHandler.sendCommand(chatCommandText);
       }
    }
 
@@ -96,11 +96,11 @@ public class SilentHome extends Module {
 
    private Set<String> getOnlinePlayerNames() {
       var hashSet = new HashSet();
-      ClientPlayNetworkHandler networkHandler = mc.getNetworkHandler();
+      ClientPacketListener networkHandler = mc.getConnection();
       if (networkHandler == null) {
          return hashSet;
       } else {
-         for (PlayerListEntry playerListEntry : networkHandler.getPlayerList()) {
+         for (PlayerInfo playerListEntry : networkHandler.getOnlinePlayers()) {
             if (playerListEntry != null && playerListEntry.getProfile() != null && playerListEntry.getProfile().name() != null) {
                hashSet.add(playerListEntry.getProfile().name().toLowerCase(Locale.ROOT));
             }
@@ -114,7 +114,7 @@ public class SilentHome extends Module {
       if (silentHomeText != null) {
          if (!Notifications.isInstanceBase()) {
             if (mc.player != null) {
-               mc.player.sendMessage(Text.literal("\u00a77[Silent Home]\u00a7r " + silentHomeText), false);
+               mc.player.displayClientMessage(Component.literal("\u00a77[Silent Home]\u00a7r " + silentHomeText), false);
             }
          } else {
             DisabledEnabled.getInstance().handleDisabledEnabled("Silent Home", silentHomeText, silentHomeFlag);
@@ -123,26 +123,26 @@ public class SilentHome extends Module {
    }
 
    private void closeContainerScreen() {
-      ClientPlayerEntity player = mc.player;
-      if (player != null && mc.currentScreen instanceof HandledScreen && player.currentScreenHandler != player.playerScreenHandler) {
-         player.closeHandledScreen();
+      LocalPlayer player = mc.player;
+      if (player != null && mc.screen instanceof AbstractContainerScreen && player.containerMenu != player.inventoryMenu) {
+         player.closeContainer();
       }
    }
 
    private void queueTextFromPacket(Packet<?> packet) {
-      if (packet instanceof GameMessageS2CPacket gameMessageS2CPacket) {
+      if (packet instanceof ClientboundSystemChatPacket gameMessageS2CPacket) {
          if (gameMessageS2CPacket.content() != null) {
             this.queueMessage(gameMessageS2CPacket.content().getString());
          }
-      } else if (packet instanceof OverlayMessageS2CPacket overlayMessageS2CPacket) {
+      } else if (packet instanceof ClientboundSetActionBarTextPacket overlayMessageS2CPacket) {
          if (overlayMessageS2CPacket.text() != null) {
             this.queueMessage(overlayMessageS2CPacket.text().getString());
          }
-      } else if (packet instanceof TitleS2CPacket titleS2CPacket) {
+      } else if (packet instanceof ClientboundSetTitleTextPacket titleS2CPacket) {
          if (titleS2CPacket.text() != null) {
             this.queueMessage(titleS2CPacket.text().getString());
          }
-      } else if (packet instanceof SubtitleS2CPacket subtitleS2CPacket && subtitleS2CPacket.text() != null) {
+      } else if (packet instanceof ClientboundSetSubtitleTextPacket subtitleS2CPacket && subtitleS2CPacket.text() != null) {
          this.queueMessage(subtitleS2CPacket.text().getString());
       }
    }
@@ -201,36 +201,36 @@ public class SilentHome extends Module {
       this.stopAtMs = 0L;
       this.tickCount = 0;
       if (mc != null) {
-         if (mc.player != null && mc.world != null && mc.getNetworkHandler() != null) {
+         if (mc.player != null && mc.level != null && mc.getConnection() != null) {
             String formatText = this.getConflictingModuleName();
             if (formatText != null) {
-               mc.send(() -> this.stopHomeHop("Turn off " + formatText + " first.", false));
+               mc.schedule(() -> this.stopHomeHop("Turn off " + formatText + " first.", false));
             } else {
                String silentHomeText = this.matrix.getCurrentText() == null ? "" : this.matrix.getCurrentText().trim();
                if (!HomeHop.isValidHomeName(silentHomeText)) {
-                  mc.send(() -> this.stopHomeHop("Home Name can only use letters, numbers, - and _.", false));
+                  mc.schedule(() -> this.stopHomeHop("Home Name can only use letters, numbers, - and _.", false));
                } else {
                   this.homeHop = new HomeHop(silentHomeText, this.regionSetting.getCurrentOption(), this.rtpRegions);
-                  this.connection = mc.getNetworkHandler().getConnection();
+                  this.connection = mc.getConnection().getConnection();
                   this.onlinePlayerNames = this.getOnlinePlayerNames();
                   this.suppressUntilMs = System.currentTimeMillis() + 2000L;
                }
             }
          } else {
-            mc.send(() -> this.stopHomeHop(null, false));
+            mc.schedule(() -> this.stopHomeHop(null, false));
          }
       }
    }
 
    @Override
    protected void onReset() {
-      if (mc.player != null && mc.world != null && mc.getNetworkHandler() != null) {
+      if (mc.player != null && mc.level != null && mc.getConnection() != null) {
          long currentMillis = System.currentTimeMillis();
          if (this.homeHop == null) {
             if (this.stopAtMs > 0L && currentMillis >= this.stopAtMs) {
                this.stopHomeHop(null, false);
             }
-         } else if (mc.getNetworkHandler().getConnection() != this.connection) {
+         } else if (mc.getConnection().getConnection() != this.connection) {
             this.stopHomeHop("You left the server - Silent Home stopped.", false);
          } else {
             this.tickCount++;
@@ -238,15 +238,15 @@ public class SilentHome extends Module {
                this.onlinePlayerNames = this.getOnlinePlayerNames();
             }
 
-            ClientPlayerEntity player = mc.player;
+            LocalPlayer player = mc.player;
             var atomicConcurrent = this.drainPendingMessages();
-            Spot spot = new Spot(mc.world.getRegistryKey().getValue().toString(), player.getX(), player.getY(), player.getZ());
-            boolean iIiFlag = mc.currentScreen instanceof HandledScreen && player.currentScreenHandler != player.playerScreenHandler;
-            boolean iIiFlag2 = !player.isAlive() || mc.currentScreen instanceof DeathScreen;
+            Spot spot = new Spot(mc.level.dimension().identifier().toString(), player.getX(), player.getY(), player.getZ());
+            boolean iIiFlag = mc.screen instanceof AbstractContainerScreen && player.containerMenu != player.inventoryMenu;
+            boolean iIiFlag2 = !player.isAlive() || mc.screen instanceof DeathScreen;
             var homeHideSet = this.onlinePlayerNames;
             Action homeStopped = this.homeHop
                .advance(
-                  new Input(currentMillis, spot, player.isOnGround() || player.isTouchingWater(), iIiFlag, iIiFlag2, atomicConcurrent, names -> homeHideSet.contains(names.toLowerCase(Locale.ROOT)))
+                  new Input(currentMillis, spot, player.onGround() || player.isInWater(), iIiFlag, iIiFlag2, atomicConcurrent, names -> homeHideSet.contains(names.toLowerCase(Locale.ROOT)))
                );
             if (this.homeHop.isActive(currentMillis)) {
                this.suppressUntilMs = currentMillis + 2000L;
@@ -276,25 +276,25 @@ public class SilentHome extends Module {
    }
 
    private void clickSlotMatchingName(String rowsSlotText) {
-      ClientPlayerEntity player = mc.player;
-      if (player != null && rowsSlotText != null && player.currentScreenHandler instanceof GenericContainerScreenHandler genericContainerScreenHandle) {
+      LocalPlayer player = mc.player;
+      if (player != null && rowsSlotText != null && player.containerMenu instanceof ChestMenu genericContainerScreenHandle) {
          String lowerCase = rowsSlotText.toLowerCase(Locale.ROOT);
          String replace = lowerCase.replace(" ", "");
-         int rowsScaled = genericContainerScreenHandle.getRows() * 9;
+         int rowsScaled = genericContainerScreenHandle.getRowCount() * 9;
 
          for (int i = 0; i < rowsScaled && i < genericContainerScreenHandle.slots.size(); i++) {
-            ItemStack stack = genericContainerScreenHandle.getSlot(i).getStack();
+            ItemStack stack = genericContainerScreenHandle.getSlot(i).getItem();
             if (!stack.isEmpty()) {
-               String normalizeSmallCaps = TpaReplies.normalizeSmallCaps(stack.getName().getString());
+               String normalizeSmallCaps = TpaReplies.normalizeSmallCaps(stack.getHoverName().getString());
                if (normalizeSmallCaps.contains(lowerCase) || normalizeSmallCaps.replace(" ", "").replace("-", "").contains(replace)) {
-                  int syncId = genericContainerScreenHandle.syncId;
+                  int syncId = genericContainerScreenHandle.containerId;
                   int rowsSlotValue = i;
                   ExtUtils.handleExt(
                      () -> {
                         if (mc.player != null
-                           && mc.interactionManager != null
-                           && mc.player.currentScreenHandler.syncId == syncId) {
-                           mc.interactionManager.clickSlot(syncId, rowsSlotValue, 0, SlotActionType.PICKUP, mc.player);
+                           && mc.gameMode != null
+                           && mc.player.containerMenu.containerId == syncId) {
+                           mc.gameMode.handleInventoryMouseClick(syncId, rowsSlotValue, 0, ClickType.PICKUP, mc.player);
                         }
                      },
                      false
@@ -310,7 +310,7 @@ public class SilentHome extends Module {
    protected void onPacketReceive(AutoVanish autoVanish) {
       if (autoVanish != null && autoVanish.packet != null) {
          if (!(autoVanish.packet instanceof BundlePacket bundlePacket)) {
-            if (autoVanish.packet instanceof GameMessageS2CPacket gameMessageS2CPacket && gameMessageS2CPacket.content() != null) {
+            if (autoVanish.packet instanceof ClientboundSystemChatPacket gameMessageS2CPacket && gameMessageS2CPacket.content() != null) {
                String iiIText = gameMessageS2CPacket.content().getString();
                this.queueMessage(iiIText);
                if (!gameMessageS2CPacket.overlay() && this.hideMessagesSetting.isEnabled() && System.currentTimeMillis() <= this.suppressUntilMs) {
@@ -323,7 +323,7 @@ public class SilentHome extends Module {
                this.queueTextFromPacket(autoVanish.packet);
             }
          } else {
-            for (Packet packet : (Iterable<net.minecraft.network.packet.Packet>) (bundlePacket.getPackets())) {
+            for (Packet packet : (Iterable<net.minecraft.network.protocol.Packet>) (bundlePacket.subPackets())) {
                this.queueTextFromPacket(packet);
             }
          }

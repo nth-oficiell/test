@@ -20,12 +20,12 @@ import java.awt.Color;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.resources.Identifier;
 import com.matrix.client.categories.theme.ThemeCustomizer;
 import com.matrix.client.utils.HalloweenChristmasType;
 import com.matrix.client.utils.ToxicElectricUtils;
+import com.mojang.blaze3d.vertex.PoseStack;
 
 public class ResetLock {
    private final List<ResetLock.Row> musicHalloweenItems;
@@ -34,7 +34,7 @@ public class ResetLock {
    private String[] clone;
    private final ScissorMax scissorMax;
    private static final String[] tabsMotionTexts = new String[]{"All", "Presets", "Appearance", "Effects", "Ambient", "Motion"};
-   private static final Identifier identifier = Identifier.of("matrixclient", "textures/gui/icons/lock.png");
+   private static final Identifier identifier = Identifier.fromNamespaceAndPath("matrixclient", "textures/gui/icons/lock.png");
    private float decemberRevealsAmount;
    private final ThemeCustomizer musicvol;
    private HalloweenChristmasType halloweenChristmasType;
@@ -76,20 +76,20 @@ public class ResetLock {
       this.doubleHelper = null;
    }
 
-   private static boolean canMatricesTranslate(DrawContext context, float y) {
+   private static boolean canMatricesTranslate(GuiGraphics context, float y) {
       if (y < 0.001F) {
          return false;
       } else {
-         MatrixStack matrixStack = MatrixPeekUtilsRender.getMatrixStack();
-         matrixStack.push();
+         PoseStack matrixStack = MatrixPeekUtilsRender.getMatrixStack();
+         matrixStack.pushPose();
          matrixStack.translate(0.0F, y, 0.0F);
-         context.getMatrices().pushMatrix();
-         context.getMatrices().translate(0.0F, y);
+         context.pose().pushMatrix();
+         context.pose().translate(0.0F, y);
          return true;
       }
    }
 
-   private float getTexturesIcons(DrawContext context, int texturesIconsValue, float matrixStackValue, int w, int matrixStackLimit, int scaledY) {
+   private float getTexturesIcons(GuiGraphics context, int texturesIconsValue, float matrixStackValue, int w, int matrixStackLimit, int scaledY) {
       ToxicElectricUtils.Palette[] crimson = ToxicElectricUtils.getCrimson();
       int instance = ToxicElectricUtils.getInstance();
       float texturesIconsValue6 = MatrixStackUtilsAmount.getAmount(matrixStackValue);
@@ -151,7 +151,7 @@ public class ResetLock {
       this.resetThemeTime = 0L;
    }
 
-   private void renderTexturesIcons(DrawContext context, MatrixStackUtilsAmount.Hits hits, int index2, boolean texturesIconsFlag, int texturesIconsValue, int matrixStackValue, int identifierText, int matrixStackLimit, int scaledY) {
+   private void renderTexturesIcons(GuiGraphics context, MatrixStackUtilsAmount.Hits hits, int index2, boolean texturesIconsFlag, int texturesIconsValue, int matrixStackValue, int identifierText, int matrixStackLimit, int scaledY) {
       ToxicElectricUtils.Palette palette = ToxicElectricUtils.getCrimson()[index2];
       String texturesIconsText = lockTexts[index2];
       float lockFactor = this.christmasAnims.getAmount(texturesIconsText, MatrixStackUtilsAmount.canFlag(matrixStackLimit, scaledY, texturesIconsValue, matrixStackValue, identifierText, 34.0F));
@@ -221,7 +221,7 @@ public class ResetLock {
       this.musicSongItems.add(row);
    }
 
-   private void render(DrawContext context, float lockValue, float configsLikeValue, int matrixStackValue, float maxThemeTabsAmount, float x2) {
+   private void render(GuiGraphics context, float lockValue, float configsLikeValue, int matrixStackValue, float maxThemeTabsAmount, float x2) {
       float lockValue6 = MatrixPeekUtilsRender.getAmount();
       boolean translatePush = MatrixStackUtilsAmount.canTranslatePush(context, lockValue + 11.0F, configsLikeValue + 7.0F, x2);
       MatrixPeekUtilsRender.renderMatrixPeek(context, lockValue, configsLikeValue, 22.0F, 14.0F, 4.0F, MatrixStackUtilsAmount.getValue(-1, 0.22F + 0.3F * maxThemeTabsAmount));
@@ -230,7 +230,7 @@ public class ResetLock {
       MatrixStackUtilsAmount.renderPopMatrices(context, translatePush);
    }
 
-   private float getText(DrawContext context, List<ResetLock.Row> list2, int lockValue, float tabsResetTotal, int w, int matrixStackLimit, int scaledY) {
+   private float getText(GuiGraphics context, List<ResetLock.Row> list2, int lockValue, float tabsResetTotal, int w, int matrixStackLimit, int scaledY) {
       float lockTotal = tabsResetTotal;
 
       for (int i = 0; i < list2.size(); i += 2) {
@@ -281,7 +281,7 @@ public class ResetLock {
       }
    }
 
-   private void renderTextChristmas(DrawContext context, MatrixStackUtilsAmount.Hits hits, ResetLock.Row row, int christmasValue, int vectorTransformValue, int christmasValue3, float abcdefghijklmnopqrstuvwxyzBrown, int matrixStackLimit, int scaledY) {
+   private void renderTextChristmas(GuiGraphics context, MatrixStackUtilsAmount.Hits hits, ResetLock.Row row, int christmasValue, int vectorTransformValue, int christmasValue3, float abcdefghijklmnopqrstuvwxyzBrown, int matrixStackLimit, int scaledY) {
       DoubleSetting doubleHelper = (DoubleSetting)row.baseChristmas;
       int value = christmasValue + 8;
       int releaseRightFactor = christmasValue3 - 16;
@@ -321,7 +321,7 @@ public class ResetLock {
       });
    }
 
-   private void renderChristmasText(DrawContext context, ResetLock.Row row, MatrixStackUtilsAmount.Hits hits, int christmasValue, int vectorTransformValue, int identifierText, float segmentSlider, int matrixStackLimit, int scaledY) {
+   private void renderChristmasText(GuiGraphics context, ResetLock.Row row, MatrixStackUtilsAmount.Hits hits, int christmasValue, int vectorTransformValue, int identifierText, float segmentSlider, int matrixStackLimit, int scaledY) {
       VertexTextureFont fontRenderer = MatrixStackUtilsAmount.getFontRenderer();
       float lockFactor = this.christmasAnims.getAmount(row.cardAnimKey, MatrixStackUtilsAmount.canFlag(matrixStackLimit, scaledY, christmasValue, vectorTransformValue, identifierText, segmentSlider));
       float christmasValue8 = christmasValue + identifierText - 8;
@@ -416,7 +416,7 @@ public class ResetLock {
       }
    }
 
-   private void renderArmAmount(DrawContext context, String armText, int armValue, int vectorTransformValue, int materialFactor, float armBound, int matrixStackLimit, ResetLock.Body body) {
+   private void renderArmAmount(GuiGraphics context, String armText, int armValue, int vectorTransformValue, int materialFactor, float armBound, int matrixStackLimit, ResetLock.Body body) {
       MatrixStackUtilsAmount.Entrance amountFlag = this.tabsResetEntrance.getAmountFlag(this.armValue++);
       if (!amountFlag.isAmount()) {
          float tabsSettingsAmount = amountFlag.tabsSettingsAmount;
@@ -475,7 +475,7 @@ public class ResetLock {
       }
    }
 
-   public void renderRevealsDecember(DrawContext context) {
+   public void renderRevealsDecember(GuiGraphics context) {
       float revealsDecemberValue = this.christmasAnims.getAmount("lock:tip", this.lockTipFlag ? 1.0F : 0.0F, 14.0F);
       if (!(revealsDecemberValue < 0.01F)) {
          String revealsDecemberText = "Reveals itself on 1 December";
@@ -494,7 +494,7 @@ public class ResetLock {
       }
    }
 
-   private void renderText(DrawContext context, MatrixStackUtilsAmount.Hits hits, ResetLock.Row row, float lockValue, float matrixStackValue, float lockFactor, int matrixStackLimit, int scaledY) {
+   private void renderText(GuiGraphics context, MatrixStackUtilsAmount.Hits hits, ResetLock.Row row, float lockValue, float matrixStackValue, float lockFactor, int matrixStackLimit, int scaledY) {
       float lockLimit = this.christmasAnims.getAmount(row.resetAnimKey, MatrixStackUtilsAmount.canFlag(matrixStackLimit, scaledY, lockValue, matrixStackValue, 14.0F, 14.0F));
       float panelOverlayLimit = lockFactor * this.christmasAnims.getAmount(row.liveAnimKey, canBase(row) ? 1.0F : 0.45F, 12.0F);
       if (panelOverlayLimit > 0.01F) {
@@ -529,7 +529,7 @@ public class ResetLock {
       }, this.christmasAnims, row.resetAnimKey);
    }
 
-   public void renderTabsReset(DrawContext context, int tabsResetValue, int ctxOffset, int sideWalkAmount, int matrixStackLimit, int mouseY) {
+   public void renderTabsReset(GuiGraphics context, int tabsResetValue, int ctxOffset, int sideWalkAmount, int matrixStackLimit, int mouseY) {
       if (HalloweenChristmasType.getTimeInstance() != this.halloweenChristmasType) {
          this.updateMusicSong();
       }
@@ -605,7 +605,7 @@ public class ResetLock {
       this.remainingResetTicks = (int)Math.ceil(tabsResetTotal - ctxOffset);
    }
 
-   private void renderScissorTabs(DrawContext context, MatrixStackUtilsAmount.Hits hits, ResetLock.Row row, int scissorTabsValue, int matrixStackValue, int identifierText, float segmentSlider) {
+   private void renderScissorTabs(GuiGraphics context, MatrixStackUtilsAmount.Hits hits, ResetLock.Row row, int scissorTabsValue, int matrixStackValue, int identifierText, float segmentSlider) {
       int ctxOffset = scissorTabsValue + 8;
       int plusDismissValue = matrixStackValue + 36;
       int materialFactor = identifierText - 16;

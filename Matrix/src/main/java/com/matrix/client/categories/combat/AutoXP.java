@@ -6,10 +6,10 @@ import com.matrix.client.config.EnumSetting;
 import com.matrix.client.config.IntegerSetting;
 import com.matrix.client.inventory.SelectedInventoryUtils;
 import ai.auth.Module.BindMode;
-import net.minecraft.item.Items;
-import net.minecraft.util.Hand;
 import ai.auth.Module;
 import com.matrix.client.utils.MillisCooldownTimer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.Items;
 import com.matrix.client.utils.IconsPngType;
 
 public class AutoXP extends Module {
@@ -48,8 +48,8 @@ public class AutoXP extends Module {
 
    @Override
    public void onReset() {
-      if (mc.player != null && mc.interactionManager != null) {
-         if (mc.currentScreen == null) {
+      if (mc.player != null && mc.gameMode != null) {
+         if (mc.screen == null) {
             int selectedSlot = SelectedInventoryUtils.getValue(Items.EXPERIENCE_BOTTLE);
             if (selectedSlot == -1) {
                if (this.disableWhenEmpty.isEnabled()) {
@@ -66,8 +66,8 @@ public class AutoXP extends Module {
 
                if (this.throwTimer.hasElapsed(this.throwDelaySetting.getValue() * 50L)) {
                   this.throwTimer.restart();
-                  mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
-                  mc.player.swingHand(Hand.MAIN_HAND);
+                  mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
+                  mc.player.swing(InteractionHand.MAIN_HAND);
                }
             }
          }

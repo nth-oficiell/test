@@ -3,7 +3,7 @@ package com.matrix.client.utils;
 import java.util.Arrays;
 import java.util.BitSet;
 import java.util.List;
-import net.minecraft.network.packet.s2c.play.LightData;
+import net.minecraft.network.protocol.game.ClientboundLightUpdatePacketData;
 import com.matrix.client.utils.SectionStatus;
 import com.matrix.client.utils.ChunkLightSnapshot;
 
@@ -24,9 +24,9 @@ public final class LightDataClassifier {
       }
    }
 
-   public static void applyLightData(LightData lightData, ChunkLightSnapshot chunkLightSnapshot, long skyNibblesValue) {
-      applyLightMasks(lightData.getInitedSky(), lightData.getUninitedSky(), lightData.getSkyNibbles(), chunkLightSnapshot.blockLightStatuses, chunkLightSnapshot.blockNibblesTable, skyNibblesValue);
-      applyLightMasks(lightData.getInitedBlock(), lightData.getUninitedBlock(), lightData.getBlockNibbles(), chunkLightSnapshot.skyLightStatuses, chunkLightSnapshot.skyNibblesTable, skyNibblesValue);
+   public static void applyLightData(ClientboundLightUpdatePacketData lightData, ChunkLightSnapshot chunkLightSnapshot, long skyNibblesValue) {
+      applyLightMasks(lightData.getSkyYMask(), lightData.getEmptySkyYMask(), lightData.getSkyUpdates(), chunkLightSnapshot.blockLightStatuses, chunkLightSnapshot.blockNibblesTable, skyNibblesValue);
+      applyLightMasks(lightData.getBlockYMask(), lightData.getEmptyBlockYMask(), lightData.getBlockUpdates(), chunkLightSnapshot.skyLightStatuses, chunkLightSnapshot.skyNibblesTable, skyNibblesValue);
    }
 
    static {

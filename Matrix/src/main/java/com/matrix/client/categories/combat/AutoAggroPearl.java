@@ -12,18 +12,18 @@ import com.matrix.client.inventory.SelectedInventoryUtils;
 import com.matrix.client.world.MathClampUtils;
 import java.util.HashSet;
 import java.util.Set;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.projectile.thrown.EnderPearlEntity;
-import net.minecraft.item.Items;
-import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket.LookAndOnGround;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult.Type;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.RaycastContext;
-import net.minecraft.world.RaycastContext.FluidHandling;
-import net.minecraft.world.RaycastContext.ShapeType;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket.Rot;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.ClipContext.Block;
+import net.minecraft.world.level.ClipContext.Fluid;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult.Type;
+import net.minecraft.world.phys.Vec3;
 import ai.auth.Module;
 import com.matrix.client.utils.MillisCooldownTimer;
 import com.matrix.client.utils.IconsPngType;
@@ -40,17 +40,17 @@ public class AutoAggroPearl extends Module {
    );
 
    private void throwPearlAt(float degrees, float iIiValue) {
-      float yaw = mc.player.getYaw();
-      float pitch = mc.player.getPitch();
-      mc.player.setYaw(degrees);
-      mc.player.setPitch(iIiValue);
+      float yaw = mc.player.getYRot();
+      float pitch = mc.player.getXRot();
+      mc.player.setYRot(degrees);
+      mc.player.setXRot(iIiValue);
       mc.player
-         .networkHandler
-         .sendPacket(new LookAndOnGround(degrees, iIiValue, mc.player.isOnGround(), mc.player.horizontalCollision));
-      mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
-      mc.player.swingHand(Hand.MAIN_HAND);
-      mc.player.setYaw(yaw);
-      mc.player.setPitch(pitch);
+         .connection
+         .send(new Rot(degrees, iIiValue, mc.player.onGround(), mc.player.horizontalCollision));
+      mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
+      mc.player.swing(InteractionHand.MAIN_HAND);
+      mc.player.setYRot(yaw);
+      mc.player.setXRot(pitch);
    }
 
    @Override
@@ -58,22 +58,22 @@ public class AutoAggroPearl extends Module {
       this.answeredPearlIds.clear();
    }
 
-   private boolean hasClearPath(Vec3d vec, Vec3d vec2) {
-      BlockHitResult raycast = mc.world.raycast(new RaycastContext(vec, vec2, ShapeType.COLLIDER, FluidHandling.NONE, mc.player));
-      return raycast.getType() != Type.BLOCK || raycast.getPos().distanceTo(vec2) <= 2.0;
+   private boolean hasClearPath(Vec3 vec, Vec3 vec2) {
+      BlockHitResult raycast = mc.level.clip(new ClipContext(vec, vec2, Block.COLLIDER, Fluid.NONE, mc.player));
+      return raycast.getType() != Type.BLOCK || raycast.getLocation().distanceTo(vec2) <= 2.0;
    }
 
    @Override
    public void onReset() {
-      if (mc.player != null && mc.interactionManager != null && mc.world != null) {
-         if (mc.currentScreen == null) {
-            this.answeredPearlIds.removeIf(integer -> mc.world.getEntityById(integer) == null);
+      if (mc.player != null && mc.gameMode != null && mc.level != null) {
+         if (mc.screen == null) {
+            this.answeredPearlIds.removeIf(integer -> mc.level.getEntity(integer) == null);
             if (this.throwTimer.hasElapsed(this.throwDelayMs.getValue())) {
-               EnderPearlEntity next = this.findUnansweredPearl();
+               ThrownEnderpearl next = this.findUnansweredPearl();
                if (next != null) {
-                  Result vecDirection = FloorMathUtilsDirection.getVecDirectionForVec3dInt(next.getEntityPos(), next.getVelocity(), 300);
-                  Vec3d vec3d3 = vecDirection.targetPos;
-                  Vec3d eyePos = mc.player.getEyePos();
+                  Result vecDirection = FloorMathUtilsDirection.getVecDirectionForVec3dInt(next.position(), next.getDeltaMovement(), 300);
+                  Vec3 vec3d3 = vecDirection.targetPos;
+                  Vec3 eyePos = mc.player.getEyePosition();
                   if (eyePos.distanceTo(vec3d3) > this.maxLandingDistance.getValue()) {
                      this.answeredPearlIds.add(next.getId());
                   } else {
@@ -109,11 +109,11 @@ public class AutoAggroPearl extends Module {
       }
    }
 
-   private EnderPearlEntity findUnansweredPearl() {
+   private ThrownEnderpearl findUnansweredPearl() {
       for (Entity entity : FrameSnapshot.entities()) {
-         if (entity instanceof EnderPearlEntity next && !this.answeredPearlIds.contains(next.getId())) {
+         if (entity instanceof ThrownEnderpearl next && !this.answeredPearlIds.contains(next.getId())) {
             Entity owner = next.getOwner();
-            if (owner instanceof PlayerEntity && owner != mc.player && !FriendNameStore.canFlag(owner)) {
+            if (owner instanceof Player && owner != mc.player && !FriendNameStore.canFlag(owner)) {
                return next;
             }
          }
@@ -133,10 +133,10 @@ public class AutoAggroPearl extends Module {
       this.addSettings(new ConfigSetting[]{this.maxLandingDistance, this.throwDelayMs, this.avoidWalls, this.visibleCheck, this.maxWallCollisionRisk});
    }
 
-   private Vec3d getThrowVelocity(float degrees, float iIiValue) {
+   private Vec3 getThrowVelocity(float degrees, float iIiValue) {
       double angle = Math.toRadians(degrees);
       double radians = Math.toRadians(iIiValue);
-      Vec3d normalize = new Vec3d(-Math.sin(angle) * Math.cos(radians), -Math.sin(radians), Math.cos(angle) * Math.cos(radians)).normalize();
-      return normalize.multiply(1.5).add(mc.player.getVelocity());
+      Vec3 normalize = new Vec3(-Math.sin(angle) * Math.cos(radians), -Math.sin(radians), Math.cos(angle) * Math.cos(radians)).normalize();
+      return normalize.scale(1.5).add(mc.player.getDeltaMovement());
    }
 }

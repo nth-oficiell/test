@@ -1,7 +1,7 @@
 package com.matrix.client.utils;
 
-import net.minecraft.util.math.MathHelper;
 import com.matrix.client.utils.GlidePhysics;
+import net.minecraft.util.Mth;
 
 public final class FlightPlanner {
    private boolean directPlanUsed;
@@ -152,7 +152,7 @@ public final class FlightPlanner {
          } else {
             double angle = Math.atan2(-pitchYaw.velocityX, pitchYaw.velocityZ);
             double atan2 = Math.atan2(-(goal.goalX - pitchYaw.x), goal.goalZ - pitchYaw.positionZ);
-            double absWrapDegrees = Math.abs(MathHelper.wrapDegrees(Math.toDegrees(angle - atan2)));
+            double absWrapDegrees = Math.abs(Mth.wrapDegrees(Math.toDegrees(angle - atan2)));
             if (distanceToGoal3 > 8.0) {
                amount5 += absWrapDegrees * 0.06;
             }
@@ -258,8 +258,8 @@ public final class FlightPlanner {
 
       for (double floorTotal = 0.0; floorTotal <= floorLimit; floorTotal += 4.0) {
          for (int i = -8; i <= 8; i += 8) {
-            int floor = MathHelper.floor(floorValue + cosSin * floorTotal - cos * i);
-            int j = MathHelper.floor(floorValue2 + cos * floorTotal + cosSin * i);
+            int floor = Mth.floor(floorValue + cosSin * floorTotal - cos * i);
+            int j = Mth.floor(floorValue2 + cos * floorTotal + cosSin * i);
             int surface = terrain.surface(floor, j);
             this.floorCheckCount++;
             if (surface == Integer.MIN_VALUE) {
@@ -287,10 +287,10 @@ public final class FlightPlanner {
       this.floorFallbackUsed = false;
       int minValue = Integer.MIN_VALUE;
       boolean floorSurfaceFlag = false;
-      int floor = MathHelper.floor(floorSurfaceValue - 0.3);
-      int floorSurfaceLimit = MathHelper.floor(floorSurfaceValue + 0.3);
-      int floor5 = MathHelper.floor(floorSurfaceValue2 - 0.3);
-      int floor2 = MathHelper.floor(floorSurfaceValue2 + 0.3);
+      int floor = Mth.floor(floorSurfaceValue - 0.3);
+      int floorSurfaceLimit = Mth.floor(floorSurfaceValue + 0.3);
+      int floor5 = Mth.floor(floorSurfaceValue2 - 0.3);
+      int floor2 = Mth.floor(floorSurfaceValue2 + 0.3);
 
       for (int i = floor; i <= floorSurfaceLimit; i++) {
          for (int j = floor5; j <= floor2; j++) {
@@ -320,7 +320,7 @@ public final class FlightPlanner {
       this.floorCheckCount = 0;
       this.directPlanUsed = false;
       float yawToward = GlidePhysics.getYawToward(body.x, body.positionZ, goal.goalX, goal.goalZ);
-      float flightPlannerValue3 = body.yaw + MathHelper.wrapDegrees(yawToward - body.yaw);
+      float flightPlannerValue3 = body.yaw + Mth.wrapDegrees(yawToward - body.yaw);
       this.safeFloorAltitude = this.getMaxFloorAhead(terrain, body.x, body.positionZ, yawToward, goal) + goal.floorClearanceHeight + 4.0;
       if (Double.isNaN(goal.goalY) && this.canUseDirectPlan(terrain, body, flightPlannerValue, flightPlannerFlag, goal, flightPlannerValue3, plan)) {
          this.directPlanUsed = true;

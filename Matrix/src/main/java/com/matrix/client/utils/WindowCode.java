@@ -1,23 +1,23 @@
 package com.matrix.client.utils;
 
 import com.matrix.client.mixins.AccessorKeyBinding;
+import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.platform.InputConstants.Key;
+import com.mojang.blaze3d.platform.InputConstants.Type;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Map.Entry;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.option.StickyKeyBinding;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.client.util.InputUtil.Key;
-import net.minecraft.client.util.InputUtil.Type;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.ToggleKeyMapping;
 import org.lwjgl.glfw.GLFW;
 
 public final class WindowCode {
-   private final Map<KeyBinding, Boolean> restoreCloseBooleanMap;
-   private final Map<KeyBinding, Boolean> windowCodeBooleanMap = new LinkedHashMap<>();
+   private final Map<KeyMapping, Boolean> restoreCloseBooleanMap;
+   private final Map<KeyMapping, Boolean> windowCodeBooleanMap = new LinkedHashMap<>();
 
-   public double getAmount(KeyBinding keyBinding, KeyBinding keyBinding2) {
+   public double getAmount(KeyMapping keyBinding, KeyMapping keyBinding2) {
       return (this.canFlag(keyBinding) ? 1.0 : 0.0) - (this.canFlag(keyBinding2) ? 1.0 : 0.0);
    }
 
@@ -36,10 +36,10 @@ public final class WindowCode {
 
    public void updateRestoreClose() {
       for (Entry entry : this.restoreCloseBooleanMap.entrySet()) {
-         KeyBinding keyBinding = (KeyBinding)entry.getKey();
+         KeyMapping keyBinding = (KeyMapping)entry.getKey();
          if (isValue(keyBinding)) {
-            if (keyBinding instanceof StickyKeyBinding stickyKeyBinding) {
-               stickyKeyBinding.shouldRestoreOnScreenClose();
+            if (keyBinding instanceof ToggleKeyMapping stickyKeyBinding) {
+               stickyKeyBinding.shouldRestoreStateOnScreenClosed();
             }
 
             ElytraAutoUtils.handleRawPressed(keyBinding, (Boolean)entry.getValue());
@@ -50,26 +50,26 @@ public final class WindowCode {
       this.restoreCloseBooleanMap.clear();
    }
 
-   private static boolean isValue(KeyBinding keyBinding) {
-      MinecraftClient instance = MinecraftClient.getInstance();
+   private static boolean isValue(KeyMapping keyBinding) {
+      Minecraft instance = Minecraft.getInstance();
       if (instance == null || instance.options == null) {
          return false;
-      } else if (keyBinding == instance.options.sneakKey) {
-         return instance.options.getSneakToggled().getValue();
+      } else if (keyBinding == instance.options.keyShift) {
+         return instance.options.toggleCrouch().get();
       } else {
-         return keyBinding == instance.options.sprintKey ? instance.options.getSprintToggled().getValue() : false;
+         return keyBinding == instance.options.keySprint ? instance.options.toggleSprint().get() : false;
       }
    }
 
-   private static boolean isKeyPressed(KeyBinding keyBinding) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      if (instance != null && instance.getWindow() != null && instance.isWindowFocused()) {
+   private static boolean isKeyPressed(KeyMapping keyBinding) {
+      Minecraft instance = Minecraft.getInstance();
+      if (instance != null && instance.getWindow() != null && instance.isWindowActive()) {
          Key boundKey = ((AccessorKeyBinding)keyBinding).getBoundKey();
-         if (boundKey != null && boundKey.getCode() >= 0) {
-            if (boundKey.getCategory() == Type.KEYSYM) {
-               return InputUtil.isKeyPressed(instance.getWindow(), boundKey.getCode());
+         if (boundKey != null && boundKey.getValue() >= 0) {
+            if (boundKey.getType() == Type.KEYSYM) {
+               return InputConstants.isKeyDown(instance.getWindow(), boundKey.getValue());
             } else {
-               return boundKey.getCategory() == Type.MOUSE ? GLFW.glfwGetMouseButton(instance.getWindow().getHandle(), boundKey.getCode()) == 1 : false;
+               return boundKey.getType() == Type.MOUSE ? GLFW.glfwGetMouseButton(instance.getWindow().handle(), boundKey.getValue()) == 1 : false;
             }
          } else {
             return false;
@@ -79,11 +79,11 @@ public final class WindowCode {
       }
    }
 
-   private static boolean isPressedRaw(KeyBinding keyBinding) {
+   private static boolean isPressedRaw(KeyMapping keyBinding) {
       return ((AccessorKeyBinding)keyBinding).getPressedRaw();
    }
 
-   public void handle(KeyBinding keyBinding, boolean windowCodeFlag) {
+   public void handle(KeyMapping keyBinding, boolean windowCodeFlag) {
       if (keyBinding != null) {
          this.windowCodeBooleanMap.put(keyBinding, windowCodeFlag);
       }
@@ -91,7 +91,7 @@ public final class WindowCode {
 
    public void update3() {
       for (Entry entry : this.windowCodeBooleanMap.entrySet()) {
-         KeyBinding keyBinding = (KeyBinding)entry.getKey();
+         KeyMapping keyBinding = (KeyMapping)entry.getKey();
          if (!this.restoreCloseBooleanMap.containsKey(keyBinding)) {
             this.restoreCloseBooleanMap.put(keyBinding, isPressedRaw(keyBinding));
          }
@@ -105,7 +105,7 @@ public final class WindowCode {
          Entry next2 = (Entry)iterator.next();
          if (!this.windowCodeBooleanMap.containsKey(next2.getKey())) {
             ElytraAutoUtils.handleRawPressed(
-               (KeyBinding)next2.getKey(), isValue((KeyBinding)next2.getKey()) ? (Boolean)next2.getValue() : isKeyPressed((KeyBinding)next2.getKey())
+               (KeyMapping)next2.getKey(), isValue((KeyMapping)next2.getKey()) ? (Boolean)next2.getValue() : isKeyPressed((KeyMapping)next2.getKey())
             );
             iterator.remove();
          }
@@ -114,7 +114,7 @@ public final class WindowCode {
       this.windowCodeBooleanMap.clear();
    }
 
-   public boolean canFlag(KeyBinding keyBinding) {
+   public boolean canFlag(KeyMapping keyBinding) {
       if (keyBinding == null) {
          return false;
       } else if (isValue(keyBinding)) {

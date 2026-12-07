@@ -9,31 +9,31 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.Iterator;
 import java.util.List;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.ConnectionTimeUtils;
 
 public final class LootProximityTracker {
    private final Deque<LootProximityTracker.Death> recentDeaths = new ArrayDeque<>();
-   private final List<Vec3d> lootPositions;
+   private final List<Vec3> lootPositions;
    private long excludedCenterTime = Long.MIN_VALUE;
    private long lastRefreshTick;
-   private Vec3d lastPlayerPos;
+   private Vec3 lastPlayerPos;
    private Object lastWorld;
-   private Vec3d excludedCenter;
-   private final List<Box> nearbyPlayerBoxes;
+   private Vec3 excludedCenter;
+   private final List<AABB> nearbyPlayerBoxes;
    private boolean deathTrackingEnabled = true;
 
-   public void setExcludedCenter(Vec3d vec3d, long time) {
+   public void setExcludedCenter(Vec3 vec3d, long time) {
       if (vec3d != null) {
          this.excludedCenter = vec3d;
          this.excludedCenterTime = time;
@@ -41,13 +41,13 @@ public final class LootProximityTracker {
       }
    }
 
-   public boolean isNearLootOrPlayers(Vec3d vec) {
+   public boolean isNearLootOrPlayers(Vec3 vec) {
       if (vec == null) {
          return true;
       } else {
          this.refreshNearbyEntities();
 
-         for (Box box : this.nearbyPlayerBoxes) {
+         for (AABB box : this.nearbyPlayerBoxes) {
             if (BlockEntityUtils.getMinMax(vec, box) <= 7.0) {
                return true;
             }
@@ -56,7 +56,7 @@ public final class LootProximityTracker {
          if (!this.deathTrackingEnabled) {
             return false;
          } else {
-            for (Vec3d vec3d : this.lootPositions) {
+            for (Vec3 vec3d : this.lootPositions) {
                if (isWithinLootRange(vec3d, vec)) {
                   return true;
                }
@@ -79,22 +79,22 @@ public final class LootProximityTracker {
       if (itemStack != null && !itemStack.isEmpty()) {
          Item item = itemStack.getItem();
          return item != Items.TOTEM_OF_UNDYING && item != Items.END_CRYSTAL && item != Items.SHEARS
-            ? item.getComponents().contains(DataComponentTypes.EQUIPPABLE) || item.getComponents().contains(DataComponentTypes.TOOL)
+            ? item.components().has(DataComponents.EQUIPPABLE) || item.components().has(DataComponents.TOOL)
             : true;
       } else {
          return false;
       }
    }
 
-   public Vec3d getNearestLoot(Vec3d vec, double distanceLimit) {
+   public Vec3 getNearestLoot(Vec3 vec, double distanceLimit) {
       if (vec != null && distanceLimit > 0.0) {
          this.refreshNearbyEntities();
          long distanceValue = ConnectionTimeUtils.getTimeTimeMillis();
          this.pruneOldDeaths(distanceValue);
-         Vec3d distance = null;
+         Vec3 distance = null;
          double positiveInfinity = Double.POSITIVE_INFINITY;
 
-         for (Vec3d vec3d : this.lootPositions) {
+         for (Vec3 vec3d : this.lootPositions) {
             double distanceTo = vec3d.distanceTo(vec);
             if (!(distanceTo > distanceLimit)) {
                double distanceValue2 = distanceTo - (this.isNearRecentDeath(vec3d, distanceValue) ? 8.0 : 0.0);
@@ -111,11 +111,11 @@ public final class LootProximityTracker {
       }
    }
 
-   private boolean isInsideExcludedZone(Vec3d vec, long vecSquaredValue) {
-      return this.excludedCenter != null && this.excludedCenterTime != Long.MIN_VALUE && vecSquaredValue - this.excludedCenterTime <= 300000L ? vec.squaredDistanceTo(this.excludedCenter) <= 100.0 : false;
+   private boolean isInsideExcludedZone(Vec3 vec, long vecSquaredValue) {
+      return this.excludedCenter != null && this.excludedCenterTime != Long.MIN_VALUE && vecSquaredValue - this.excludedCenterTime <= 300000L ? vec.distanceToSqr(this.excludedCenter) <= 100.0 : false;
    }
 
-   public void recordDeath(Vec3d vec, long dequeValue) {
+   public void recordDeath(Vec3 vec, long dequeValue) {
       if (vec != null) {
          this.recentDeaths.addLast(new LootProximityTracker.Death(vec, dequeValue));
 
@@ -133,7 +133,7 @@ public final class LootProximityTracker {
       this.nearbyPlayerBoxes = new ArrayList<>();
    }
 
-   private boolean isNearRecentDeath(Vec3d vec, long dequePosValue) {
+   private boolean isNearRecentDeath(Vec3 vec, long dequePosValue) {
       for (LootProximityTracker.Death death : this.recentDeaths) {
          if (dequePosValue - death.atMs() <= 60000L && isWithinLootRange(death.pos(), vec)) {
             return true;
@@ -166,13 +166,13 @@ public final class LootProximityTracker {
       this.deathTrackingEnabled = flag;
    }
 
-   public boolean isNearLoot(Vec3d vec) {
+   public boolean isNearLoot(Vec3 vec) {
       if (vec == null) {
          return false;
       } else {
          this.refreshNearbyEntities();
 
-         for (Vec3d vec3d : this.lootPositions) {
+         for (Vec3 vec3d : this.lootPositions) {
             if (isWithinLootRange(vec3d, vec)) {
                return true;
             }
@@ -193,33 +193,33 @@ public final class LootProximityTracker {
    }
 
    private void refreshNearbyEntities() {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      ClientPlayerEntity player = instance.player;
-      ClientWorld world = instance.world;
+      Minecraft instance = Minecraft.getInstance();
+      LocalPlayer player = instance.player;
+      ClientLevel world = instance.level;
       long time = ClientThreadUtils.getTime();
       if (player != null && world != null) {
-         Vec3d entityPos = player.getEntityPos();
-         if (this.lastRefreshTick != time || this.lastWorld != world || this.lastPlayerPos == null || !(this.lastPlayerPos.squaredDistanceTo(entityPos) < 1.0)) {
+         Vec3 entityPos = player.position();
+         if (this.lastRefreshTick != time || this.lastWorld != world || this.lastPlayerPos == null || !(this.lastPlayerPos.distanceToSqr(entityPos) < 1.0)) {
             this.lastRefreshTick = time;
             this.lastWorld = world;
             this.lastPlayerPos = entityPos;
             this.lootPositions.clear();
             this.nearbyPlayerBoxes.clear();
             long entityPosValue = ConnectionTimeUtils.getTimeTimeMillis();
-            Box expand = player.getBoundingBox().expand(24.0);
+            AABB expand = player.getBoundingBox().inflate(24.0);
 
-            for (ItemEntity itemEntity : world.getEntitiesByClass(ItemEntity.class, expand, itemEntity2 -> itemEntity2.isAlive() && !itemEntity2.isRemoved())) {
-               if (isValuableItem(itemEntity.getStack()) && !this.isInsideExcludedZone(itemEntity.getEntityPos(), entityPosValue)) {
-                  this.lootPositions.add(itemEntity.getEntityPos());
+            for (ItemEntity itemEntity : world.getEntitiesOfClass(ItemEntity.class, expand, itemEntity2 -> itemEntity2.isAlive() && !itemEntity2.isRemoved())) {
+               if (isValuableItem(itemEntity.getItem()) && !this.isInsideExcludedZone(itemEntity.position(), entityPosValue)) {
+                  this.lootPositions.add(itemEntity.position());
                }
             }
 
-            for (PlayerEntity playerEntity : world.getPlayers()) {
+            for (Player playerEntity : world.players()) {
                if (playerEntity != player
                   && playerEntity.isAlive()
                   && !playerEntity.isRemoved()
                   && !playerEntity.isSpectator()
-                  && !(playerEntity.squaredDistanceTo(player) > 961.0)
+                  && !(playerEntity.distanceToSqr(player) > 961.0)
                   && (FriendNameStore.canFlag(playerEntity) || EntityPlayerUtilsLiving.canScoreboardTeam(playerEntity))) {
                   this.nearbyPlayerBoxes.add(playerEntity.getBoundingBox());
                }
@@ -233,12 +233,12 @@ public final class LootProximityTracker {
       }
    }
 
-   private static boolean isWithinLootRange(Vec3d vec, Vec3d vec2) {
+   private static boolean isWithinLootRange(Vec3 vec, Vec3 vec2) {
       double deltaX = vec.x - vec2.x;
       double deltaZ = vec.z - vec2.z;
       return deltaX * deltaX + deltaZ * deltaZ <= 64.0 && Math.abs(vec.y - vec2.y) <= 4.0;
    }
 
-   private record Death(Vec3d pos, long atMs) {
+   private record Death(Vec3 pos, long atMs) {
    }
 }

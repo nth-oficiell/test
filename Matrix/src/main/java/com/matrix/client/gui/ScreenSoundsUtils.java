@@ -1,27 +1,27 @@
 package com.matrix.client.gui;
 
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 public final class ScreenSoundsUtils {
    public static boolean isNoScreenOpen() {
-      MinecraftClient instance = getInstance();
-      return instance == null ? false : instance.currentScreen == null;
+      Minecraft instance = getInstance();
+      return instance == null ? false : instance.screen == null;
    }
 
-   private static MinecraftClient getInstance() {
-      return MinecraftClient.getInstance();
+   private static Minecraft getInstance() {
+      return Minecraft.getInstance();
    }
 
    private ScreenSoundsUtils() {
    }
 
    public static boolean isScreenGuiApiOpen() {
-      MinecraftClient instance = getInstance();
-      return instance != null && instance.currentScreen instanceof ScreenGuiApi;
+      Minecraft instance = getInstance();
+      return instance != null && instance.screen instanceof ScreenGuiApi;
    }
 
    public static boolean isGuiClickApiOpen() {
-      MinecraftClient instance = getInstance();
-      return instance != null && instance.currentScreen instanceof GuiClickApi;
+      Minecraft instance = getInstance();
+      return instance != null && instance.screen instanceof GuiClickApi;
    }
 }

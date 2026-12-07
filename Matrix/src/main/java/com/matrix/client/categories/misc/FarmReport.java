@@ -9,9 +9,9 @@ import ai.auth.Module;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.Registries;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.ItemStack;
 
 /**
  * A session card for long farm runs: time, kills, deaths, distance walked and the valuable
@@ -60,12 +60,12 @@ public class FarmReport extends Module {
    @Override
    protected void onReset() {
       KillTracker.update();
-      if (mc.player == null || mc.world == null) {
+      if (mc.player == null || mc.level == null) {
          return;
       }
 
-      if (this.world != mc.world) {
-         this.world = mc.world;
+      if (this.world != mc.level) {
+         this.world = mc.level;
          this.startMs = System.currentTimeMillis();
          this.killsBase = KillTracker.getTotal();
          this.deaths = 0;
@@ -90,7 +90,7 @@ public class FarmReport extends Module {
 
       this.lastX = x;
       this.lastZ = z;
-      boolean dead = mc.player.isDead() || mc.player.getHealth() <= 0.0F;
+      boolean dead = mc.player.isDeadOrDying() || mc.player.getHealth() <= 0.0F;
       if (dead && !this.wasDead) {
          this.deaths++;
       }
@@ -105,10 +105,10 @@ public class FarmReport extends Module {
       Map<String, Integer> counts = new HashMap<>();
 
       for (int slot = 0; slot < 36; slot++) {
-         this.addLoot(counts, mc.player.getInventory().getStack(slot));
+         this.addLoot(counts, mc.player.getInventory().getItem(slot));
       }
 
-      this.addLoot(counts, mc.player.getOffHandStack());
+      this.addLoot(counts, mc.player.getOffhandItem());
 
       for (Map.Entry<String, Integer> entry : counts.entrySet()) {
          int delta = entry.getValue() - this.lastCounts.getOrDefault(entry.getKey(), 0);
@@ -126,7 +126,7 @@ public class FarmReport extends Module {
          return;
       }
 
-      String path = Registries.ITEM.getId(stack.getItem()).getPath();
+      String path = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
       if (LOOT.contains(path)) {
          counts.merge(path, stack.getCount(), Integer::sum);
       }
@@ -138,14 +138,14 @@ public class FarmReport extends Module {
          return;
       }
 
-      DrawContext context = tickProgress.drawContext;
+      GuiGraphics context = tickProgress.drawContext;
       int width = 176;
       int height = 62;
       int x = 6;
-      int y = mc.getWindow().getScaledHeight() - height - 6;
+      int y = mc.getWindow().getGuiScaledHeight() - height - 6;
       context.fill(x, y, x + width, y + height, 0xE6160B0B);
       context.fill(x, y, x + width, y + 1, 0xFF147A3C);
-      context.drawText(mc.textRenderer, "FARM", x + 6, y + 5, 0xFF7CD992, false);
+      context.drawString(mc.font, "FARM", x + 6, y + 5, 0xFF7CD992, false);
       long seconds = Math.max(0L, (System.currentTimeMillis() - this.startMs) / 1000L);
       String time = seconds < 3600L
          ? seconds / 60L + "m " + String.format("%02d", seconds % 60L) + "s"
@@ -158,8 +158,8 @@ public class FarmReport extends Module {
       this.cell(context, x + 6, y + 44, "Loot", Integer.toString(this.loot));
    }
 
-   private void cell(DrawContext context, int x, int y, String label, String value) {
-      context.drawText(mc.textRenderer, label, x, y, 0xFFA39A8E, false);
-      context.drawText(mc.textRenderer, value, x + 42, y, 0xFFF2F7FA, false);
+   private void cell(GuiGraphics context, int x, int y, String label, String value) {
+      context.drawString(mc.font, label, x, y, 0xFFA39A8E, false);
+      context.drawString(mc.font, value, x + 42, y, 0xFFF2F7FA, false);
    }
 }

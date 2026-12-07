@@ -5,6 +5,8 @@ import com.matrix.client.config.PlayerSkinResolver;
 import com.matrix.client.gui.MatrixPeekUtilsRender;
 import com.matrix.client.gui.TwoDidUtils;
 import com.matrix.client.gui.VertexGuiUtils;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.awt.Color;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -13,11 +15,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.IntConsumer;
 import java.util.function.Predicate;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.player.SkinTextures;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.player.PlayerSkin;
 import org.joml.Matrix3x2fStack;
 import org.joml.Matrix4f;
 
@@ -28,7 +28,7 @@ public final class MatrixStackUtilsAmount {
    private static final int UNUSED_ONE = 1;
 
    public static float getAmount(
-      DrawContext context,
+      GuiGraphics context,
       MatrixStackUtilsAmount.Hits hits,
       MatrixStackUtilsAmount.Anims anims,
       String matrixStackText,
@@ -95,7 +95,7 @@ public final class MatrixStackUtilsAmount {
    }
 
    private static float getReleaseRight(
-      DrawContext context,
+      GuiGraphics context,
       MatrixStackUtilsAmount.Hits hits,
       MatrixStackUtilsAmount.Anims anims,
       String releaseRightText,
@@ -161,7 +161,7 @@ public final class MatrixStackUtilsAmount {
       return Math.round(matrixStackValue / matrixStackDivisor) * matrixStackDivisor;
    }
 
-   public static void renderRoot(DrawContext context, String rootText, float rootValue, float sideBuildingValue, float sideWalkAmount) {
+   public static void renderRoot(GuiGraphics context, String rootText, float rootValue, float sideBuildingValue, float sideWalkAmount) {
       String upperCase = rootText.toUpperCase(Locale.ROOT);
       float matrixStackFactor = 0.8F;
       float rootDivisor = MatrixPeekUtilsRender.getAmount();
@@ -180,7 +180,7 @@ public final class MatrixStackUtilsAmount {
    }
 
    public static float getAmount(
-      DrawContext context,
+      GuiGraphics context,
       MatrixStackUtilsAmount.Hits hits,
       MatrixStackUtilsAmount.Anims anims,
       String matrixStackText,
@@ -198,11 +198,11 @@ public final class MatrixStackUtilsAmount {
       return getReleaseRight(context, hits, anims, matrixStackText, texts, matrixStackValue, releaseRightValue, ctxOffset + (matrixStackValue4 - 18.0F) / 2.0F, 18.0F, 16.0F, 8.0F, 6.0F, matrixStackLimit, mouseY, intConsumer);
    }
 
-   public static float getAmount(DrawContext context, boolean matrixStackFlag, String matrixStackText, float matrixStackValue, float priceValue) {
+   public static float getAmount(GuiGraphics context, boolean matrixStackFlag, String matrixStackText, float matrixStackValue, float priceValue) {
       return getAmount(context, matrixStackFlag, matrixStackText, matrixStackValue, priceValue, true);
    }
 
-   public static void render(DrawContext context, float matrixStackValue, float matrixStackValue2, float loadedValue, float matrixStackValue4, float releaseRightBound, int j) {
+   public static void render(GuiGraphics context, float matrixStackValue, float matrixStackValue2, float loadedValue, float matrixStackValue4, float releaseRightBound, int j) {
       double cardMatrixFactor = (Math.sin(System.nanoTime() / 1.0E9 * 4.0 + j * 0.6) + 1.0) / 2.0;
       float releaseRight = getReleaseRight(context, matrixStackValue, matrixStackValue2, loadedValue, matrixStackValue4, releaseRightBound, (float)(0.25 * cardMatrixFactor), 0.0F);
       int matrixStackValue8 = CardMatrixUtils.getValue(-15065820, -14012872, cardMatrixFactor);
@@ -227,7 +227,7 @@ public final class MatrixStackUtilsAmount {
       return getValueForInt(matrixStackValue, w, matrixStackDivisor, matrixStackValue4, matrixStackFactor + 1) - matrixStackValue4 - getValueForInt(matrixStackValue, w, matrixStackDivisor, matrixStackValue4, matrixStackFactor);
    }
 
-   public static float getAmount(DrawContext context, String matrixStackText, float matrixStackValue, float cardOffset, float matrixStackValue3) {
+   public static float getAmount(GuiGraphics context, String matrixStackText, float matrixStackValue, float cardOffset, float matrixStackValue3) {
       float matrixStackDivisor = 0.78F;
       float materialFactor = 11.0F;
       String formatText = getFontRenderer().formatText(matrixStackText, (matrixStackValue3 - 10.0F) / matrixStackDivisor);
@@ -253,12 +253,12 @@ public final class MatrixStackUtilsAmount {
       return (float)Math.ceil(getAmount(matrixStackText, 0.78F)) + 10.0F;
    }
 
-   public static float getAmount(DrawContext context, int matrixStackValue, int matrixStackValue2, String matrixStackText, float matrixStackValue3, float priceValue) {
+   public static float getAmount(GuiGraphics context, int matrixStackValue, int matrixStackValue2, String matrixStackText, float matrixStackValue3, float priceValue) {
       return getAmount(context, matrixStackValue, matrixStackValue2, matrixStackText, matrixStackValue3, priceValue, true);
    }
 
    public static void render(
-      DrawContext context,
+      GuiGraphics context,
       MatrixStackUtilsAmount.Hits hits,
       MatrixStackUtilsAmount.Anims anims,
       String matrixStackText,
@@ -280,7 +280,7 @@ public final class MatrixStackUtilsAmount {
       return matrixStackValue + materialFactor / 2.0F + matrixStackFactor2 * matrixStackFactor;
    }
 
-   public static float getReleaseRight(DrawContext context, float releaseRightValue, float matrixStackValue, float loadedValue, float releaseRightValue4, float releaseRightBound, float releaseRightLimit, float cardMatrixFactor) {
+   public static float getReleaseRight(GuiGraphics context, float releaseRightValue, float matrixStackValue, float loadedValue, float releaseRightValue4, float releaseRightBound, float releaseRightLimit, float cardMatrixFactor) {
       float releaseRightValue5 = 7.0F;
       float releaseRightValue6 = 4.0F;
       float logoRoundValue = MatrixPeekUtilsRender.getAmount();
@@ -315,16 +315,16 @@ public final class MatrixStackUtilsAmount {
       return matrixStackValue + 16.0F;
    }
 
-   public static boolean canTranslatePush(DrawContext context, float x, float y, float x2) {
+   public static boolean canTranslatePush(GuiGraphics context, float x, float y, float x2) {
       if (Math.abs(x2 - 1.0F) <= 5.0E-4F) {
          return false;
       } else {
-         MatrixStack matrixStack = MatrixPeekUtilsRender.getMatrixStack();
-         matrixStack.push();
+         PoseStack matrixStack = MatrixPeekUtilsRender.getMatrixStack();
+         matrixStack.pushPose();
          matrixStack.translate(x, y, 0.0F);
          matrixStack.scale(x2, x2, 1.0F);
          matrixStack.translate(-x, -y, 0.0F);
-         Matrix3x2fStack matrices = context.getMatrices();
+         Matrix3x2fStack matrices = context.pose();
          matrices.pushMatrix();
          matrices.translate(x, y);
          matrices.scale(x2, x2);
@@ -338,11 +338,11 @@ public final class MatrixStackUtilsAmount {
    }
 
    public static void handlePushScale(String scaleText, float scaleValue, float priceValue, float x2, int matrixStackValue) {
-      MatrixStack matrixStack = MatrixPeekUtilsRender.getMatrixStack();
-      matrixStack.push();
+      PoseStack matrixStack = MatrixPeekUtilsRender.getMatrixStack();
+      matrixStack.pushPose();
       matrixStack.scale(x2, x2, 1.0F);
       getFontRenderer().handleForStringFloat(scaleText, scaleValue / x2, priceValue / x2, new Color(matrixStackValue, true));
-      matrixStack.pop();
+      matrixStack.popPose();
    }
 
    public static void handleVertexColor(float vertexColorValue, float keybindListeningValue, float vertexColorValue3, float vertexColorValue4, int matrixStackValue, float matrixStackLimit, boolean vertexColorFlag) {
@@ -352,21 +352,21 @@ public final class MatrixStackUtilsAmount {
             int vertexColorValue7 = panelOverlay & 16777215;
             int vertexColorValue8 = vertexColorFlag ? panelOverlay : vertexColorValue7;
             int vertexColorValue9 = vertexColorFlag ? vertexColorValue7 : panelOverlay;
-            Matrix4f positionMatrix = MatrixPeekUtilsRender.getMatrixStack().peek().getPositionMatrix();
+            Matrix4f positionMatrix = MatrixPeekUtilsRender.getMatrixStack().last().pose();
             VertexConsumer quads = VertexGuiUtils.getQuads();
-            quads.vertex(positionMatrix, vertexColorValue, keybindListeningValue, 0.0F).color(vertexColorValue8);
-            quads.vertex(positionMatrix, vertexColorValue, keybindListeningValue + vertexColorValue4, 0.0F).color(vertexColorValue9);
-            quads.vertex(positionMatrix, vertexColorValue + vertexColorValue3, keybindListeningValue + vertexColorValue4, 0.0F).color(vertexColorValue9);
-            quads.vertex(positionMatrix, vertexColorValue + vertexColorValue3, keybindListeningValue, 0.0F).color(vertexColorValue8);
+            quads.addVertex(positionMatrix, vertexColorValue, keybindListeningValue, 0.0F).setColor(vertexColorValue8);
+            quads.addVertex(positionMatrix, vertexColorValue, keybindListeningValue + vertexColorValue4, 0.0F).setColor(vertexColorValue9);
+            quads.addVertex(positionMatrix, vertexColorValue + vertexColorValue3, keybindListeningValue + vertexColorValue4, 0.0F).setColor(vertexColorValue9);
+            quads.addVertex(positionMatrix, vertexColorValue + vertexColorValue3, keybindListeningValue, 0.0F).setColor(vertexColorValue8);
             VertexGuiUtils.updateBufferClose();
          }
       }
    }
 
-   public static void renderPopMatrices(DrawContext context, boolean matricesFlag) {
+   public static void renderPopMatrices(GuiGraphics context, boolean matricesFlag) {
       if (matricesFlag) {
-         context.getMatrices().popMatrix();
-         MatrixPeekUtilsRender.getMatrixStack().pop();
+         context.pose().popMatrix();
+         MatrixPeekUtilsRender.getMatrixStack().popPose();
       }
    }
 
@@ -397,8 +397,8 @@ public final class MatrixStackUtilsAmount {
          return getAmount(matrixStackText, x2);
       } else {
          VertexTextureFont fontRenderer = getFontRenderer();
-         MatrixStack matrixStack = MatrixPeekUtilsRender.getMatrixStack();
-         matrixStack.push();
+         PoseStack matrixStack = MatrixPeekUtilsRender.getMatrixStack();
+         matrixStack.pushPose();
          matrixStack.scale(x2, x2, 1.0F);
 
          float popPush;
@@ -416,14 +416,14 @@ public final class MatrixStackUtilsAmount {
 
             popPush = matrixStackTotal * x2 - matrixStackValue;
          } finally {
-            matrixStack.pop();
+            matrixStack.popPose();
          }
 
          return popPush;
       }
    }
 
-   public static void render(DrawContext context, float matrixStackValue, float scaledHeight, float materialFactor, float matrixStackValue4) {
+   public static void render(GuiGraphics context, float matrixStackValue, float scaledHeight, float materialFactor, float matrixStackValue4) {
       render(context, matrixStackValue, scaledHeight, materialFactor, matrixStackValue4, getValue(), 352321535);
    }
 
@@ -438,7 +438,7 @@ public final class MatrixStackUtilsAmount {
    }
 
    public static void renderMatricesPop(
-      DrawContext context,
+      GuiGraphics context,
       MatrixStackUtilsAmount.Hits hits,
       MatrixStackUtilsAmount.Anims anims,
       String matricesPopText,
@@ -474,10 +474,10 @@ public final class MatrixStackUtilsAmount {
       float y2 = (1.0F - panelOverlayLimit) * 4.0F;
       boolean matricesPopFlag = y2 > 0.0F;
       if (matricesPopFlag) {
-         MatrixPeekUtilsRender.getMatrixStack().push();
+         MatrixPeekUtilsRender.getMatrixStack().pushPose();
          MatrixPeekUtilsRender.getMatrixStack().translate(0.0F, y2, 0.0F);
-         context.getMatrices().pushMatrix();
-         context.getMatrices().translate(0.0F, y2);
+         context.pose().pushMatrix();
+         context.pose().translate(0.0F, y2);
       }
 
       float panelOverlay = MatrixRoundedUtils.getPanelOverlay(panelOverlayLimit);
@@ -507,14 +507,14 @@ public final class MatrixStackUtilsAmount {
       } finally {
          MatrixRoundedUtils.handlePanelOverlay(panelOverlay);
          if (matricesPopFlag) {
-            context.getMatrices().popMatrix();
-            MatrixPeekUtilsRender.getMatrixStack().pop();
+            context.pose().popMatrix();
+            MatrixPeekUtilsRender.getMatrixStack().popPose();
          }
       }
    }
 
    public static float getAmount(
-      DrawContext context,
+      GuiGraphics context,
       MatrixStackUtilsAmount.Hits hits,
       MatrixStackUtilsAmount.Anims anims,
       String matrixStackText,
@@ -532,7 +532,7 @@ public final class MatrixStackUtilsAmount {
    }
 
    private static float getReleaseRight(
-      DrawContext context,
+      GuiGraphics context,
       MatrixStackUtilsAmount.Hits hits,
       MatrixStackUtilsAmount.Anims anims,
       String releaseRightText,
@@ -607,7 +607,7 @@ public final class MatrixStackUtilsAmount {
    }
 
    public static void renderReleaseRight(
-      DrawContext context,
+      GuiGraphics context,
       MatrixStackUtilsAmount.Hits hits,
       MatrixStackUtilsAmount.Anims anims,
       String releaseRightText,
@@ -641,7 +641,7 @@ public final class MatrixStackUtilsAmount {
       hits.handleFlag(releaseRightValue - 1.0F, targetOffset - 1.0F, identifierText + 2.0F, identifierText + 2.0F, runnable, anims, releaseRightText);
    }
 
-   public static void render(DrawContext context, float matrixStackValue, float matrixStackValue2, float matrixStackFactor) {
+   public static void render(GuiGraphics context, float matrixStackValue, float matrixStackValue2, float matrixStackFactor) {
       if (!(matrixStackFactor <= 0.002F)) {
          MatrixPeekUtilsRender.renderMatrixPeek(context, -matrixStackValue, -matrixStackValue2, matrixStackValue * 3.0F, matrixStackValue2 * 3.0F, getValue(-16777216, matrixStackFactor));
       }
@@ -668,7 +668,7 @@ public final class MatrixStackUtilsAmount {
    }
 
    public static float getAmount(
-      DrawContext context,
+      GuiGraphics context,
       MatrixStackUtilsAmount.Hits hits,
       MatrixStackUtilsAmount.Anims anims,
       String matrixStackText,
@@ -687,7 +687,7 @@ public final class MatrixStackUtilsAmount {
    }
 
    public static float getAmount(
-      DrawContext context,
+      GuiGraphics context,
       MatrixStackUtilsAmount.Hits hits,
       MatrixStackUtilsAmount.Anims anims,
       String matrixStackText,
@@ -705,7 +705,7 @@ public final class MatrixStackUtilsAmount {
    }
 
    public static float getAmount(
-      DrawContext context,
+      GuiGraphics context,
       MatrixStackUtilsAmount.Hits hits,
       MatrixStackUtilsAmount.Anims anims,
       String matrixStackText,
@@ -727,7 +727,7 @@ public final class MatrixStackUtilsAmount {
       if (!(loadedValue <= 0.0F) && !(segmentSlider <= 0.0F) && !(peekPositionValue8 <= peekPositionLimit) && !(peekPositionValue9 <= peekPositionLimit2)) {
          float framebufferHeight = MatrixRoundedUtils.getFramebufferHeight();
          MatrixRoundedUtils.handleRectRounded(
-            MatrixPeekUtilsRender.getMatrixStack().peek().getPositionMatrix(),
+            MatrixPeekUtilsRender.getMatrixStack().last().pose(),
             peekPositionLimit,
             peekPositionLimit2,
             peekPositionValue8,
@@ -747,7 +747,7 @@ public final class MatrixStackUtilsAmount {
    }
 
    public static float getReleaseRight(
-      DrawContext context,
+      GuiGraphics context,
       MatrixStackUtilsAmount.Hits hits,
       MatrixStackUtilsAmount.Anims anims,
       String releaseRightText,
@@ -792,10 +792,10 @@ public final class MatrixStackUtilsAmount {
       return releaseRight;
    }
 
-   public static void renderReleaseRight(DrawContext context, String releaseRightText, float releaseRightValue, float randomValue, float materialFactor) {
-      SkinTextures skinTextures = releaseRightText == null ? null : PlayerSkinResolver.getSkinTextures(releaseRightText);
+   public static void renderReleaseRight(GuiGraphics context, String releaseRightText, float releaseRightValue, float randomValue, float materialFactor) {
+      PlayerSkin skinTextures = releaseRightText == null ? null : PlayerSkinResolver.getSkinTextures(releaseRightText);
       if (skinTextures != null) {
-         Matrix4f positionMatrix = MatrixPeekUtilsRender.getMatrixStack().peek().getPositionMatrix();
+         Matrix4f positionMatrix = MatrixPeekUtilsRender.getMatrixStack().last().pose();
          Identifier texturePath = skinTextures.body().texturePath();
          float max4 = Math.max(3.0F, materialFactor / 5.0F);
          MatrixRoundedUtils.handleTextureRounded(positionMatrix, releaseRightValue, randomValue, releaseRightValue + materialFactor, randomValue + materialFactor, 0.125F, 0.125F, 0.25F, 0.25F, texturePath, max4);
@@ -827,7 +827,7 @@ public final class MatrixStackUtilsAmount {
       return matrixStackValue + Math.round((float)(matrixStackFactor * (w + matrixStackValue3)) / matrixStackDivisor);
    }
 
-   public static float getAmount(DrawContext context, String matrixStackText, float matrixStackValue, float cardOffset, int matrixStackValue3) {
+   public static float getAmount(GuiGraphics context, String matrixStackText, float matrixStackValue, float cardOffset, int matrixStackValue3) {
       float matrixStackFactor = 0.78F;
       float materialFactor = 11.0F;
       float matrixStackValue6 = (float)Math.ceil(getAmount(matrixStackText, matrixStackFactor)) + 10.0F;
@@ -843,7 +843,7 @@ public final class MatrixStackUtilsAmount {
       if (!(loadedValue <= 0.0F) && !(peekPositionValue4 <= 0.0F) && !(peekPositionValue9 <= peekPositionLimit) && !(peekPositionValue10 <= peekPositionLimit2)) {
          float framebufferHeight = MatrixRoundedUtils.getFramebufferHeight();
          MatrixRoundedUtils.handle(
-            MatrixPeekUtilsRender.getMatrixStack().peek().getPositionMatrix(),
+            MatrixPeekUtilsRender.getMatrixStack().last().pose(),
             peekPositionLimit,
             peekPositionLimit2,
             peekPositionValue9,
@@ -870,7 +870,7 @@ public final class MatrixStackUtilsAmount {
    }
 
    public static float getAmountForDrawContextHits(
-      DrawContext context,
+      GuiGraphics context,
       MatrixStackUtilsAmount.Hits hits,
       MatrixStackUtilsAmount.Anims anims,
       String matrixStackText,
@@ -920,7 +920,7 @@ public final class MatrixStackUtilsAmount {
       handlePeekPosition(matrixStackValue, matrixStackValue9, loadedValue, matrixStackValue10, matrixStackValue6, releaseRight, panelSamplerValue, 0.85F, matrixStackFlag, matrixStackValue + matrixStackValue5, matrixStackValue9 - matrixStackValue15, peekPositionLimit, matrixStackValue9);
    }
 
-   public static float getAmount(DrawContext context, int matrixStackValue, int matrixStackValue2, String matrixStackText, float matrixStackValue3, float priceValue, boolean matrixStackFlag) {
+   public static float getAmount(GuiGraphics context, int matrixStackValue, int matrixStackValue2, String matrixStackText, float matrixStackValue3, float priceValue, boolean matrixStackFlag) {
       float materialFactor = 4.0F;
       float matrixStackValue6 = priceValue + 7.6219F - materialFactor / 2.0F;
       MatrixPeekUtilsRender.renderMatrixPeek(context, getAmount(matrixStackValue3), matrixStackFlag ? getAmount(matrixStackValue6) : matrixStackValue6, materialFactor, materialFactor, materialFactor / 2.0F, matrixStackValue);
@@ -932,7 +932,7 @@ public final class MatrixStackUtilsAmount {
       return index < charAtTexts.length ? charAtTexts[index] : String.valueOf(index);
    }
 
-   public static void renderReleaseRight(DrawContext context, float releaseRightValue, float releaseRightValue2, float releaseRightFactor, float matrixStackLimit, float cardMatrixFactor) {
+   public static void renderReleaseRight(GuiGraphics context, float releaseRightValue, float releaseRightValue2, float releaseRightFactor, float matrixStackLimit, float cardMatrixFactor) {
       float materialFactor = 4.0F;
       float releaseRightValue6 = materialFactor / 2.0F;
       float configsLikeValue = releaseRightValue2 - releaseRightValue6;
@@ -972,7 +972,7 @@ public final class MatrixStackUtilsAmount {
    }
 
    public static float getAmount(
-      DrawContext context,
+      GuiGraphics context,
       MatrixStackUtilsAmount.Hits hits,
       MatrixStackUtilsAmount.Anims anims,
       String matrixStackText,
@@ -989,7 +989,7 @@ public final class MatrixStackUtilsAmount {
       return getReleaseRight(context, hits, anims, matrixStackText, matrixStackText2, null, matrixStackValue, targetOffset, segmentSlider, releaseRightBound, matrixStackLimit, scaledY, releaseRightLimit, releaseRightLimit, runnable);
    }
 
-   public static float getAmountForDrawContextString(DrawContext context, String matrixStackText, float matrixStackValue, float ctxOffset, float materialFactor) {
+   public static float getAmountForDrawContextString(GuiGraphics context, String matrixStackText, float matrixStackValue, float ctxOffset, float materialFactor) {
       float priceValue = getAmount(ctxOffset, materialFactor, 1.22F);
       handlePushScale(matrixStackText, matrixStackValue, priceValue, 1.22F, -920587);
       handlePushScale(matrixStackText, matrixStackValue + MatrixPeekUtilsRender.getAmount(), priceValue, 1.22F, getValue(-920587, 0.55F));
@@ -1013,7 +1013,7 @@ public final class MatrixStackUtilsAmount {
       return getFontRenderer().getAbcdefghijklmnopqrstuvwxyzMatrixfont(matrixStackText);
    }
 
-   public static float getReleaseRight(DrawContext context, String releaseRightText, float releaseRightValue, float matrixStackValue) {
+   public static float getReleaseRight(GuiGraphics context, String releaseRightText, float releaseRightValue, float matrixStackValue) {
       float matrixStackFactor = 0.78F;
       float materialFactor = 11.0F;
       float releaseRight = getAmount(releaseRightText);
@@ -1022,7 +1022,7 @@ public final class MatrixStackUtilsAmount {
       return releaseRight;
    }
 
-   public static void render(DrawContext context, float matrixStackValue, float vectorTransformValue, float materialFactor, float segmentSlider, float lockFactor, float matrixStackValue6, float releaseRightLimit) {
+   public static void render(GuiGraphics context, float matrixStackValue, float vectorTransformValue, float materialFactor, float segmentSlider, float lockFactor, float matrixStackValue6, float releaseRightLimit) {
       RenderMatrixUtilsRelease.render(context, matrixStackValue, vectorTransformValue, materialFactor, segmentSlider, 7.0F, releaseRightLimit, lockFactor, matrixStackValue6);
    }
 
@@ -1036,7 +1036,7 @@ public final class MatrixStackUtilsAmount {
       }
    }
 
-   public static void render(DrawContext context, float matrixStackValue, float scaledHeight, float materialFactor, float matrixStackValue4, int matrixStackValue5, int matrixStackValue6) {
+   public static void render(GuiGraphics context, float matrixStackValue, float scaledHeight, float materialFactor, float matrixStackValue4, int matrixStackValue5, int matrixStackValue6) {
       MatrixPeekUtilsRender.renderMatrixPeekForDrawContextFloat(context, matrixStackValue + 3.0F, scaledHeight + 7.0F, materialFactor - 6.0F, matrixStackValue4 - 4.0F, 10.0F, 1375731712, 20.0F, 1.0F);
       MatrixPeekUtilsRender.renderForDrawContextFloat(context, matrixStackValue, scaledHeight, materialFactor, matrixStackValue4, 10.0F, matrixStackValue5, matrixStackValue6);
    }
@@ -1046,7 +1046,7 @@ public final class MatrixStackUtilsAmount {
    }
 
    public static float getAmount(
-      DrawContext context,
+      GuiGraphics context,
       MatrixStackUtilsAmount.Hits hits,
       MatrixStackUtilsAmount.Anims anims,
       String matrixStackText,
@@ -1069,7 +1069,7 @@ public final class MatrixStackUtilsAmount {
    }
 
    private static float getReleaseRight(
-      DrawContext context,
+      GuiGraphics context,
       MatrixStackUtilsAmount.Hits hits,
       MatrixStackUtilsAmount.Anims anims,
       String releaseRightText,
@@ -1126,7 +1126,7 @@ public final class MatrixStackUtilsAmount {
       return releaseRight;
    }
 
-   public static float getAmount(DrawContext context, boolean matrixStackFlag, String matrixStackText, float matrixStackValue, float priceValue, boolean matrixStackFlag2) {
+   public static float getAmount(GuiGraphics context, boolean matrixStackFlag, String matrixStackText, float matrixStackValue, float priceValue, boolean matrixStackFlag2) {
       return getAmount(context, matrixStackFlag ? -10761846 : -10722709, matrixStackFlag ? CardMatrixUtils.getValue(-10761846, -7630437, 0.35) : -7630437, matrixStackText, matrixStackValue, priceValue, matrixStackFlag2);
    }
 
@@ -1166,7 +1166,7 @@ public final class MatrixStackUtilsAmount {
    }
 
    public static float getAmount(
-      DrawContext context,
+      GuiGraphics context,
       MatrixStackUtilsAmount.Hits hits,
       MatrixStackUtilsAmount.Anims anims,
       String matrixStackText,
@@ -1216,7 +1216,7 @@ public final class MatrixStackUtilsAmount {
       getFontRenderer().handleForStringFloat(matrixStackText, matrixStackValue, abcdefghijklmnopqrstuvwxyzBrown, new Color(matrixStackValue3, true));
    }
 
-   public static float getReleaseRight(DrawContext context, float releaseRightValue, float brownValue, float identifierText, float segmentSlider, Identifier id, float releaseRightBound, float releaseRightValue5, float cardMatrixFactor) {
+   public static float getReleaseRight(GuiGraphics context, float releaseRightValue, float brownValue, float identifierText, float segmentSlider, Identifier id, float releaseRightBound, float releaseRightValue5, float cardMatrixFactor) {
       float maxIcon = Math.max(releaseRightBound, releaseRightValue5 * 0.5F);
       int releaseRightValue7 = CardMatrixUtils.getValue(getValue(MatrixEspUtils.releaseRightValue, 1.0F), -1750963, cardMatrixFactor);
       if (releaseRightBound > 0.01F) {

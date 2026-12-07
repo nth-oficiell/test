@@ -12,13 +12,13 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicInteger;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.client.sound.PositionedSoundInstance;
-import net.minecraft.network.packet.c2s.play.PlayerInteractEntityC2SPacket;
-import net.minecraft.sound.SoundEvent;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvent;
 import com.matrix.client.utils.BrainrotTurnUtils;
 import com.matrix.client.utils.QuaternionfRotateQuaternionf;
 import com.matrix.client.utils.RenderMatrixUtilsWarm;
@@ -46,7 +46,7 @@ public class CustomSkin extends Module implements RotateQuaternionfApi {
    );
 
    @Override
-   public void renderQuaternionfRotate(DrawContext context, int quaternionfRotateValue, int editValue, int releaseRightLimit, int n4) {
+   public void renderQuaternionfRotate(GuiGraphics context, int quaternionfRotateValue, int editValue, int releaseRightLimit, int n4) {
       this.quaternionfRotateQuaternionf.renderAmountScale(context, quaternionfRotateValue, editValue, releaseRightLimit, n4, this.getFloorMod());
    }
 
@@ -87,23 +87,23 @@ public class CustomSkin extends Module implements RotateQuaternionfApi {
    }
 
    private void updateBrainrotYou() {
-      if (this.brainrotEveryone.isEnabled() && mc.world != null && mc.player != null) {
+      if (this.brainrotEveryone.isEnabled() && mc.level != null && mc.player != null) {
          var arrayList = new ArrayList();
 
-         for (AbstractClientPlayerEntity abstractClientPlayerEntity : FrameSnapshot.players()) {
+         for (AbstractClientPlayer abstractClientPlayerEntity : FrameSnapshot.players()) {
             if (abstractClientPlayerEntity != mc.player) {
                arrayList.add(abstractClientPlayerEntity);
             }
          }
 
-         arrayList.sort(Comparator.comparingDouble(obj -> ((net.minecraft.client.network.AbstractClientPlayerEntity) obj).squaredDistanceTo(mc.player)));
+         arrayList.sort(Comparator.comparingDouble(obj -> ((net.minecraft.client.player.AbstractClientPlayer) obj).distanceToSqr(mc.player)));
          var brainrotYouSet = new HashSet();
 
          for (int i = 0; i < Math.min(16, arrayList.size()); i++) {
-            AbstractClientPlayerEntity abstractClientPlayerEntity2 = (AbstractClientPlayerEntity)arrayList.get(i);
+            AbstractClientPlayer abstractClientPlayerEntity2 = (AbstractClientPlayer)arrayList.get(i);
             brainrotYouSet.add(abstractClientPlayerEntity2.getId());
             BrainrotTurnUtils.BRAINROT_TURN_ITEMS
-               .get(Math.floorMod(abstractClientPlayerEntity2.getUuid().hashCode(), BrainrotTurnUtils.BRAINROT_TURN_ITEMS.size()))
+               .get(Math.floorMod(abstractClientPlayerEntity2.getUUID().hashCode(), BrainrotTurnUtils.BRAINROT_TURN_ITEMS.size()))
                .updateThrowableThread();
          }
 
@@ -140,7 +140,7 @@ public class CustomSkin extends Module implements RotateQuaternionfApi {
             String formatNoteBlock = brainrotTurn.formatNoteBlock();
             if (formatNoteBlock != null && mc.player != null) {
                try {
-                  mc.getSoundManager().play(PositionedSoundInstance.ui(SoundEvent.of(Identifier.ofVanilla(formatNoteBlock)), brainrotTurn.getAmountFloat(), 0.7F));
+                  mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvent.createVariableRangeEvent(Identifier.withDefaultNamespace(formatNoteBlock)), brainrotTurn.getAmountFloat(), 0.7F));
                } catch (Throwable e) {
                   this.atomicInteger.set(0);
                }
@@ -157,10 +157,10 @@ public class CustomSkin extends Module implements RotateQuaternionfApi {
       this.brainrotYouSet = Set.of();
    }
 
-   public static WarmBrainrotBase getBrainrotTurn(AbstractClientPlayerEntity abstractClientPlayerEntity) {
+   public static WarmBrainrotBase getBrainrotTurn(AbstractClientPlayer abstractClientPlayerEntity) {
       if (abstractClientPlayerEntity != null && !BrainrotTurnUtils.BRAINROT_TURN_ITEMS.isEmpty()) {
          if (ModuleRegistry.getModule(CustomSkin.class) instanceof CustomSkin customSkin) {
-            boolean brainrotTurnFlag = abstractClientPlayerEntity == MinecraftClient.getInstance().player;
+            boolean brainrotTurnFlag = abstractClientPlayerEntity == Minecraft.getInstance().player;
             if (brainrotTurnFlag && scaleValue >= 0) {
                return BrainrotTurnUtils.BRAINROT_TURN_ITEMS.get(Math.floorMod(scaleValue, BrainrotTurnUtils.BRAINROT_TURN_ITEMS.size()));
             } else if (brainrotTurnFlag && scaleValue == -2) {
@@ -171,7 +171,7 @@ public class CustomSkin extends Module implements RotateQuaternionfApi {
                return customSkin.getBrainrotTurn();
             } else {
                return customSkin.brainrotEveryone.isEnabled() && customSkin.brainrotYouSet.contains(abstractClientPlayerEntity.getId())
-                  ? BrainrotTurnUtils.BRAINROT_TURN_ITEMS.get(Math.floorMod(abstractClientPlayerEntity.getUuid().hashCode(), BrainrotTurnUtils.BRAINROT_TURN_ITEMS.size()))
+                  ? BrainrotTurnUtils.BRAINROT_TURN_ITEMS.get(Math.floorMod(abstractClientPlayerEntity.getUUID().hashCode(), BrainrotTurnUtils.BRAINROT_TURN_ITEMS.size()))
                   : null;
             }
          } else {
@@ -185,7 +185,7 @@ public class CustomSkin extends Module implements RotateQuaternionfApi {
    @Override
    protected void onPacketSend(InventoryPlayer inventoryPlayer) {
       if (this.booleanBase.isEnabled()) {
-         if (inventoryPlayer.packet instanceof PlayerInteractEntityC2SPacket playerInteractEntityC2SPacke && PlayerCrystalUtils.canHandleFlag(playerInteractEntityC2SPacke)) {
+         if (inventoryPlayer.packet instanceof ServerboundInteractPacket playerInteractEntityC2SPacke && PlayerCrystalUtils.canHandleFlag(playerInteractEntityC2SPacke)) {
             if (this.getBrainrotTurn().formatNoteBlock() == null) {
                return;
             }

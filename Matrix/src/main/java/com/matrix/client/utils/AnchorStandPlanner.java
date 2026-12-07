@@ -14,16 +14,16 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.function.Predicate;
-import net.minecraft.block.Blocks;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.entity.decoration.EndCrystalEntity;
-import net.minecraft.item.Items;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.BlockHazardFlags;
 import com.matrix.client.utils.EntityHeightSamples;
 
@@ -31,30 +31,30 @@ public final class AnchorStandPlanner {
    private int raycastBudget;
    private static final Direction[] ALL_DIRECTIONS = Direction.values();
    private static final double[] FACE_SAMPLE_OFFSETS = new double[]{0.5, 0.2, 0.8};
-   private Predicate<Vec3d> blockedPosPredicate = vec -> false;
+   private Predicate<Vec3> blockedPosPredicate = vec -> false;
 
-   static Vec3d getFacePoint(BlockPos pos2, Direction direction, double vec3dValue, double vec3dValue2) {
+   static Vec3 getFacePoint(BlockPos pos2, Direction direction, double vec3dValue, double vec3dValue2) {
       double x = pos2.getX();
       double y = pos2.getY();
       double z = pos2.getZ();
 
       return switch (direction) {
-         case UP -> new Vec3d(x + vec3dValue, y + 1.0, z + vec3dValue2);
-         case DOWN -> new Vec3d(x + vec3dValue, y, z + vec3dValue2);
-         case NORTH -> new Vec3d(x + vec3dValue, y + vec3dValue2, z);
-         case SOUTH -> new Vec3d(x + vec3dValue, y + vec3dValue2, z + 1.0);
-         case WEST -> new Vec3d(x, y + vec3dValue, z + vec3dValue2);
-         case EAST -> new Vec3d(x + 1.0, y + vec3dValue, z + vec3dValue2);
+         case UP -> new Vec3(x + vec3dValue, y + 1.0, z + vec3dValue2);
+         case DOWN -> new Vec3(x + vec3dValue, y, z + vec3dValue2);
+         case NORTH -> new Vec3(x + vec3dValue, y + vec3dValue2, z);
+         case SOUTH -> new Vec3(x + vec3dValue, y + vec3dValue2, z + 1.0);
+         case WEST -> new Vec3(x, y + vec3dValue, z + vec3dValue2);
+         case EAST -> new Vec3(x + 1.0, y + vec3dValue, z + vec3dValue2);
       };
    }
 
-   private static boolean hasArrivedAt(Vec3d vec, boolean blockPosFlag, Vec3d vec2) {
+   private static boolean hasArrivedAt(Vec3 vec, boolean blockPosFlag, Vec3 vec2) {
       return WorldCollisionHelper.horizontalDistance(vec, vec2) <= 0.3 && blockPosFlag && Math.abs(vec.y - vec2.y) < 0.5;
    }
 
    static List<BlockPos> getNeighborCells(BlockPos pos) {
       var arrayList = new ArrayList(12);
-      BlockPos up = pos.up();
+      BlockPos up = pos.above();
       arrayList.add(pos.north());
       arrayList.add(pos.south());
       arrayList.add(pos.west());
@@ -70,11 +70,11 @@ public final class AnchorStandPlanner {
       return arrayList;
    }
 
-   private boolean hasSupportFaceInReach(WorldCollisionHelper blockPosHelperSolid, BlockPos pos, BlockPos pos2, Vec3d vec, double oppositeOffsetValue, Box box) {
-      BlockPos up = pos2.up();
+   private boolean hasSupportFaceInReach(WorldCollisionHelper blockPosHelperSolid, BlockPos pos, BlockPos pos2, Vec3 vec, double oppositeOffsetValue, AABB box) {
+      BlockPos up = pos2.above();
 
       for (Direction direction : ALL_DIRECTIONS) {
-         BlockPos offset = pos.offset(direction);
+         BlockPos offset = pos.relative(direction);
          if (!offset.equals(pos2) && !offset.equals(up)) {
             Direction opposite = direction.getOpposite();
             if (isOnFaceSide(vec, offset, opposite)
@@ -97,31 +97,31 @@ public final class AnchorStandPlanner {
       VecBlockingData vecBlockingData,
       PearlsPlaystyleData pearlsPlaystyleData,
       int glowstoneFlooredValue2,
-      Predicate<Vec3d> predicate
+      Predicate<Vec3> predicate
    ) {
       if (pearlsPlaystyleData == null || !pearlsPlaystyleData.anchors() || blockPosHelperSolid == null || blockPosHelperSolid.getWorld() == null || livingEntityHelperVisible == null || absorptionPosData == null || vecBlockingData == null) {
          return null;
       } else if (!BlockPosUtilsRespawn.isRegistryWorld()) {
          return null;
       } else {
-         ClientPlayerEntity player = MinecraftClient.getInstance().player;
+         LocalPlayer player = Minecraft.getInstance().player;
          if (player == null) {
             return null;
          } else if (SelectedInventoryUtils.getValue(Items.RESPAWN_ANCHOR) >= 0 && SelectedInventoryUtils.getValue(Items.GLOWSTONE) >= 0) {
-            if (player.getOffHandStack().isOf(Items.GLOWSTONE)) {
+            if (player.getOffhandItem().is(Items.GLOWSTONE)) {
                return null;
             } else {
                Seed seed = livingEntityHelperVisible.getDataGroundMax();
                if (seed != null && seed.grounded()) {
                   Predicate predicate2 = predicate == null ? obj -> false : predicate;
                   this.blockedPosPredicate = predicate2;
-                  World world = blockPosHelperSolid.getWorld();
+                  Level world = blockPosHelperSolid.getWorld();
                   Sample sample = seed.sample();
-                  Vec3d vec3d = new Vec3d(sample.x(), sample.y(), sample.z());
+                  Vec3 vec3d = new Vec3(sample.x(), sample.y(), sample.z());
                   int floor3 = (int)Math.floor(sample.y() + 1.0E-6);
-                  BlockPos floored = BlockPos.ofFloored(vec3d.x, floor3 + 0.01, vec3d.z);
-                  Box box = WorldCollisionHelper.getPlayerBoxAt(sample.x(), sample.y(), sample.z(), 0.2);
-                  Vec3d pos = absorptionPosData.pos();
+                  BlockPos floored = BlockPos.containing(vec3d.x, floor3 + 0.01, vec3d.z);
+                  AABB box = WorldCollisionHelper.getPlayerBoxAt(sample.x(), sample.y(), sample.z(), 0.2);
+                  Vec3 pos = absorptionPosData.pos();
                   List<AnchorStandPlanner.StandCell> arrayList = new ArrayList<>();
 
                   for (int i = -4; i <= 4; i++) {
@@ -132,8 +132,8 @@ public final class AnchorStandPlanner {
                         if (!(glowstoneFlooredLimit < 1.5) && !(glowstoneFlooredLimit > 4.0)) {
                            for (int k = -1; k >= -2; k--) {
                               BlockPos blockPos = new BlockPos(floored.getX() + i, floor3 + k, floored.getZ() + j);
-                              if (!blockPosHelperSolid.isSolidAt(blockPos) && !blockPosHelperSolid.isSolidAt(blockPos.up()) && blockPosHelperSolid.isSolidAt(blockPos.down()) && BlockHazardFlags.isSafeToStand(world, blockPos)) {
-                                 Vec3d vec3d2 = new Vec3d(x, blockPos.getY(), z);
+                              if (!blockPosHelperSolid.isSolidAt(blockPos) && !blockPosHelperSolid.isSolidAt(blockPos.above()) && blockPosHelperSolid.isSolidAt(blockPos.below()) && BlockHazardFlags.isSafeToStand(world, blockPos)) {
+                                 Vec3 vec3d2 = new Vec3(x, blockPos.getY(), z);
                                  double distanceTo = pos.distanceTo(vec3d2);
                                  int ceil4 = (int)Math.ceil(WorldCollisionHelper.horizontalDistance(pos, vec3d2) / 0.26);
                                  if (ceil4 <= 30 && blockPosHelperSolid.canWalkBetween(pos, vec3d2, 1)) {
@@ -195,35 +195,35 @@ public final class AnchorStandPlanner {
    private AnchorStandPlanner.Plan evaluateAnchorCell(
       WorldCollisionHelper blockPosHelperSolid,
       BlockPos pos,
-      Vec3d vec,
+      Vec3 vec,
       int intersectsCenterValue,
       int intersectsCenterValue2,
       BlockPos pos2,
-      Vec3d vec2,
-      Box box,
+      Vec3 vec2,
+      AABB box,
       double standPredicateValue,
-      Vec3d vec3,
+      Vec3 vec3,
       boolean intersectsCenterFlag,
-      Predicate<Vec3d> predicate,
+      Predicate<Vec3> predicate,
       double oppositeOffsetValue
    ) {
-      World world = blockPosHelperSolid.getWorld();
-      boolean of = world.getBlockState(pos).isOf(Blocks.RESPAWN_ANCHOR);
+      Level world = blockPosHelperSolid.getWorld();
+      boolean of = world.getBlockState(pos).is(Blocks.RESPAWN_ANCHOR);
       if (!of && !blockPosHelperSolid.isReplaceableAt(pos)) {
          return null;
       } else {
-         Box boxForBlockPos = BlockEntityUtils.getBoxForBlockPos(pos);
-         Box playerBoxAt = WorldCollisionHelper.getPlayerBoxAt(vec.x, vec.y, vec.z, 0.0);
+         AABB boxForBlockPos = BlockEntityUtils.getBoxForBlockPos(pos);
+         AABB playerBoxAt = WorldCollisionHelper.getPlayerBoxAt(vec.x, vec.y, vec.z, 0.0);
          if (boxForBlockPos.intersects(box) || boxForBlockPos.intersects(playerBoxAt)) {
             return null;
          } else if (isCrystalBlocking(blockPosHelperSolid, pos, boxForBlockPos)) {
             return null;
          } else {
-            Vec3d center = Vec3d.ofCenter(pos);
+            Vec3 center = Vec3.atCenterOf(pos);
             if (predicate != null && predicate.test(center)) {
                return null;
             } else {
-               Vec3d add = vec.add(0.0, 1.62, 0.0);
+               Vec3 add = vec.add(0.0, 1.62, 0.0);
                if (!of && !this.hasSupportFaceInReach(blockPosHelperSolid, pos, pos2, add, oppositeOffsetValue, box)) {
                   return null;
                } else if (!this.canSeeAnyFace(pos, add, oppositeOffsetValue, box)) {
@@ -241,13 +241,13 @@ public final class AnchorStandPlanner {
       }
    }
 
-   private boolean canRaycastToFace(BlockPos pos2, Direction direction, Vec3d vec, double raycastFactor, Box box) {
+   private boolean canRaycastToFace(BlockPos pos2, Direction direction, Vec3 vec, double raycastFactor, AABB box) {
       double raycastValue = raycastFactor * raycastFactor;
 
       for (double faceSampleOffsetsItem : FACE_SAMPLE_OFFSETS) {
          for (double vec3dValue2 : FACE_SAMPLE_OFFSETS) {
-            Vec3d vec3d = getFacePoint(pos2, direction, faceSampleOffsetsItem, vec3dValue2);
-            if (!(vec.squaredDistanceTo(vec3d) > raycastValue) && (box == null || !box.raycast(vec, vec3d).isPresent())) {
+            Vec3 vec3d = getFacePoint(pos2, direction, faceSampleOffsetsItem, vec3dValue2);
+            if (!(vec.distanceToSqr(vec3d) > raycastValue) && (box == null || !box.clip(vec, vec3d).isPresent())) {
                if (this.raycastBudget <= 0) {
                   return false;
                }
@@ -263,7 +263,7 @@ public final class AnchorStandPlanner {
       return false;
    }
 
-   private boolean canSeeAnyFace(BlockPos pos, Vec3d vec, double blockPosValue, Box box) {
+   private boolean canSeeAnyFace(BlockPos pos, Vec3 vec, double blockPosValue, AABB box) {
       for (Direction direction : ALL_DIRECTIONS) {
          if (isOnFaceSide(vec, pos, direction) && this.canRaycastToFace(pos, direction, vec, blockPosValue, box)) {
             return true;
@@ -273,7 +273,7 @@ public final class AnchorStandPlanner {
       return false;
    }
 
-   static boolean isOnFaceSide(Vec3d vec, BlockPos pos2, Direction direction) {
+   static boolean isOnFaceSide(Vec3 vec, BlockPos pos2, Direction direction) {
       return switch (direction) {
          case UP -> vec.y > pos2.getY() + 1.0;
          case DOWN -> vec.y < pos2.getY();
@@ -285,7 +285,7 @@ public final class AnchorStandPlanner {
    }
 
    private AnchorStandPlanner.Plan replanFromCurrentPos(
-      AnchorStandPlanner.Plan plan, WorldCollisionHelper blockPosHelperSolid, BlockPos pos, Vec3d vec, Box box, double standPredicateValue, int intersectsCenterValue, Vec3d vec2, boolean standPredicateFlag
+      AnchorStandPlanner.Plan plan, WorldCollisionHelper blockPosHelperSolid, BlockPos pos, Vec3 vec, AABB box, double standPredicateValue, int intersectsCenterValue, Vec3 vec2, boolean standPredicateFlag
    ) {
       double standPredicateLimit = WorldCollisionHelper.getAmount(plan.stand().x, plan.stand().z, vec.x, vec.z);
       if (!(standPredicateLimit < 1.5) && !(standPredicateLimit > 4.0)) {
@@ -314,8 +314,8 @@ public final class AnchorStandPlanner {
       return blockPosValue3 != -1 && blockPosValue3 != -2 ? 0 : blockPosValue3;
    }
 
-   private static boolean isCrystalBlocking(WorldCollisionHelper blockPosHelperSolid, BlockPos pos, Box box) {
-      for (EndCrystalEntity endCrystalEntity : blockPosHelperSolid.getCrystalsInRadius(Vec3d.ofCenter(pos), 3.0)) {
+   private static boolean isCrystalBlocking(WorldCollisionHelper blockPosHelperSolid, BlockPos pos, AABB box) {
+      for (EndCrystal endCrystalEntity : blockPosHelperSolid.getCrystalsInRadius(Vec3.atCenterOf(pos), 3.0)) {
          if (endCrystalEntity.getBoundingBox().intersects(box)) {
             return true;
          }
@@ -339,13 +339,13 @@ public final class AnchorStandPlanner {
       }
    }
 
-   static boolean isAnchorUnsuitable(BlockPos pos, Vec3d vec, double flooredValue, double flooredValue2, double flooredValue3, boolean flooredFlag) {
+   static boolean isAnchorUnsuitable(BlockPos pos, Vec3 vec, double flooredValue, double flooredValue2, double flooredValue3, boolean flooredFlag) {
       if (pos == null) {
          return true;
       } else {
          if (flooredFlag) {
             int floor4 = (int)Math.floor(flooredValue2 + 1.0E-6);
-            if (!isAdjacentCell(pos, BlockPos.ofFloored(flooredValue, floor4 + 0.01, flooredValue3))) {
+            if (!isAdjacentCell(pos, BlockPos.containing(flooredValue, floor4 + 0.01, flooredValue3))) {
                return true;
             }
          } else if (WorldCollisionHelper.getAmount(pos.getX() + 0.5, pos.getZ() + 0.5, flooredValue, flooredValue3) > 2.5) {
@@ -360,17 +360,17 @@ public final class AnchorStandPlanner {
       AnchorStandPlanner.Plan plan, WorldCollisionHelper blockPosHelperSolid, AbsorptionPosData absorptionPosData, LivingEntityHelperVisible livingEntityHelperVisible
    ) {
       if (plan != null && blockPosHelperSolid != null && blockPosHelperSolid.getWorld() != null && absorptionPosData != null) {
-         World world = blockPosHelperSolid.getWorld();
+         Level world = blockPosHelperSolid.getWorld();
          BlockPos anchor = plan.anchor();
-         boolean of = world.getBlockState(anchor).isOf(Blocks.RESPAWN_ANCHOR);
+         boolean of = world.getBlockState(anchor).is(Blocks.RESPAWN_ANCHOR);
          if (!of && !blockPosHelperSolid.isReplaceableAt(anchor)) {
             return null;
          } else {
-            BlockPos floored = BlockPos.ofFloored(plan.stand().x, plan.stand().y + 0.01, plan.stand().z);
+            BlockPos floored = BlockPos.containing(plan.stand().x, plan.stand().y + 0.01, plan.stand().z);
             if (!BlockHazardFlags.isSafeToStand(world, floored)) {
                return null;
             } else {
-               Vec3d pos = absorptionPosData.pos();
+               Vec3 pos = absorptionPosData.pos();
                Seed seed = livingEntityHelperVisible == null ? null : livingEntityHelperVisible.getDataGroundMax();
                if (seed != null && of) {
                   Sample sample = seed.sample();
@@ -381,11 +381,11 @@ public final class AnchorStandPlanner {
 
                if (seed != null && !of) {
                   Sample sample2 = seed.sample();
-                  Box box = WorldCollisionHelper.getPlayerBoxAt(sample2.x(), sample2.y(), sample2.z(), 0.2);
+                  AABB box = WorldCollisionHelper.getPlayerBoxAt(sample2.x(), sample2.y(), sample2.z(), 0.2);
                   boolean intersects = BlockEntityUtils.getBoxForBlockPos(anchor).intersects(box);
                   if (seed.grounded()) {
                      int standFlooredValue = (int)Math.floor(sample2.y() + 1.0E-6);
-                     BlockPos ofFloored = BlockPos.ofFloored(sample2.x(), standFlooredValue + 0.01, sample2.z());
+                     BlockPos ofFloored = BlockPos.containing(sample2.x(), standFlooredValue + 0.01, sample2.z());
                      int stepDownLevel = getStepDownLevel(plan.stand().y, standFlooredValue);
                      if (stepDownLevel == 0) {
                         return null;
@@ -393,7 +393,7 @@ public final class AnchorStandPlanner {
 
                      if (intersects || !isAdjacentCell(anchor, ofFloored)) {
                         return this.replanFromCurrentPos(
-                           plan, blockPosHelperSolid, ofFloored, new Vec3d(sample2.x(), sample2.y(), sample2.z()), box, seed.rExpl(), stepDownLevel, pos, absorptionPosData.onGround()
+                           plan, blockPosHelperSolid, ofFloored, new Vec3(sample2.x(), sample2.y(), sample2.z()), box, seed.rExpl(), stepDownLevel, pos, absorptionPosData.onGround()
                         );
                      }
                   } else if (intersects) {
@@ -410,9 +410,9 @@ public final class AnchorStandPlanner {
       }
    }
 
-   public record Plan(Vec3d stand, BlockPos anchor, double value, float selfBound, int prepTicks, boolean arrived) {
+   public record Plan(Vec3 stand, BlockPos anchor, double value, float selfBound, int prepTicks, boolean arrived) {
    }
 
-   private record StandCell(Vec3d feet, int level, int pathTicks, double score) {
+   private record StandCell(Vec3 feet, int level, int pathTicks, double score) {
    }
 }

@@ -22,8 +22,8 @@ public class StreamMode extends Module {
    protected void onEnable() {
       this.streamerHudHidden = null;
       if (mc.player != null && this.hideHud.isEnabled()) {
-         this.streamerHudHidden = mc.options.hudHidden;
-         mc.options.hudHidden = true;
+         this.streamerHudHidden = mc.options.hideGui;
+         mc.options.hideGui = true;
       }
 
       if (this.hideNames.isEnabled()) {
@@ -37,7 +37,7 @@ public class StreamMode extends Module {
    @Override
    protected void onDisable() {
       if (this.streamerHudHidden != null) {
-         mc.options.hudHidden = this.streamerHudHidden;
+         mc.options.hideGui = this.streamerHudHidden;
          this.streamerHudHidden = null;
       }
    }
@@ -46,10 +46,10 @@ public class StreamMode extends Module {
    protected void onReset() {
       if (this.hideHud.isEnabled() && mc.player != null) {
          if (this.streamerHudHidden == null) {
-            this.streamerHudHidden = mc.options.hudHidden;
+            this.streamerHudHidden = mc.options.hideGui;
          }
 
-         mc.options.hudHidden = true;
+         mc.options.hideGui = true;
       }
    }
 }

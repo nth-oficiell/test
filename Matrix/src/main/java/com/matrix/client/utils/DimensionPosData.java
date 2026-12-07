@@ -1,11 +1,11 @@
 package com.matrix.client.utils;
 
-import net.minecraft.util.math.BlockPos;
 import com.matrix.client.utils.ChestTrappedType;
+import net.minecraft.core.BlockPos;
 
 public record DimensionPosData(long pos, String dimension, ChestTrappedType type) {
    public BlockPos getLong() {
-      return BlockPos.fromLong(this.pos);
+      return BlockPos.of(this.pos);
    }
 
    public static DimensionPosData of(BlockPos pos, String dimension, ChestTrappedType type) {

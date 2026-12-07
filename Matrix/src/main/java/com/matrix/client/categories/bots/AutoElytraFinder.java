@@ -23,63 +23,62 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockEntityProvider;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.ShulkerBoxBlock;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.client.gui.screen.ingame.InventoryScreen;
-import net.minecraft.client.network.ServerInfo;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.ContainerComponent;
-import net.minecraft.component.type.FireworksComponent;
-import net.minecraft.component.type.ItemEnchantmentsComponent;
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.enchantment.Enchantments;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.decoration.ItemFrameEntity;
-import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.entity.mob.EndermanEntity;
-import net.minecraft.entity.mob.ShulkerEntity;
-import net.minecraft.entity.player.HungerManager;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.entity.projectile.FireworkRocketEntity;
-import net.minecraft.entity.projectile.ShulkerBulletEntity;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.registry.tag.ItemTags;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.ShulkerBoxScreenHandler;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.server.integrated.IntegratedServer;
-import net.minecraft.text.Text;
-import net.minecraft.util.Hand;
-import net.minecraft.util.Rarity;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.EntityHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.hit.HitResult.Type;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.RaycastContext;
-import net.minecraft.world.RaycastContext.FluidHandling;
-import net.minecraft.world.RaycastContext.ShapeType;
-import net.minecraft.world.World;
-import net.minecraft.world.chunk.ChunkSection;
-import net.minecraft.world.chunk.WorldChunk;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.decoration.ItemFrame;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.EnderMan;
+import net.minecraft.world.entity.monster.Shulker;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.projectile.FireworkRocketEntity;
+import net.minecraft.world.entity.projectile.ShulkerBullet;
+import net.minecraft.world.food.FoodData;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ShulkerBoxMenu;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.Rarity;
+import net.minecraft.world.item.component.Fireworks;
+import net.minecraft.world.item.component.ItemContainerContents;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.ClipContext.Fluid;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.ShulkerBoxBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.HitResult.Type;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.BlockOffsetUtils;
 import com.matrix.client.utils.ConfirmScreenHelper;
 import com.matrix.client.utils.ElytraStatus;
@@ -99,7 +98,7 @@ public class AutoElytraFinder extends Module {
    private boolean landActive;
    private BlockPos pendingEnderChestPos;
    private final BooleanSetting flyCollectedElytraSetting;
-   private final List<Vec3d> knownStructurePositions;
+   private final List<Vec3> knownStructurePositions;
    private String retrieveStatusText;
    private boolean rotationOverrideActive;
    private int guardFightTick;
@@ -108,15 +107,15 @@ public class AutoElytraFinder extends Module {
    private BlockPos pendingShulkerPos;
    private int buyRetryNotBeforeTick;
    private boolean returnForStoredElytra;
-   private Vec3d landingSpot;
-   private Vec3d nearestShipBlockCenter;
+   private Vec3 landingSpot;
+   private Vec3 nearestShipBlockCenter;
    private AutoElytraFinder.Buy pendingPurchase;
    private BlockPos enderChestPos;
    private static final Set<Block> END_SHIP_BLOCKS = Set.of(
       Blocks.PURPUR_BLOCK, Blocks.PURPUR_PILLAR, Blocks.PURPUR_STAIRS, Blocks.PURPUR_SLAB, Blocks.END_STONE_BRICKS, Blocks.MAGENTA_STAINED_GLASS
    );
-   private Vec3d fallbackTargetPos;
-   private Vec3d cityTargetVec;
+   private Vec3 fallbackTargetPos;
+   private Vec3 cityTargetVec;
    private boolean shipBreakingActive;
    private static final float[] PITCH_TABLE_DEGREES = new float[]{-28.0F, -18.0F, -10.0F, -4.0F, 0.0F, 4.0F, 8.0F, 12.0F, 16.0F, 21.0F, 27.0F, 34.0F};
    private int storeStepStartTick;
@@ -130,7 +129,7 @@ public class AutoElytraFinder extends Module {
    private double flightPlanDistance;
    private int placementWaitStartTick;
    private static final float[] YAW_SWEEP_DEGREES = new float[]{0.0F, -18.0F, 18.0F, -36.0F, 36.0F, -60.0F, 60.0F, -90.0F, 90.0F};
-   private Vec3d landingApproachPoint;
+   private Vec3 landingApproachPoint;
    private int lastSeenStoreStep;
    private Ship breakingTargetShip;
    private float yawBeforeOverride;
@@ -149,7 +148,7 @@ public class AutoElytraFinder extends Module {
    private int pillarJumpAttempts;
    private int retrieveStartTick;
    private List<Step> breakPathSteps;
-   private Vec3d shulkerFightTargetPos;
+   private Vec3 shulkerFightTargetPos;
    private static final int UNUSED_ONE = 1;
    private int fireworkActiveUntilTick;
    private int yawLockUntilTick;
@@ -246,7 +245,7 @@ public class AutoElytraFinder extends Module {
    private int takeoffStartY;
 
    private void tickCruiseState() {
-      if (mc.player.isOnGround() && !this.isGliding()) {
+      if (mc.player.onGround() && !this.isGliding()) {
          AutoElytraFinder.Job job = this.job;
          this.job = AutoElytraFinder.Job.NONE;
          switch (job) {
@@ -276,7 +275,7 @@ public class AutoElytraFinder extends Module {
                this.enterState(AutoElytraFinder.State.PREPARING);
          }
       } else if (!this.isGliding()) {
-         if (mc.player.getVelocity().y < -0.3 && !this.hasLevitationEffect()) {
+         if (mc.player.getDeltaMovement().y < -0.3 && !this.hasLevitationEffect()) {
             this.pulseJumpToDeployElytra();
          }
       } else {
@@ -285,8 +284,8 @@ public class AutoElytraFinder extends Module {
          }
 
          if (this.landingSpot == null) {
-            Vec3d vecLocator = this.getNearestKnownTarget();
-            float wornElytraValue = vecLocator != null && this.getHorizontalDistanceTo(vecLocator) > 24.0 ? this.getYawToward(vecLocator) : mc.player.getYaw();
+            Vec3 vecLocator = this.getNearestKnownTarget();
+            float wornElytraValue = vecLocator != null && this.getHorizontalDistanceTo(vecLocator) > 24.0 ? this.getYawToward(vecLocator) : mc.player.getYRot();
             this.steerFlight(wornElytraValue, Math.max(70.0, mc.player.getY() - 2.0), this.countFireworkRockets() > 3, vecLocator == null ? 0.0 : this.getHorizontalDistanceTo(vecLocator));
          } else {
             double hypot = this.getHorizontalDistanceTo(this.landingSpot);
@@ -312,9 +311,9 @@ public class AutoElytraFinder extends Module {
       if (this.isGliding()) {
          this.enterState(AutoElytraFinder.State.CRUISE);
       } else if (this.isContainerScreenOpen()) {
-         mc.player.closeHandledScreen();
+         mc.player.closeContainer();
       } else if (!this.fightNearbyEnderman()) {
-         if (!mc.player.isOnGround()) {
+         if (!mc.player.onGround()) {
             if (this.tickCounter - this.lastPillarTick < 20) {
                int shipCouldnLimit = this.findPillarBlockSlot();
                if (shipCouldnLimit >= 0) {
@@ -367,7 +366,7 @@ public class AutoElytraFinder extends Module {
       }
    }
 
-   private static double horizontalDistanceBetween(Vec3d vec, Vec3d vec2) {
+   private static double horizontalDistanceBetween(Vec3 vec, Vec3 vec2) {
       return Math.hypot(vec.x - vec2.x, vec.z - vec2.z);
    }
 
@@ -376,7 +375,7 @@ public class AutoElytraFinder extends Module {
          this.lookTargetRequested = true;
          this.lookPriority = eyePosValue;
          this.lookYaw = degrees;
-         this.lookPitch = MathHelper.clamp(value, -90.0F, 90.0F);
+         this.lookPitch = Mth.clamp(value, -90.0F, 90.0F);
       }
    }
 
@@ -388,9 +387,9 @@ public class AutoElytraFinder extends Module {
       for (int i = -3; i <= 3; i++) {
          for (int j = -3; j <= 3; j++) {
             for (int k = -1; k <= 1; k++) {
-               BlockPos add2 = floored.add(i, k, j);
-               if (!this.excludedPlacePositions.contains(add2) && this.canPlaceBlockAt(add2) && !add2.equals(pos) && (pos == null || !add2.equals(pos.up()))) {
-                  double autoElytraLimit = -mc.player.getEyePos().distanceTo(Vec3d.ofCenter(add2)) - Math.abs(k) * 0.5;
+               BlockPos add2 = floored.offset(i, k, j);
+               if (!this.excludedPlacePositions.contains(add2) && this.canPlaceBlockAt(add2) && !add2.equals(pos) && (pos == null || !add2.equals(pos.above()))) {
+                  double autoElytraLimit = -mc.player.getEyePosition().distanceTo(Vec3.atCenterOf(add2)) - Math.abs(k) * 0.5;
                   if (autoElytraLimit > autoElytraValue) {
                      autoElytraValue = autoElytraLimit;
                      add = add2;
@@ -408,9 +407,9 @@ public class AutoElytraFinder extends Module {
          for (int m = -6; m <= 6; m++) {
             for (int p = -6; p <= 6; p++) {
                for (int q = -2; q <= 2; q++) {
-                  BlockPos goodsSlot = floored.add(m, q, p);
-                  if (!this.excludedPlacePositions.contains(goodsSlot) && !goodsSlot.equals(pos) && (pos == null || !goodsSlot.equals(pos.up())) && this.isFreeStandingSpot(goodsSlot)) {
-                     double squaredDistanceTo = mc.player.getEyePos().squaredDistanceTo(Vec3d.ofCenter(goodsSlot));
+                  BlockPos goodsSlot = floored.offset(m, q, p);
+                  if (!this.excludedPlacePositions.contains(goodsSlot) && !goodsSlot.equals(pos) && (pos == null || !goodsSlot.equals(pos.above())) && this.isFreeStandingSpot(goodsSlot)) {
+                     double squaredDistanceTo = mc.player.getEyePosition().distanceToSqr(Vec3.atCenterOf(goodsSlot));
                      if (squaredDistanceTo < maxValue) {
                         maxValue = squaredDistanceTo;
                         add = goodsSlot;
@@ -425,7 +424,7 @@ public class AutoElytraFinder extends Module {
    }
 
    private void walkToAndPickUpItem(ItemEntity itemEntity) {
-      BlockPos blockPos = itemEntity.getBlockPos();
+      BlockPos blockPos = itemEntity.blockPosition();
       if (this.isItemEntityInPickupRange(itemEntity)) {
          if (this.pickupStartTick < 0) {
             this.pickupStartTick = this.tickCounter;
@@ -438,7 +437,7 @@ public class AutoElytraFinder extends Module {
          if (this.tickCounter - this.pickupStartTick > 30) {
             this.walkToBlockPos(blockPos, itemEntity.getY() > mc.player.getY() + 0.6);
          } else {
-            this.pressMovementKeysToward(itemEntity.getEntityPos());
+            this.pressMovementKeysToward(itemEntity.position());
          }
       } else {
          this.pickupStartTick = -1;
@@ -447,13 +446,13 @@ public class AutoElytraFinder extends Module {
          );
          if (shipBreaking < 0) {
             int walkAndMineToward2 = this.walkAndMineToward(
-               "pick-near" + blockPos.asLong(), pos2 -> Vec3d.ofBottomCenter(pos2).squaredDistanceTo(itemEntity.getEntityPos()) <= 1.9599999999999997, blockPos
+               "pick-near" + blockPos.asLong(), pos2 -> Vec3.atBottomCenterOf(pos2).distanceToSqr(itemEntity.position()) <= 1.9599999999999997, blockPos
             );
             if (walkAndMineToward2 == 1) {
-               this.pressMovementKeysToward(itemEntity.getEntityPos());
+               this.pressMovementKeysToward(itemEntity.position());
             }
          } else if (shipBreaking == 1) {
-            this.pressMovementKeysToward(itemEntity.getEntityPos());
+            this.pressMovementKeysToward(itemEntity.position());
          }
       }
    }
@@ -461,28 +460,28 @@ public class AutoElytraFinder extends Module {
    private boolean canPlaceBlockAt(BlockPos pos2) {
       if (!BlockOffsetUtils.canPlaceAt(pos2) || !this.getBlockState(pos2).isAir()) {
          return false;
-      } else if (!this.hasCollision(pos2.down()) || this.getBlockState(pos2.down()).hasBlockEntity()) {
+      } else if (!this.hasCollision(pos2.below()) || this.getBlockState(pos2.below()).hasBlockEntity()) {
          return false;
-      } else if (!this.hasCollision(pos2.up()) && !this.getBlockState(pos2.up()).hasBlockEntity()) {
-         Box box = new Box(pos2);
-         if (mc.player.getBoundingBox().intersects(box) || mc.player.getBoundingBox().intersects(new Box(pos2.up()))) {
+      } else if (!this.hasCollision(pos2.above()) && !this.getBlockState(pos2.above()).hasBlockEntity()) {
+         AABB box = new AABB(pos2);
+         if (mc.player.getBoundingBox().intersects(box) || mc.player.getBoundingBox().intersects(new AABB(pos2.above()))) {
             return false;
-         } else if (!mc.world.getOtherEntities(mc.player, box.expand(0.1)).isEmpty()) {
+         } else if (!mc.level.getEntities(mc.player, box.inflate(0.1)).isEmpty()) {
             return false;
-         } else if (mc.player.getEyePos().distanceTo(Vec3d.ofCenter(pos2)) > 3.4) {
+         } else if (mc.player.getEyePosition().distanceTo(Vec3.atCenterOf(pos2)) > 3.4) {
             return false;
          } else {
-            Vec3d eyePos = mc.player.getEyePos();
-            BlockHitResult raycast = mc.world
-               .raycast(new RaycastContext(eyePos, Vec3d.ofCenter(pos2), ShapeType.OUTLINE, FluidHandling.NONE, mc.player));
+            Vec3 eyePos = mc.player.getEyePosition();
+            BlockHitResult raycast = mc.level
+               .clip(new ClipContext(eyePos, Vec3.atCenterOf(pos2), net.minecraft.world.level.ClipContext.Block.OUTLINE, Fluid.NONE, mc.player));
             if (raycast.getType() == Type.BLOCK) {
                return false;
             } else {
-               Vec3d add = Vec3d.ofCenter(pos2.down()).add(0.0, 0.45, 0.0);
-               return mc.world.raycast(new RaycastContext(eyePos, add, ShapeType.OUTLINE, FluidHandling.NONE, mc.player)) instanceof BlockHitResult blockHitResult
+               Vec3 add = Vec3.atCenterOf(pos2.below()).add(0.0, 0.45, 0.0);
+               return mc.level.clip(new ClipContext(eyePos, add, net.minecraft.world.level.ClipContext.Block.OUTLINE, Fluid.NONE, mc.player)) instanceof BlockHitResult blockHitResult
                   && blockHitResult.getType() == Type.BLOCK
-                  && blockHitResult.getBlockPos().equals(pos2.down())
-                  && blockHitResult.getSide() == Direction.UP;
+                  && blockHitResult.getBlockPos().equals(pos2.below())
+                  && blockHitResult.getDirection() == Direction.UP;
             }
          }
       } else {
@@ -490,32 +489,32 @@ public class AutoElytraFinder extends Module {
       }
    }
 
-   private boolean isLineFromEyeBlocked(Vec3d vec, double eyePosValue) {
-      return this.isRayBlocked(mc.player.getEyePos(), vec, eyePosValue);
+   private boolean isLineFromEyeBlocked(Vec3 vec, double eyePosValue) {
+      return this.isRayBlocked(mc.player.getEyePosition(), vec, eyePosValue);
    }
 
-   private boolean areChunkSectionsEmpty(Box box) {
-      int floorSectionLimit = MathHelper.floor(box.minX) - 2;
-      int floorOffset = MathHelper.floor(box.maxX) + 2;
-      int floorSectionLimit2 = MathHelper.floor(box.minY) - 2;
-      int floorOffset2 = MathHelper.floor(box.maxY) + 2;
-      int floorSectionLimit3 = MathHelper.floor(box.minZ) - 2;
-      int floorOffset3 = MathHelper.floor(box.maxZ) + 2;
+   private boolean areChunkSectionsEmpty(AABB box) {
+      int floorSectionLimit = Mth.floor(box.minX) - 2;
+      int floorOffset = Mth.floor(box.maxX) + 2;
+      int floorSectionLimit2 = Mth.floor(box.minY) - 2;
+      int floorOffset2 = Mth.floor(box.maxY) + 2;
+      int floorSectionLimit3 = Mth.floor(box.minZ) - 2;
+      int floorOffset3 = Mth.floor(box.maxZ) + 2;
       if (floorOffset < floorSectionLimit || floorOffset2 < floorSectionLimit2 || floorOffset3 < floorSectionLimit3) {
          return false;
-      } else if (floorSectionLimit2 >= mc.world.getBottomY() && floorOffset2 <= mc.world.getTopYInclusive()) {
+      } else if (floorSectionLimit2 >= mc.level.getMinY() && floorOffset2 <= mc.level.getMaxY()) {
          for (int i = floorSectionLimit >> 4; i <= floorOffset >> 4; i++) {
             for (int j = floorSectionLimit3 >> 4; j <= floorOffset3 >> 4; j++) {
-               WorldChunk worldChunk = mc.world.getChunkManager().getWorldChunk(i, j);
+               LevelChunk worldChunk = mc.level.getChunkSource().getChunkNow(i, j);
                if (worldChunk == null) {
                   return false;
                }
 
-               ChunkSection[] sectionArray = worldChunk.getSectionArray();
+               LevelChunkSection[] sectionArray = worldChunk.getSections();
 
                for (int k = floorSectionLimit2 >> 4; k <= floorOffset2 >> 4; k++) {
-                  int sectionCoordToIndex = worldChunk.sectionCoordToIndex(k);
-                  if (sectionCoordToIndex < 0 || sectionCoordToIndex >= sectionArray.length || sectionArray[sectionCoordToIndex] == null || !sectionArray[sectionCoordToIndex].isEmpty()) {
+                  int sectionCoordToIndex = worldChunk.getSectionIndexFromSectionY(k);
+                  if (sectionCoordToIndex < 0 || sectionCoordToIndex >= sectionArray.length || sectionArray[sectionCoordToIndex] == null || !sectionArray[sectionCoordToIndex].hasOnlyAir()) {
                      return false;
                   }
                }
@@ -532,16 +531,16 @@ public class AutoElytraFinder extends Module {
       if (this.hasFreeInventorySlots(1)) {
          return true;
       } else {
-         PlayerInventory inventory = mc.player.getInventory();
+         Inventory inventory = mc.player.getInventory();
 
          for (int i = 0; i < 9; i++) {
-            if (this.isPlaceableEndBlock(inventory.getStack(i))) {
+            if (this.isPlaceableEndBlock(inventory.getItem(i))) {
                if (inventory.getSelectedSlot() != i) {
                   inventory.setSelectedSlot(i);
                   return true;
                }
 
-               mc.player.dropSelectedItem(true);
+               mc.player.drop(true);
                return true;
             }
          }
@@ -550,18 +549,18 @@ public class AutoElytraFinder extends Module {
       }
    }
 
-   private void moveTowardWhileSneaking(Vec3d vec) {
-      ElytraAutoUtils.handleRawPressed(mc.options.sneakKey, true);
+   private void moveTowardWhileSneaking(Vec3 vec) {
+      ElytraAutoUtils.handleRawPressed(mc.options.keyShift, true);
       this.pressMovementKeysToward(vec);
    }
 
    private boolean containsElytra(ItemStack stack) {
-      ContainerComponent containerComponent = stack.get(DataComponentTypes.CONTAINER);
+      ItemContainerContents containerComponent = stack.get(DataComponents.CONTAINER);
       if (containerComponent == null) {
          return false;
       } else {
-         for (ItemStack itemStack : containerComponent.iterateNonEmpty()) {
-            if (itemStack.isOf(Items.ELYTRA)) {
+         for (ItemStack itemStack : containerComponent.nonEmptyItems()) {
+            if (itemStack.is(Items.ELYTRA)) {
                return true;
             }
          }
@@ -580,7 +579,7 @@ public class AutoElytraFinder extends Module {
          if (this.confirmScreenHelper.isRunningSuccess()) {
             this.storeStatusText = this.pendingPurchase == AutoElytraFinder.Buy.CHEST ? "Buying an ender chest" : "Buying a shulker box";
          } else if (this.isContainerScreenOpen() || !this.fightNearbyEnderman() && !this.isShulkerFighting()) {
-            if (!mc.player.isOnGround()) {
+            if (!mc.player.onGround()) {
                this.steerTowardAscendStep();
             } else {
                this.storeStatusText = "Storing the elytra";
@@ -591,7 +590,7 @@ public class AutoElytraFinder extends Module {
                         return;
                      }
 
-                     if (this.enderChestPos != null && this.getBlockState(this.enderChestPos).isOf(Blocks.ENDER_CHEST)) {
+                     if (this.enderChestPos != null && this.getBlockState(this.enderChestPos).is(Blocks.ENDER_CHEST)) {
                         return;
                      }
 
@@ -648,11 +647,11 @@ public class AutoElytraFinder extends Module {
                         }
                      }
 
-                     if (this.placedAtTick < 0 && this.tryPlaceBlockAt(this.enderChestPos, stack -> stack.isOf(Items.ENDER_CHEST), block2 -> block2 == Blocks.ENDER_CHEST)) {
+                     if (this.placedAtTick < 0 && this.tryPlaceBlockAt(this.enderChestPos, stack -> stack.is(Items.ENDER_CHEST), block2 -> block2 == Blocks.ENDER_CHEST)) {
                         this.placedAtTick = this.tickCounter;
                      }
 
-                     if (this.placedAtTick >= 0 && !this.getBlockState(this.enderChestPos).isOf(Blocks.ENDER_CHEST)) {
+                     if (this.placedAtTick >= 0 && !this.getBlockState(this.enderChestPos).is(Blocks.ENDER_CHEST)) {
                         this.placedAtTick = -1;
                         if (++this.serverRemovalCount >= 3) {
                            this.notifyStatus(AutoElytraFinder.Kind.WARN, "The server keeps removing the ender chest - carrying the elytra");
@@ -671,12 +670,12 @@ public class AutoElytraFinder extends Module {
                      break;
                   case 1:
                      if (this.isContainerScreenOpen()) {
-                        this.syncId = mc.player.currentScreenHandler.syncId;
+                        this.syncId = mc.player.containerMenu.containerId;
                         this.setStoreStep(2);
                         return;
                      }
 
-                     if (!this.getBlockState(this.enderChestPos).isOf(Blocks.ENDER_CHEST)) {
+                     if (!this.getBlockState(this.enderChestPos).is(Blocks.ENDER_CHEST)) {
                         this.enderChestPos = null;
                         this.setStoreStep(0);
                         return;
@@ -706,7 +705,7 @@ public class AutoElytraFinder extends Module {
 
                      if (this.findStorableShulkerSlot() >= 0) {
                         if (this.isContainerScreenOpen()) {
-                           mc.player.closeHandledScreen();
+                           mc.player.closeContainer();
                            return;
                         }
 
@@ -717,8 +716,8 @@ public class AutoElytraFinder extends Module {
                      }
 
                      if (this.isContainerScreenOpen()) {
-                        if (mc.player.currentScreenHandler.syncId != this.syncId) {
-                           mc.player.closeHandledScreen();
+                        if (mc.player.containerMenu.containerId != this.syncId) {
+                           mc.player.closeContainer();
                            this.updateSilkCarrying();
                            return;
                         }
@@ -726,7 +725,7 @@ public class AutoElytraFinder extends Module {
                         int slotStack = this.findContainerSlot(this::isShulkerFilledOnlyWithElytra);
                         if (slotStack >= 0) {
                            if (!this.hasFreeInventorySlots(1)) {
-                              mc.player.closeHandledScreen();
+                              mc.player.closeContainer();
                               if (!this.makeInventoryRoom()) {
                                  this.abortStoreAndExit();
                               } else {
@@ -737,7 +736,7 @@ public class AutoElytraFinder extends Module {
                            }
 
                            if (this.tickCounter % 4 == 0) {
-                              mc.interactionManager.clickSlot(this.syncId, slotStack, 0, SlotActionType.QUICK_MOVE, mc.player);
+                              mc.gameMode.handleInventoryMouseClick(this.syncId, slotStack, 0, ClickType.QUICK_MOVE, mc.player);
                            }
 
                            if (this.getTicksSincePurchaseStart() > 300) {
@@ -748,7 +747,7 @@ public class AutoElytraFinder extends Module {
                         }
 
                         this.enderChestSearched = true;
-                        mc.player.closeHandledScreen();
+                        mc.player.closeContainer();
                         return;
                      }
 
@@ -826,13 +825,13 @@ public class AutoElytraFinder extends Module {
                      }
                      break;
                   case 4:
-                     if (this.isContainerScreenOpen() && mc.player.currentScreenHandler instanceof ShulkerBoxScreenHandler) {
+                     if (this.isContainerScreenOpen() && mc.player.containerMenu instanceof ShulkerBoxMenu) {
                         this.setStoreStep(5);
                         return;
                      }
 
                      if (this.isContainerScreenOpen()) {
-                        mc.player.closeHandledScreen();
+                        mc.player.closeContainer();
                         return;
                      }
 
@@ -848,7 +847,7 @@ public class AutoElytraFinder extends Module {
                      }
                      break;
                   case 5:
-                     if (!(mc.player.currentScreenHandler instanceof ShulkerBoxScreenHandler)) {
+                     if (!(mc.player.containerMenu instanceof ShulkerBoxMenu)) {
                         this.setStoreStep(4);
                         return;
                      }
@@ -866,8 +865,8 @@ public class AutoElytraFinder extends Module {
 
                      int slotsSlot = this.findPlayerSlotInScreen(this::isUnusedPlainElytra);
                      if (slotsSlot >= 0) {
-                        mc.interactionManager
-                           .clickSlot(mc.player.currentScreenHandler.syncId, slotsSlot, 0, SlotActionType.QUICK_MOVE, mc.player);
+                        mc.gameMode
+                           .handleInventoryMouseClick(mc.player.containerMenu.containerId, slotsSlot, 0, ClickType.QUICK_MOVE, mc.player);
                      }
 
                      if (this.getTicksSincePurchaseStart() > 200) {
@@ -877,7 +876,7 @@ public class AutoElytraFinder extends Module {
                   case 6:
                      this.storeStatusText = "Picking the shulker back up";
                      if (this.isContainerScreenOpen()) {
-                        mc.player.closeHandledScreen();
+                        mc.player.closeContainer();
                         return;
                      }
 
@@ -915,7 +914,7 @@ public class AutoElytraFinder extends Module {
                         this.droppedItemWaitStartTick = this.tickCounter;
                      }
 
-                     ItemEntity entitiesSquared = this.getNearestItemEntity(12.0, itemEntity -> this.canBlock(itemEntity.getStack()));
+                     ItemEntity entitiesSquared = this.getNearestItemEntity(12.0, itemEntity -> this.canBlock(itemEntity.getItem()));
                      if (entitiesSquared != null) {
                         this.walkToAndPickUpItem(entitiesSquared);
                         if (this.tickCounter - this.droppedItemWaitStartTick > 1200) {
@@ -930,13 +929,13 @@ public class AutoElytraFinder extends Module {
                      }
                      break;
                   case 7:
-                     if (this.enderChestPos == null || !this.getBlockState(this.enderChestPos).isOf(Blocks.ENDER_CHEST)) {
+                     if (this.enderChestPos == null || !this.getBlockState(this.enderChestPos).is(Blocks.ENDER_CHEST)) {
                         this.enterState(AutoElytraFinder.State.EXIT);
                         return;
                      }
 
                      if (this.isContainerScreenOpen()) {
-                        this.syncId = mc.player.currentScreenHandler.syncId;
+                        this.syncId = mc.player.containerMenu.containerId;
                         this.setStoreStep(8);
                         return;
                      }
@@ -964,7 +963,7 @@ public class AutoElytraFinder extends Module {
 
                      if (this.findContainerSlot(ItemStack::isEmpty) < 0) {
                         this.notifyStatus(AutoElytraFinder.Kind.WARN, "Ender chest is full - keeping the shulker");
-                        mc.player.closeHandledScreen();
+                        mc.player.closeContainer();
                         this.beginRecoverChest();
                         return;
                      }
@@ -975,8 +974,8 @@ public class AutoElytraFinder extends Module {
 
                      int playerSlotInScreen = this.findPlayerSlotInScreen(this::isShulkerBoxOfOnlyElytra);
                      if (playerSlotInScreen >= 0) {
-                        mc.interactionManager
-                           .clickSlot(mc.player.currentScreenHandler.syncId, playerSlotInScreen, 0, SlotActionType.QUICK_MOVE, mc.player);
+                        mc.gameMode
+                           .handleInventoryMouseClick(mc.player.containerMenu.containerId, playerSlotInScreen, 0, ClickType.QUICK_MOVE, mc.player);
                      }
 
                      if (this.getTicksSincePurchaseStart() > 200) {
@@ -985,7 +984,7 @@ public class AutoElytraFinder extends Module {
                      break;
                   case 9:
                      if (this.isContainerScreenOpen()) {
-                        mc.player.closeHandledScreen();
+                        mc.player.closeContainer();
                         return;
                      }
 
@@ -1005,21 +1004,21 @@ public class AutoElytraFinder extends Module {
    }
 
    private float avoidEndermanGaze(float eyeProductValue, float eyeProduct) {
-      Vec3d eyePos = mc.player.getEyePos();
-      List entitiesByClass = mc.world.getEntitiesByClass(EndermanEntity.class, getBox(eyePos, 64.0), endermanEntity -> endermanEntity.isAlive() && !endermanEntity.isAngry());
+      Vec3 eyePos = mc.player.getEyePosition();
+      List entitiesByClass = mc.level.getEntitiesOfClass(EnderMan.class, getBox(eyePos, 64.0), endermanEntity -> endermanEntity.isAlive() && !endermanEntity.isCreepy());
       if (entitiesByClass.isEmpty()) {
          return eyeProduct;
       } else {
          for (int i = 0; i < 4; i++) {
-            Vec3d cosSin = MathClampUtils.getCosSin(eyeProductValue, eyeProduct);
+            Vec3 cosSin = MathClampUtils.getCosSin(eyeProductValue, eyeProduct);
             boolean eyeProductFlag = false;
 
-            for (EndermanEntity endermanEntity2 : (Iterable<net.minecraft.entity.mob.EndermanEntity>) (entitiesByClass)) {
-               Vec3d vec3d = new Vec3d(endermanEntity2.getX() - eyePos.x, endermanEntity2.getEyeY() - eyePos.y, endermanEntity2.getZ() - eyePos.z);
+            for (EnderMan endermanEntity2 : (Iterable<net.minecraft.world.entity.monster.EnderMan>) (entitiesByClass)) {
+               Vec3 vec3d = new Vec3(endermanEntity2.getX() - eyePos.x, endermanEntity2.getEyeY() - eyePos.y, endermanEntity2.getZ() - eyePos.z);
                double varLength = vec3d.length();
                if (!(varLength < 0.001)
-                  && cosSin.dotProduct(vec3d.multiply(1.0 / varLength)) > 1.0 - 0.025 / varLength - 0.004
-                  && this.hasLineOfSight(new Vec3d(endermanEntity2.getX(), endermanEntity2.getEyeY(), endermanEntity2.getZ()))) {
+                  && cosSin.dot(vec3d.scale(1.0 / varLength)) > 1.0 - 0.025 / varLength - 0.004
+                  && this.hasLineOfSight(new Vec3(endermanEntity2.getX(), endermanEntity2.getEyeY(), endermanEntity2.getZ()))) {
                   eyeProductFlag = true;
                   break;
                }
@@ -1029,7 +1028,7 @@ public class AutoElytraFinder extends Module {
                return eyeProduct;
             }
 
-            eyeProduct = MathHelper.clamp(eyeProduct + 6.0F, -90.0F, 90.0F);
+            eyeProduct = Mth.clamp(eyeProduct + 6.0F, -90.0F, 90.0F);
          }
 
          return eyeProduct;
@@ -1049,7 +1048,7 @@ public class AutoElytraFinder extends Module {
          || this.currentState == AutoElytraFinder.State.BUY
          || this.currentState == AutoElytraFinder.State.RETRIEVE) {
          return false;
-      } else if (!this.isGliding() && mc.player.isOnGround()) {
+      } else if (!this.isGliding() && mc.player.onGround()) {
          if (this.flyCollectedElytraSetting.isEnabled() && this.swapToFreshElytra()) {
             return true;
          } else if (this.canMendWithXp()) {
@@ -1073,22 +1072,22 @@ public class AutoElytraFinder extends Module {
    }
 
    private boolean equipFreshHotbarElytra() {
-      PlayerInventory inventory = mc.player.getInventory();
+      Inventory inventory = mc.player.getInventory();
 
       for (int i = 0; i < 9; i++) {
-         ItemStack stack = inventory.getStack(i);
-         if (stack.isOf(Items.ELYTRA) && this.hasDurabilityLeft(stack) && stack.getMaxDamage() - stack.getDamage() >= 10) {
+         ItemStack stack = inventory.getItem(i);
+         if (stack.is(Items.ELYTRA) && this.hasDurabilityLeft(stack) && stack.getMaxDamage() - stack.getDamageValue() >= 10) {
             if (inventory.getSelectedSlot() != i) {
                inventory.setSelectedSlot(i);
                return true;
             }
 
-            mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
+            mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
             return true;
          }
       }
 
-      return this.swapMatchingItemToHotbar(stack2 -> stack2.isOf(Items.ELYTRA) && this.hasDurabilityLeft(stack2) && stack2.getMaxDamage() - stack2.getDamage() >= 10);
+      return this.swapMatchingItemToHotbar(stack2 -> stack2.is(Items.ELYTRA) && this.hasDurabilityLeft(stack2) && stack2.getMaxDamage() - stack2.getDamageValue() >= 10);
    }
 
    private int prepareBlockPlacement(BlockPos blockPos) {
@@ -1112,14 +1111,14 @@ public class AutoElytraFinder extends Module {
             int shipBreaking = this.walkAndMineToward(
                "beside" + blockPos.asLong(),
                pos -> !pos.equals(blockPos)
-                  && !pos.equals(blockPos.up())
+                  && !pos.equals(blockPos.above())
                   && Math.abs(pos.getX() - blockPos.getX()) <= 1
                   && Math.abs(pos.getZ() - blockPos.getZ()) <= 1
                   && Math.abs(pos.getY() - blockPos.getY()) <= 1,
                blockPos
             );
             if (shipBreaking < 0) {
-               this.pressMovementKeysToward(Vec3d.ofCenter(blockPos));
+               this.pressMovementKeysToward(Vec3.atCenterOf(blockPos));
             }
 
             return 0;
@@ -1142,18 +1141,18 @@ public class AutoElytraFinder extends Module {
    }
 
    private Float findClearTakeoffYaw() {
-      float yaw = mc.player.getYaw();
-      if (this.isRayBlocked(mc.player.getEyePos(), new Vec3d(0.0, 1.0, 0.0), 2.2)) {
+      float yaw = mc.player.getYRot();
+      if (this.isRayBlocked(mc.player.getEyePosition(), new Vec3(0.0, 1.0, 0.0), 2.2)) {
          return null;
       } else {
-         Vec3d entityPos = mc.player.getEntityPos();
+         Vec3 entityPos = mc.player.position();
 
          for (float normalizePosValue : new float[]{0.0F, 45.0F, -45.0F, 90.0F, -90.0F, 135.0F, -135.0F, 180.0F}) {
-            Vec3d wrapDegrees = this.getLookVector(yaw + normalizePosValue, -32.0F);
-            Vec3d multiply = new Vec3d(-wrapDegrees.z, 0.0, wrapDegrees.x).normalize().multiply(0.35);
+            Vec3 wrapDegrees = this.getLookVector(yaw + normalizePosValue, -32.0F);
+            Vec3 multiply = new Vec3(-wrapDegrees.z, 0.0, wrapDegrees.x).normalize().scale(0.35);
             boolean normalizePosFlag = false;
 
-            for (Vec3d vec3d : new Vec3d[]{
+            for (Vec3 vec3d : new Vec3[]{
                entityPos.add(0.0, 1.2, 0.0), entityPos.add(0.0, 1.8, 0.0), entityPos.add(0.0, 1.2, 0.0).add(multiply), entityPos.add(0.0, 1.2, 0.0).subtract(multiply)
             }) {
                if (this.isRayBlocked(vec3d, wrapDegrees, 22.0)) {
@@ -1171,12 +1170,12 @@ public class AutoElytraFinder extends Module {
       }
    }
 
-   private Vec3d findLandingSpot(Ship ship) {
+   private Vec3 findLandingSpot(Ship ship) {
       int[][] ints = new int[][]{{4, 11}, {8, 11}, {4, 12}, {8, 12}, {4, 13}, {8, 13}, {4, 10}, {8, 10}, {4, 16}, {8, 16}, {5, 11}, {7, 11}};
 
       for (int i = 0; i < ints.length; i += 2) {
-         Vec3d bottomCenter = this.findLandingSpotAtOffset(ship, ints[i]);
-         Vec3d landingSpotAtOffset = this.findLandingSpotAtOffset(ship, ints[i + 1]);
+         Vec3 bottomCenter = this.findLandingSpotAtOffset(ship, ints[i]);
+         Vec3 landingSpotAtOffset = this.findLandingSpotAtOffset(ship, ints[i + 1]);
          if (bottomCenter != null && landingSpotAtOffset != null) {
             return this.getHorizontalDistanceTo(bottomCenter) <= this.getHorizontalDistanceTo(landingSpotAtOffset) ? bottomCenter : landingSpotAtOffset;
          }
@@ -1197,9 +1196,9 @@ public class AutoElytraFinder extends Module {
             for (int m = -j; m <= j; m++) {
                if (Math.max(Math.abs(k), Math.abs(m)) == j) {
                   for (int p = 3; p >= -3; p--) {
-                     BlockPos add = offsetYclockwise.add(k, p, m);
-                     if (this.isStandableSpot(add) && this.isColumnAboveClear(add, 3) && ShipLocator.isPurpurOrEndBlock(this.getBlockState(add.down()))) {
-                        return Vec3d.ofBottomCenter(add);
+                     BlockPos add = offsetYclockwise.offset(k, p, m);
+                     if (this.isStandableSpot(add) && this.isColumnAboveClear(add, 3) && ShipLocator.isPurpurOrEndBlock(this.getBlockState(add.below()))) {
+                        return Vec3.atBottomCenterOf(add);
                      }
                   }
                }
@@ -1223,10 +1222,10 @@ public class AutoElytraFinder extends Module {
    }
 
    private boolean hasFireworkInOffhand() {
-      return this.isPlainFirework(mc.player.getOffHandStack());
+      return this.isPlainFirework(mc.player.getOffhandItem());
    }
 
-   private float getYawToward(Vec3d vec) {
+   private float getYawToward(Vec3 vec) {
       return (float)Math.toDegrees(Math.atan2(-(vec.x - mc.player.getX()), vec.z - mc.player.getZ()));
    }
 
@@ -1272,50 +1271,50 @@ public class AutoElytraFinder extends Module {
    }
 
    private void walkToBlockPos(BlockPos pos, boolean optionsPressedFlag) {
-      Vec3d bottomCenter = Vec3d.ofBottomCenter(pos);
+      Vec3 bottomCenter = Vec3.atBottomCenterOf(pos);
       double hypot = this.getHorizontalDistanceTo(bottomCenter);
       boolean optionsPressedFlag2 = pos.getY() < this.getFeetBlockPos().getY();
       if (hypot < 0.6) {
          if (!optionsPressedFlag2) {
-            ElytraAutoUtils.handleRawPressed(mc.options.sneakKey, true);
+            ElytraAutoUtils.handleRawPressed(mc.options.keyShift, true);
          }
 
          this.pressMovementKeysToward(bottomCenter);
-         if (optionsPressedFlag && mc.player.isOnGround()) {
-            mc.options.jumpKey.setPressed(true);
+         if (optionsPressedFlag && mc.player.onGround()) {
+            mc.options.keyJump.setDown(true);
          }
       } else {
          float degrees = this.getYawToward(bottomCenter);
          this.requestLookTarget(degrees, 12.0F, 0);
-         if (Math.abs(MathHelper.wrapDegrees(degrees - mc.player.getYaw())) < 35.0F) {
-            mc.options.forwardKey.setPressed(true);
+         if (Math.abs(Mth.wrapDegrees(degrees - mc.player.getYRot())) < 35.0F) {
+            mc.options.keyUp.setDown(true);
          } else {
             this.pressMovementKeysToward(bottomCenter);
          }
 
          if (!optionsPressedFlag2 && !optionsPressedFlag && hypot < 1.2) {
-            ElytraAutoUtils.handleRawPressed(mc.options.sneakKey, true);
+            ElytraAutoUtils.handleRawPressed(mc.options.keyShift, true);
          }
 
-         if (optionsPressedFlag && mc.player.isOnGround() && hypot < 1.5) {
-            mc.options.jumpKey.setPressed(true);
+         if (optionsPressedFlag && mc.player.onGround() && hypot < 1.5) {
+            mc.options.keyJump.setDown(true);
          }
       }
    }
 
-   private Vec3d getLookVector(float degrees, float value) {
-      return MathClampUtils.getCosSin(MathHelper.wrapDegrees(degrees), MathHelper.clamp(value, -90.0F, 90.0F));
+   private Vec3 getLookVector(float degrees, float value) {
+      return MathClampUtils.getCosSin(Mth.wrapDegrees(degrees), Mth.clamp(value, -90.0F, 90.0F));
    }
 
    private int countUsableSpareElytra() {
-      PlayerInventory inventory = mc.player.getInventory();
+      Inventory inventory = mc.player.getInventory();
       int damageMax = 0;
 
       for (int i = 0; i <= 35; i++) {
-         ItemStack stack = inventory.getStack(i);
-         if (stack.isOf(Items.ELYTRA)) {
+         ItemStack stack = inventory.getItem(i);
+         if (stack.is(Items.ELYTRA)) {
             int damageValue = stack.getMaxDamage() > 0 ? stack.getMaxDamage() : 432;
-            if (damageValue - stack.getDamage() > this.getMinElytraDurability() + 40) {
+            if (damageValue - stack.getDamageValue() > this.getMinElytraDurability() + 40) {
                damageMax++;
             }
          }
@@ -1324,8 +1323,8 @@ public class AutoElytraFinder extends Module {
       return damageMax;
    }
 
-   private void lookAtPoint(Vec3d vec, int eyePosValue) {
-      float[] wrapDegrees = MathClampUtils.getWrapDegrees(mc.player.getEyePos(), vec);
+   private void lookAtPoint(Vec3 vec, int eyePosValue) {
+      float[] wrapDegrees = MathClampUtils.getWrapDegrees(mc.player.getEyePosition(), vec);
       this.requestLookTarget(wrapDegrees[0], wrapDegrees[1], eyePosValue);
    }
 
@@ -1338,7 +1337,7 @@ public class AutoElytraFinder extends Module {
                collectedElytraValue = this.getHorizontalDistanceTo(this.cityTargetVec);
             }
          } else {
-            collectedElytraValue = this.targetShip == null ? -1.0 : this.getHorizontalDistanceTo(Vec3d.ofCenter(this.targetShip.blockPos));
+            collectedElytraValue = this.targetShip == null ? -1.0 : this.getHorizontalDistanceTo(Vec3.atCenterOf(this.targetShip.blockPos));
          }
          int collectedElytraValue2 = switch (this.currentState) {
             case LAND, MENDING, BUY -> 1;
@@ -1375,7 +1374,7 @@ public class AutoElytraFinder extends Module {
       if (this.isGliding()) {
          this.takeoffAttempts = 0;
          return true;
-      } else if (mc.player.isOnGround()) {
+      } else if (mc.player.onGround()) {
          if (this.currentState == AutoElytraFinder.State.TO_SHIP && this.targetShip != null && this.registerLandingFailure()) {
             return false;
          } else {
@@ -1383,7 +1382,7 @@ public class AutoElytraFinder extends Module {
             return false;
          }
       } else {
-         if (mc.player.getVelocity().y < 0.0 && !this.hasLevitationEffect()) {
+         if (mc.player.getDeltaMovement().y < 0.0 && !this.hasLevitationEffect()) {
             this.pulseJumpToDeployElytra();
          }
 
@@ -1392,7 +1391,7 @@ public class AutoElytraFinder extends Module {
    }
 
    private boolean isWithinHorizontalRange(BlockPos pos, double bottomCenterLimit) {
-      return this.getHorizontalDistanceTo(Vec3d.ofBottomCenter(pos)) <= bottomCenterLimit;
+      return this.getHorizontalDistanceTo(Vec3.atBottomCenterOf(pos)) <= bottomCenterLimit;
    }
 
    private void selectFireworkSlot() {
@@ -1420,11 +1419,11 @@ public class AutoElytraFinder extends Module {
    }
 
    private int countElytraInInventory() {
-      PlayerInventory inventory = mc.player.getInventory();
+      Inventory inventory = mc.player.getInventory();
       int inventoryStack = 0;
 
       for (int i = 0; i <= 35; i++) {
-         if (inventory.getStack(i).isOf(Items.ELYTRA)) {
+         if (inventory.getItem(i).is(Items.ELYTRA)) {
             inventoryStack++;
          }
       }
@@ -1441,14 +1440,14 @@ public class AutoElytraFinder extends Module {
          }
       }
 
-      this.searchHeadingYaw = mc.player.getYaw() + 120.0F;
+      this.searchHeadingYaw = mc.player.getYRot() + 120.0F;
       this.resetTargetShip();
    }
 
    private void tickRetrieveState() {
       if (!this.isGliding()) {
          if (this.isContainerScreenOpen()) {
-            mc.player.closeHandledScreen();
+            mc.player.closeContainer();
          } else if (this.getInventoryLoadEstimate() > this.elytraCountTarget) {
             this.onElytraCollected();
          } else {
@@ -1457,13 +1456,13 @@ public class AutoElytraFinder extends Module {
                if (this.fightNearbyEnderman()) {
                   this.retrieveStatusText = "Fighting an enderman";
                } else if (!this.isShulkerFighting()) {
-                  if (!mc.player.isOnGround()) {
+                  if (!mc.player.onGround()) {
                      this.steerTowardAscendStep();
                   } else if (this.eatIfHungry()) {
                      this.retrieveStatusText = "Eating";
-                  } else if (mc.player.getHealth() < 9.0F && mc.player.getHungerManager().getFoodLevel() >= 18) {
+                  } else if (mc.player.getHealth() < 9.0F && mc.player.getFoodData().getFoodLevel() >= 18) {
                      this.retrieveStatusText = "Healing up";
-                     this.requestLookTarget(mc.player.getYaw(), 60.0F, 0);
+                     this.requestLookTarget(mc.player.getYRot(), 60.0F, 0);
                   } else {
                      ItemEntity next = this.getNearestElytraItemEntity(24.0);
                      if (next != null) {
@@ -1474,7 +1473,7 @@ public class AutoElytraFinder extends Module {
                            this.walkToAndPickUpItem(next);
                         }
                      } else {
-                        ItemFrameEntity expandEntities = this.shipLocator.findItemFrame(mc, this.targetShip);
+                        ItemFrame expandEntities = this.shipLocator.findItemFrame(mc, this.targetShip);
                         if (expandEntities == null) {
                            if (this.frameMissingSinceTick < 0) {
                               this.frameMissingSinceTick = this.tickCounter;
@@ -1486,7 +1485,7 @@ public class AutoElytraFinder extends Module {
                         } else {
                            this.frameMissingSinceTick = -1;
                            this.retrieveStatusText = "Taking the elytra";
-                           Vec3d eyePos = this.getFrameAimPoint(expandEntities);
+                           Vec3 eyePos = this.getFrameAimPoint(expandEntities);
                            if (this.getEyeDistanceToBox(expandEntities) <= 2.9) {
                               this.lookAtPoint(eyePos, 1);
                               boolean elytraFrameFlag = !this.hasLineOfSight(eyePos);
@@ -1516,7 +1515,7 @@ public class AutoElytraFinder extends Module {
                            }
 
                            this.retrieveStatusText = "Breaking into the ship";
-                           BlockPos blockPos = expandEntities.getBlockPos();
+                           BlockPos blockPos = expandEntities.blockPosition();
                            int elytraFrameValue;
                            if (this.tickCounter < this.frameAnyUntilTick) {
                               elytraFrameValue = this.walkAndMineToward("frame-any", frame -> this.canReachItemFrameFrom(frame, expandEntities, false), blockPos);
@@ -1547,11 +1546,11 @@ public class AutoElytraFinder extends Module {
    }
 
    private void pillarUpward(int selectedSlot) {
-      this.requestLookTarget(mc.player.getYaw(), 89.0F, 3);
+      this.requestLookTarget(mc.player.getYRot(), 89.0F, 3);
       if (mc.player.getInventory().getSelectedSlot() != selectedSlot) {
          mc.player.getInventory().setSelectedSlot(selectedSlot);
       } else {
-         int y = mc.player.getBlockPos().getY();
+         int y = mc.player.blockPosition().getY();
          if (this.tickCounter - this.lastPillarTick > 40) {
             this.pillarTopY = y;
             this.pillarJumpAttempts = 0;
@@ -1563,22 +1562,22 @@ public class AutoElytraFinder extends Module {
             this.pillarJumpAttempts = 0;
          }
 
-         if (mc.player.isOnGround()) {
-            if (this.tickCounter - this.lastJumpTick >= 8 && !(mc.player.getPitch() < 80.0F)) {
+         if (mc.player.onGround()) {
+            if (this.tickCounter - this.lastJumpTick >= 8 && !(mc.player.getXRot() < 80.0F)) {
                if (++this.pillarJumpAttempts > 6) {
                   this.pauseWithReason("pillaring isn't working here");
                } else {
-                  mc.options.jumpKey.setPressed(true);
+                  mc.options.keyJump.setDown(true);
                   this.lastJumpTick = this.tickCounter;
                }
             }
          } else {
-            BlockPos down = mc.player.getBlockPos().down();
-            if (BlockOffsetUtils.canPlaceAt(down) && !mc.player.getBoundingBox().intersects(new Box(down))) {
+            BlockPos down = mc.player.blockPosition().below();
+            if (BlockOffsetUtils.canPlaceAt(down) && !mc.player.getBoundingBox().intersects(new AABB(down))) {
                BlockHitResult missed = this.raycastLookDirection(4.5);
-               if (missed.getType() == Type.BLOCK && missed.getBlockPos().offset(missed.getSide()).equals(down)) {
-                  mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, missed);
-                  mc.player.swingHand(Hand.MAIN_HAND);
+               if (missed.getType() == Type.BLOCK && missed.getBlockPos().relative(missed.getDirection()).equals(down)) {
+                  mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, missed);
+                  mc.player.swing(InteractionHand.MAIN_HAND);
                }
             }
          }
@@ -1586,39 +1585,39 @@ public class AutoElytraFinder extends Module {
    }
 
    private boolean isLandingSpotStillValid() {
-      BlockPos down = BlockPos.ofFloored(this.landingSpot).down();
+      BlockPos down = BlockPos.containing(this.landingSpot).below();
       return this.hasCollision(down)
-         && !this.hasCollision(down.up())
-         && !this.hasCollision(down.up(2))
+         && !this.hasCollision(down.above())
+         && !this.hasCollision(down.above(2))
          && mc.player.getY() > this.landingSpot.y - 1.0;
    }
 
    private boolean isFreeStandingSpot(BlockPos pos2) {
       if (!BlockOffsetUtils.canPlaceAt(pos2) || !this.getBlockState(pos2).isAir()) {
          return false;
-      } else if (!this.hasCollision(pos2.down()) || this.getBlockState(pos2.down()).hasBlockEntity()) {
+      } else if (!this.hasCollision(pos2.below()) || this.getBlockState(pos2.below()).hasBlockEntity()) {
          return false;
       } else {
-         return !this.hasCollision(pos2.up()) && !this.getBlockState(pos2.up()).hasBlockEntity()
-            ? mc.world.getOtherEntities(mc.player, new Box(pos2).expand(0.1)).isEmpty()
+         return !this.hasCollision(pos2.above()) && !this.getBlockState(pos2.above()).hasBlockEntity()
+            ? mc.level.getEntities(mc.player, new AABB(pos2).inflate(0.1)).isEmpty()
             : false;
       }
    }
 
-   private Vec3d findVisibleBlockFacePoint(BlockPos pos2) {
-      Vec3d eyePos = mc.player.getEyePos();
-      Vec3d add = null;
+   private Vec3 findVisibleBlockFacePoint(BlockPos pos2) {
+      Vec3 eyePos = mc.player.getEyePosition();
+      Vec3 add = null;
       double autoElytraValue = Double.MAX_VALUE;
 
       for (Direction direction : Direction.values()) {
-         Vec3d add2 = Vec3d.ofCenter(pos2).add(direction.getOffsetX() * 0.49, direction.getOffsetY() * 0.49, direction.getOffsetZ() * 0.49);
-         Vec3d subtract = eyePos.subtract(add2);
-         if (!(subtract.x * direction.getOffsetX() + subtract.y * direction.getOffsetY() + subtract.z * direction.getOffsetZ() <= 0.0)) {
-            double squaredDistanceTo = eyePos.squaredDistanceTo(add2);
+         Vec3 add2 = Vec3.atCenterOf(pos2).add(direction.getStepX() * 0.49, direction.getStepY() * 0.49, direction.getStepZ() * 0.49);
+         Vec3 subtract = eyePos.subtract(add2);
+         if (!(subtract.x * direction.getStepX() + subtract.y * direction.getStepY() + subtract.z * direction.getStepZ() <= 0.0)) {
+            double squaredDistanceTo = eyePos.distanceToSqr(add2);
             if (!(squaredDistanceTo > 16.0)
                && !(squaredDistanceTo >= autoElytraValue)
                && !(
-                  mc.world.raycast(new RaycastContext(eyePos, add2, ShapeType.OUTLINE, FluidHandling.NONE, mc.player)) instanceof BlockHitResult blockHitResult
+                  mc.level.clip(new ClipContext(eyePos, add2, net.minecraft.world.level.ClipContext.Block.OUTLINE, Fluid.NONE, mc.player)) instanceof BlockHitResult blockHitResult
                      && blockHitResult.getType() == Type.BLOCK
                      && !blockHitResult.getBlockPos().equals(pos2)
                )) {
@@ -1640,7 +1639,7 @@ public class AutoElytraFinder extends Module {
             if (!formatText.equals("Off") || kind == AutoElytraFinder.Kind.STOP) {
                if (formatText.equals("Chat")) {
                   if (mc.player != null) {
-                     mc.player.sendMessage(Text.literal("\u00a77[Elytra Finder]\u00a7r " + collectedElytraText), false);
+                     mc.player.displayClientMessage(Component.literal("\u00a77[Elytra Finder]\u00a7r " + collectedElytraText), false);
                   }
                } else {
                   DisabledEnabled.getInstance().handleDisabledEnabled("Elytra Finder", collectedElytraText, kind == AutoElytraFinder.Kind.GOOD);
@@ -1650,15 +1649,15 @@ public class AutoElytraFinder extends Module {
       }
    }
 
-   private Vec3d findLandingSpotAtOffset(Ship ship, int[] bottomCenterValues) {
+   private Vec3 findLandingSpotAtOffset(Ship ship, int[] bottomCenterValues) {
       BlockPos offsetYclockwise = ship.getRelativePos(bottomCenterValues[0], 8, bottomCenterValues[1]);
-      return this.isStandableSpot(offsetYclockwise) && this.isColumnAboveClear(offsetYclockwise, 3) ? Vec3d.ofBottomCenter(offsetYclockwise) : null;
+      return this.isStandableSpot(offsetYclockwise) && this.isColumnAboveClear(offsetYclockwise, 3) ? Vec3.atBottomCenterOf(offsetYclockwise) : null;
    }
 
    private boolean hasOpenNeighborColumn(BlockPos pos) {
-      for (Direction direction : net.minecraft.util.math.Direction.Type.HORIZONTAL) {
-         BlockPos offset = pos.offset(direction);
-         if (!this.hasCollision(offset) && !this.hasCollision(offset.up()) && this.isColumnBelowEmpty(offset, 12)) {
+      for (Direction direction : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+         BlockPos offset = pos.relative(direction);
+         if (!this.hasCollision(offset) && !this.hasCollision(offset.above()) && this.isColumnBelowEmpty(offset, 12)) {
             return true;
          }
       }
@@ -1675,10 +1674,10 @@ public class AutoElytraFinder extends Module {
    }
 
    private int findStorableShulkerSlot() {
-      PlayerInventory inventory = mc.player.getInventory();
+      Inventory inventory = mc.player.getInventory();
 
       for (int i = 0; i <= 35; i++) {
-         if (this.isShulkerFilledOnlyWithElytra(inventory.getStack(i))) {
+         if (this.isShulkerFilledOnlyWithElytra(inventory.getItem(i))) {
             return i;
          }
       }
@@ -1703,7 +1702,7 @@ public class AutoElytraFinder extends Module {
       }
 
       if (showingCardLimit > 0.0 && showingCardLimit < 3.0) {
-         showingCardValue = mc.player.getYaw();
+         showingCardValue = mc.player.getYRot();
       }
 
       if (mc.player.getY() < showingCardBound - 6.0 && (this.getHorizontalSpeed() < 0.6 || mc.player.getY() < 40.0)) {
@@ -1724,13 +1723,13 @@ public class AutoElytraFinder extends Module {
       } else if (showingCardLimit2 > 3.0) {
          showingCardValue3 = 9.0F;
       } else {
-         showingCardValue3 = (float)MathHelper.clamp(showingCardLimit2 * 1.4, -6.0, 6.0);
+         showingCardValue3 = (float)Mth.clamp(showingCardLimit2 * 1.4, -6.0, 6.0);
       }
 
       float degrees = showingCardValue;
-      Vec3d velocity = mc.player.getVelocity();
+      Vec3 velocity = mc.player.getDeltaMovement();
       double varLength = velocity.length();
-      boolean showingCardFlag2 = hypot > 0.3 && this.isHorizontalPathBlocked(new Vec3d(velocity.x, 0.0, velocity.z), Math.max(8.0, hypot * 10.0))
+      boolean showingCardFlag2 = hypot > 0.3 && this.isHorizontalPathBlocked(new Vec3(velocity.x, 0.0, velocity.z), Math.max(8.0, hypot * 10.0))
          || varLength > 0.5 && this.isPathBlockedAlong(velocity, Math.max(8.0, varLength * 12.0));
       if (showingCardFlag2 && this.tickCounter >= this.yawLockUntilTick) {
          Float amount = this.findClearYawOffset((float)Math.toDegrees(Math.atan2(-velocity.x, velocity.z)), offsetUnionBound);
@@ -1739,14 +1738,14 @@ public class AutoElytraFinder extends Module {
             this.yawLockUntilTick = this.tickCounter + 20;
          }
 
-         showingCardValue3 = this.getClearPitchOffset(amount != null ? amount : mc.player.getYaw(), showingCard, offsetUnionBound);
+         showingCardValue3 = this.getClearPitchOffset(amount != null ? amount : mc.player.getYRot(), showingCard, offsetUnionBound);
       }
 
       if (this.tickCounter < this.yawLockUntilTick) {
          degrees = this.lockedYaw;
       } else if (this.isLineFromEyeBlocked(this.getLookVector(showingCardValue, showingCardValue3), offsetUnionBound) || this.isLineFromEyeBlocked(this.getLookVector(showingCardValue, 0.0F), offsetUnionBound * 0.8)) {
          Float clearYawOffset = this.findClearYawOffset(showingCardValue, offsetUnionBound);
-         if (clearYawOffset != null && Math.abs(MathHelper.wrapDegrees(clearYawOffset - showingCardValue)) > 1.0F) {
+         if (clearYawOffset != null && Math.abs(Mth.wrapDegrees(clearYawOffset - showingCardValue)) > 1.0F) {
             this.lockedYaw = clearYawOffset;
             this.yawLockUntilTick = this.tickCounter + 25;
             degrees = clearYawOffset;
@@ -1767,8 +1766,8 @@ public class AutoElytraFinder extends Module {
 
       if (showingCardFlag && !showingCard && this.canUseFirework()) {
          boolean showingCardFlag3 = hypot < 1.15 || showingCardLimit2 < -6.0;
-         boolean showingCardFlag4 = hypot < 0.5 && mc.player.getVelocity().y < -0.05;
-         if (showingCardFlag3 && (showingCardFlag4 || Math.abs(MathHelper.wrapDegrees(degrees - mc.player.getYaw())) < 25.0F)) {
+         boolean showingCardFlag4 = hypot < 0.5 && mc.player.getDeltaMovement().y < -0.05;
+         if (showingCardFlag3 && (showingCardFlag4 || Math.abs(Mth.wrapDegrees(degrees - mc.player.getYRot())) < 25.0F)) {
             this.useFireworkRocket();
          }
       }
@@ -1779,24 +1778,24 @@ public class AutoElytraFinder extends Module {
          return false;
       } else if (ExtUtils.isAction()) {
          return true;
-      } else if (mc.player.currentScreenHandler != mc.player.playerScreenHandler) {
+      } else if (mc.player.containerMenu != mc.player.inventoryMenu) {
          return false;
       } else {
-         PlayerInventory inventory = mc.player.getInventory();
+         Inventory inventory = mc.player.getInventory();
 
          for (int i = 9; i <= 35; i++) {
-            if (predicate.test(inventory.getStack(i))) {
+            if (predicate.test(inventory.getItem(i))) {
                int playerValue = i;
                ExtUtils.handleExt(
                   () -> {
-                     if (mc.player != null && mc.player.currentScreenHandler == mc.player.playerScreenHandler) {
-                        if (predicate.test(mc.player.getInventory().getStack(playerValue))) {
-                           mc.interactionManager
-                              .clickSlot(
-                                 mc.player.playerScreenHandler.syncId,
+                     if (mc.player != null && mc.player.containerMenu == mc.player.inventoryMenu) {
+                        if (predicate.test(mc.player.getInventory().getItem(playerValue))) {
+                           mc.gameMode
+                              .handleInventoryMouseClick(
+                                 mc.player.inventoryMenu.containerId,
                                  HotbarSlotUtils.toScreenSlot(playerValue),
                                  HotbarSlotUtils.requireHotbarSlot(this.getFreeHotbarSlot()),
-                                 SlotActionType.SWAP,
+                                 ClickType.SWAP,
                                  mc.player
                               );
                         }
@@ -1819,16 +1818,16 @@ public class AutoElytraFinder extends Module {
          if (this.hasCollision(offset) && this.isBreakableObstacle(offset)) {
             this.breakBlockWithBestTool(offset);
          } else {
-            Vec3d add = this.findVisibleBlockFacePoint(pos2);
+            Vec3 add = this.findVisibleBlockFacePoint(pos2);
             if (add == null) {
                this.walkNearBlock(pos2);
             } else {
                this.lookAtPoint(add, 1);
-               if (!mc.player.isSneaking() && this.isLookingTowardPoint(add, 6.0F) && this.tickCounter - this.lastInteractTick >= 6) {
+               if (!mc.player.isShiftKeyDown() && this.isLookingTowardPoint(add, 6.0F) && this.tickCounter - this.lastInteractTick >= 6) {
                   BlockHitResult missed = this.raycastLookDirection(4.0);
                   if (missed.getType() == Type.BLOCK && missed.getBlockPos().equals(pos2)) {
-                     mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, missed);
-                     mc.player.swingHand(Hand.MAIN_HAND);
+                     mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, missed);
+                     mc.player.swing(InteractionHand.MAIN_HAND);
                      this.lastInteractTick = this.tickCounter;
                   }
                }
@@ -1839,7 +1838,7 @@ public class AutoElytraFinder extends Module {
 
    private boolean isColumnBelowEmpty(BlockPos pos2, int downLimit) {
       for (int i = 1; i <= downLimit; i++) {
-         if (this.hasCollision(pos2.down(i))) {
+         if (this.hasCollision(pos2.below(i))) {
             return false;
          }
       }
@@ -1904,10 +1903,10 @@ public class AutoElytraFinder extends Module {
             return false;
          } else {
             int purpurEndCounter = 0;
-            PlayerInventory inventory = mc.player.getInventory();
+            Inventory inventory = mc.player.getInventory();
 
             for (int i = 0; i <= 35; i++) {
-               if (this.isPillarBlock(inventory.getStack(i))) {
+               if (this.isPillarBlock(inventory.getItem(i))) {
                   purpurEndCounter++;
                }
             }
@@ -1925,27 +1924,27 @@ public class AutoElytraFinder extends Module {
       } else {
          return this.tickCounter - this.lastFireworkUseTick > 80
             ? false
-            : !mc.world
-               .getEntitiesByClass(
+            : !mc.level
+               .getEntitiesOfClass(
                   FireworkRocketEntity.class,
-                  mc.player.getBoundingBox().expand(3.0),
-                  fireworkRocketEntity -> fireworkRocketEntity.isAlive() && fireworkRocketEntity.getOwner() == mc.player && !fireworkRocketEntity.wasShotAtAngle()
+                  mc.player.getBoundingBox().inflate(3.0),
+                  fireworkRocketEntity -> fireworkRocketEntity.isAlive() && fireworkRocketEntity.getOwner() == mc.player && !fireworkRocketEntity.isShotAtAngle()
                )
                .isEmpty();
       }
    }
 
    private BlockHitResult raycastLookDirection(double missedValue) {
-      Vec3d eyePos = mc.player.getEyePos();
-      Vec3d add = eyePos.add(MathClampUtils.getCosSin(mc.player.getYaw(), mc.player.getPitch()).multiply(missedValue));
-      return mc.world.raycast(new RaycastContext(eyePos, add, ShapeType.OUTLINE, FluidHandling.NONE, mc.player)) instanceof BlockHitResult blockHitResult
+      Vec3 eyePos = mc.player.getEyePosition();
+      Vec3 add = eyePos.add(MathClampUtils.getCosSin(mc.player.getYRot(), mc.player.getXRot()).scale(missedValue));
+      return mc.level.clip(new ClipContext(eyePos, add, net.minecraft.world.level.ClipContext.Block.OUTLINE, Fluid.NONE, mc.player)) instanceof BlockHitResult blockHitResult
          ? blockHitResult
-         : BlockHitResult.createMissed(add, Direction.UP, BlockPos.ofFloored(add));
+         : BlockHitResult.miss(add, Direction.UP, BlockPos.containing(add));
    }
 
    private void pulseJumpToDeployElytra() {
-      if (!this.hasLevitationEffect() && this.hasUsableElytraEquipped() && !mc.player.isOnGround()) {
-         mc.options.jumpKey.setPressed((this.tickCounter & 1) == 0);
+      if (!this.hasLevitationEffect() && this.hasUsableElytraEquipped() && !mc.player.onGround()) {
+         mc.options.keyJump.setDown((this.tickCounter & 1) == 0);
       }
    }
 
@@ -1962,14 +1961,14 @@ public class AutoElytraFinder extends Module {
    }
 
    private int findContainerSlot(Predicate<ItemStack> predicate) {
-      ScreenHandler currentScreenHandler = mc.player.currentScreenHandler;
+      AbstractContainerMenu currentScreenHandler = mc.player.containerMenu;
       if (currentScreenHandler == null) {
          return -1;
       } else {
          int slotStackLimit = currentScreenHandler.slots.size() - 36;
 
          for (int i = 0; i < slotStackLimit; i++) {
-            if (predicate.test(currentScreenHandler.getSlot(i).getStack())) {
+            if (predicate.test(currentScreenHandler.getSlot(i).getItem())) {
                return i;
             }
          }
@@ -1979,7 +1978,7 @@ public class AutoElytraFinder extends Module {
    }
 
    private BlockPos getFeetBlockPos() {
-      return BlockPos.ofFloored(mc.player.getX(), mc.player.getY() + 0.6, mc.player.getZ());
+      return BlockPos.containing(mc.player.getX(), mc.player.getY() + 0.6, mc.player.getZ());
    }
 
    private void pauseWithReason(String rocketRocketsText) {
@@ -1995,24 +1994,24 @@ public class AutoElytraFinder extends Module {
       this.cancelBlockBreaking();
       this.releaseMovementKeys();
       if (this.isContainerScreenOpen() && !this.confirmScreenHelper.isRunningSuccess()) {
-         mc.player.closeHandledScreen();
+         mc.player.closeContainer();
       }
 
       this.enterState(AutoElytraFinder.State.PAUSED);
    }
 
-   private boolean isPathBlockedAlong(Vec3d vec, double offsetUnionBound) {
-      if (!(vec.lengthSquared() < 1.0E-6) && !(offsetUnionBound <= 0.0)) {
+   private boolean isPathBlockedAlong(Vec3 vec, double offsetUnionBound) {
+      if (!(vec.lengthSqr() < 1.0E-6) && !(offsetUnionBound <= 0.0)) {
          vec = vec.normalize();
-         Vec3d entityPos = mc.player.getEntityPos();
+         Vec3 entityPos = mc.player.position();
          double offsetUnionValue = this.isGliding() ? 0.6 : 1.8;
-         Box box = new Box(entityPos.x - 0.3, entityPos.y, entityPos.z - 0.3, entityPos.x + 0.3, entityPos.y + offsetUnionValue, entityPos.z + 0.3);
-         Vec3d vec3d = Vec3d.ZERO;
+         AABB box = new AABB(entityPos.x - 0.3, entityPos.y, entityPos.z - 0.3, entityPos.x + 0.3, entityPos.y + offsetUnionValue, entityPos.z + 0.3);
+         Vec3 vec3d = Vec3.ZERO;
          double offsetUnionCounter = 1.0;
 
          while (true) {
-            Vec3d multiply = vec.multiply(Math.min(offsetUnionCounter, offsetUnionBound));
-            if (!mc.world.isBlockSpaceEmpty(mc.player, box.offset(vec3d).union(box.offset(multiply)))) {
+            Vec3 multiply = vec.scale(Math.min(offsetUnionCounter, offsetUnionBound));
+            if (!mc.level.noBlockCollision(mc.player, box.move(vec3d).minmax(box.move(multiply)))) {
                return true;
             }
 
@@ -2042,25 +2041,25 @@ public class AutoElytraFinder extends Module {
 
    private float computeBreakCost(BlockPos pos) {
       BlockState blockState = this.getBlockState(pos);
-      float maxHardness = Math.max(0.0F, blockState.getHardness(mc.world, pos));
+      float maxHardness = Math.max(0.0F, blockState.getDestroySpeed(mc.level, pos));
       float hardnessMultiplierBound = 1.0F;
-      PlayerInventory inventory = mc.player.getInventory();
+      Inventory inventory = mc.player.getInventory();
 
       for (int i = 0; i < 9; i++) {
-         hardnessMultiplierBound = Math.max(hardnessMultiplierBound, inventory.getStack(i).getMiningSpeedMultiplier(blockState));
+         hardnessMultiplierBound = Math.max(hardnessMultiplierBound, inventory.getItem(i).getDestroySpeed(blockState));
       }
 
       return 1.0F + maxHardness * 30.0F / hardnessMultiplierBound / 5.0F;
    }
 
-   private boolean isLookingTowardPoint(Vec3d vec, float degrees) {
-      Vec3d subtract = vec.subtract(mc.player.getEyePos());
+   private boolean isLookingTowardPoint(Vec3 vec, float degrees) {
+      Vec3 subtract = vec.subtract(mc.player.getEyePosition());
       double varLength = subtract.length();
       if (varLength < 1.0E-4) {
          return true;
       } else {
-         Vec3d cosSin = MathClampUtils.getCosSin(mc.player.getYaw(), mc.player.getPitch());
-         return cosSin.dotProduct(subtract) / varLength >= Math.cos(Math.toRadians(degrees));
+         Vec3 cosSin = MathClampUtils.getCosSin(mc.player.getYRot(), mc.player.getXRot());
+         return cosSin.dot(subtract) / varLength >= Math.cos(Math.toRadians(degrees));
       }
    }
 
@@ -2073,11 +2072,11 @@ public class AutoElytraFinder extends Module {
       if (this.hasUsableElytraEquipped()) {
          return true;
       } else {
-         PlayerInventory inventory = mc.player.getInventory();
+         Inventory inventory = mc.player.getInventory();
 
          for (int i = 0; i <= 35; i++) {
-            ItemStack stack = inventory.getStack(i);
-            if (stack.isOf(Items.ELYTRA) && this.hasDurabilityLeft(stack)) {
+            ItemStack stack = inventory.getItem(i);
+            if (stack.is(Items.ELYTRA) && this.hasDurabilityLeft(stack)) {
                return true;
             }
          }
@@ -2087,25 +2086,25 @@ public class AutoElytraFinder extends Module {
    }
 
    private double getEyeDistanceToBox(Entity entity) {
-      Vec3d eyePos = mc.player.getEyePos();
-      Box boundingBox = entity.getBoundingBox();
+      Vec3 eyePos = mc.player.getEyePosition();
+      AABB boundingBox = entity.getBoundingBox();
       return eyePos.distanceTo(
-         new Vec3d(
-            MathHelper.clamp(eyePos.x, boundingBox.minX, boundingBox.maxX), MathHelper.clamp(eyePos.y, boundingBox.minY, boundingBox.maxY), MathHelper.clamp(eyePos.z, boundingBox.minZ, boundingBox.maxZ)
+         new Vec3(
+            Mth.clamp(eyePos.x, boundingBox.minX, boundingBox.maxX), Mth.clamp(eyePos.y, boundingBox.minY, boundingBox.maxY), Mth.clamp(eyePos.z, boundingBox.minZ, boundingBox.maxZ)
          )
       );
    }
 
-   private Vec3d getFrameAimPoint(ItemFrameEntity itemFrameEntity) {
-      return this.getItemFrameAimPoint(itemFrameEntity, mc.player.getEyePos());
+   private Vec3 getFrameAimPoint(ItemFrame itemFrameEntity) {
+      return this.getItemFrameAimPoint(itemFrameEntity, mc.player.getEyePosition());
    }
 
-   private double getHorizontalDistanceTo(Vec3d vec) {
+   private double getHorizontalDistanceTo(Vec3 vec) {
       return Math.hypot(vec.x - mc.player.getX(), vec.z - mc.player.getZ());
    }
 
    private boolean tryContinueOnShip() {
-      if (this.targetShip == null || this.isGliding() || !mc.player.isOnGround() || !this.isNearTargetShip()) {
+      if (this.targetShip == null || this.isGliding() || !mc.player.onGround() || !this.isNearTargetShip()) {
          return false;
       } else if (this.returnForStoredElytra) {
          this.returnForStoredElytra = false;
@@ -2113,7 +2112,7 @@ public class AutoElytraFinder extends Module {
             this.enterState(AutoElytraFinder.State.STORE);
             this.setStoreStep(6);
             return true;
-         } else if (this.enderChestPos != null && this.getBlockState(this.enderChestPos).isOf(Blocks.ENDER_CHEST)) {
+         } else if (this.enderChestPos != null && this.getBlockState(this.enderChestPos).is(Blocks.ENDER_CHEST)) {
             this.beginRecoverChest();
             return true;
          } else {
@@ -2129,15 +2128,15 @@ public class AutoElytraFinder extends Module {
    }
 
    private int getChestMaxDamage() {
-      int maxDamage = mc.player.getEquippedStack(EquipmentSlot.CHEST).getMaxDamage();
+      int maxDamage = mc.player.getItemBySlot(EquipmentSlot.CHEST).getMaxDamage();
       return maxDamage > 0 ? maxDamage : 432;
    }
 
    private boolean hasShulkerWithElytra() {
-      PlayerInventory inventory = mc.player.getInventory();
+      Inventory inventory = mc.player.getInventory();
 
       for (int i = 0; i <= 35; i++) {
-         ItemStack stack = inventory.getStack(i);
+         ItemStack stack = inventory.getItem(i);
          if (this.isShulkerBoxOfOnlyElytra(stack)) {
             return true;
          }
@@ -2148,14 +2147,14 @@ public class AutoElytraFinder extends Module {
 
    private boolean isContainerScreenOpen() {
       return mc.player != null
-         && mc.currentScreen instanceof HandledScreen
-         && !(mc.currentScreen instanceof InventoryScreen)
-         && mc.player.currentScreenHandler != null
-         && mc.player.currentScreenHandler != mc.player.playerScreenHandler;
+         && mc.screen instanceof AbstractContainerScreen
+         && !(mc.screen instanceof InventoryScreen)
+         && mc.player.containerMenu != null
+         && mc.player.containerMenu != mc.player.inventoryMenu;
    }
 
    private void tickPreparingState() {
-      if ((this.pendingShulkerPos != null || this.pendingEnderChestPos != null) && mc.player.isOnGround() && !this.isGliding()) {
+      if ((this.pendingShulkerPos != null || this.pendingEnderChestPos != null) && mc.player.onGround() && !this.isGliding()) {
          this.restoreStorageAfterLanding(this.pendingShulkerPos, this.pendingEnderChestPos);
          if (this.currentState != AutoElytraFinder.State.PREPARING) {
             return;
@@ -2163,16 +2162,16 @@ public class AutoElytraFinder extends Module {
       }
 
       if (!this.hasUsableElytraEquipped()) {
-         int instanceInventory = SelectedInventoryUtils.getInstanceInventory(stack -> stack.isOf(Items.ELYTRA) && this.hasDurabilityLeft(stack));
+         int instanceInventory = SelectedInventoryUtils.getInstanceInventory(stack -> stack.is(Items.ELYTRA) && this.hasDurabilityLeft(stack));
          if (instanceInventory >= 0) {
             if (mc.player.getInventory().getSelectedSlot() != instanceInventory) {
                mc.player.getInventory().setSelectedSlot(instanceInventory);
             } else {
                if (this.getTicksInState() % 6 == 3) {
-                  mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
+                  mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
                }
             }
-         } else if (!this.swapMatchingItemToHotbar(stack2 -> stack2.isOf(Items.ELYTRA) && this.hasDurabilityLeft(stack2)) && !ExtUtils.isAction()) {
+         } else if (!this.swapMatchingItemToHotbar(stack2 -> stack2.is(Items.ELYTRA) && this.hasDurabilityLeft(stack2)) && !ExtUtils.isAction()) {
             this.pauseWithReason("no usable elytra");
          }
       } else if (!this.hasFireworkRocket()) {
@@ -2183,18 +2182,18 @@ public class AutoElytraFinder extends Module {
             }
          }
 
-         if (mc.player.isOnGround()) {
+         if (mc.player.onGround()) {
             this.job = AutoElytraFinder.Job.BUY_ROCKETS;
             this.enterState(AutoElytraFinder.State.BUY);
          } else {
             this.pauseWithReason("no firework rockets");
          }
-      } else if (mc.player.isOnGround() && this.countFireworkRockets() < this.getMinimumFireworkCount() && this.tickCounter >= this.buyRetryNotBeforeTick) {
+      } else if (mc.player.onGround() && this.countFireworkRockets() < this.getMinimumFireworkCount() && this.tickCounter >= this.buyRetryNotBeforeTick) {
          this.job = AutoElytraFinder.Job.BUY_ROCKETS;
          this.enterState(AutoElytraFinder.State.BUY);
       } else if (this.isGliding()) {
          this.enterState(AutoElytraFinder.State.CRUISE);
-      } else if (!mc.player.isOnGround()) {
+      } else if (!mc.player.onGround()) {
          this.pulseJumpToDeployElytra();
       } else {
          this.enterState(AutoElytraFinder.State.TAKEOFF);
@@ -2299,16 +2298,16 @@ public class AutoElytraFinder extends Module {
 
    private boolean hasCollision(BlockPos pos) {
       BlockState blockState = this.getBlockState(pos);
-      return !blockState.isAir() && !blockState.getCollisionShape(mc.world, pos).isEmpty();
+      return !blockState.isAir() && !blockState.getCollisionShape(mc.level, pos).isEmpty();
    }
 
    private void restoreStorageAfterLanding(BlockPos blockPos, BlockPos pos) {
       if (mc.player != null) {
-         if (!this.isGliding() && mc.player.isOnGround()) {
+         if (!this.isGliding() && mc.player.onGround()) {
             this.pendingShulkerPos = null;
             this.pendingEnderChestPos = null;
-            boolean blockPosFlag = pos != null && this.getBlockState(pos).isOf(Blocks.ENDER_CHEST) && pos.isWithinDistance(mc.player.getBlockPos(), 10.0);
-            if (blockPos != null && this.isShulkerBox(this.getBlockState(blockPos).getBlock()) && blockPos.isWithinDistance(mc.player.getBlockPos(), 10.0)) {
+            boolean blockPosFlag = pos != null && this.getBlockState(pos).is(Blocks.ENDER_CHEST) && pos.closerThan(mc.player.blockPosition(), 10.0);
+            if (blockPos != null && this.isShulkerBox(this.getBlockState(blockPos).getBlock()) && blockPos.closerThan(mc.player.blockPosition(), 10.0)) {
                this.placedShulkerPos = blockPos;
                if (blockPosFlag) {
                   this.enderChestPos = pos;
@@ -2328,22 +2327,22 @@ public class AutoElytraFinder extends Module {
    }
 
    private boolean isInEnd() {
-      return mc.world != null && mc.world.getRegistryKey() == World.END;
+      return mc.level != null && mc.level.dimension() == Level.END;
    }
 
    private BlockPos getShulkerOpeningPos(BlockPos pos2) {
       BlockState blockState = this.getBlockState(pos2);
-      return blockState.getBlock() instanceof ShulkerBoxBlock && blockState.contains(ShulkerBoxBlock.FACING) ? pos2.offset(blockState.get(ShulkerBoxBlock.FACING)) : pos2.up();
+      return blockState.getBlock() instanceof ShulkerBoxBlock && blockState.hasProperty(ShulkerBoxBlock.FACING) ? pos2.relative(blockState.getValue(ShulkerBoxBlock.FACING)) : pos2.above();
    }
 
    private boolean hasUsableElytraEquipped() {
-      ItemStack equippedStack = mc.player.getEquippedStack(EquipmentSlot.CHEST);
-      return equippedStack.isOf(Items.ELYTRA) && this.hasDurabilityLeft(equippedStack);
+      ItemStack equippedStack = mc.player.getItemBySlot(EquipmentSlot.CHEST);
+      return equippedStack.is(Items.ELYTRA) && this.hasDurabilityLeft(equippedStack);
    }
 
    private void abortStoreAndExit() {
       if (this.isContainerScreenOpen()) {
-         mc.player.closeHandledScreen();
+         mc.player.closeContainer();
       }
 
       if (!this.confirmScreenHelper.isRunningSuccess()) {
@@ -2353,7 +2352,7 @@ public class AutoElytraFinder extends Module {
 
       if (this.placedShulkerPos != null && this.isShulkerBox(this.getBlockState(this.placedShulkerPos).getBlock())) {
          this.setStoreStep(6);
-      } else if (this.enderChestPos != null && this.getBlockState(this.enderChestPos).isOf(Blocks.ENDER_CHEST)) {
+      } else if (this.enderChestPos != null && this.getBlockState(this.enderChestPos).is(Blocks.ENDER_CHEST)) {
          this.beginRecoverChest();
       } else {
          this.enterState(AutoElytraFinder.State.EXIT);
@@ -2361,52 +2360,52 @@ public class AutoElytraFinder extends Module {
    }
 
    private boolean swapItemToHotbar(Item item2) {
-      return this.swapMatchingItemToHotbar(itemx -> itemx.isOf(item2));
+      return this.swapMatchingItemToHotbar(itemx -> itemx.is(item2));
    }
 
-   private void pressMovementKeysToward(Vec3d vec) {
+   private void pressMovementKeysToward(Vec3 vec) {
       double deltaX = vec.x - mc.player.getX();
       double deltaZ = vec.z - mc.player.getZ();
       if (!(deltaX * deltaX + deltaZ * deltaZ < 0.02)) {
-         double angle = Math.toRadians(mc.player.getYaw());
+         double angle = Math.toRadians(mc.player.getYRot());
          double sin = Math.sin(angle);
          double cos = Math.cos(angle);
          double pressedOptionsLimit = -deltaX * sin + deltaZ * cos;
          double pressedOptionsLimit2 = deltaX * cos + deltaZ * sin;
          if (pressedOptionsLimit > 0.08) {
-            mc.options.forwardKey.setPressed(true);
+            mc.options.keyUp.setDown(true);
          } else if (pressedOptionsLimit < -0.08) {
-            mc.options.backKey.setPressed(true);
+            mc.options.keyDown.setDown(true);
          }
 
          if (pressedOptionsLimit2 > 0.08) {
-            mc.options.leftKey.setPressed(true);
+            mc.options.keyLeft.setDown(true);
          } else if (pressedOptionsLimit2 < -0.08) {
-            mc.options.rightKey.setPressed(true);
+            mc.options.keyRight.setDown(true);
          }
       }
    }
 
    private boolean isWearingElytra() {
-      return mc.player.getEquippedStack(EquipmentSlot.CHEST).isOf(Items.ELYTRA);
+      return mc.player.getItemBySlot(EquipmentSlot.CHEST).is(Items.ELYTRA);
    }
 
-   private BlockPos getBlockHitTowards(Vec3d vec) {
-      Vec3d eyePos = mc.player.getEyePos();
-      return mc.world.raycast(new RaycastContext(eyePos, vec, ShapeType.OUTLINE, FluidHandling.NONE, mc.player)) instanceof BlockHitResult blockHitResult
+   private BlockPos getBlockHitTowards(Vec3 vec) {
+      Vec3 eyePos = mc.player.getEyePosition();
+      return mc.level.clip(new ClipContext(eyePos, vec, net.minecraft.world.level.ClipContext.Block.OUTLINE, Fluid.NONE, mc.player)) instanceof BlockHitResult blockHitResult
             && blockHitResult.getType() == Type.BLOCK
          ? blockHitResult.getBlockPos()
          : null;
    }
 
    private int countContainerItems(ItemStack stack) {
-      ContainerComponent containerComponent = stack.get(DataComponentTypes.CONTAINER);
+      ItemContainerContents containerComponent = stack.get(DataComponents.CONTAINER);
       if (containerComponent == null) {
          return 0;
       } else {
          int iterateNon = 0;
 
-         for (ItemStack itemStack : containerComponent.iterateNonEmpty()) {
+         for (ItemStack itemStack : containerComponent.nonEmptyItems()) {
             iterateNon++;
          }
 
@@ -2419,7 +2418,7 @@ public class AutoElytraFinder extends Module {
       if (this.isGliding()) {
          this.job = AutoElytraFinder.Job.STOP;
          this.enterState(AutoElytraFinder.State.LAND);
-      } else if (mc.player.isOnGround()) {
+      } else if (mc.player.onGround()) {
          if (this.pauseReason.startsWith("inventory full") && this.hasFreeInventorySlots(1)) {
             if (this.pauseReason.contains("rocket")) {
                this.job = AutoElytraFinder.Job.NONE;
@@ -2447,7 +2446,7 @@ public class AutoElytraFinder extends Module {
             && this.countShulkerBoxItems() > this.shulkerCountAfterPickup
             && this.hasShulkerWithElytra()
             && this.enderChestPos != null
-            && this.getBlockState(this.enderChestPos).isOf(Blocks.ENDER_CHEST)) {
+            && this.getBlockState(this.enderChestPos).is(Blocks.ENDER_CHEST)) {
             this.enterState(AutoElytraFinder.State.STORE);
             this.setStoreStep(7);
          } else if (this.countFireworkRockets() == 0 && this.tickCounter >= this.buyRetryNotBeforeTick && this.pauseReason.contains("rocket")) {
@@ -2479,14 +2478,14 @@ public class AutoElytraFinder extends Module {
    }
 
    private double getTerrainHeightAhead(float floorEntityValue, double floorEntityLimit) {
-      Vec3d entityPos = mc.player.getEntityPos();
+      Vec3 entityPos = mc.player.position();
       double negativeInfinity = Double.NEGATIVE_INFINITY;
 
       for (float floorEntityValue3 : new float[]{0.0F, 14.0F, -14.0F}) {
-         Vec3d wrapDegrees = this.getLookVector(floorEntityValue + floorEntityValue3, 0.0F);
+         Vec3 wrapDegrees = this.getLookVector(floorEntityValue + floorEntityValue3, 0.0F);
 
          for (double floorEntityTotal = 0.0; floorEntityTotal <= floorEntityLimit; floorEntityTotal += 6.0) {
-            int chunkWorld = this.getSurfaceHeight(MathHelper.floor(entityPos.x + wrapDegrees.x * floorEntityTotal), MathHelper.floor(entityPos.z + wrapDegrees.z * floorEntityTotal));
+            int chunkWorld = this.getSurfaceHeight(Mth.floor(entityPos.x + wrapDegrees.x * floorEntityTotal), Mth.floor(entityPos.z + wrapDegrees.z * floorEntityTotal));
             if (chunkWorld != Integer.MIN_VALUE && chunkWorld > negativeInfinity) {
                negativeInfinity = chunkWorld;
             }
@@ -2500,11 +2499,11 @@ public class AutoElytraFinder extends Module {
       if (this.targetShip == null) {
          return false;
       } else {
-         if (this.getHorizontalDistanceTo(Vec3d.ofCenter(this.targetShip.blockPos)) < 26.0) {
+         if (this.getHorizontalDistanceTo(Vec3.atCenterOf(this.targetShip.blockPos)) < 26.0) {
             this.shipLocator.markLooted(mc, this.targetShip);
          }
 
-         if (this.targetShip.loot != Loot.EMPTY && (this.targetShip.lootedCount <= 60 || !(this.getHorizontalDistanceTo(Vec3d.ofCenter(this.targetShip.blockPos)) < 20.0))) {
+         if (this.targetShip.loot != Loot.EMPTY && (this.targetShip.lootedCount <= 60 || !(this.getHorizontalDistanceTo(Vec3.atCenterOf(this.targetShip.blockPos)) < 20.0))) {
             return false;
          } else {
             this.skipShipWithReason("this ship was already looted");
@@ -2533,12 +2532,12 @@ public class AutoElytraFinder extends Module {
       if (this.targetShip == null) {
          this.enterState(AutoElytraFinder.State.CRUISE);
       } else if (!this.tryContinueOnShip()) {
-         if (mc.player.isOnGround() && !this.isGliding()) {
+         if (mc.player.onGround() && !this.isGliding()) {
             if (!this.registerLandingFailure()) {
                this.enterState(AutoElytraFinder.State.TAKEOFF);
             }
          } else if (!this.isGliding()) {
-            if (mc.player.getVelocity().y < 0.0 && !this.hasLevitationEffect()) {
+            if (mc.player.getDeltaMovement().y < 0.0 && !this.hasLevitationEffect()) {
                this.pulseJumpToDeployElytra();
             }
          } else if (this.returnForStoredElytra || !this.isTargetShipLooted()) {
@@ -2557,8 +2556,8 @@ public class AutoElytraFinder extends Module {
                   this.enterState(AutoElytraFinder.State.TO_SHIP);
                }
             } else {
-               Vec3d entityPos = mc.player.getEntityPos();
-               Vec3d offset = getHorizontalDirectionVector(this.targetShip.opposite);
+               Vec3 entityPos = mc.player.position();
+               Vec3 offset = getHorizontalDirectionVector(this.targetShip.opposite);
                double shipVecValue = (this.landingSpot.x - entityPos.x) * offset.x + (this.landingSpot.z - entityPos.z) * offset.z;
                double deltaY = mc.player.getY() - this.landingSpot.y;
                if (!(shipVecValue < -12.0) && !(deltaY < -3.0) && this.getTicksInState() <= 700 && this.landingApproachTicks <= 30) {
@@ -2583,41 +2582,41 @@ public class AutoElytraFinder extends Module {
    }
 
    private boolean isEntityInReach(Entity entity) {
-      Vec3d eyePos = mc.player.getEyePos();
-      Vec3d add = eyePos.add(mc.player.getRotationVec(1.0F).multiply(3.0));
-      var raycast = entity.getBoundingBox().raycast(eyePos, add);
-      return raycast.isPresent() && eyePos.distanceTo((Vec3d)raycast.get()) <= 3.0 && this.hasLineOfSight((Vec3d)raycast.get());
+      Vec3 eyePos = mc.player.getEyePosition();
+      Vec3 add = eyePos.add(mc.player.getViewVector(1.0F).scale(3.0));
+      var raycast = entity.getBoundingBox().clip(eyePos, add);
+      return raycast.isPresent() && eyePos.distanceTo((Vec3)raycast.get()) <= 3.0 && this.hasLineOfSight((Vec3)raycast.get());
    }
 
    private void applyRotationOverride() {
       if (mc.player != null) {
          if (!this.lookTargetRequested) {
             this.rotationOverrideActive = false;
-            float eyeProduct = this.avoidEndermanGaze(mc.player.getYaw(), mc.player.getPitch());
-            if (eyeProduct != mc.player.getPitch()) {
-               mc.player.setPitch(eyeProduct);
+            float eyeProduct = this.avoidEndermanGaze(mc.player.getYRot(), mc.player.getXRot());
+            if (eyeProduct != mc.player.getXRot()) {
+               mc.player.setXRot(eyeProduct);
             }
          } else {
-            this.yawBeforeOverride = mc.player.getYaw();
-            this.pitch = mc.player.getPitch();
+            this.yawBeforeOverride = mc.player.getYRot();
+            this.pitch = mc.player.getXRot();
             this.rotationOverrideActive = true;
             float pitchYawValue = this.lookYaw + WrapDegreesUtils.getWobbleOffset(this.tickCounter, 0.25F, 0);
             float wrapDegreesValue = this.lookPitch + WrapDegreesUtils.getWobbleOffset(this.tickCounter, 0.25F, 1);
             float amount = WrapDegreesUtils.stepAngleProportional(this.yawBeforeOverride, pitchYawValue, 0.35F, 27.0F, 3.0F);
-            float clamp = MathHelper.clamp(WrapDegreesUtils.stepAngleProportional(this.pitch, wrapDegreesValue, 0.35F, 27.0F, 3.0F), -90.0F, 90.0F);
+            float clamp = Mth.clamp(WrapDegreesUtils.stepAngleProportional(this.pitch, wrapDegreesValue, 0.35F, 27.0F, 3.0F), -90.0F, 90.0F);
             float avoidEndermanGaze2 = this.avoidEndermanGaze(amount, clamp);
-            mc.player.setYaw(amount);
-            mc.player.setPitch(avoidEndermanGaze2);
+            mc.player.setYRot(amount);
+            mc.player.setXRot(avoidEndermanGaze2);
             this.appliedYaw = amount;
             this.appliedPitch = avoidEndermanGaze2;
          }
       }
    }
 
-   private void markPositionKnown(Vec3d vec) {
+   private void markPositionKnown(Vec3 vec) {
       if (vec != null) {
-         for (Vec3d vec3d : this.knownStructurePositions) {
-            if (vec3d.squaredDistanceTo(vec) < 16.0) {
+         for (Vec3 vec3d : this.knownStructurePositions) {
+            if (vec3d.distanceToSqr(vec) < 16.0) {
                return;
             }
          }
@@ -2638,7 +2637,7 @@ public class AutoElytraFinder extends Module {
 
       this.inventorySwapPending = false;
       if (mc.player != null && this.isContainerScreenOpen()) {
-         mc.player.closeHandledScreen();
+         mc.player.closeContainer();
       }
 
       SelectedInventoryUtils.updateSelectedSlot2();
@@ -2647,23 +2646,23 @@ public class AutoElytraFinder extends Module {
 
    private boolean hasDurabilityLeft(ItemStack stack) {
       int damageValue = stack.getMaxDamage() > 0 ? stack.getMaxDamage() : 432;
-      return damageValue - stack.getDamage() > 1;
+      return damageValue - stack.getDamageValue() > 1;
    }
 
    private boolean isBlockWithinEyeReach(BlockPos pos, double centerEyeLimit) {
-      return mc.player.getEyePos().distanceTo(Vec3d.ofCenter(pos)) <= centerEyeLimit;
+      return mc.player.getEyePosition().distanceTo(Vec3.atCenterOf(pos)) <= centerEyeLimit;
    }
 
    private void tickRecoverChestState() {
       if (!this.isGliding()) {
          if (this.isContainerScreenOpen()) {
-            mc.player.closeHandledScreen();
+            mc.player.closeContainer();
          } else if (!this.fightNearbyEnderman() && !this.isShulkerFighting()) {
-            if (!mc.player.isOnGround()) {
+            if (!mc.player.onGround()) {
                this.steerTowardAscendStep();
             } else if (this.enderChestPos == null) {
                this.enterState(AutoElytraFinder.State.EXIT);
-            } else if (this.getBlockState(this.enderChestPos).isOf(Blocks.ENDER_CHEST)) {
+            } else if (this.getBlockState(this.enderChestPos).is(Blocks.ENDER_CHEST)) {
                if (this.getTicksInState() > 600) {
                   this.notifyStatus(AutoElytraFinder.Kind.WARN, "Couldn't mine the ender chest - left it");
                   this.enderChestPos = null;
@@ -2705,7 +2704,7 @@ public class AutoElytraFinder extends Module {
                   this.enderChestPos = null;
                   this.enterState(AutoElytraFinder.State.EXIT);
                } else {
-                  ItemEntity entitiesSquared = this.getNearestItemEntity(12.0, itemEntity -> itemEntity.getStack().isOf(Items.ENDER_CHEST));
+                  ItemEntity entitiesSquared = this.getNearestItemEntity(12.0, itemEntity -> itemEntity.getItem().is(Items.ENDER_CHEST));
                   if (entitiesSquared != null && this.tickCounter - this.droppedItemWaitStartTick < 900) {
                      this.walkToAndPickUpItem(entitiesSquared);
                   } else {
@@ -2740,8 +2739,8 @@ public class AutoElytraFinder extends Module {
    }
 
    private boolean handleEndermanThreat() {
-      if (!this.isGliding() && this.currentState != AutoElytraFinder.State.TAKEOFF && mc.player.isOnGround()) {
-         EndermanEntity next = this.findNearestAngryEnderman(6.0);
+      if (!this.isGliding() && this.currentState != AutoElytraFinder.State.TAKEOFF && mc.player.onGround()) {
+         EnderMan next = this.findNearestAngryEnderman(6.0);
          boolean endermanShipFlag = this.combatShulkers.isEnabled() && this.findNearestShulkerBullet(4.0) != null;
          if (next == null && !endermanShipFlag) {
             return false;
@@ -2752,7 +2751,7 @@ public class AutoElytraFinder extends Module {
             }
 
             if (this.isContainerScreenOpen()) {
-               mc.player.closeHandledScreen();
+               mc.player.closeContainer();
                return true;
             } else {
                this.cancelBlockBreaking();
@@ -2766,7 +2765,7 @@ public class AutoElytraFinder extends Module {
                      && this.targetShip != null
                      && (
                         this.placedShulkerPos != null && this.isShulkerBox(this.getBlockState(this.placedShulkerPos).getBlock())
-                           || this.enderChestPos != null && this.getBlockState(this.enderChestPos).isOf(Blocks.ENDER_CHEST)
+                           || this.enderChestPos != null && this.getBlockState(this.enderChestPos).is(Blocks.ENDER_CHEST)
                      )) {
                      if (++this.endermanFleeCount >= 2) {
                         this.returnForStoredElytra = false;
@@ -2790,8 +2789,8 @@ public class AutoElytraFinder extends Module {
       }
    }
 
-   private Vec3d getNearestKnownTarget() {
-      Vec3d entityPos = this.fallbackTargetPos;
+   private Vec3 getNearestKnownTarget() {
+      Vec3 entityPos = this.fallbackTargetPos;
       double vecLocatorLimit = entityPos == null ? Double.MAX_VALUE : this.getHorizontalDistanceTo(entityPos);
 
       for (Ship ship : this.shipLocator.getShips()) {
@@ -2802,7 +2801,7 @@ public class AutoElytraFinder extends Module {
          }
       }
 
-      for (Vec3d vec3d : this.knownStructurePositions) {
+      for (Vec3 vec3d : this.knownStructurePositions) {
          double horizontalDistanceTo = this.getHorizontalDistanceTo(vec3d);
          if (horizontalDistanceTo < vecLocatorLimit) {
             vecLocatorLimit = horizontalDistanceTo;
@@ -2818,8 +2817,8 @@ public class AutoElytraFinder extends Module {
    }
 
    private void cancelBlockBreaking() {
-      if (this.interactionCancelActive && mc.interactionManager != null) {
-         mc.interactionManager.cancelBlockBreaking();
+      if (this.interactionCancelActive && mc.gameMode != null) {
+         mc.gameMode.stopDestroyBlock();
       }
 
       this.interactionCancelActive = false;
@@ -2827,19 +2826,19 @@ public class AutoElytraFinder extends Module {
    }
 
    private void scanForShipBlocks() {
-      int blockPosValue = Math.min(256, Math.max(4, mc.options.getClampedViewDistance()) * 16);
+      int blockPosValue = Math.min(256, Math.max(4, mc.options.getEffectiveRenderDistance()) * 16);
       byte blockPosFactor = 8;
       int blockPosFactor2 = 2 * blockPosValue / blockPosFactor + 1;
       int blockPosLimit = blockPosFactor2 * blockPosFactor2;
       if (this.scanOrigin == null || this.scanCellIndex % blockPosLimit == 0) {
-         this.scanOrigin = mc.player.getBlockPos();
+         this.scanOrigin = mc.player.blockPosition();
          this.scanCellIndex = 0;
       }
 
       short blockPosLimit2 = 1200;
       int blockPosCounter = 0;
-      int minTopYInclusive = Math.min(mc.world.getTopYInclusive(), this.scanOrigin.getY() + 60);
-      int maxBottomY = Math.max(mc.world.getBottomY(), this.scanOrigin.getY() - 80);
+      int minTopYInclusive = Math.min(mc.level.getMaxY(), this.scanOrigin.getY() + 60);
+      int maxBottomY = Math.max(mc.level.getMinY(), this.scanOrigin.getY() - 80);
 
       while (blockPosCounter < blockPosLimit2 && this.scanCellIndex < blockPosLimit) {
          int scanCellIndex2 = this.scanCellIndex++;
@@ -2852,7 +2851,7 @@ public class AutoElytraFinder extends Module {
                blockPosCounter++;
                BlockPos blockPos = new BlockPos(x, i, z);
                if (END_SHIP_BLOCKS.contains(this.getBlockState(blockPos).getBlock())) {
-                  Vec3d center = Vec3d.ofCenter(blockPos);
+                  Vec3 center = Vec3.atCenterOf(blockPos);
                   if (!this.isNearVisitedCity(center)) {
                      double amount = this.getHorizontalDistanceTo(center);
                      if (amount < this.nearestShipBlockDistance) {
@@ -2872,12 +2871,12 @@ public class AutoElytraFinder extends Module {
    }
 
    private double getHorizontalSpeed() {
-      Vec3d velocity = mc.player.getVelocity();
+      Vec3 velocity = mc.player.getDeltaMovement();
       return Math.hypot(velocity.x, velocity.z);
    }
 
-   private static Vec3d simulateGlideVelocity(Vec3d vec, float sinMultiplyValue, float sinMultiplyFactor) {
-      Vec3d cosSin = MathClampUtils.getCosSin(sinMultiplyValue, sinMultiplyFactor);
+   private static Vec3 simulateGlideVelocity(Vec3 vec, float sinMultiplyValue, float sinMultiplyFactor) {
+      Vec3 cosSin = MathClampUtils.getCosSin(sinMultiplyValue, sinMultiplyFactor);
       double angle = sinMultiplyFactor * (float) (Math.PI / 180.0);
       double distance = Math.sqrt(cosSin.x * cosSin.x + cosSin.z * cosSin.z);
       double hypot = Math.hypot(vec.x, vec.z);
@@ -2889,7 +2888,7 @@ public class AutoElytraFinder extends Module {
       }
 
       if (angle < 0.0 && distance > 0.0) {
-         double sinMultiplyFactor3 = hypot * -MathHelper.sin((float)angle) * 0.04;
+         double sinMultiplyFactor3 = hypot * -Mth.sin((float)angle) * 0.04;
          vec = vec.add(-cosSin.x * sinMultiplyFactor3 / distance, sinMultiplyFactor3 * 3.2, -cosSin.z * sinMultiplyFactor3 / distance);
       }
 
@@ -2909,9 +2908,9 @@ public class AutoElytraFinder extends Module {
          Block block = blockItem.getBlock();
          return !this.isShulkerBox(block)
             && block != Blocks.ENDER_CHEST
-            && !(block instanceof BlockEntityProvider)
+            && !(block instanceof EntityBlock)
             && !isValuableBlock(block, stack)
-            && block.getDefaultState().isFullCube(mc.world, BlockPos.ORIGIN);
+            && block.defaultBlockState().isCollisionShapeFullBlock(mc.level, BlockPos.ZERO);
       } else {
          return false;
       }
@@ -2921,38 +2920,38 @@ public class AutoElytraFinder extends Module {
       BlockState blockState = this.getBlockState(pos);
       if (blockState.isAir() || blockState.hasBlockEntity()) {
          return false;
-      } else if (!blockState.isOf(Blocks.OBSIDIAN) && !blockState.isOf(Blocks.CRYING_OBSIDIAN)) {
-         float hardness = blockState.getHardness(mc.world, pos);
-         return !(hardness < 0.0F) && !(hardness > 6.0F) ? this.targetShip == null || !pos.equals(this.targetShip.blockPos.offset(this.targetShip.facing)) : false;
+      } else if (!blockState.is(Blocks.OBSIDIAN) && !blockState.is(Blocks.CRYING_OBSIDIAN)) {
+         float hardness = blockState.getDestroySpeed(mc.level, pos);
+         return !(hardness < 0.0F) && !(hardness > 6.0F) ? this.targetShip == null || !pos.equals(this.targetShip.blockPos.relative(this.targetShip.facing)) : false;
       } else {
          return false;
       }
    }
 
-   private boolean isRayBlocked(Vec3d vec, Vec3d vec2, double normalizeRaycastValue) {
-      BlockHitResult raycast = mc.world
-         .raycast(new RaycastContext(vec, vec.add(vec2.normalize().multiply(normalizeRaycastValue)), ShapeType.COLLIDER, FluidHandling.NONE, mc.player));
+   private boolean isRayBlocked(Vec3 vec, Vec3 vec2, double normalizeRaycastValue) {
+      BlockHitResult raycast = mc.level
+         .clip(new ClipContext(vec, vec.add(vec2.normalize().scale(normalizeRaycastValue)), net.minecraft.world.level.ClipContext.Block.COLLIDER, Fluid.NONE, mc.player));
       return raycast.getType() == Type.BLOCK;
    }
 
-   private boolean hasLineOfSight(Vec3d vec) {
-      Vec3d eyePos = mc.player.getEyePos();
-      BlockHitResult raycast = mc.world.raycast(new RaycastContext(eyePos, vec, ShapeType.OUTLINE, FluidHandling.NONE, mc.player));
-      return raycast.getType() != Type.BLOCK || eyePos.squaredDistanceTo(raycast.getPos()) >= eyePos.squaredDistanceTo(vec) - 0.02;
+   private boolean hasLineOfSight(Vec3 vec) {
+      Vec3 eyePos = mc.player.getEyePosition();
+      BlockHitResult raycast = mc.level.clip(new ClipContext(eyePos, vec, net.minecraft.world.level.ClipContext.Block.OUTLINE, Fluid.NONE, mc.player));
+      return raycast.getType() != Type.BLOCK || eyePos.distanceToSqr(raycast.getLocation()) >= eyePos.distanceToSqr(vec) - 0.02;
    }
 
    private boolean swapToFreshElytra() {
-      if (mc.player.isOnGround() && !this.isGliding()) {
-         PlayerInventory inventory = mc.player.getInventory();
+      if (mc.player.onGround() && !this.isGliding()) {
+         Inventory inventory = mc.player.getInventory();
          int selectedSlot = -1;
          int damageElytraValue = Math.max(0, this.getEquippedElytraDurability()) + 40;
 
          for (int i = 0; i <= 35; i++) {
-            ItemStack stack = inventory.getStack(i);
-            if (stack.isOf(Items.ELYTRA)) {
+            ItemStack stack = inventory.getItem(i);
+            if (stack.is(Items.ELYTRA)) {
                int damageElytraValue2 = stack.getMaxDamage() > 0 ? stack.getMaxDamage() : 432;
-               if (damageElytraValue2 - stack.getDamage() > damageElytraValue) {
-                  damageElytraValue = damageElytraValue2 - stack.getDamage();
+               if (damageElytraValue2 - stack.getDamageValue() > damageElytraValue) {
+                  damageElytraValue = damageElytraValue2 - stack.getDamageValue();
                   selectedSlot = i;
                }
             }
@@ -2962,14 +2961,14 @@ public class AutoElytraFinder extends Module {
             return false;
          } else if (selectedSlot > 8) {
             int selectedSlot3 = selectedSlot;
-            this.swapMatchingItemToHotbar(stack2 -> stack2 == mc.player.getInventory().getStack(selectedSlot3));
+            this.swapMatchingItemToHotbar(stack2 -> stack2 == mc.player.getInventory().getItem(selectedSlot3));
             return true;
          } else if (inventory.getSelectedSlot() != selectedSlot) {
             inventory.setSelectedSlot(selectedSlot);
             return true;
          } else {
             if (this.tickCounter % 6 == 0) {
-               mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
+               mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
                this.notifyStatus(AutoElytraFinder.Kind.GOOD, "Swapped to a fresh elytra");
             }
 
@@ -2997,8 +2996,8 @@ public class AutoElytraFinder extends Module {
    private boolean isWideLandingArea(BlockPos pos) {
       for (int i = -1; i <= 1; i++) {
          for (int j = -1; j <= 1; j++) {
-            BlockPos add = pos.add(i, 0, j);
-            if (!this.hasCollision(add) || this.hasCollision(add.up()) || this.hasCollision(add.up(2))) {
+            BlockPos add = pos.offset(i, 0, j);
+            if (!this.hasCollision(add) || this.hasCollision(add.above()) || this.hasCollision(add.above(2))) {
                return false;
             }
          }
@@ -3063,14 +3062,14 @@ public class AutoElytraFinder extends Module {
    }
 
    private void releaseMovementKeys() {
-      mc.options.forwardKey.setPressed(false);
-      mc.options.backKey.setPressed(false);
-      mc.options.leftKey.setPressed(false);
-      mc.options.rightKey.setPressed(false);
-      mc.options.jumpKey.setPressed(false);
-      ElytraAutoUtils.handleRawPressed(mc.options.sneakKey, false);
-      ElytraAutoUtils.handleRawPressed(mc.options.sprintKey, false);
-      mc.options.useKey.setPressed(false);
+      mc.options.keyUp.setDown(false);
+      mc.options.keyDown.setDown(false);
+      mc.options.keyLeft.setDown(false);
+      mc.options.keyRight.setDown(false);
+      mc.options.keyJump.setDown(false);
+      ElytraAutoUtils.handleRawPressed(mc.options.keyShift, false);
+      ElytraAutoUtils.handleRawPressed(mc.options.keySprint, false);
+      mc.options.keyUse.setDown(false);
    }
 
    private void skipShipWithReason(String autoElytraText) {
@@ -3080,7 +3079,7 @@ public class AutoElytraFinder extends Module {
    }
 
    private boolean isUnusedPlainElytra(ItemStack stack) {
-      return stack.isOf(Items.ELYTRA) && stack.getDamage() == 0 && stack.getOrDefault(DataComponentTypes.ENCHANTMENTS, ItemEnchantmentsComponent.DEFAULT).isEmpty();
+      return stack.is(Items.ELYTRA) && stack.getDamageValue() == 0 && stack.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY).isEmpty();
    }
 
    private boolean canUseFirework() {
@@ -3113,19 +3112,19 @@ public class AutoElytraFinder extends Module {
                      if (this.landingSpot == null) {
                         this.skipShipWithReason("no place to land on this ship");
                      } else {
-                        Vec3d offset = getHorizontalDirectionVector(this.targetShip.facing);
+                        Vec3 offset = getHorizontalDirectionVector(this.targetShip.facing);
                         if (this.landingApproachPoint == null) {
-                           this.landingApproachPoint = this.landingSpot.add(offset.multiply(40.0)).add(0.0, 10.0, 0.0);
+                           this.landingApproachPoint = this.landingSpot.add(offset.scale(40.0)).add(0.0, 10.0, 0.0);
                         }
 
-                        Vec3d subtract = mc.player.getEntityPos().subtract(this.landingSpot);
+                        Vec3 subtract = mc.player.position().subtract(this.landingSpot);
                         double shipLandLimit = subtract.x * offset.x + subtract.z * offset.z;
                         double shipLandValue = Math.abs(subtract.x * offset.z - subtract.z * offset.x);
                         if (this.useOuterApproachPoint && shipLandLimit > 46.0 && shipLandValue < 14.0) {
                            this.useOuterApproachPoint = false;
                         }
 
-                        Vec3d vec3d = this.useOuterApproachPoint ? this.landingSpot.add(offset.multiply(66.0)).add(0.0, 12.5, 0.0) : this.landingApproachPoint;
+                        Vec3 vec3d = this.useOuterApproachPoint ? this.landingSpot.add(offset.scale(66.0)).add(0.0, 12.5, 0.0) : this.landingApproachPoint;
                         double horizontalDistanceTo = this.getHorizontalDistanceTo(vec3d);
                         if (this.useOuterApproachPoint && horizontalDistanceTo < 14.0) {
                            this.useOuterApproachPoint = false;
@@ -3149,13 +3148,13 @@ public class AutoElytraFinder extends Module {
                         }
 
                         float degrees = this.getYawToward(this.landingSpot);
-                        boolean shipLandFlag3 = Math.abs(MathHelper.wrapDegrees(degrees - mc.player.getYaw())) < 40.0F;
+                        boolean shipLandFlag3 = Math.abs(Mth.wrapDegrees(degrees - mc.player.getYRot())) < 40.0F;
                         double deltaY = mc.player.getY() - this.landingApproachPoint.y;
                         double shipLandValue2 = this.landingSpot.y + this.getHorizontalDistanceTo(this.landingSpot) * 0.14 + 2.0;
                         boolean shipLandFlag4 = mc.player.getY() >= shipLandValue2;
                         if (!this.useOuterApproachPoint && !shipLandFlag4 && shipLandLimit < 34.0) {
                            this.useOuterApproachPoint = true;
-                           vec3d = this.landingSpot.add(offset.multiply(66.0)).add(0.0, 12.5, 0.0);
+                           vec3d = this.landingSpot.add(offset.scale(66.0)).add(0.0, 12.5, 0.0);
                            horizontalDistanceTo = this.getHorizontalDistanceTo(vec3d);
                         }
 
@@ -3184,13 +3183,13 @@ public class AutoElytraFinder extends Module {
       }
    }
 
-   private EndermanEntity findNearestAngryEnderman(double autoElytraValue) {
-      EndermanEntity next = null;
+   private EnderMan findNearestAngryEnderman(double autoElytraValue) {
+      EnderMan next = null;
       double autoElytraLimit = Double.MAX_VALUE;
 
-      for (EndermanEntity endermanEntity : mc.world
-         .getEntitiesByClass(EndermanEntity.class, getBox(mc.player.getEyePos(), autoElytraValue), endermanEntity2 -> endermanEntity2.isAlive() && endermanEntity2.isAngry())) {
-         double squaredDistanceTo = endermanEntity.squaredDistanceTo(mc.player);
+      for (EnderMan endermanEntity : mc.level
+         .getEntitiesOfClass(EnderMan.class, getBox(mc.player.getEyePosition(), autoElytraValue), endermanEntity2 -> endermanEntity2.isAlive() && endermanEntity2.isCreepy())) {
+         double squaredDistanceTo = endermanEntity.distanceToSqr(mc.player);
          if (squaredDistanceTo < autoElytraLimit) {
             autoElytraLimit = squaredDistanceTo;
             next = endermanEntity;
@@ -3201,21 +3200,21 @@ public class AutoElytraFinder extends Module {
    }
 
    private boolean hasFoodAvailable() {
-      return mc.player.getHungerManager().getFoodLevel() >= 18
+      return mc.player.getFoodData().getFoodLevel() >= 18
          || SelectedInventoryUtils.getInstanceInventory(this::isSafeFood) >= 0
          || this.hasInventoryItemMatching(this::isSafeFood);
    }
 
-   private ShulkerEntity findNearestShulker() {
+   private Shulker findNearestShulker() {
       if (this.targetShip == null) {
          return null;
       } else {
-         ShulkerEntity next = null;
+         Shulker next = null;
          double autoElytraLimit = Double.MAX_VALUE;
 
-         for (ShulkerEntity shulkerEntity : mc.world
-            .getEntitiesByClass(ShulkerEntity.class, getBox(Vec3d.ofCenter(this.targetShip.blockPos), 9.0), LivingEntity::isAlive)) {
-            double squaredDistanceTo = shulkerEntity.squaredDistanceTo(mc.player);
+         for (Shulker shulkerEntity : mc.level
+            .getEntitiesOfClass(Shulker.class, getBox(Vec3.atCenterOf(this.targetShip.blockPos), 9.0), LivingEntity::isAlive)) {
+            double squaredDistanceTo = shulkerEntity.distanceToSqr(mc.player);
             if (squaredDistanceTo < autoElytraLimit) {
                autoElytraLimit = squaredDistanceTo;
                next = shulkerEntity;
@@ -3226,13 +3225,13 @@ public class AutoElytraFinder extends Module {
       }
    }
 
-   private ShulkerBulletEntity findNearestShulkerBullet(double autoElytraValue) {
-      ShulkerBulletEntity next = null;
+   private ShulkerBullet findNearestShulkerBullet(double autoElytraValue) {
+      ShulkerBullet next = null;
       double autoElytraLimit = Double.MAX_VALUE;
 
-      for (ShulkerBulletEntity shulkerBulletEntity : mc.world
-         .getEntitiesByClass(ShulkerBulletEntity.class, getBox(mc.player.getEyePos(), autoElytraValue), Entity::isAlive)) {
-         double squaredDistanceTo = shulkerBulletEntity.squaredDistanceTo(mc.player);
+      for (ShulkerBullet shulkerBulletEntity : mc.level
+         .getEntitiesOfClass(ShulkerBullet.class, getBox(mc.player.getEyePosition(), autoElytraValue), Entity::isAlive)) {
+         double squaredDistanceTo = shulkerBulletEntity.distanceToSqr(mc.player);
          if (squaredDistanceTo < autoElytraLimit) {
             autoElytraLimit = squaredDistanceTo;
             next = shulkerBulletEntity;
@@ -3244,15 +3243,15 @@ public class AutoElytraFinder extends Module {
 
    private boolean isSolidOrNonReplaceable(BlockPos pos) {
       BlockState blockState = this.getBlockState(pos);
-      return !blockState.isAir() && (!blockState.getCollisionShape(mc.world, pos).isEmpty() || !blockState.isReplaceable());
+      return !blockState.isAir() && (!blockState.getCollisionShape(mc.level, pos).isEmpty() || !blockState.canBeReplaced());
    }
 
    private boolean isShulkerFilledOnlyWithElytra(ItemStack stack) {
       if (this.canBlock(stack) && this.countContainerItems(stack) < 27) {
-         ContainerComponent containerComponent = stack.get(DataComponentTypes.CONTAINER);
+         ItemContainerContents containerComponent = stack.get(DataComponents.CONTAINER);
          if (containerComponent != null) {
-            for (ItemStack itemStack : containerComponent.iterateNonEmpty()) {
-               if (!itemStack.isOf(Items.ELYTRA)) {
+            for (ItemStack itemStack : containerComponent.nonEmptyItems()) {
+               if (!itemStack.is(Items.ELYTRA)) {
                   return false;
                }
             }
@@ -3267,11 +3266,11 @@ public class AutoElytraFinder extends Module {
    private boolean equipBestSword() {
       int selectedSlot = -1;
       int selectedSlotValue = -1;
-      PlayerInventory inventory = mc.player.getInventory();
+      Inventory inventory = mc.player.getInventory();
 
       for (int i = 0; i < 9; i++) {
-         ItemStack stack = inventory.getStack(i);
-         if (!stack.isEmpty() && stack.isIn(ItemTags.SWORDS)) {
+         ItemStack stack = inventory.getItem(i);
+         if (!stack.isEmpty() && stack.is(ItemTags.SWORDS)) {
             int swordDiamond = this.getSwordTier(stack.getItem());
             if (swordDiamond > selectedSlotValue) {
                selectedSlotValue = swordDiamond;
@@ -3281,7 +3280,7 @@ public class AutoElytraFinder extends Module {
       }
 
       if (selectedSlot < 0) {
-         return !this.swapMatchingItemToHotbar(stack2 -> stack2.isIn(ItemTags.SWORDS));
+         return !this.swapMatchingItemToHotbar(stack2 -> stack2.is(ItemTags.SWORDS));
       } else if (inventory.getSelectedSlot() == selectedSlot) {
          return true;
       } else {
@@ -3292,7 +3291,7 @@ public class AutoElytraFinder extends Module {
 
    private boolean isColumnAboveClear(BlockPos pos, int autoElytraLimit) {
       for (int i = 0; i <= autoElytraLimit; i++) {
-         if (this.hasCollision(pos.up(i))) {
+         if (this.hasCollision(pos.above(i))) {
             return false;
          }
       }
@@ -3306,9 +3305,9 @@ public class AutoElytraFinder extends Module {
          this.pendingPurchase = AutoElytraFinder.Buy.NONE;
          this.job = AutoElytraFinder.Job.BUY_ROCKETS;
          this.enterState(AutoElytraFinder.State.LAND);
-      } else if (mc.player.isOnGround()) {
+      } else if (mc.player.onGround()) {
          if (!this.isContainerScreenOpen()) {
-            this.requestLookTarget(mc.player.getYaw(), 55.0F, 0);
+            this.requestLookTarget(mc.player.getYRot(), 55.0F, 0);
          }
 
          if (!this.confirmScreenHelper.isRunningSuccess()) {
@@ -3345,7 +3344,7 @@ public class AutoElytraFinder extends Module {
    }
 
    private int findPlayerSlotInScreen(Predicate<ItemStack> predicate) {
-      ScreenHandler currentScreenHandler = mc.player.currentScreenHandler;
+      AbstractContainerMenu currentScreenHandler = mc.player.containerMenu;
       if (currentScreenHandler == null) {
          return -1;
       } else {
@@ -3354,7 +3353,7 @@ public class AutoElytraFinder extends Module {
             return -1;
          } else {
             for (int i = currentScreenHandler.slots.size() - 1; i >= slotsSlotValue; i--) {
-               if (predicate.test(currentScreenHandler.getSlot(i).getStack())) {
+               if (predicate.test(currentScreenHandler.getSlot(i).getItem())) {
                   return i;
                }
             }
@@ -3393,7 +3392,7 @@ public class AutoElytraFinder extends Module {
    private void markShipVisited() {
       if (this.targetShip != null) {
          this.targetShip.unreachable = true;
-         Vec3d center = Vec3d.ofCenter(this.targetShip.blockPos);
+         Vec3 center = Vec3.atCenterOf(this.targetShip.blockPos);
          if (this.cityTargetVec != null && this.cityTargetVec.distanceTo(center) < 200.0) {
             this.markPositionKnown(this.cityTargetVec);
          }
@@ -3402,52 +3401,52 @@ public class AutoElytraFinder extends Module {
          this.shipsVisitedCount++;
          this.cityTargetVec = null;
          this.searchHeadingYaw = this.getHorizontalDistanceTo(center) > 30.0
-            ? mc.player.getYaw()
+            ? mc.player.getYRot()
             : this.getYawToward(center) + 180.0F + (mc.player.getRandom().nextFloat() - 0.5F) * 60.0F;
       }
    }
 
    private boolean isChunkLoadedAhead(float chunkFloorValue, double chunkFloorFactor) {
-      Vec3d wrapDegrees = this.getLookVector(chunkFloorValue, 0.0F);
-      int floor = MathHelper.floor(mc.player.getX() + wrapDegrees.x * chunkFloorFactor);
-      int floor3 = MathHelper.floor(mc.player.getZ() + wrapDegrees.z * chunkFloorFactor);
-      return mc.world.getChunkManager().getWorldChunk(floor >> 4, floor3 >> 4) != null;
+      Vec3 wrapDegrees = this.getLookVector(chunkFloorValue, 0.0F);
+      int floor = Mth.floor(mc.player.getX() + wrapDegrees.x * chunkFloorFactor);
+      int floor3 = Mth.floor(mc.player.getZ() + wrapDegrees.z * chunkFloorFactor);
+      return mc.level.getChunkSource().getChunkNow(floor >> 4, floor3 >> 4) != null;
    }
 
    private boolean isSafeFood(ItemStack stack) {
-      return stack.get(DataComponentTypes.FOOD) != null
-         && !stack.isOf(Items.CHORUS_FRUIT)
-         && !stack.isOf(Items.ROTTEN_FLESH)
-         && !stack.isOf(Items.SPIDER_EYE)
-         && !stack.isOf(Items.POISONOUS_POTATO)
-         && !stack.isOf(Items.PUFFERFISH)
-         && !stack.isOf(Items.SUSPICIOUS_STEW)
-         && !stack.isOf(Items.GOLDEN_APPLE)
-         && !stack.isOf(Items.ENCHANTED_GOLDEN_APPLE);
+      return stack.get(DataComponents.FOOD) != null
+         && !stack.is(Items.CHORUS_FRUIT)
+         && !stack.is(Items.ROTTEN_FLESH)
+         && !stack.is(Items.SPIDER_EYE)
+         && !stack.is(Items.POISONOUS_POTATO)
+         && !stack.is(Items.PUFFERFISH)
+         && !stack.is(Items.SUSPICIOUS_STEW)
+         && !stack.is(Items.GOLDEN_APPLE)
+         && !stack.is(Items.ENCHANTED_GOLDEN_APPLE);
    }
 
    private boolean isStandableSpot(BlockPos pos) {
-      return this.hasCollision(pos.down()) && !this.hasCollision(pos) && !this.hasCollision(pos.up());
+      return this.hasCollision(pos.below()) && !this.hasCollision(pos) && !this.hasCollision(pos.above());
    }
 
    private boolean handleFallingWithoutGliding() {
       if (this.currentState == AutoElytraFinder.State.TAKEOFF) {
          return false;
       } else if (!this.isGliding()
-         && !mc.player.isOnGround()
+         && !mc.player.onGround()
          && !this.hasLevitationEffect()
          && !this.hasUsableElytraEquipped()
-         && mc.player.getVelocity().y < -0.45
-         && this.isColumnBelowEmpty(mc.player.getBlockPos(), 8)
+         && mc.player.getDeltaMovement().y < -0.45
+         && this.isColumnBelowEmpty(mc.player.blockPosition(), 8)
          && this.equipFreshHotbarElytra()) {
          return true;
-      } else if (this.isGliding() || mc.player.isOnGround() || this.hasLevitationEffect() || !this.hasUsableElytraEquipped()) {
+      } else if (this.isGliding() || mc.player.onGround() || this.hasLevitationEffect() || !this.hasUsableElytraEquipped()) {
          return false;
-      } else if (mc.player.isClimbing() || mc.player.isTouchingWater()) {
+      } else if (mc.player.onClimbable() || mc.player.isInWater()) {
          return false;
-      } else if (mc.player.getVelocity().y > -0.45) {
+      } else if (mc.player.getDeltaMovement().y > -0.45) {
          return false;
-      } else if (!this.isColumnBelowEmpty(mc.player.getBlockPos(), 8) && mc.player.fallDistance < 6.0) {
+      } else if (!this.isColumnBelowEmpty(mc.player.blockPosition(), 8) && mc.player.fallDistance < 6.0) {
          return false;
       } else {
          this.pulseJumpToDeployElytra();
@@ -3455,7 +3454,7 @@ public class AutoElytraFinder extends Module {
             this.cancelBlockBreaking();
             this.breakPathSteps = null;
             if (this.isContainerScreenOpen()) {
-               mc.player.closeHandledScreen();
+               mc.player.closeContainer();
             }
 
             boolean shipStoredFlag = this.currentState == AutoElytraFinder.State.STORE || this.currentState == AutoElytraFinder.State.RECOVER_CHEST;
@@ -3476,16 +3475,16 @@ public class AutoElytraFinder extends Module {
             }
          }
 
-         this.requestLookTarget(mc.player.getYaw(), 10.0F, 2);
+         this.requestLookTarget(mc.player.getYRot(), 10.0F, 2);
          return true;
       }
    }
 
    private boolean isPlainFirework(ItemStack stack) {
-      if (!stack.isOf(Items.FIREWORK_ROCKET)) {
+      if (!stack.is(Items.FIREWORK_ROCKET)) {
          return false;
       } else {
-         FireworksComponent fireworksComponent = stack.get(DataComponentTypes.FIREWORKS);
+         Fireworks fireworksComponent = stack.get(DataComponents.FIREWORKS);
          return fireworksComponent == null || fireworksComponent.explosions().isEmpty();
       }
    }
@@ -3495,12 +3494,12 @@ public class AutoElytraFinder extends Module {
    }
 
    private int countShulkerBoxItems() {
-      PlayerInventory inventory = mc.player.getInventory();
+      Inventory inventory = mc.player.getInventory();
       int stackInventory = 0;
 
       for (int i = 0; i <= 35; i++) {
-         if (this.canBlock(inventory.getStack(i))) {
-            stackInventory += inventory.getStack(i).getCount();
+         if (this.canBlock(inventory.getItem(i))) {
+            stackInventory += inventory.getItem(i).getCount();
          }
       }
 
@@ -3509,9 +3508,9 @@ public class AutoElytraFinder extends Module {
 
    private boolean isShulkerFighting() {
       if (this.combatShulkers.isEnabled() && !this.isContainerScreenOpen()) {
-         ShulkerEntity next = this.findNearestShulker();
+         Shulker next = this.findNearestShulker();
          boolean shulkerFightingFlag = next != null && this.shouldFightShulker(next);
-         ShulkerBulletEntity nearestShulkerBullet = this.findNearestShulkerBullet(shulkerFightingFlag ? 2.2 : 4.0);
+         ShulkerBullet nearestShulkerBullet = this.findNearestShulkerBullet(shulkerFightingFlag ? 2.2 : 4.0);
          if (nearestShulkerBullet != null) {
             this.attackShulkerBullet(nearestShulkerBullet);
             return true;
@@ -3536,7 +3535,7 @@ public class AutoElytraFinder extends Module {
             return true;
          } else {
             boolean playerElytra = this.eatIfHungry();
-            Vec3d center = this.targetShip.getCenter();
+            Vec3 center = this.targetShip.getCenter();
             this.steerFlight(this.getYawToward(center) + 90.0F, this.targetShip.getY() + 20, !playerElytra, this.getHorizontalDistanceTo(center));
             return true;
          }
@@ -3548,18 +3547,18 @@ public class AutoElytraFinder extends Module {
       }
    }
 
-   private boolean isHorizontalPathBlocked(Vec3d vec, double normalizeSubtractValue) {
-      Vec3d vec3d = new Vec3d(vec.x, 0.0, vec.z);
-      if (vec3d.lengthSquared() < 1.0E-6) {
+   private boolean isHorizontalPathBlocked(Vec3 vec, double normalizeSubtractValue) {
+      Vec3 vec3d = new Vec3(vec.x, 0.0, vec.z);
+      if (vec3d.lengthSqr() < 1.0E-6) {
          return false;
       } else {
-         Vec3d normalize = vec3d.normalize();
-         Vec3d vec3d2 = new Vec3d(-normalize.z * 0.33, 0.0, normalize.x * 0.33);
-         Vec3d entityPos = mc.player.getEntityPos();
+         Vec3 normalize = vec3d.normalize();
+         Vec3 vec3d2 = new Vec3(-normalize.z * 0.33, 0.0, normalize.x * 0.33);
+         Vec3 entityPos = mc.player.position();
          double normalizeSubtractValue2 = this.isGliding() ? 0.55 : 1.7;
 
          for (double y : new double[]{0.05, normalizeSubtractValue2}) {
-            Vec3d add = entityPos.add(0.0, y, 0.0);
+            Vec3 add = entityPos.add(0.0, y, 0.0);
             if (this.isRayBlocked(add, normalize, normalizeSubtractValue)
                || this.isRayBlocked(add.add(vec3d2), normalize, normalizeSubtractValue)
                || this.isRayBlocked(add.subtract(vec3d2), normalize, normalizeSubtractValue)) {
@@ -3575,22 +3574,22 @@ public class AutoElytraFinder extends Module {
       if (this.breakPathSteps != null && this.breakPathIndex < this.breakPathSteps.size()) {
          Step breakingshipitem = this.breakPathSteps.get(this.breakPathIndex);
          if (breakingshipitem.move() == Move.ASCEND) {
-            Vec3d bottomCenter = Vec3d.ofBottomCenter(breakingshipitem.feet());
+            Vec3 bottomCenter = Vec3.atBottomCenterOf(breakingshipitem.feet());
             float degrees = this.getYawToward(bottomCenter);
             this.requestLookTarget(degrees, 12.0F, 0);
-            if (this.getHorizontalDistanceTo(bottomCenter) > 0.25 && Math.abs(MathHelper.wrapDegrees(degrees - mc.player.getYaw())) < 40.0F) {
-               mc.options.forwardKey.setPressed(true);
+            if (this.getHorizontalDistanceTo(bottomCenter) > 0.25 && Math.abs(Mth.wrapDegrees(degrees - mc.player.getYRot())) < 40.0F) {
+               mc.options.keyUp.setDown(true);
             }
          }
       }
    }
 
-   private double simulateGlideLandingCost(float shipPlayerValue, float shipPlayerValue2, Vec3d vec, int shipPlayerLimit, float pitchTableDegreesItem) {
+   private double simulateGlideLandingCost(float shipPlayerValue, float shipPlayerValue2, Vec3 vec, int shipPlayerLimit, float pitchTableDegreesItem) {
       this.shipPlayerActive = false;
-      Vec3d entityPos = mc.player.getEntityPos();
-      Vec3d velocity = mc.player.getVelocity();
-      float yaw = mc.player.getYaw();
-      float pitch = mc.player.getPitch();
+      Vec3 entityPos = mc.player.position();
+      Vec3 velocity = mc.player.getDeltaMovement();
+      float yaw = mc.player.getYRot();
+      float pitch = mc.player.getXRot();
       double deltaX = vec.x - entityPos.x;
       double deltaZ = vec.z - entityPos.z;
       double hypot = Math.hypot(deltaX, deltaZ);
@@ -3609,10 +3608,10 @@ public class AutoElytraFinder extends Module {
       for (int i = 0; i < 90; i++) {
          yaw = WrapDegreesUtils.stepAngleProportional(yaw, shipPlayerValue, 0.35F, 27.0F, 3.0F);
          float wrapDegreesValue = shipPlayerLimit >= 0 && i >= shipPlayerLimit ? pitchTableDegreesItem : shipPlayerValue2;
-         pitch = MathHelper.clamp(WrapDegreesUtils.stepAngleProportional(pitch, wrapDegreesValue, 0.35F, 27.0F, 3.0F), -90.0F, 90.0F);
+         pitch = Mth.clamp(WrapDegreesUtils.stepAngleProportional(pitch, wrapDegreesValue, 0.35F, 27.0F, 3.0F), -90.0F, 90.0F);
          double hypot2 = Math.hypot(velocity.x, velocity.z);
-         Vec3d sinMultiply = simulateGlideVelocity(velocity, yaw, pitch);
-         Vec3d worldCollide = this.getCollisionAdjustedMovement(sinMultiply, getPlayerBoxAt(entityPos.x, entityPos.y, entityPos.z));
+         Vec3 sinMultiply = simulateGlideVelocity(velocity, yaw, pitch);
+         Vec3 worldCollide = this.getCollisionAdjustedMovement(sinMultiply, getPlayerBoxAt(entityPos.x, entityPos.y, entityPos.z));
          boolean shipPlayerFlag = worldCollide.x != sinMultiply.x;
          boolean shipPlayerFlag2 = worldCollide.z != sinMultiply.z;
          boolean shipPlayerFlag3 = worldCollide.y != sinMultiply.y;
@@ -3628,7 +3627,7 @@ public class AutoElytraFinder extends Module {
          }
 
          entityPos = entityPos.add(worldCollide);
-         velocity = new Vec3d(shipPlayerFlag ? 0.0 : sinMultiply.x, shipPlayerFlag3 ? 0.0 : sinMultiply.y, shipPlayerFlag2 ? 0.0 : sinMultiply.z);
+         velocity = new Vec3(shipPlayerFlag ? 0.0 : sinMultiply.x, shipPlayerFlag3 ? 0.0 : sinMultiply.y, shipPlayerFlag2 ? 0.0 : sinMultiply.z);
          if (shipPlayerFlag3) {
             if (y > 0.0) {
                return 600 + i;
@@ -3665,13 +3664,13 @@ public class AutoElytraFinder extends Module {
          double yawFireworkLimit = mc.player.getY() - this.takeoffStartY;
          if (this.hasClearColumnAbove && yawFireworkLimit >= 9.0) {
             this.hasClearColumnAbove = false;
-            this.yaw = mc.player.getYaw();
+            this.yaw = mc.player.getYRot();
          }
 
          boolean hasClearColumnAbove7 = this.hasClearColumnAbove;
          float yawFireworkValue = hasClearColumnAbove7 ? -88.0F : -30.0F;
-         this.requestLookTarget(this.hasClearColumnAbove ? mc.player.getYaw() : this.yaw, yawFireworkValue, 0);
-         if (!this.isFireworkBoosting() && this.canUseFirework() && Math.abs(mc.player.getPitch() - yawFireworkValue) < 15.0F && (hasClearColumnAbove7 || this.getHorizontalSpeed() < 1.2)) {
+         this.requestLookTarget(this.hasClearColumnAbove ? mc.player.getYRot() : this.yaw, yawFireworkValue, 0);
+         if (!this.isFireworkBoosting() && this.canUseFirework() && Math.abs(mc.player.getXRot() - yawFireworkValue) < 15.0F && (hasClearColumnAbove7 || this.getHorizontalSpeed() < 1.2)) {
             this.useFireworkRocket();
          }
 
@@ -3683,7 +3682,7 @@ public class AutoElytraFinder extends Module {
       } else if (!this.hasFireworkRocket()) {
          if (this.countFireworkRockets() > 0) {
             this.swapMatchingItemToHotbar(this::isPlainFirework);
-         } else if (mc.player.isOnGround()) {
+         } else if (mc.player.onGround()) {
             this.job = AutoElytraFinder.Job.BUY_ROCKETS;
             this.enterState(AutoElytraFinder.State.BUY);
          } else {
@@ -3691,7 +3690,7 @@ public class AutoElytraFinder extends Module {
          }
       } else {
          this.selectFireworkSlot();
-         if (mc.player.isOnGround()) {
+         if (mc.player.onGround()) {
             this.takeoffStartY = Integer.MIN_VALUE;
             if (this.tickCounter - this.lastJumpTick >= 14) {
                if (this.takeoffAttempts >= 3) {
@@ -3700,7 +3699,7 @@ public class AutoElytraFinder extends Module {
                } else {
                   this.hasClearColumnAbove = this.canFloorContract(16);
                   if (!this.hasClearColumnAbove && this.isColumnAboveClear(this.getFeetBlockPos(), 16) && this.getTicksInState() < 80) {
-                     this.moveTowardWhileSneaking(Vec3d.ofBottomCenter(this.getFeetBlockPos()));
+                     this.moveTowardWhileSneaking(Vec3.atBottomCenterOf(this.getFeetBlockPos()));
                   } else {
                      if (!this.hasClearColumnAbove) {
                         Float yaw = this.findClearTakeoffYaw();
@@ -3712,12 +3711,12 @@ public class AutoElytraFinder extends Module {
                         this.yaw = yaw;
                      }
 
-                     float degrees = this.hasClearColumnAbove ? mc.player.getYaw() : this.yaw;
+                     float degrees = this.hasClearColumnAbove ? mc.player.getYRot() : this.yaw;
                      float yawFireworkValue3 = this.hasClearColumnAbove ? -88.0F : -35.0F;
                      this.requestLookTarget(degrees, yawFireworkValue3, 0);
-                     if (!(Math.abs(MathHelper.wrapDegrees(degrees - mc.player.getYaw())) > 10.0F)
-                        && !(Math.abs(mc.player.getPitch() - yawFireworkValue3) > 10.0F)) {
-                        mc.options.jumpKey.setPressed(true);
+                     if (!(Math.abs(Mth.wrapDegrees(degrees - mc.player.getYRot())) > 10.0F)
+                        && !(Math.abs(mc.player.getXRot() - yawFireworkValue3) > 10.0F)) {
+                        mc.options.keyJump.setDown(true);
                         this.lastJumpTick = this.tickCounter;
                         this.takeoffAttempts++;
                      }
@@ -3725,25 +3724,25 @@ public class AutoElytraFinder extends Module {
                }
             }
          } else {
-            this.requestLookTarget(this.hasClearColumnAbove ? mc.player.getYaw() : this.yaw, this.hasClearColumnAbove ? -88.0F : -35.0F, 0);
-            if (mc.player.getVelocity().y < 0.12 && this.tickCounter - this.lastJumpTick >= 2) {
+            this.requestLookTarget(this.hasClearColumnAbove ? mc.player.getYRot() : this.yaw, this.hasClearColumnAbove ? -88.0F : -35.0F, 0);
+            if (mc.player.getDeltaMovement().y < 0.12 && this.tickCounter - this.lastJumpTick >= 2) {
                this.pulseJumpToDeployElytra();
             }
          }
       }
    }
 
-   private static Box getBox(Vec3d vec, double boxValue) {
-      return new Box(vec.x - boxValue, vec.y - boxValue, vec.z - boxValue, vec.x + boxValue, vec.y + boxValue, vec.z + boxValue);
+   private static AABB getBox(Vec3 vec, double boxValue) {
+      return new AABB(vec.x - boxValue, vec.y - boxValue, vec.z - boxValue, vec.x + boxValue, vec.y + boxValue, vec.z + boxValue);
    }
 
-   private boolean hasClearLineBetween(Vec3d vec, Vec3d vec2, BlockPos pos) {
-      Vec3d subtract = vec2.subtract(vec);
+   private boolean hasClearLineBetween(Vec3 vec, Vec3 vec2, BlockPos pos) {
+      Vec3 subtract = vec2.subtract(vec);
       int subtractFlooredLimit = (int)Math.ceil(subtract.length() / 0.2);
 
       for (int i = 1; i < subtractFlooredLimit; i++) {
-         BlockPos floored = BlockPos.ofFloored(vec.add(subtract.multiply((double)i / subtractFlooredLimit)));
-         if (!floored.equals(pos) && !floored.equals(pos.up()) && this.hasCollision(floored)) {
+         BlockPos floored = BlockPos.containing(vec.add(subtract.scale((double)i / subtractFlooredLimit)));
+         if (!floored.equals(pos) && !floored.equals(pos.above()) && this.hasCollision(floored)) {
             return false;
          }
       }
@@ -3755,7 +3754,7 @@ public class AutoElytraFinder extends Module {
       int pickaxesInventory = 0;
 
       for (int i = 0; i < 9; i++) {
-         if (mc.player.getInventory().getStack(i).isIn(ItemTags.PICKAXES)) {
+         if (mc.player.getInventory().getItem(i).is(ItemTags.PICKAXES)) {
             pickaxesInventory++;
          }
       }
@@ -3764,7 +3763,7 @@ public class AutoElytraFinder extends Module {
    }
 
    private boolean hasLevitationEffect() {
-      return mc.player.hasStatusEffect(StatusEffects.LEVITATION);
+      return mc.player.hasEffect(MobEffects.LEVITATION);
    }
 
    private void useFireworkRocket() {
@@ -3775,16 +3774,16 @@ public class AutoElytraFinder extends Module {
             if (this.countFireworkRockets() > 0) {
                this.swapMatchingItemToHotbar(this::isPlainFirework);
             }
-         } else if (!this.isLineFromEyeBlocked(this.getLookVector(mc.player.getYaw(), mc.player.getPitch()), 10.0)) {
+         } else if (!this.isLineFromEyeBlocked(this.getLookVector(mc.player.getYRot(), mc.player.getXRot()), 10.0)) {
             if (!playerHandFlag && mc.player.getInventory().getSelectedSlot() != selectedSlot) {
                mc.player.getInventory().setSelectedSlot(selectedSlot);
             } else {
-               Hand hand = playerHandFlag ? Hand.OFF_HAND : Hand.MAIN_HAND;
-               FireworksComponent fireworksComponent = (playerHandFlag ? mc.player.getOffHandStack() : mc.player.getInventory().getStack(selectedSlot))
-                  .get(DataComponentTypes.FIREWORKS);
+               InteractionHand hand = playerHandFlag ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
+               Fireworks fireworksComponent = (playerHandFlag ? mc.player.getOffhandItem() : mc.player.getInventory().getItem(selectedSlot))
+                  .get(DataComponents.FIREWORKS);
                int playerHandValue = fireworksComponent == null ? 1 : Math.max(1, fireworksComponent.flightDuration());
-               mc.interactionManager.interactItem(mc.player, hand);
-               mc.player.swingHand(hand);
+               mc.gameMode.useItem(mc.player, hand);
+               mc.player.swing(hand);
                this.lastFireworkUseTick = this.tickCounter;
                this.fireworkActiveUntilTick = this.tickCounter + 10 * (playerHandValue + 1) + 13;
                if (!this.hasFireworkRocket() && this.countFireworkRockets() > 0) {
@@ -3836,7 +3835,7 @@ public class AutoElytraFinder extends Module {
    }
 
    private boolean isGliding() {
-      return mc.player.isGliding();
+      return mc.player.isFallFlying();
    }
 
    private boolean tryAttackEntity(Entity entity) {
@@ -3845,14 +3844,14 @@ public class AutoElytraFinder extends Module {
       } else if (!TimeInstanceUtils.canFlag(entity)) {
          return false;
       } else {
-         mc.interactionManager.attackEntity(mc.player, entity);
-         mc.player.swingHand(Hand.MAIN_HAND);
+         mc.gameMode.attack(mc.player, entity);
+         mc.player.swing(InteractionHand.MAIN_HAND);
          return true;
       }
    }
 
-   private static Vec3d getHorizontalDirectionVector(Direction direction) {
-      return new Vec3d(direction.getOffsetX(), 0.0, direction.getOffsetZ());
+   private static Vec3 getHorizontalDirectionVector(Direction direction) {
+      return new Vec3(direction.getStepX(), 0.0, direction.getStepZ());
    }
 
    @Override
@@ -3881,7 +3880,7 @@ public class AutoElytraFinder extends Module {
          }
 
          if (mc.player != null) {
-            this.searchHeadingYaw = mc.player.getYaw();
+            this.searchHeadingYaw = mc.player.getYRot();
          }
 
          this.confirmScreenHelper.configureConfirmAuction("Auction", "Yes,Confirm", "sure", "$", "already bought", null);
@@ -3896,8 +3895,8 @@ public class AutoElytraFinder extends Module {
       ItemEntity entitiesSquared = null;
       double entitiesSquaredLimit = Double.MAX_VALUE;
 
-      for (ItemEntity itemEntity : mc.world.getEntitiesByClass(ItemEntity.class, getBox(mc.player.getEntityPos(), entitiesSquaredValue), predicate)) {
-         double squaredDistanceTo = itemEntity.squaredDistanceTo(mc.player);
+      for (ItemEntity itemEntity : mc.level.getEntitiesOfClass(ItemEntity.class, getBox(mc.player.position(), entitiesSquaredValue), predicate)) {
+         double squaredDistanceTo = itemEntity.distanceToSqr(mc.player);
          if (squaredDistanceTo < entitiesSquaredLimit) {
             entitiesSquaredLimit = squaredDistanceTo;
             entitiesSquared = itemEntity;
@@ -3944,7 +3943,7 @@ public class AutoElytraFinder extends Module {
       if (stack.getRarity() != Rarity.COMMON) {
          return true;
       } else {
-         String path = Registries.BLOCK.getId(block).getPath();
+         String path = BuiltInRegistries.BLOCK.getKey(block).getPath();
          if (!path.endsWith("_ore")
             && !path.startsWith("raw_")
             && !path.equals("ancient_debris")
@@ -3983,14 +3982,14 @@ public class AutoElytraFinder extends Module {
 
    private void updateElytraRepairing() {
       if (this.isContainerScreenOpen()) {
-         mc.player.closeHandledScreen();
-      } else if (mc.player.isOnGround()) {
+         mc.player.closeContainer();
+      } else if (mc.player.onGround()) {
          int max = this.getEquippedElytraDurability();
          if (max < 0) {
             this.enterState(AutoElytraFinder.State.PREPARING);
          } else {
             int equippedDamage = this.getChestMaxDamage();
-            if (max < equippedDamage && mc.player.getEquippedStack(EquipmentSlot.CHEST).getDamage() != 0) {
+            if (max < equippedDamage && mc.player.getItemBySlot(EquipmentSlot.CHEST).getDamageValue() != 0) {
                if (max > this.peakElytraDamage) {
                   this.peakElytraDamage = max;
                   this.repairProgressTick = this.tickCounter;
@@ -4005,13 +4004,13 @@ public class AutoElytraFinder extends Module {
                } else {
                   int selectedSlot = SelectedInventoryUtils.getValue(Items.EXPERIENCE_BOTTLE);
                   if (selectedSlot >= 0) {
-                     this.requestLookTarget(mc.player.getYaw(), 82.0F, 1);
+                     this.requestLookTarget(mc.player.getYRot(), 82.0F, 1);
                      if (mc.player.getInventory().getSelectedSlot() != selectedSlot) {
                         mc.player.getInventory().setSelectedSlot(selectedSlot);
                      } else {
-                        if (mc.player.getPitch() > 60.0F && this.tickCounter - this.lastXpThrowTick >= 5) {
-                           mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
-                           mc.player.swingHand(Hand.MAIN_HAND);
+                        if (mc.player.getXRot() > 60.0F && this.tickCounter - this.lastXpThrowTick >= 5) {
+                           mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
+                           mc.player.swing(InteractionHand.MAIN_HAND);
                            this.lastXpThrowTick = this.tickCounter;
                         }
                      }
@@ -4033,15 +4032,15 @@ public class AutoElytraFinder extends Module {
 
    private boolean ensureBestToolSelected(BlockPos pos2) {
       BlockState blockState = this.getBlockState(pos2);
-      PlayerInventory inventory = mc.player.getInventory();
+      Inventory inventory = mc.player.getInventory();
       int selectedSlot = -1;
       float selectedSlotValue = 1.0F;
 
       for (int i = 0; i < 9; i++) {
-         ItemStack stack = inventory.getStack(i);
+         ItemStack stack = inventory.getItem(i);
          if (!stack.isEmpty()
-            && (!this.hasEnchantment(stack, Enchantments.SILK_TOUCH) || blockState.isOf(Blocks.ENDER_CHEST) || this.countHotbarPickaxes() <= 1)) {
-            float miningSpeedMultiplier = stack.getMiningSpeedMultiplier(blockState);
+            && (!this.hasEnchantment(stack, Enchantments.SILK_TOUCH) || blockState.is(Blocks.ENDER_CHEST) || this.countHotbarPickaxes() <= 1)) {
+            float miningSpeedMultiplier = stack.getDestroySpeed(blockState);
             if (miningSpeedMultiplier > selectedSlotValue) {
                selectedSlotValue = miningSpeedMultiplier;
                selectedSlot = i;
@@ -4058,28 +4057,28 @@ public class AutoElytraFinder extends Module {
    }
 
    private int getEquippedElytraDurability() {
-      ItemStack equippedStack = mc.player.getEquippedStack(EquipmentSlot.CHEST);
-      return equippedStack.isOf(Items.ELYTRA) ? Math.max(0, this.getChestMaxDamage() - equippedStack.getDamage()) : -1;
+      ItemStack equippedStack = mc.player.getItemBySlot(EquipmentSlot.CHEST);
+      return equippedStack.is(Items.ELYTRA) ? Math.max(0, this.getChestMaxDamage() - equippedStack.getDamageValue()) : -1;
    }
 
-   private Vec3d getCollisionAdjustedMovement(Vec3d vec, Box box) {
-      Box stretch = box.stretch(vec);
-      return !mc.world.isDebugWorld()
+   private Vec3 getCollisionAdjustedMovement(Vec3 vec, AABB box) {
+      AABB stretch = box.expandTowards(vec);
+      return !mc.level.isDebug()
             && this.areChunkSectionsEmpty(stretch)
-            && !mc.world.getWorldBorder().canCollide(mc.player, stretch)
+            && !mc.level.getWorldBorder().isInsideCloseToBorder(mc.player, stretch)
          ? vec
-         : Entity.adjustMovementForCollisions(mc.player, vec, box, mc.world, List.of());
+         : Entity.collideBoundingBox(mc.player, vec, box, mc.level, List.of());
    }
 
    private boolean isItemEntityInPickupRange(ItemEntity itemEntity) {
-      return itemEntity.getBoundingBox().expand(0.6).intersects(mc.player.getBoundingBox());
+      return itemEntity.getBoundingBox().inflate(0.6).intersects(mc.player.getBoundingBox());
    }
 
    private BlockState getBlockState(BlockPos pos) {
-      return mc.world.getBlockState(pos);
+      return mc.level.getBlockState(pos);
    }
 
-   private void fightShulker(ShulkerEntity shulkerEntity) {
+   private void fightShulker(Shulker shulkerEntity) {
       this.retrieveStatusText = "Fighting the guard shulker";
       this.guardFightTick = this.tickCounter;
       if (this.targetShulkerId == null || this.targetShulkerId != shulkerEntity.getId()) {
@@ -4087,31 +4086,31 @@ public class AutoElytraFinder extends Module {
          this.shulkerFightTargetPos = null;
       }
 
-      Vec3d entityPos = shulkerEntity.getEntityPos();
-      if (this.shulkerFightTargetPos != null && this.shulkerFightTargetPos.squaredDistanceTo(entityPos) > 9.0) {
+      Vec3 entityPos = shulkerEntity.position();
+      if (this.shulkerFightTargetPos != null && this.shulkerFightTargetPos.distanceToSqr(entityPos) > 9.0) {
          this.shulkerFightTargetPos = entityPos;
          this.shulkerFightTick = this.tickCounter + 100;
       } else {
          this.shulkerFightTargetPos = entityPos;
-         Vec3d center = shulkerEntity.getBoundingBox().getCenter();
+         Vec3 center = shulkerEntity.getBoundingBox().getCenter();
          if (this.getEyeDistanceToBox(shulkerEntity) <= 2.9) {
             this.lookAtPoint(center, 3);
             if (this.equipBestSword()) {
-               if (mc.player.getAttackCooldownProgress(0.0F) >= 0.9F && this.isLookingTowardPoint(center, 8.0F) && this.isEntityInReach(shulkerEntity)) {
+               if (mc.player.getAttackStrengthScale(0.0F) >= 0.9F && this.isLookingTowardPoint(center, 8.0F) && this.isEntityInReach(shulkerEntity)) {
                   this.tryAttackEntity(shulkerEntity);
                }
             }
-         } else if (!mc.player.isOnGround()) {
+         } else if (!mc.player.onGround()) {
             this.steerTowardAscendStep();
          } else {
-            BlockPos blockPos = shulkerEntity.getBlockPos();
+            BlockPos blockPos = shulkerEntity.blockPosition();
             int shipBreaking = this.walkAndMineToward("guard" + shulkerEntity.getId(), pos -> {
-               Vec3d var4x = new Vec3d(pos.getX() + 0.5, pos.getY() + mc.player.getStandingEyeHeight(), pos.getZ() + 0.5);
-               Box var5x = shulkerEntity.getBoundingBox();
-               double clamp = MathHelper.clamp(var4x.x, var5x.minX, var5x.maxX);
-               double clamp2 = MathHelper.clamp(var4x.y, var5x.minY, var5x.maxY);
-               double clamp3 = MathHelper.clamp(var4x.z, var5x.minZ, var5x.maxZ);
-               return var4x.squaredDistanceTo(clamp, clamp2, clamp3) <= 7.290000000000001 && this.hasClearLineBetween(var4x, center, pos);
+               Vec3 var4x = new Vec3(pos.getX() + 0.5, pos.getY() + mc.player.getEyeHeight(), pos.getZ() + 0.5);
+               AABB var5x = shulkerEntity.getBoundingBox();
+               double clamp = Mth.clamp(var4x.x, var5x.minX, var5x.maxX);
+               double clamp2 = Mth.clamp(var4x.y, var5x.minY, var5x.maxY);
+               double clamp3 = Mth.clamp(var4x.z, var5x.minZ, var5x.maxZ);
+               return var4x.distanceToSqr(clamp, clamp2, clamp3) <= 7.290000000000001 && this.hasClearLineBetween(var4x, center, pos);
             }, blockPos);
             if (shipBreaking < 0) {
                this.shulkerFightTick = this.tickCounter + 200;
@@ -4121,12 +4120,12 @@ public class AutoElytraFinder extends Module {
    }
 
    private ItemEntity getNearestElytraItemEntity(double autoElytraValue) {
-      Vec3d vec3d = this.targetShip != null ? Vec3d.ofCenter(this.targetShip.blockPos) : mc.player.getEntityPos();
+      Vec3 vec3d = this.targetShip != null ? Vec3.atCenterOf(this.targetShip.blockPos) : mc.player.position();
       ItemEntity next = null;
       double autoElytraLimit = Double.MAX_VALUE;
 
-      for (ItemEntity itemEntity : mc.world.getEntitiesByClass(ItemEntity.class, getBox(vec3d, autoElytraValue), itemEntity2 -> itemEntity2.getStack().isOf(Items.ELYTRA))) {
-         double squaredDistanceTo = itemEntity.squaredDistanceTo(mc.player);
+      for (ItemEntity itemEntity : mc.level.getEntitiesOfClass(ItemEntity.class, getBox(vec3d, autoElytraValue), itemEntity2 -> itemEntity2.getItem().is(Items.ELYTRA))) {
+         double squaredDistanceTo = itemEntity.distanceToSqr(mc.player);
          if (squaredDistanceTo < autoElytraLimit) {
             autoElytraLimit = squaredDistanceTo;
             next = itemEntity;
@@ -4137,16 +4136,16 @@ public class AutoElytraFinder extends Module {
    }
 
    private int getFreeHotbarSlot() {
-      PlayerInventory inventory = mc.player.getInventory();
+      Inventory inventory = mc.player.getInventory();
 
       for (int i = 0; i <= 8; i++) {
-         if (inventory.getStack(i).isEmpty()) {
+         if (inventory.getItem(i).isEmpty()) {
             return i;
          }
       }
 
       for (int j = 0; j <= 8; j++) {
-         if (this.isPlaceableEndBlock(inventory.getStack(j))) {
+         if (this.isPlaceableEndBlock(inventory.getItem(j))) {
             return j;
          }
       }
@@ -4155,17 +4154,17 @@ public class AutoElytraFinder extends Module {
    }
 
    private int findSilkTouchPickaxeSlot() {
-      PlayerInventory inventory = mc.player.getInventory();
-      Predicate predicate = obj -> ((net.minecraft.item.ItemStack) obj).isIn(ItemTags.PICKAXES) && this.hasEnchantment(((net.minecraft.item.ItemStack) (obj)), Enchantments.SILK_TOUCH);
+      Inventory inventory = mc.player.getInventory();
+      Predicate predicate = obj -> ((net.minecraft.world.item.ItemStack) obj).is(ItemTags.PICKAXES) && this.hasEnchantment(((net.minecraft.world.item.ItemStack) (obj)), Enchantments.SILK_TOUCH);
 
       for (int i = 0; i < 9; i++) {
-         if (predicate.test(inventory.getStack(i))) {
+         if (predicate.test(inventory.getItem(i))) {
             return i;
          }
       }
 
       for (int j = 9; j <= 35; j++) {
-         if (predicate.test(inventory.getStack(j))) {
+         if (predicate.test(inventory.getItem(j))) {
             this.swapMatchingItemToHotbar(predicate);
             return -2;
          }
@@ -4176,7 +4175,7 @@ public class AutoElytraFinder extends Module {
 
    private int walkAndMineToward(String breakingShipText, Predicate<BlockPos> predicate, BlockPos pos) {
       BlockPos blockPos = this.getFeetBlockPos();
-      if (!mc.player.isOnGround()) {
+      if (!mc.player.onGround()) {
          this.steerTowardAscendStep();
          return 0;
       } else {
@@ -4188,7 +4187,7 @@ public class AutoElytraFinder extends Module {
          if (predicate.test(blockPos)) {
             this.breakPathSteps = null;
             if (!this.isWithinHorizontalRange(blockPos, 0.22)) {
-               this.pressMovementKeysToward(Vec3d.ofBottomCenter(blockPos));
+               this.pressMovementKeysToward(Vec3.atBottomCenterOf(blockPos));
                return 0;
             } else {
                return 1;
@@ -4227,8 +4226,8 @@ public class AutoElytraFinder extends Module {
                this.breakAttemptTick = this.tickCounter;
                this.breakPathKey = breakingShipText;
                this.lastPathTargetPos = blockPos;
-               BlockPos add = blockPos.add(-24, -14, -24);
-               BlockPos pos4 = blockPos.add(24, 10, 24);
+               BlockPos add = blockPos.offset(-24, -14, -24);
+               BlockPos pos4 = blockPos.offset(24, 10, 24);
                Result result = ShipPather.getResult(this.breakPathGrid, blockPos, predicate, pos, add, pos4, 12000);
                this.shipBreakingActive = result == null || !result.reached() && result.steps().isEmpty();
                if (this.shipBreakingActive) {
@@ -4257,8 +4256,8 @@ public class AutoElytraFinder extends Module {
 
                for (BlockPos mineItem : breakingshipitem2.mine()) {
                   if (!this.getBlockState(mineItem).isAir() && this.isSolidOrNonReplaceable(mineItem)) {
-                     if (breakingshipitem2.move() == Move.DIG_DOWN && mineItem.equals(blockPos.down()) && !this.isWithinHorizontalRange(blockPos, 0.22)) {
-                        this.moveTowardWhileSneaking(Vec3d.ofBottomCenter(blockPos));
+                     if (breakingshipitem2.move() == Move.DIG_DOWN && mineItem.equals(blockPos.below()) && !this.isWithinHorizontalRange(blockPos, 0.22)) {
+                        this.moveTowardWhileSneaking(Vec3.atBottomCenterOf(blockPos));
                         return 0;
                      }
 
@@ -4282,7 +4281,7 @@ public class AutoElytraFinder extends Module {
                      this.walkToBlockPos(breakingshipitem2.feet(), true);
                      break;
                   case DIG_DOWN:
-                     this.moveTowardWhileSneaking(Vec3d.ofBottomCenter(blockPos));
+                     this.moveTowardWhileSneaking(Vec3.atBottomCenterOf(blockPos));
                }
 
                return 0;
@@ -4300,14 +4299,14 @@ public class AutoElytraFinder extends Module {
    }
 
    private boolean hasBetterElytraInInventory() {
-      PlayerInventory inventory = mc.player.getInventory();
+      Inventory inventory = mc.player.getInventory();
       int maxEquippedDamage = Math.max(0, this.getEquippedElytraDurability());
 
       for (int i = 0; i <= 35; i++) {
-         ItemStack stack = inventory.getStack(i);
-         if (stack.isOf(Items.ELYTRA)) {
+         ItemStack stack = inventory.getItem(i);
+         if (stack.is(Items.ELYTRA)) {
             int damageValue = stack.getMaxDamage() > 0 ? stack.getMaxDamage() : 432;
-            if (damageValue - stack.getDamage() > maxEquippedDamage + 40) {
+            if (damageValue - stack.getDamageValue() > maxEquippedDamage + 40) {
                return true;
             }
          }
@@ -4316,16 +4315,16 @@ public class AutoElytraFinder extends Module {
       return false;
    }
 
-   private boolean canReachItemFrameFrom(BlockPos pos, ItemFrameEntity itemFrameEntity, boolean clampFlag) {
+   private boolean canReachItemFrameFrom(BlockPos pos, ItemFrame itemFrameEntity, boolean clampFlag) {
       if (this.failedStandPositions.contains(pos.asLong())) {
          return false;
       } else {
-         Vec3d vec3d = new Vec3d(pos.getX() + 0.5, pos.getY() + mc.player.getStandingEyeHeight(), pos.getZ() + 0.5);
-         Box boundingBox = itemFrameEntity.getBoundingBox();
-         double clamp = MathHelper.clamp(vec3d.x, boundingBox.minX, boundingBox.maxX);
-         double clamp2 = MathHelper.clamp(vec3d.y, boundingBox.minY, boundingBox.maxY);
-         double clamp3 = MathHelper.clamp(vec3d.z, boundingBox.minZ, boundingBox.maxZ);
-         return vec3d.squaredDistanceTo(clamp, clamp2, clamp3) > 7.839999999999999
+         Vec3 vec3d = new Vec3(pos.getX() + 0.5, pos.getY() + mc.player.getEyeHeight(), pos.getZ() + 0.5);
+         AABB boundingBox = itemFrameEntity.getBoundingBox();
+         double clamp = Mth.clamp(vec3d.x, boundingBox.minX, boundingBox.maxX);
+         double clamp2 = Mth.clamp(vec3d.y, boundingBox.minY, boundingBox.maxY);
+         double clamp3 = Mth.clamp(vec3d.z, boundingBox.minZ, boundingBox.maxZ);
+         return vec3d.distanceToSqr(clamp, clamp2, clamp3) > 7.839999999999999
             ? false
             : !clampFlag || this.hasClearLineBetween(vec3d, this.getItemFrameAimPoint(itemFrameEntity, vec3d), pos);
       }
@@ -4348,23 +4347,23 @@ public class AutoElytraFinder extends Module {
       if (predicate2.test(this.getBlockState(pos2).getBlock())) {
          return true;
       } else {
-         ElytraAutoUtils.handleRawPressed(mc.options.sneakKey, true);
+         ElytraAutoUtils.handleRawPressed(mc.options.keyShift, true);
          int instanceInventory = SelectedInventoryUtils.getInstanceInventory(predicate);
          if (instanceInventory < 0) {
             this.swapMatchingItemToHotbar(predicate);
             return false;
          } else {
-            BlockPos down = pos2.down();
-            Vec3d add = Vec3d.ofCenter(down).add(0.0, 0.5, 0.0);
+            BlockPos down = pos2.below();
+            Vec3 add = Vec3.atCenterOf(down).add(0.0, 0.5, 0.0);
             this.lookAtPoint(add, 1);
             if (mc.player.getInventory().getSelectedSlot() != instanceInventory) {
                mc.player.getInventory().setSelectedSlot(instanceInventory);
                return false;
-            } else if (mc.player.isSneaking() && this.isLookingTowardPoint(add, 5.0F)) {
+            } else if (mc.player.isShiftKeyDown() && this.isLookingTowardPoint(add, 5.0F)) {
                BlockHitResult missed = this.raycastLookDirection(4.0);
-               if (missed.getType() == Type.BLOCK && missed.getBlockPos().equals(down) && missed.getSide() == Direction.UP) {
-                  mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, missed);
-                  mc.player.swingHand(Hand.MAIN_HAND);
+               if (missed.getType() == Type.BLOCK && missed.getBlockPos().equals(down) && missed.getDirection() == Direction.UP) {
+                  mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, missed);
+                  mc.player.swing(InteractionHand.MAIN_HAND);
                }
 
                return predicate2.test(this.getBlockState(pos2).getBlock());
@@ -4375,10 +4374,10 @@ public class AutoElytraFinder extends Module {
       }
    }
 
-   private Vec3d getBottomCenter() {
-      BlockPos blockPos = mc.player.getBlockPos();
-      Vec3d wrapDegrees = this.getLookVector(mc.player.getYaw(), 0.0F);
-      Vec3d bottomCenter = null;
+   private Vec3 getBottomCenter() {
+      BlockPos blockPos = mc.player.blockPosition();
+      Vec3 wrapDegrees = this.getLookVector(mc.player.getYRot(), 0.0F);
+      Vec3 bottomCenter = null;
       double bottomCenterValue = -1.0E9;
 
       for (int i = 16; i <= 128; i += 8) {
@@ -4393,11 +4392,11 @@ public class AutoElytraFinder extends Module {
                && (i > 40 || !(chunkWorld + 1 > mc.player.getY() - i / 9.0 - 1.0))) {
                BlockPos pos = new BlockPos(x, chunkWorld, z);
                if (this.hasCollision(pos) && this.isWideLandingArea(pos) && !ShipLocator.isPurpurOrEndBlock(this.getBlockState(pos))) {
-                  Vec3d ofBottomCenter = Vec3d.ofBottomCenter(pos.up());
-                  if (mc.world.getEntitiesByClass(ShulkerEntity.class, getBox(ofBottomCenter, 18.0), Entity::isAlive).isEmpty()) {
-                     Vec3d subtract = ofBottomCenter.subtract(mc.player.getEntityPos());
+                  Vec3 ofBottomCenter = Vec3.atBottomCenterOf(pos.above());
+                  if (mc.level.getEntitiesOfClass(Shulker.class, getBox(ofBottomCenter, 18.0), Entity::isAlive).isEmpty()) {
+                     Vec3 subtract = ofBottomCenter.subtract(mc.player.position());
                      double bottomCenterValue2 = (subtract.x * wrapDegrees.x + subtract.z * wrapDegrees.z) / Math.max(1.0, Math.hypot(subtract.x, subtract.z));
-                     double bottomCenterLimit = bottomCenterValue2 * 40.0 - Math.abs(i - 50) * 0.6 + (this.getBlockState(pos).isOf(Blocks.END_STONE) ? 8 : 0);
+                     double bottomCenterLimit = bottomCenterValue2 * 40.0 - Math.abs(i - 50) * 0.6 + (this.getBlockState(pos).is(Blocks.END_STONE) ? 8 : 0);
                      if (bottomCenterLimit > bottomCenterValue) {
                         bottomCenterValue = bottomCenterLimit;
                         bottomCenter = ofBottomCenter;
@@ -4417,7 +4416,7 @@ public class AutoElytraFinder extends Module {
 
       for (Ship ship : this.shipLocator.getShips()) {
          if (!ship.unreachable && ship.loot != Loot.EMPTY && ship.unreachableCount < 5) {
-            double hypot = this.getHorizontalDistanceTo(Vec3d.ofCenter(ship.blockPos));
+            double hypot = this.getHorizontalDistanceTo(Vec3.atCenterOf(ship.blockPos));
             if (hypot < autoElytraLimit) {
                autoElytraLimit = hypot;
                next = ship;
@@ -4428,7 +4427,7 @@ public class AutoElytraFinder extends Module {
       return next;
    }
 
-   private double estimateFallPenalty(Vec3d vec, Vec3d vec2) {
+   private double estimateFallPenalty(Vec3 vec, Vec3 vec2) {
       double y = vec.y;
       double x = vec2.x;
       double y2 = 0.0;
@@ -4436,8 +4435,8 @@ public class AutoElytraFinder extends Module {
 
       for (int i = 0; i < 14; i++) {
          y2 = (y2 - 0.08) * 0.98;
-         Vec3d vec3d = new Vec3d(x, y2, z);
-         Vec3d worldCollide = this.getCollisionAdjustedMovement(vec3d, new Box(vec.x - 0.3, vec.y, vec.z - 0.3, vec.x + 0.3, vec.y + 1.8, vec.z + 0.3));
+         Vec3 vec3d = new Vec3(x, y2, z);
+         Vec3 worldCollide = this.getCollisionAdjustedMovement(vec3d, new AABB(vec.x - 0.3, vec.y, vec.z - 0.3, vec.x + 0.3, vec.y + 1.8, vec.z + 0.3));
          vec = vec.add(worldCollide);
          if (y - vec.y > 1.2) {
             return 400.0;
@@ -4466,8 +4465,8 @@ public class AutoElytraFinder extends Module {
             || this.landingSpot == null
             || !(y > this.landingSpot.y + 0.5)
             || !this.landActive && (!(y > this.landingSpot.y + 3.0) || !(this.getHorizontalDistanceTo(this.landingSpot) < 70.0))) {
-            boolean playerYawFlag = mc.player.getVelocity().y < -0.05;
-            if (y < 30.0 || playerYawFlag && this.getHorizontalSpeed() < 0.4 && this.isColumnBelowEmpty(mc.player.getBlockPos(), 40)) {
+            boolean playerYawFlag = mc.player.getDeltaMovement().y < -0.05;
+            if (y < 30.0 || playerYawFlag && this.getHorizontalSpeed() < 0.4 && this.isColumnBelowEmpty(mc.player.blockPosition(), 40)) {
                if (y >= 30.0 && this.getTicksInState() < 20) {
                   return false;
                } else if (!this.hasFireworkRocket()) {
@@ -4475,13 +4474,13 @@ public class AutoElytraFinder extends Module {
                      this.swapMatchingItemToHotbar(this::isPlainFirework);
                   }
 
-                  this.requestLookTarget(mc.player.getYaw(), 12.0F, 2);
+                  this.requestLookTarget(mc.player.getYRot(), 12.0F, 2);
                   return true;
                } else {
-                  Float float2 = this.findClearYawOffset(mc.player.getYaw(), 12.0);
-                  float playerYawValue = float2 != null ? float2 : mc.player.getYaw();
+                  Float float2 = this.findClearYawOffset(mc.player.getYRot(), 12.0);
+                  float playerYawValue = float2 != null ? float2 : mc.player.getYRot();
                   this.requestLookTarget(playerYawValue, -38.0F, 2);
-                  if (!this.isFireworkBoosting() && this.canUseFirework() && mc.player.getPitch() < -20.0F) {
+                  if (!this.isFireworkBoosting() && this.canUseFirework() && mc.player.getXRot() < -20.0F) {
                      this.useFireworkRocket();
                   }
 
@@ -4499,11 +4498,11 @@ public class AutoElytraFinder extends Module {
    }
 
    private boolean hasFreeInventorySlots(int inventoryStackValue) {
-      PlayerInventory inventory = mc.player.getInventory();
+      Inventory inventory = mc.player.getInventory();
       int inventoryStackCounter = 0;
 
       for (int i = 0; i <= 35; i++) {
-         if (inventory.getStack(i).isEmpty()) {
+         if (inventory.getItem(i).isEmpty()) {
             inventoryStackCounter++;
          }
       }
@@ -4514,17 +4513,17 @@ public class AutoElytraFinder extends Module {
    private void walkNearBlock(BlockPos pos) {
       int shipBreaking = this.walkAndMineToward(
          "near" + pos.asLong(),
-         targetx -> Vec3d.ofCenter(targetx.up()).squaredDistanceTo(Vec3d.ofCenter(pos)) <= 10.240000000000002 && !targetx.equals(pos),
+         targetx -> Vec3.atCenterOf(targetx.above()).distanceToSqr(Vec3.atCenterOf(pos)) <= 10.240000000000002 && !targetx.equals(pos),
          pos
       );
       if (shipBreaking < 0) {
-         this.pressMovementKeysToward(Vec3d.ofCenter(pos));
+         this.pressMovementKeysToward(Vec3.atCenterOf(pos));
       }
    }
 
-   private void planGlideTowardTarget(Vec3d vec) {
+   private void planGlideTowardTarget(Vec3 vec) {
       double hypot = this.getHorizontalDistanceTo(vec);
-      float autoElytraValue = hypot > 2.5 ? this.getYawToward(vec) : mc.player.getYaw();
+      float autoElytraValue = hypot > 2.5 ? this.getYawToward(vec) : mc.player.getYRot();
       double amount = Double.MAX_VALUE;
       float floatValue = autoElytraValue;
       float pitchTableDegreesItem2 = 0.0F;
@@ -4567,7 +4566,7 @@ public class AutoElytraFinder extends Module {
    }
 
    private boolean isChestElytraMending() {
-      return this.hasEnchantment(mc.player.getEquippedStack(EquipmentSlot.CHEST), Enchantments.MENDING);
+      return this.hasEnchantment(mc.player.getItemBySlot(EquipmentSlot.CHEST), Enchantments.MENDING);
    }
 
    private Float findClearYawOffset(float floatValue, double offsetUnionBound) {
@@ -4581,13 +4580,13 @@ public class AutoElytraFinder extends Module {
       return null;
    }
 
-   private static Box getPlayerBoxAt(double boxValue, double minY, double boxValue2) {
-      return new Box(boxValue - 0.3, minY, boxValue2 - 0.3, boxValue + 0.3, minY + 0.6, boxValue2 + 0.3);
+   private static AABB getPlayerBoxAt(double boxValue, double minY, double boxValue2) {
+      return new AABB(boxValue - 0.3, minY, boxValue2 - 0.3, boxValue + 0.3, minY + 0.6, boxValue2 + 0.3);
    }
 
    @Override
    protected void onRender2D(TickProgress tickProgress) {
-      if (this.statusCard.isEnabled() && mc.currentScreen == null) {
+      if (this.statusCard.isEnabled() && mc.screen == null) {
          this.elytraStatusCard.renderCard(tickProgress.drawContext, this.elytraStatus);
       }
    }
@@ -4595,13 +4594,13 @@ public class AutoElytraFinder extends Module {
    private void walkToOpenSide() {
       BlockPos floored = this.getFeetBlockPos();
 
-      for (Direction direction : net.minecraft.util.math.Direction.Type.HORIZONTAL) {
-         BlockPos offset = floored.offset(direction);
-         if (!this.hasCollision(offset) && !this.hasCollision(offset.up()) && this.isColumnBelowEmpty(offset, 12)) {
-            float degreesHorizontalValue = direction.getPositiveHorizontalDegrees();
+      for (Direction direction : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+         BlockPos offset = floored.relative(direction);
+         if (!this.hasCollision(offset) && !this.hasCollision(offset.above()) && this.isColumnBelowEmpty(offset, 12)) {
+            float degreesHorizontalValue = direction.toYRot();
             this.requestLookTarget(degreesHorizontalValue, 15.0F, 0);
-            if (Math.abs(MathHelper.wrapDegrees(degreesHorizontalValue - mc.player.getYaw())) < 20.0F) {
-               mc.options.forwardKey.setPressed(true);
+            if (Math.abs(Mth.wrapDegrees(degreesHorizontalValue - mc.player.getYRot())) < 20.0F) {
+               mc.options.keyUp.setDown(true);
             }
 
             return;
@@ -4613,7 +4612,7 @@ public class AutoElytraFinder extends Module {
       return Math.max(4, this.minFireworkCountSetting.getValue());
    }
 
-   public void renderStatusElytra(DrawContext context) {
+   public void renderStatusElytra(GuiGraphics context) {
       if (this.statusCard.isEnabled()) {
          this.elytraStatusCard.renderCard(context, this.elytraStatus);
       }
@@ -4645,14 +4644,14 @@ public class AutoElytraFinder extends Module {
       if (!this.canBlock(stack)) {
          return false;
       } else {
-         ContainerComponent containerComponent = stack.get(DataComponentTypes.CONTAINER);
+         ItemContainerContents containerComponent = stack.get(DataComponents.CONTAINER);
          if (containerComponent == null) {
             return false;
          } else {
             boolean iterateNon = false;
 
-            for (ItemStack itemStack : containerComponent.iterateNonEmpty()) {
-               if (!itemStack.isOf(Items.ELYTRA)) {
+            for (ItemStack itemStack : containerComponent.nonEmptyItems()) {
+               if (!itemStack.is(Items.ELYTRA)) {
                   return false;
                }
 
@@ -4665,12 +4664,12 @@ public class AutoElytraFinder extends Module {
    }
 
    private int countInventoryItem(Item item) {
-      PlayerInventory inventory = mc.player.getInventory();
+      Inventory inventory = mc.player.getInventory();
       int inventoryStack = 0;
 
       for (int i = 0; i <= 35; i++) {
-         ItemStack stack = inventory.getStack(i);
-         if (stack.isOf(item)) {
+         ItemStack stack = inventory.getItem(i);
+         if (stack.is(item)) {
             inventoryStack += stack.getCount();
          }
       }
@@ -4680,9 +4679,9 @@ public class AutoElytraFinder extends Module {
 
    private void escapeBoxedIn() {
       BlockPos floored = this.getFeetBlockPos();
-      if (this.hasCollision(floored.up(2))) {
-         if (this.isBreakableObstacle(floored.up(2))) {
-            this.breakBlockWithBestTool(floored.up(2));
+      if (this.hasCollision(floored.above(2))) {
+         if (this.isBreakableObstacle(floored.above(2))) {
+            this.breakBlockWithBestTool(floored.above(2));
          } else {
             this.pauseWithReason("boxed in - can't get out");
          }
@@ -4699,18 +4698,18 @@ public class AutoElytraFinder extends Module {
    }
 
    private int countFireworkRockets() {
-      PlayerInventory inventory = mc.player.getInventory();
+      Inventory inventory = mc.player.getInventory();
       int stackHand = 0;
 
       for (int i = 0; i <= 35; i++) {
-         ItemStack stack = inventory.getStack(i);
+         ItemStack stack = inventory.getItem(i);
          if (this.isPlainFirework(stack)) {
             stackHand += stack.getCount();
          }
       }
 
       if (this.hasFireworkInOffhand()) {
-         stackHand += mc.player.getOffHandStack().getCount();
+         stackHand += mc.player.getOffhandItem().getCount();
       }
 
       return stackHand;
@@ -4719,9 +4718,9 @@ public class AutoElytraFinder extends Module {
    @Override
    public void onReset() {
       if (mc.player != null
-         && mc.world != null
-         && mc.interactionManager != null
-         && mc.player.networkHandler != null) {
+         && mc.level != null
+         && mc.gameMode != null
+         && mc.player.connection != null) {
          if (this.endNeedText != null) {
             String endNeedText = this.endNeedText;
             this.endNeedText = null;
@@ -4749,9 +4748,9 @@ public class AutoElytraFinder extends Module {
                this.confirmScreenHelper.updateTimedBought();
             }
 
-            this.shipLocator.scanChunkBlocks(mc, Math.max(4, mc.options.getClampedViewDistance()), 8);
-            if (mc.player.isOnGround() && !mc.player.isTouchingWater()) {
-               this.fallbackTargetPos = mc.player.getEntityPos();
+            this.shipLocator.scanChunkBlocks(mc, Math.max(4, mc.options.getEffectiveRenderDistance()), 8);
+            if (mc.player.onGround() && !mc.player.isInWater()) {
+               this.fallbackTargetPos = mc.player.position();
             }
 
             if (!this.replaceBrokenElytraMidFlight() && !this.handleFallingWithoutGliding() && !this.updateLowAltitudeRecovery() && !this.handleEndermanThreat() && !this.checkElytraDurability()) {
@@ -4813,10 +4812,10 @@ public class AutoElytraFinder extends Module {
    }
 
    private boolean hasInventoryItemMatching(Predicate<ItemStack> predicate) {
-      PlayerInventory inventory = mc.player.getInventory();
+      Inventory inventory = mc.player.getInventory();
 
       for (int i = 0; i <= 35; i++) {
-         if (predicate.test(inventory.getStack(i))) {
+         if (predicate.test(inventory.getItem(i))) {
             return true;
          }
       }
@@ -4840,9 +4839,9 @@ public class AutoElytraFinder extends Module {
             this.cancelBlockBreaking();
             return false;
          } else {
-            Vec3d add = this.findVisibleBlockFacePoint(blockPos);
+            Vec3 add = this.findVisibleBlockFacePoint(blockPos);
             if (add == null) {
-               add = Vec3d.ofCenter(blockPos);
+               add = Vec3.atCenterOf(blockPos);
             }
 
             this.lookAtPoint(add, 1);
@@ -4857,10 +4856,10 @@ public class AutoElytraFinder extends Module {
                } else {
                   BlockPos pos = missed.getBlockPos();
                   if (!pos.equals(blockPos)) {
-                     Vec3d eyePos = mc.player.getEyePos();
-                     boolean blockPosFlag3 = eyePos.squaredDistanceTo(missed.getPos()) < eyePos.squaredDistanceTo(add) - 0.05;
+                     Vec3 eyePos = mc.player.getEyePosition();
+                     boolean blockPosFlag3 = eyePos.distanceToSqr(missed.getLocation()) < eyePos.distanceToSqr(add) - 0.05;
                      BlockPos floored = this.getFeetBlockPos();
-                     if (blockPosFlag2 || !blockPosFlag3 || pos.equals(floored.down()) || pos.equals(floored) || pos.equals(floored.up()) || !this.isBreakableObstacle(pos)) {
+                     if (blockPosFlag2 || !blockPosFlag3 || pos.equals(floored.below()) || pos.equals(floored) || pos.equals(floored.above()) || !this.isBreakableObstacle(pos)) {
                         return false;
                      }
 
@@ -4869,11 +4868,11 @@ public class AutoElytraFinder extends Module {
 
                   if (!blockPos.equals(this.blockPosInteractionCancel)) {
                      this.cancelBlockBreaking();
-                     this.breakingSide = missed.getSide();
+                     this.breakingSide = missed.getDirection();
                   }
 
-                  if (mc.interactionManager.updateBlockBreakingProgress(blockPos, this.breakingSide)) {
-                     mc.player.swingHand(Hand.MAIN_HAND);
+                  if (mc.gameMode.continueDestroyBlock(blockPos, this.breakingSide)) {
+                     mc.player.swing(InteractionHand.MAIN_HAND);
                   }
 
                   this.interactionCancelActive = true;
@@ -4891,20 +4890,20 @@ public class AutoElytraFinder extends Module {
    }
 
    private String getServerAddress() {
-      ServerInfo currentServerEntry = mc.getCurrentServerEntry();
+      ServerData currentServerEntry = mc.getCurrentServer();
       if (currentServerEntry != null) {
-         return currentServerEntry.address;
+         return currentServerEntry.ip;
       } else {
-         IntegratedServer server = mc.getServer();
-         return server != null ? "sp:" + server.getSaveProperties().getLevelName() : "?";
+         IntegratedServer server = mc.getSingleplayerServer();
+         return server != null ? "sp:" + server.getWorldData().getLevelName() : "?";
       }
    }
 
-   private boolean isNearVisitedCity(Vec3d vec) {
+   private boolean isNearVisitedCity(Vec3 vec) {
       if (vec == null) {
          return false;
       } else {
-         for (Vec3d vec3d : this.knownStructurePositions) {
+         for (Vec3 vec3d : this.knownStructurePositions) {
             double deltaX = vec3d.x - vec.x;
             double deltaZ = vec3d.z - vec.z;
             if (deltaX * deltaX + deltaZ * deltaZ < 14400.0) {
@@ -4930,9 +4929,9 @@ public class AutoElytraFinder extends Module {
    }
 
    private boolean eatIfHungry() {
-      HungerManager hungerManager = mc.player.getHungerManager();
+      FoodData hungerManager = mc.player.getFoodData();
       if (mc.player.isUsingItem() && this.tickCounter < this.eatingUntilTick) {
-         mc.options.useKey.setPressed(true);
+         mc.options.keyUse.setDown(true);
          return true;
       } else {
          boolean playerElytraFlag = hungerManager.getFoodLevel() <= 14 || mc.player.getHealth() < 14.0F && hungerManager.getFoodLevel() < 20;
@@ -4945,14 +4944,14 @@ public class AutoElytraFinder extends Module {
                   mc.player.getInventory().setSelectedSlot(instanceInventory);
                   return true;
                } else {
-                  HitResult crosshairTarget = mc.crosshairTarget;
+                  HitResult crosshairTarget = mc.hitResult;
                   boolean playerElytraFlag2 = crosshairTarget instanceof EntityHitResult
                      || crosshairTarget instanceof BlockHitResult blockHitResult && crosshairTarget.getType() == Type.BLOCK && this.getBlockState(blockHitResult.getBlockPos()).hasBlockEntity();
                   if (playerElytraFlag2) {
-                     this.requestLookTarget(mc.player.getYaw(), this.isGliding() ? -10.0F : -70.0F, 1);
+                     this.requestLookTarget(mc.player.getYRot(), this.isGliding() ? -10.0F : -70.0F, 1);
                      return true;
                   } else {
-                     mc.options.useKey.setPressed(true);
+                     mc.options.keyUse.setDown(true);
                      if (!mc.player.isUsingItem()) {
                         this.eatingUntilTick = this.tickCounter + 45;
                      }
@@ -4970,18 +4969,18 @@ public class AutoElytraFinder extends Module {
    }
 
    private int getSurfaceHeight(int chunkWorldValue, int z) {
-      WorldChunk worldChunk = mc.world.getChunkManager().getWorldChunk(chunkWorldValue >> 4, z >> 4);
+      LevelChunk worldChunk = mc.level.getChunkSource().getChunkNow(chunkWorldValue >> 4, z >> 4);
       if (worldChunk == null) {
          return Integer.MIN_VALUE;
       } else {
-         int sampleHeightmap = worldChunk.sampleHeightmap(net.minecraft.world.Heightmap.Type.WORLD_SURFACE, chunkWorldValue & 15, z & 15);
-         return sampleHeightmap <= mc.world.getBottomY() ? Integer.MIN_VALUE : sampleHeightmap;
+         int sampleHeightmap = worldChunk.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, chunkWorldValue & 15, z & 15);
+         return sampleHeightmap <= mc.level.getMinY() ? Integer.MIN_VALUE : sampleHeightmap;
       }
    }
 
-   private boolean shouldFightShulker(ShulkerEntity shulkerEntity) {
+   private boolean shouldFightShulker(Shulker shulkerEntity) {
       if (this.combatShulkers.isEnabled() && this.tickCounter >= this.shulkerFightTick) {
-         double distanceTo = shulkerEntity.getEyePos().distanceTo(mc.player.getEyePos());
+         double distanceTo = shulkerEntity.getEyePosition().distanceTo(mc.player.getEyePosition());
          if (this.targetShulkerId != null && this.targetShulkerId == shulkerEntity.getId() && this.tickCounter - this.guardFightTick < 40 && distanceTo < 9.0) {
             return true;
          } else {
@@ -4996,20 +4995,20 @@ public class AutoElytraFinder extends Module {
    protected void onCameraAngle(DeltaAngle deltaAngle) {
       if (this.rotationOverrideActive && mc.player != null) {
          float tickDelta = deltaAngle.getTickDelta();
-         deltaAngle.setAngleDegrees(MathHelper.lerpAngleDegrees(tickDelta, this.yawBeforeOverride, this.appliedYaw));
-         deltaAngle.setLerp(MathHelper.lerp(tickDelta, this.pitch, this.appliedPitch));
+         deltaAngle.setAngleDegrees(Mth.rotLerp(tickDelta, this.yawBeforeOverride, this.appliedYaw));
+         deltaAngle.setLerp(Mth.lerp(tickDelta, this.pitch, this.appliedPitch));
          deltaAngle.updateFlag();
       }
    }
 
-   private boolean hasEnchantment(ItemStack itemStack, RegistryKey<Enchantment> registryKey) {
+   private boolean hasEnchantment(ItemStack itemStack, ResourceKey<Enchantment> registryKey) {
       if (itemStack.isEmpty()) {
          return false;
       } else {
-         ItemEnchantmentsComponent orDefault = itemStack.getOrDefault(DataComponentTypes.ENCHANTMENTS, ItemEnchantmentsComponent.DEFAULT);
+         ItemEnchantments orDefault = itemStack.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
 
-         for (RegistryEntry registryEntry : orDefault.getEnchantments()) {
-            if (registryEntry.matchesKey(registryKey)) {
+         for (Holder registryEntry : orDefault.keySet()) {
+            if (registryEntry.is(registryKey)) {
                return true;
             }
          }
@@ -5036,7 +5035,7 @@ public class AutoElytraFinder extends Module {
                         this.searchHeadingYaw = this.searchHeadingYaw + (mc.player.getRandom().nextFloat() - 0.5F) * 40.0F;
                      }
 
-                     if (this.isNearVisitedCity(mc.player.getEntityPos().add(this.getLookVector(this.searchHeadingYaw, 0.0F).multiply(120.0)))) {
+                     if (this.isNearVisitedCity(mc.player.position().add(this.getLookVector(this.searchHeadingYaw, 0.0F).scale(120.0)))) {
                         this.searchHeadingYaw += 2.5F;
                      }
 
@@ -5053,26 +5052,26 @@ public class AutoElytraFinder extends Module {
       return this.breakBlockAt(pos2, true, false);
    }
 
-   private float adjustYawAroundShip(float shipMultiply, Vec3d vec) {
-      Vec3d center = this.targetShip.getCenter();
+   private float adjustYawAroundShip(float shipMultiply, Vec3 vec) {
+      Vec3 center = this.targetShip.getCenter();
       double y = mc.player.getY();
       if (!(y > center.y + 18.0) && !(y < center.y - 3.0)) {
-         Vec3d entityPos = mc.player.getEntityPos();
+         Vec3 entityPos = mc.player.position();
          double deltaX = vec.x - entityPos.x;
          double deltaZ = vec.z - entityPos.z;
          double shipMultiplyDivisor = deltaX * deltaX + deltaZ * deltaZ;
          if (shipMultiplyDivisor < 1.0E-6) {
             return shipMultiply;
          } else {
-            double clamp = MathHelper.clamp(((center.x - entityPos.x) * deltaX + (center.z - entityPos.z) * deltaZ) / shipMultiplyDivisor, 0.0, 1.0);
+            double clamp = Mth.clamp(((center.x - entityPos.x) * deltaX + (center.z - entityPos.z) * deltaZ) / shipMultiplyDivisor, 0.0, 1.0);
             double shipMultiplyFactor = entityPos.x + deltaX * clamp - center.x;
             double shipMultiplyFactor2 = entityPos.z + deltaZ * clamp - center.z;
             if (shipMultiplyFactor * shipMultiplyFactor + shipMultiplyFactor2 * shipMultiplyFactor2 > 81.0) {
                return shipMultiply;
             } else {
-               Vec3d offset = getHorizontalDirectionVector(this.targetShip.rightDirection);
+               Vec3 offset = getHorizontalDirectionVector(this.targetShip.rightDirection);
                double shipMultiplyLimit = (entityPos.x - center.x) * offset.x + (entityPos.z - center.z) * offset.z;
-               Vec3d add = center.add(offset.multiply(shipMultiplyLimit >= 0.0 ? 13.0 : -13.0));
+               Vec3 add = center.add(offset.scale(shipMultiplyLimit >= 0.0 ? 13.0 : -13.0));
                return this.getHorizontalDistanceTo(add) < 4.0 ? shipMultiply : this.getYawToward(add);
             }
          }
@@ -5081,8 +5080,8 @@ public class AutoElytraFinder extends Module {
       }
    }
 
-   private void attackShulkerBullet(ShulkerBulletEntity shulkerBulletEntity) {
-      Vec3d add = shulkerBulletEntity.getBoundingBox().getCenter().add(shulkerBulletEntity.getVelocity());
+   private void attackShulkerBullet(ShulkerBullet shulkerBulletEntity) {
+      Vec3 add = shulkerBulletEntity.getBoundingBox().getCenter().add(shulkerBulletEntity.getDeltaMovement());
       this.lookAtPoint(add, 3);
       if (this.getEyeDistanceToBox(shulkerBulletEntity) <= 2.9 && this.isLookingTowardPoint(add, 12.0F) && this.isEntityInReach(shulkerBulletEntity)) {
          this.tryAttackEntity(shulkerBulletEntity);
@@ -5090,11 +5089,11 @@ public class AutoElytraFinder extends Module {
    }
 
    private boolean canFloorContract(int floorContractValue) {
-      Box contract = mc.player.getBoundingBox().contract(0.02, 0.0, 0.02);
-      int floorMinX = MathHelper.floor(contract.minX);
-      int floorMaxX = MathHelper.floor(contract.maxX);
-      int floorMinZ = MathHelper.floor(contract.minZ);
-      int floorMaxZ = MathHelper.floor(contract.maxZ);
+      AABB contract = mc.player.getBoundingBox().deflate(0.02, 0.0, 0.02);
+      int floorMinX = Mth.floor(contract.minX);
+      int floorMaxX = Mth.floor(contract.maxX);
+      int floorMinZ = Mth.floor(contract.minZ);
+      int floorMaxZ = Mth.floor(contract.maxZ);
       int y = this.getFeetBlockPos().getY();
 
       for (int i = floorMinX; i <= floorMaxX; i++) {
@@ -5111,18 +5110,18 @@ public class AutoElytraFinder extends Module {
    }
 
    private boolean fightNearbyEnderman() {
-      EndermanEntity next = this.findNearestAngryEnderman(6.0);
+      EnderMan next = this.findNearestAngryEnderman(6.0);
       if (next == null) {
          return false;
       } else {
-         Vec3d add = next.getBoundingBox().getCenter().add(0.0, -0.4, 0.0);
+         Vec3 add = next.getBoundingBox().getCenter().add(0.0, -0.4, 0.0);
          this.lookAtPoint(add, 3);
          if (this.getEyeDistanceToBox(next) <= 2.9) {
             if (!this.equipBestSword()) {
                return true;
             }
 
-            if (mc.player.getAttackCooldownProgress(0.0F) >= 0.9F && this.isLookingTowardPoint(add, 10.0F) && this.isEntityInReach(next)) {
+            if (mc.player.getAttackStrengthScale(0.0F) >= 0.9F && this.isLookingTowardPoint(add, 10.0F) && this.isEntityInReach(next)) {
                this.tryAttackEntity(next);
             }
          }
@@ -5131,11 +5130,11 @@ public class AutoElytraFinder extends Module {
       }
    }
 
-   private Vec3d getItemFrameAimPoint(ItemFrameEntity itemFrameEntity, Vec3d vec) {
-      Vec3d center = itemFrameEntity.getBoundingBox().getCenter();
-      Vec3d subtract = vec.subtract(center);
+   private Vec3 getItemFrameAimPoint(ItemFrame itemFrameEntity, Vec3 vec) {
+      Vec3 center = itemFrameEntity.getBoundingBox().getCenter();
+      Vec3 subtract = vec.subtract(center);
       double varLength = subtract.length();
-      return varLength < 0.001 ? center : center.add(subtract.multiply(0.04 / varLength));
+      return varLength < 0.001 ? center : center.add(subtract.scale(0.04 / varLength));
    }
 
    private static enum Buy {

@@ -7,7 +7,7 @@ import com.matrix.client.render.MatrixClearUtils;
 import com.matrix.client.render.MatrixEspUtils;
 import com.matrix.client.render.VertexTextureFont;
 import java.awt.Color;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.GuiGraphics;
 import com.matrix.client.utils.QuintBounceType;
 import com.matrix.client.utils.QuintScissor;
 
@@ -35,7 +35,7 @@ public class MaxRenderer {
       }
    }
 
-   public void renderMaxRelease(DrawContext context, int releaseLimit, int mouseY) {
+   public void renderMaxRelease(GuiGraphics context, int releaseLimit, int mouseY) {
       VertexTextureFont fontRenderer = MatrixClient.fontRenderer();
       fontRenderer.handleForStringFloat(this.next.getSettingName(), this.rendererFontValue + 4, this.releaseValue + 3, new Color(-3947581));
       int releaseValue = this.rendererFontValue + 4;

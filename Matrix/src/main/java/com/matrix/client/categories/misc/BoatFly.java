@@ -3,15 +3,15 @@ package com.matrix.client.categories.misc;
 import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.BooleanSetting;
 import com.matrix.client.config.DoubleSetting;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.entity.MovementType;
-import net.minecraft.entity.vehicle.AbstractBoatEntity;
 import com.matrix.client.utils.HackBoatUtils;
 import ai.auth.Module;
 import com.matrix.client.utils.IconsPngType;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
 
 public class BoatFly extends Module {
-   private AbstractBoatEntity abstractBoatEntity;
+   private AbstractBoat abstractBoatEntity;
    private final BooleanSetting booleanBase;
    private final DoubleSetting doubleHelper;
    private final DoubleSetting horizontalSpeed = new DoubleSetting(
@@ -20,7 +20,7 @@ public class BoatFly extends Module {
 
    private void updateBoatAbstract() {
       if (this.abstractBoatEntity != null) {
-         this.abstractBoatEntity.noClip = false;
+         this.abstractBoatEntity.noPhysics = false;
          this.abstractBoatEntity = null;
       }
    }
@@ -43,24 +43,24 @@ public class BoatFly extends Module {
       }
    }
 
-   public boolean canPressedOptions(AbstractBoatEntity abstractBoatEntity, MovementType movementType) {
-      ClientPlayerEntity player = mc.player;
+   public boolean canPressedOptions(AbstractBoat abstractBoatEntity, MoverType movementType) {
+      LocalPlayer player = mc.player;
       if (player != null && player.getVehicle() == abstractBoatEntity) {
-         double pressedOptionsValue = (mc.options.forwardKey.isPressed() ? 1.0 : 0.0) - (mc.options.backKey.isPressed() ? 1.0 : 0.0);
-         double[] pressedOptionsValues = HackBoatUtils.getAmounts(0.0, pressedOptionsValue, this.horizontalSpeed.getValue(), abstractBoatEntity.getYaw());
+         double pressedOptionsValue = (mc.options.keyUp.isDown() ? 1.0 : 0.0) - (mc.options.keyDown.isDown() ? 1.0 : 0.0);
+         double[] pressedOptionsValues = HackBoatUtils.getAmounts(0.0, pressedOptionsValue, this.horizontalSpeed.getValue(), abstractBoatEntity.getYRot());
          double y = 0.0;
-         boolean pressed = mc.options.jumpKey.isPressed();
-         boolean pressed2 = mc.options.sneakKey.isPressed();
+         boolean pressed = mc.options.keyJump.isDown();
+         boolean pressed2 = mc.options.keyShift.isDown();
          if (pressed != pressed2) {
             y = pressed ? this.doubleHelper.getValue() : -this.doubleHelper.getValue();
          }
 
-         abstractBoatEntity.setVelocity(pressedOptionsValues[0], y, pressedOptionsValues[1]);
-         abstractBoatEntity.noClip = this.booleanBase.isEnabled();
+         abstractBoatEntity.setDeltaMovement(pressedOptionsValues[0], y, pressedOptionsValues[1]);
+         abstractBoatEntity.noPhysics = this.booleanBase.isEnabled();
          this.abstractBoatEntity = abstractBoatEntity;
          abstractBoatEntity.fallDistance = 0.0;
          player.fallDistance = 0.0;
-         abstractBoatEntity.move(movementType, abstractBoatEntity.getVelocity());
+         abstractBoatEntity.move(movementType, abstractBoatEntity.getDeltaMovement());
          return true;
       } else {
          return false;

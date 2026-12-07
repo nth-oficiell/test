@@ -3,29 +3,29 @@ package com.matrix.client.categories.combat;
 import com.matrix.client.utils.FrameSnapshot;
 import java.util.HashSet;
 import java.util.Set;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.projectile.PersistentProjectileEntity;
-import net.minecraft.entity.projectile.TridentEntity;
-import net.minecraft.entity.vehicle.TntMinecartEntity;
-import net.minecraft.fluid.FluidState;
-import net.minecraft.item.Item;
-import net.minecraft.item.Items;
-import net.minecraft.registry.tag.BlockTags;
-import net.minecraft.registry.tag.FluidTags;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult.Type;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.RaycastContext;
-import net.minecraft.world.RaycastContext.FluidHandling;
-import net.minecraft.world.RaycastContext.ShapeType;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
+import net.minecraft.world.entity.vehicle.minecart.MinecartTNT;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.ClipContext.Block;
+import net.minecraft.world.level.ClipContext.Fluid;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult.Type;
+import net.minecraft.world.phys.Vec3;
 import ai.auth.Module;
 import com.matrix.client.utils.IconsPngType;
 
@@ -33,12 +33,12 @@ public class AutoCart extends Module {
    private final Set<Integer> handledProjectileIds = new HashSet<>();
    private long nextPlaceAllowedMs;
 
-   private BlockPos predictProjectileLandingPos(PersistentProjectileEntity persistentProjectileEntity) {
-      Vec3d entityPos = persistentProjectileEntity.getEntityPos();
-      Vec3d velocity = persistentProjectileEntity.getVelocity();
+   private BlockPos predictProjectileLandingPos(AbstractArrow persistentProjectileEntity) {
+      Vec3 entityPos = persistentProjectileEntity.position();
+      Vec3 velocity = persistentProjectileEntity.getDeltaMovement();
 
       for (int i = 1; i <= 80; i++) {
-         Vec3d vec3d = entityPos;
+         Vec3 vec3d = entityPos;
          entityPos = entityPos.add(velocity);
          velocity = this.applyProjectileDrag(vec3d, velocity);
          BlockHitResult raycastCollider = this.raycastColliderBetween(vec3d, entityPos, persistentProjectileEntity);
@@ -46,7 +46,7 @@ public class AutoCart extends Module {
             return this.resolvePlacementPos(raycastCollider);
          }
 
-         if (entityPos.y < mc.world.getBottomY() - 2) {
+         if (entityPos.y < mc.level.getMinY() - 2) {
             break;
          }
       }
@@ -66,19 +66,19 @@ public class AutoCart extends Module {
 
    @Override
    protected void onReset() {
-      if (mc.player != null && mc.world != null && mc.interactionManager != null) {
+      if (mc.player != null && mc.level != null && mc.gameMode != null) {
          var hashSet = new HashSet();
 
          for (Entity entity : FrameSnapshot.entities()) {
-            if (entity instanceof PersistentProjectileEntity persistentProjectileEntity && !(persistentProjectileEntity instanceof TridentEntity) && persistentProjectileEntity.getOwner() == mc.player) {
+            if (entity instanceof AbstractArrow persistentProjectileEntity && !(persistentProjectileEntity instanceof ThrownTrident) && persistentProjectileEntity.getOwner() == mc.player) {
                int id = persistentProjectileEntity.getId();
                hashSet.add(id);
                if (!this.handledProjectileIds.contains(id) && this.hasRailAndTntMinecart() && this.isProjectileFlying(persistentProjectileEntity)) {
                   BlockPos bottomVelocity = this.predictProjectileLandingPos(persistentProjectileEntity);
                   if (bottomVelocity != null) {
-                     if (mc.player.squaredDistanceTo(Vec3d.ofCenter(bottomVelocity)) > 25.0) {
+                     if (mc.player.distanceToSqr(Vec3.atCenterOf(bottomVelocity)) > 25.0) {
                         this.handledProjectileIds.add(id);
-                     } else if (this.tryPlaceRailAndCart(bottomVelocity) || persistentProjectileEntity.isOnGround()) {
+                     } else if (this.tryPlaceRailAndCart(bottomVelocity) || persistentProjectileEntity.onGround()) {
                         this.handledProjectileIds.add(id);
                      }
                   }
@@ -98,21 +98,21 @@ public class AutoCart extends Module {
 
    private void moveTntMinecartToHotbar(int minecartTntLimit) {
       if (minecartTntLimit >= 0 && minecartTntLimit <= 8) {
-         if (!mc.player.getInventory().getStack(minecartTntLimit).isOf(Items.TNT_MINECART)) {
+         if (!mc.player.getInventory().getItem(minecartTntLimit).is(Items.TNT_MINECART)) {
             int inventoryStack = this.findItemSlot(Items.TNT_MINECART, 9, 36);
             if (inventoryStack != -1) {
-               mc.interactionManager
-                  .clickSlot(mc.player.currentScreenHandler.syncId, inventoryStack, minecartTntLimit, SlotActionType.SWAP, mc.player);
+               mc.gameMode
+                  .handleInventoryMouseClick(mc.player.containerMenu.containerId, inventoryStack, minecartTntLimit, ClickType.SWAP, mc.player);
             }
          }
       }
    }
 
    private boolean hasTntMinecartAt(BlockPos pos) {
-      Box expand = new Box(pos).expand(0.2, 1.0, 0.2);
+      AABB expand = new AABB(pos).inflate(0.2, 1.0, 0.2);
 
-      for (Entity entity : mc.world.getOtherEntities(null, expand)) {
-         if (entity instanceof TntMinecartEntity) {
+      for (Entity entity : mc.level.getEntities(null, expand)) {
+         if (entity instanceof MinecartTNT) {
             return true;
          }
       }
@@ -125,15 +125,15 @@ public class AutoCart extends Module {
       if (this.isRailAt(blockPos)) {
          return blockPos;
       } else {
-         BlockPos pos2 = blockHitResult.getSide() == Direction.UP ? blockPos.up() : blockPos;
+         BlockPos pos2 = blockHitResult.getDirection() == Direction.UP ? blockPos.above() : blockPos;
          if (this.isValidRailSpot(pos2)) {
             return pos2;
          } else {
-            BlockPos blockAbovePos = blockPos.up();
+            BlockPos blockAbovePos = blockPos.above();
             if (this.isValidRailSpot(blockAbovePos)) {
                return blockAbovePos;
             } else {
-               BlockPos down = blockPos.down();
+               BlockPos down = blockPos.below();
                return this.isValidRailSpot(down) ? down : null;
             }
          }
@@ -142,7 +142,7 @@ public class AutoCart extends Module {
 
    private int findItemSlot(Item item2, int inventoryStackValue, int inventoryStackLimit) {
       for (int i = inventoryStackValue; i < inventoryStackLimit; i++) {
-         if (mc.player.getInventory().getStack(i).isOf(item2)) {
+         if (mc.player.getInventory().getItem(i).is(item2)) {
             return i;
          }
       }
@@ -154,12 +154,12 @@ public class AutoCart extends Module {
       if (this.isRailAt(pos2)) {
          return true;
       } else {
-         BlockState blockState = mc.world.getBlockState(pos2);
+         BlockState blockState = mc.level.getBlockState(pos2);
          if (!this.isReplaceableVegetation(blockState)) {
             return false;
          } else {
-            BlockPos down = pos2.down();
-            return mc.world.getBlockState(down).isSideSolidFullSquare(mc.world, down, Direction.UP);
+            BlockPos down = pos2.below();
+            return mc.level.getBlockState(down).isFaceSturdy(mc.level, down, Direction.UP);
          }
       }
    }
@@ -204,8 +204,8 @@ public class AutoCart extends Module {
       return this.findItemSlot(item2, 0, 9);
    }
 
-   private boolean isProjectileFlying(PersistentProjectileEntity persistentProjectileEntity) {
-      return !persistentProjectileEntity.isOnGround() && persistentProjectileEntity.getVelocity().lengthSquared() > 1.0E-4;
+   private boolean isProjectileFlying(AbstractArrow persistentProjectileEntity) {
+      return !persistentProjectileEntity.onGround() && persistentProjectileEntity.getDeltaMovement().lengthSqr() > 1.0E-4;
    }
 
    private boolean hasRailAndTntMinecart() {
@@ -214,33 +214,33 @@ public class AutoCart extends Module {
 
    private boolean placeTntMinecart(BlockPos pos, int selectedSlot) {
       mc.player.getInventory().setSelectedSlot(selectedSlot);
-      BlockHitResult blockHitResult = new BlockHitResult(new Vec3d(pos.getX() + 0.5, pos.getY() + 0.15, pos.getZ() + 0.5), Direction.UP, pos, false);
-      ActionResult interactBlock = mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, blockHitResult);
-      if (interactBlock.isAccepted()) {
-         mc.player.swingHand(Hand.MAIN_HAND);
+      BlockHitResult blockHitResult = new BlockHitResult(new Vec3(pos.getX() + 0.5, pos.getY() + 0.15, pos.getZ() + 0.5), Direction.UP, pos, false);
+      InteractionResult interactBlock = mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, blockHitResult);
+      if (interactBlock.consumesAction()) {
+         mc.player.swing(InteractionHand.MAIN_HAND);
          return true;
       } else {
          return false;
       }
    }
 
-   private BlockHitResult raycastColliderBetween(Vec3d vec, Vec3d vec2, Entity entity) {
-      return mc.world.raycast(new RaycastContext(vec, vec2, ShapeType.COLLIDER, FluidHandling.NONE, entity));
+   private BlockHitResult raycastColliderBetween(Vec3 vec, Vec3 vec2, Entity entity) {
+      return mc.level.clip(new ClipContext(vec, vec2, Block.COLLIDER, Fluid.NONE, entity));
    }
 
-   private Vec3d applyProjectileDrag(Vec3d vec, Vec3d vec2) {
-      FluidState fluidState = mc.world.getBlockState(BlockPos.ofFloored(vec)).getFluidState();
-      double flooredValue = fluidState.isIn(FluidTags.WATER) ? 0.6 : 0.99;
-      return vec2.multiply(flooredValue).add(0.0, -0.05, 0.0);
+   private Vec3 applyProjectileDrag(Vec3 vec, Vec3 vec2) {
+      FluidState fluidState = mc.level.getBlockState(BlockPos.containing(vec)).getFluidState();
+      double flooredValue = fluidState.is(FluidTags.WATER) ? 0.6 : 0.99;
+      return vec2.scale(flooredValue).add(0.0, -0.05, 0.0);
    }
 
    private boolean placeRail(BlockPos pos, int selectedSlot) {
       mc.player.getInventory().setSelectedSlot(selectedSlot);
-      BlockPos down = pos.down();
-      BlockHitResult blockHitResult = new BlockHitResult(new Vec3d(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5), Direction.UP, down, false);
-      ActionResult interactBlock = mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, blockHitResult);
-      if (interactBlock.isAccepted()) {
-         mc.player.swingHand(Hand.MAIN_HAND);
+      BlockPos down = pos.below();
+      BlockHitResult blockHitResult = new BlockHitResult(new Vec3(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5), Direction.UP, down, false);
+      InteractionResult interactBlock = mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, blockHitResult);
+      if (interactBlock.consumesAction()) {
+         mc.player.swing(InteractionHand.MAIN_HAND);
          return true;
       } else {
          return this.isRailAt(pos);
@@ -248,24 +248,24 @@ public class AutoCart extends Module {
    }
 
    private boolean isReplaceableVegetation(BlockState blockState) {
-      if (blockState.isReplaceable()) {
+      if (blockState.canBeReplaced()) {
          return true;
-      } else if (blockState.isIn(BlockTags.SNOW)) {
+      } else if (blockState.is(BlockTags.SNOW)) {
          return true;
       } else {
-         return blockState.isIn(BlockTags.SWORD_EFFICIENT)
+         return blockState.is(BlockTags.SWORD_EFFICIENT)
             ? true
-            : blockState.isOf(Blocks.SHORT_GRASS)
-               || blockState.isOf(Blocks.TALL_GRASS)
-               || blockState.isOf(Blocks.FERN)
-               || blockState.isOf(Blocks.LARGE_FERN)
-               || blockState.isOf(Blocks.DEAD_BUSH)
-               || blockState.isOf(Blocks.VINE)
-               || blockState.isOf(Blocks.SNOW);
+            : blockState.is(Blocks.SHORT_GRASS)
+               || blockState.is(Blocks.TALL_GRASS)
+               || blockState.is(Blocks.FERN)
+               || blockState.is(Blocks.LARGE_FERN)
+               || blockState.is(Blocks.DEAD_BUSH)
+               || blockState.is(Blocks.VINE)
+               || blockState.is(Blocks.SNOW);
       }
    }
 
    private boolean isRailAt(BlockPos pos2) {
-      return mc.world.getBlockState(pos2).isIn(BlockTags.RAILS);
+      return mc.level.getBlockState(pos2).is(BlockTags.RAILS);
    }
 }

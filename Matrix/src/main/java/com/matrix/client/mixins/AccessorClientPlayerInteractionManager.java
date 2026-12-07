@@ -1,21 +1,21 @@
 package com.matrix.client.mixins;
 
-import net.minecraft.client.network.ClientPlayerInteractionManager;
+import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 import org.spongepowered.asm.mixin.gen.Invoker;
 
-@Mixin({ClientPlayerInteractionManager.class})
+@Mixin({MultiPlayerGameMode.class})
 public interface AccessorClientPlayerInteractionManager {
-   @Accessor("blockBreakingCooldown")
+   @Accessor("destroyDelay")
    void setBlockBreakingCooldown(int blockBreakingValue);
 
-   @Accessor("blockBreakingCooldown")
+   @Accessor("destroyDelay")
    int getBlockBreakingCooldown();
 
-   @Accessor("currentBreakingProgress")
+   @Accessor("destroyProgress")
    float matrixBreakingProgress();
 
-   @Invoker("syncSelectedSlot")
+   @Invoker("ensureHasSentCarriedItem")
    void matrixSyncSelectedSlot();
 }

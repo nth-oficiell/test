@@ -3,9 +3,9 @@ package com.matrix.client.categories.misc;
 import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.BooleanSetting;
 import com.matrix.client.config.DoubleSetting;
-import net.minecraft.util.math.Vec3d;
 import ai.auth.Module;
 import com.matrix.client.utils.IconsPngType;
+import net.minecraft.world.phys.Vec3;
 
 public class FOVSlider extends Module {
    private final BooleanSetting booleanBase;
@@ -18,7 +18,7 @@ public class FOVSlider extends Module {
 
    private double getVelocityPlayer() {
       if (this.booleanBase.isEnabled() && mc.player != null) {
-         Vec3d velocity = mc.player.getVelocity();
+         Vec3 velocity = mc.player.getDeltaMovement();
          double distance = Math.sqrt(velocity.x * velocity.x + velocity.z * velocity.z);
          double velocityPlayerFactor = Math.min(1.0, distance / 0.2825);
          return this.doubleHelper.getValue() * velocityPlayerFactor;
@@ -38,7 +38,7 @@ public class FOVSlider extends Module {
    }
 
    public float getFovTime(float fovTime) {
-      int value = mc.options.getFov().getValue();
+      int value = mc.options.fov().get();
       if (value <= 0) {
          return fovTime;
       } else {

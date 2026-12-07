@@ -1,19 +1,19 @@
 package com.matrix.client.utils;
 
 import com.matrix.client.world.MathClampUtils;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.option.GameOptions;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult.Type;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.RaycastContext;
-import net.minecraft.world.RaycastContext.FluidHandling;
-import net.minecraft.world.RaycastContext.ShapeType;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Options;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.ClipContext.Block;
+import net.minecraft.world.level.ClipContext.Fluid;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult.Type;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.ClampPitch;
 import com.matrix.client.utils.WrapDegreesUtils;
 
@@ -25,15 +25,15 @@ public final class HunterBody {
    private long currentTick;
    private int heldKeyMask;
    private int previousKeyMask;
-   private final MinecraftClient client = MinecraftClient.getInstance();
+   private final Minecraft client = Minecraft.getInstance();
 
-   public Vec3d getVisibleAimPoint(BlockPos pos2, double eyePosValue) {
-      ClientPlayerEntity player = this.client.player;
-      return this.findVisibleFacePoint(player.getEyePos(), pos2, eyePosValue);
+   public Vec3 getVisibleAimPoint(BlockPos pos2, double eyePosValue) {
+      LocalPlayer player = this.client.player;
+      return this.findVisibleFacePoint(player.getEyePosition(), pos2, eyePosValue);
    }
 
    public void releaseStaleKeys() {
-      GameOptions options = this.client.options;
+      Options options = this.client.options;
       if (options != null) {
          int optionsValue = this.previousKeyMask & ~this.heldKeyMask;
          if (optionsValue != 0) {
@@ -46,19 +46,19 @@ public final class HunterBody {
       this.clampPitch.updateSmoothedRotation();
    }
 
-   public static KeyBinding[] getControlKeys(GameOptions gameOptions) {
-      return new KeyBinding[]{
-         gameOptions.forwardKey, gameOptions.backKey, gameOptions.leftKey, gameOptions.rightKey, gameOptions.jumpKey, gameOptions.sneakKey, gameOptions.sprintKey, gameOptions.attackKey, gameOptions.useKey, gameOptions.dropKey, gameOptions.swapHandsKey, gameOptions.inventoryKey
+   public static KeyMapping[] getControlKeys(Options gameOptions) {
+      return new KeyMapping[]{
+         gameOptions.keyUp, gameOptions.keyDown, gameOptions.keyLeft, gameOptions.keyRight, gameOptions.keyJump, gameOptions.keyShift, gameOptions.keySprint, gameOptions.keyAttack, gameOptions.keyUse, gameOptions.keyDrop, gameOptions.keySwapOffhand, gameOptions.keyInventory
       };
    }
 
    public BlockHitResult raycastForward(double missedValue) {
-      ClientPlayerEntity player = this.client.player;
-      Vec3d eyePos = player.getEyePos();
-      Vec3d add = eyePos.add(MathClampUtils.getCosSin(player.getYaw(), player.getPitch()).multiply(missedValue));
-      return this.client.world.raycast(new RaycastContext(eyePos, add, ShapeType.OUTLINE, FluidHandling.NONE, player)) instanceof BlockHitResult blockHitResult
+      LocalPlayer player = this.client.player;
+      Vec3 eyePos = player.getEyePosition();
+      Vec3 add = eyePos.add(MathClampUtils.getCosSin(player.getYRot(), player.getXRot()).scale(missedValue));
+      return this.client.level.clip(new ClipContext(eyePos, add, Block.OUTLINE, Fluid.NONE, player)) instanceof BlockHitResult blockHitResult
          ? blockHitResult
-         : BlockHitResult.createMissed(add, Direction.UP, BlockPos.ofFloored(add));
+         : BlockHitResult.miss(add, Direction.UP, BlockPos.containing(add));
    }
 
    public HunterBody() {
@@ -68,8 +68,8 @@ public final class HunterBody {
       this.clampPitch.setMaxStep(24.0F);
    }
 
-   public void moveTowardPoint(Vec3d vec, boolean yawFlag) {
-      ClientPlayerEntity player = this.client.player;
+   public void moveTowardPoint(Vec3 vec, boolean yawFlag) {
+      LocalPlayer player = this.client.player;
       if (yawFlag) {
          this.pressKeys(32);
       }
@@ -77,7 +77,7 @@ public final class HunterBody {
       double deltaX = vec.x - player.getX();
       double deltaZ = vec.z - player.getZ();
       if (!(deltaX * deltaX + deltaZ * deltaZ < 0.02)) {
-         double angle = Math.toRadians(player.getYaw());
+         double angle = Math.toRadians(player.getYRot());
          double sin = Math.sin(angle);
          double cos = Math.cos(angle);
          double yawLimit = -deltaX * sin + deltaZ * cos;
@@ -100,42 +100,42 @@ public final class HunterBody {
       this.clampPitch.applyInterpolatedAngles(deltaAngle);
    }
 
-   private static void setKeysPressed(GameOptions gameOptions, int forwardSprintValue, boolean forwardSprintFlag) {
+   private static void setKeysPressed(Options gameOptions, int forwardSprintValue, boolean forwardSprintFlag) {
       if ((forwardSprintValue & 1) != 0) {
-         ElytraAutoUtils.handleRawPressed(gameOptions.forwardKey, forwardSprintFlag);
+         ElytraAutoUtils.handleRawPressed(gameOptions.keyUp, forwardSprintFlag);
       }
 
       if ((forwardSprintValue & 2) != 0) {
-         ElytraAutoUtils.handleRawPressed(gameOptions.backKey, forwardSprintFlag);
+         ElytraAutoUtils.handleRawPressed(gameOptions.keyDown, forwardSprintFlag);
       }
 
       if ((forwardSprintValue & 4) != 0) {
-         ElytraAutoUtils.handleRawPressed(gameOptions.leftKey, forwardSprintFlag);
+         ElytraAutoUtils.handleRawPressed(gameOptions.keyLeft, forwardSprintFlag);
       }
 
       if ((forwardSprintValue & 8) != 0) {
-         ElytraAutoUtils.handleRawPressed(gameOptions.rightKey, forwardSprintFlag);
+         ElytraAutoUtils.handleRawPressed(gameOptions.keyRight, forwardSprintFlag);
       }
 
       if ((forwardSprintValue & 16) != 0) {
-         ElytraAutoUtils.handleRawPressed(gameOptions.jumpKey, forwardSprintFlag);
+         ElytraAutoUtils.handleRawPressed(gameOptions.keyJump, forwardSprintFlag);
       }
 
       if ((forwardSprintValue & 32) != 0) {
-         ElytraAutoUtils.handleRawPressed(gameOptions.sneakKey, forwardSprintFlag);
+         ElytraAutoUtils.handleRawPressed(gameOptions.keyShift, forwardSprintFlag);
       }
 
       if ((forwardSprintValue & 64) != 0) {
-         ElytraAutoUtils.handleRawPressed(gameOptions.sprintKey, forwardSprintFlag);
+         ElytraAutoUtils.handleRawPressed(gameOptions.keySprint, forwardSprintFlag);
       }
 
       if ((forwardSprintValue & 128) != 0) {
-         ElytraAutoUtils.handleRawPressed(gameOptions.useKey, forwardSprintFlag);
+         ElytraAutoUtils.handleRawPressed(gameOptions.keyUse, forwardSprintFlag);
       }
    }
 
    public void releaseKeys(int optionsValue) {
-      GameOptions options = this.client.options;
+      Options options = this.client.options;
       this.heldKeyMask &= ~optionsValue;
       this.previousKeyMask &= ~optionsValue;
       if (options != null) {
@@ -143,22 +143,22 @@ public final class HunterBody {
       }
    }
 
-   public void aimAt(Vec3d vec, int eyeLimit) {
-      ClientPlayerEntity player = this.client.player;
+   public void aimAt(Vec3 vec, int eyeLimit) {
+      LocalPlayer player = this.client.player;
       if (player != null && vec != null) {
-         float[] wrapDegrees = MathClampUtils.getWrapDegrees(player.getEyePos(), vec);
+         float[] wrapDegrees = MathClampUtils.getWrapDegrees(player.getEyePosition(), vec);
          float eyeValue = eyeLimit >= 1 ? WrapDegreesUtils.getWobbleOffset(this.currentTick, 0.25F, 0) : 0.0F;
          float eyeValue2 = eyeLimit >= 1 ? WrapDegreesUtils.getWobbleOffset(this.currentTick, 0.25F, 1) : 0.0F;
          this.clampPitch.setTargetAngles(wrapDegrees[0] + eyeValue, wrapDegrees[1] + eyeValue2, eyeLimit);
       }
    }
 
-   public static boolean isCrosshairOnBlock(MinecraftClient client, BlockPos pos2) {
-      return pos2 != null && client.crosshairTarget instanceof BlockHitResult blockHitResult && blockHitResult.getType() == Type.BLOCK && blockHitResult.getBlockPos().equals(pos2);
+   public static boolean isCrosshairOnBlock(Minecraft client, BlockPos pos2) {
+      return pos2 != null && client.hitResult instanceof BlockHitResult blockHitResult && blockHitResult.getType() == Type.BLOCK && blockHitResult.getBlockPos().equals(pos2);
    }
 
    public boolean isNearCell(BlockPos pos, double bottomCenterLimit) {
-      return this.getHorizontalDistance(Vec3d.ofBottomCenter(pos)) <= bottomCenterLimit;
+      return this.getHorizontalDistance(Vec3.atBottomCenterOf(pos)) <= bottomCenterLimit;
    }
 
    public void beginTick(long time) {
@@ -166,7 +166,7 @@ public final class HunterBody {
       this.previousKeyMask = this.heldKeyMask;
       this.heldKeyMask = 0;
       this.clampPitch.clearTarget();
-      ClientPlayerEntity player = this.client.player;
+      LocalPlayer player = this.client.player;
       if (player != null) {
          int selectedSlot = player.getInventory().getSelectedSlot();
          if (selectedSlot != this.selectedSlot) {
@@ -176,8 +176,8 @@ public final class HunterBody {
       }
    }
 
-   public double getHorizontalDistance(Vec3d vec) {
-      ClientPlayerEntity player = this.client.player;
+   public double getHorizontalDistance(Vec3 vec) {
+      LocalPlayer player = this.client.player;
       return Math.hypot(vec.x - player.getX(), vec.z - player.getZ());
    }
 
@@ -186,7 +186,7 @@ public final class HunterBody {
    }
 
    public void pressKeys(int optionsValue) {
-      GameOptions options = this.client.options;
+      Options options = this.client.options;
       if (options != null) {
          this.heldKeyMask |= optionsValue;
          setKeysPressed(options, optionsValue, true);
@@ -194,8 +194,8 @@ public final class HunterBody {
    }
 
    public void walkTowardCell(BlockPos pos, boolean groundWrapFlag, boolean groundWrapFlag2) {
-      ClientPlayerEntity player = this.client.player;
-      Vec3d bottomCenter = Vec3d.ofBottomCenter(pos);
+      LocalPlayer player = this.client.player;
+      Vec3 bottomCenter = Vec3.atBottomCenterOf(pos);
       double hypot = this.getHorizontalDistance(bottomCenter);
       boolean groundWrapFlag3 = pos.getY() < this.getFeetBlock().getY();
       if (hypot < 0.6) {
@@ -204,13 +204,13 @@ public final class HunterBody {
          }
 
          this.moveTowardPoint(bottomCenter, false);
-         if (groundWrapFlag && player.isOnGround()) {
+         if (groundWrapFlag && player.onGround()) {
             this.pressKeys(16);
          }
       } else {
          float degrees = this.getYawToward(bottomCenter);
          this.rotateTowardYaw(degrees, 12.0F, 0);
-         if (Math.abs(MathHelper.wrapDegrees(degrees - player.getYaw())) < 35.0F) {
+         if (Math.abs(Mth.wrapDegrees(degrees - player.getYRot())) < 35.0F) {
             this.pressKeys(1);
          } else {
             this.moveTowardPoint(bottomCenter, false);
@@ -220,7 +220,7 @@ public final class HunterBody {
             this.pressKeys(32);
          }
 
-         if (groundWrapFlag && player.isOnGround() && hypot < 1.5) {
+         if (groundWrapFlag && player.onGround() && hypot < 1.5) {
             this.pressKeys(16);
          }
       }
@@ -231,24 +231,24 @@ public final class HunterBody {
    }
 
    public BlockPos getFeetBlock() {
-      ClientPlayerEntity player = this.client.player;
-      return BlockPos.ofFloored(player.getX(), player.getY() + 0.6, player.getZ());
+      LocalPlayer player = this.client.player;
+      return BlockPos.containing(player.getX(), player.getY() + 0.6, player.getZ());
    }
 
-   public Vec3d findVisibleFacePoint(Vec3d vec, BlockPos pos2, double offsetSubtractFactor) {
-      ClientPlayerEntity player = this.client.player;
-      Vec3d offsetSubtract = null;
+   public Vec3 findVisibleFacePoint(Vec3 vec, BlockPos pos2, double offsetSubtractFactor) {
+      LocalPlayer player = this.client.player;
+      Vec3 offsetSubtract = null;
       double offsetSubtractValue = Double.MAX_VALUE;
 
       for (Direction direction : Direction.values()) {
-         Vec3d add = Vec3d.ofCenter(pos2).add(direction.getOffsetX() * 0.49, direction.getOffsetY() * 0.49, direction.getOffsetZ() * 0.49);
-         Vec3d subtract = vec.subtract(add);
-         if (!(subtract.x * direction.getOffsetX() + subtract.y * direction.getOffsetY() + subtract.z * direction.getOffsetZ() <= 0.0)) {
-            double squaredDistanceTo = vec.squaredDistanceTo(add);
+         Vec3 add = Vec3.atCenterOf(pos2).add(direction.getStepX() * 0.49, direction.getStepY() * 0.49, direction.getStepZ() * 0.49);
+         Vec3 subtract = vec.subtract(add);
+         if (!(subtract.x * direction.getStepX() + subtract.y * direction.getStepY() + subtract.z * direction.getStepZ() <= 0.0)) {
+            double squaredDistanceTo = vec.distanceToSqr(add);
             if (!(squaredDistanceTo > offsetSubtractFactor * offsetSubtractFactor)
                && !(squaredDistanceTo >= offsetSubtractValue)
                && !(
-                  this.client.world.raycast(new RaycastContext(vec, add, ShapeType.OUTLINE, FluidHandling.NONE, player)) instanceof BlockHitResult blockHitResult
+                  this.client.level.clip(new ClipContext(vec, add, Block.OUTLINE, Fluid.NONE, player)) instanceof BlockHitResult blockHitResult
                      && blockHitResult.getType() == Type.BLOCK
                      && !blockHitResult.getBlockPos().equals(pos2)
                )) {
@@ -262,7 +262,7 @@ public final class HunterBody {
    }
 
    public void selectHotbarSlot(int selectedSlot) {
-      ClientPlayerEntity player = this.client.player;
+      LocalPlayer player = this.client.player;
       if (player != null && selectedSlot >= 0 && selectedSlot <= 8) {
          if (player.getInventory().getSelectedSlot() != selectedSlot) {
             player.getInventory().setSelectedSlot(selectedSlot);
@@ -273,25 +273,25 @@ public final class HunterBody {
    }
 
    public void steerTowardOffset(double hungerTouchingValue, double x, boolean hungerTouchingFlag, boolean hungerTouchingFlag2) {
-      ClientPlayerEntity player = this.client.player;
+      LocalPlayer player = this.client.player;
       if (player != null) {
          float degrees = (float)Math.toDegrees(Math.atan2(-hungerTouchingValue, x));
          this.rotateTowardYaw(degrees, 8.0F, 0);
-         if (Math.abs(MathHelper.wrapDegrees(degrees - player.getYaw())) < 32.0F) {
+         if (Math.abs(Mth.wrapDegrees(degrees - player.getYRot())) < 32.0F) {
             this.pressKeys(1);
-            if (hungerTouchingFlag && player.getHungerManager().getFoodLevel() > 6) {
+            if (hungerTouchingFlag && player.getFoodData().getFoodLevel() > 6) {
                this.pressKeys(64);
             }
          }
 
-         if (hungerTouchingFlag2 && (player.isOnGround() || player.isTouchingWater())) {
+         if (hungerTouchingFlag2 && (player.onGround() || player.isInWater())) {
             this.pressKeys(16);
          }
       }
    }
 
    public void endTick() {
-      GameOptions options = this.client.options;
+      Options options = this.client.options;
       int clampOptionsValue = this.heldKeyMask | this.previousKeyMask;
       this.heldKeyMask = 0;
       this.previousKeyMask = 0;
@@ -302,25 +302,25 @@ public final class HunterBody {
       this.clampPitch.clearTargetAndOverride();
    }
 
-   public boolean isLookingToward(Vec3d vec, float degrees) {
-      ClientPlayerEntity player = this.client.player;
-      Vec3d subtract = vec.subtract(player.getEyePos());
+   public boolean isLookingToward(Vec3 vec, float degrees) {
+      LocalPlayer player = this.client.player;
+      Vec3 subtract = vec.subtract(player.getEyePosition());
       double varLength = subtract.length();
       if (varLength < 1.0E-4) {
          return true;
       } else {
-         Vec3d cosSin = MathClampUtils.getCosSin(player.getYaw(), player.getPitch());
-         return cosSin.dotProduct(subtract) / varLength >= Math.cos(Math.toRadians(degrees));
+         Vec3 cosSin = MathClampUtils.getCosSin(player.getYRot(), player.getXRot());
+         return cosSin.dot(subtract) / varLength >= Math.cos(Math.toRadians(degrees));
       }
    }
 
-   public float getYawToward(Vec3d vec) {
-      ClientPlayerEntity player = this.client.player;
+   public float getYawToward(Vec3 vec) {
+      LocalPlayer player = this.client.player;
       return (float)Math.toDegrees(Math.atan2(-(vec.x - player.getX()), vec.z - player.getZ()));
    }
 
    public boolean isSlotSelectedAndSettled(int selectedSlotValue) {
-      ClientPlayerEntity player = this.client.player;
+      LocalPlayer player = this.client.player;
       return player != null && player.getInventory().getSelectedSlot() == selectedSlotValue && this.currentTick - this.lastSlotSwitchTick >= 1L;
    }
 }

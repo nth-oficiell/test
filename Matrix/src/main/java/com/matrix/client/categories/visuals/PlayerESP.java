@@ -14,15 +14,15 @@ import com.matrix.client.render.VertexBuilderUtils;
 import java.awt.Color;
 import java.util.HashMap;
 import java.util.Map;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Camera;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import ai.auth.Module;
 import com.matrix.client.utils.IconsPngType;
+import com.mojang.blaze3d.vertex.PoseStack;
 
 public class PlayerESP extends Module {
    private final BooleanSetting booleanBase;
@@ -37,8 +37,8 @@ public class PlayerESP extends Module {
    private final BooleanSetting tracers;
    private final BooleanSetting filledOutline;
 
-   private void handleMultiplySubtract(MatrixStack matrices, PlayerEntity player, double lerp, double y, double lerp2, float delta, int multiplySubtractValue, int vertexBuilderValue, float z22, boolean multiplySubtractFlag) {
-      Matrix4f positionMatrix = matrices.peek().getPositionMatrix();
+   private void handleMultiplySubtract(PoseStack matrices, Player player, double lerp, double y, double lerp2, float delta, int multiplySubtractValue, int vertexBuilderValue, float z22, boolean multiplySubtractFlag) {
+      Matrix4f positionMatrix = matrices.last().pose();
       PlayerESP.Swing ifAbsent = this.skeletonDrawsMap.computeIfAbsent(player.getId(), pzx -> {
          PlayerESP.Swing swing = new PlayerESP.Swing();
          swing.lerpMultiplySubtract = lerp;
@@ -60,54 +60,54 @@ public class PlayerESP extends Module {
       ifAbsent.swingAngle += multiplySubtractFactor3 * multiplySubtractDivisor * 3.4;
       double angle = ifAbsent.swingAngle;
       double multiplySubtractAmount = ifAbsent.multiplySubtractAmount;
-      float degrees = MathHelper.lerpAngleDegrees(delta, player.lastBodyYaw, player.bodyYaw);
-      float lerpAngleDegrees = MathHelper.lerpAngleDegrees(delta, player.lastHeadYaw, player.headYaw);
+      float degrees = Mth.rotLerp(delta, player.yBodyRotO, player.yBodyRot);
+      float lerpAngleDegrees = Mth.rotLerp(delta, player.yHeadRotO, player.yHeadRot);
       double radians = Math.toRadians(degrees);
       double radians3 = Math.toRadians(lerpAngleDegrees);
-      double radians4 = Math.toRadians(MathHelper.lerp(delta, player.lastPitch, player.getPitch()));
-      Vec3d vec3d = new Vec3d(-Math.sin(radians), 0.0, Math.cos(radians));
-      Vec3d vec3d2 = new Vec3d(-Math.cos(radians), 0.0, -Math.sin(radians));
-      Vec3d vec3d3 = new Vec3d(-Math.sin(radians3), 0.0, Math.cos(radians3));
-      Vec3d vec3d4 = new Vec3d(lerp, y, lerp2);
+      double radians4 = Math.toRadians(Mth.lerp(delta, player.xRotO, player.getXRot()));
+      Vec3 vec3d = new Vec3(-Math.sin(radians), 0.0, Math.cos(radians));
+      Vec3 vec3d2 = new Vec3(-Math.cos(radians), 0.0, -Math.sin(radians));
+      Vec3 vec3d3 = new Vec3(-Math.sin(radians3), 0.0, Math.cos(radians3));
+      Vec3 vec3d4 = new Vec3(lerp, y, lerp2);
       String name = player.getPose().name();
       boolean multiplySubtractFlag2 = name.equals("SWIMMING") || name.equals("GLIDING") || name.equals("FALL_FLYING");
-      boolean multiplySubtractFlag3 = !multiplySubtractFlag2 && (name.equals("CROUCHING") || player.isSneaking());
-      boolean vehicle = player.hasVehicle();
-      Vec3d vec3d5;
-      Vec3d vec3d6;
-      Vec3d vec3d7;
-      Vec3d vec3d8;
-      Vec3d vec3d9;
-      Vec3d vec3d10;
-      Vec3d vec3d11;
-      Vec3d vec3d12;
-      Vec3d vec3d13;
-      Vec3d vec3d14;
-      Vec3d vec3d15;
+      boolean multiplySubtractFlag3 = !multiplySubtractFlag2 && (name.equals("CROUCHING") || player.isShiftKeyDown());
+      boolean vehicle = player.isPassenger();
+      Vec3 vec3d5;
+      Vec3 vec3d6;
+      Vec3 vec3d7;
+      Vec3 vec3d8;
+      Vec3 vec3d9;
+      Vec3 vec3d10;
+      Vec3 vec3d11;
+      Vec3 vec3d12;
+      Vec3 vec3d13;
+      Vec3 vec3d14;
+      Vec3 vec3d15;
       if (multiplySubtractFlag2) {
          vec3d5 = vec3d4.add(0.0, 0.35, 0.0);
-         vec3d6 = vec3d5.add(vec3d.multiply(0.66));
-         vec3d7 = vec3d6.add(vec3d.multiply(0.24)).add(0.0, 0.06, 0.0);
-         vec3d8 = vec3d6.subtract(vec3d2.multiply(0.26));
-         vec3d9 = vec3d6.add(vec3d2.multiply(0.26));
-         vec3d10 = vec3d5.subtract(vec3d2.multiply(0.11));
-         vec3d11 = vec3d5.add(vec3d2.multiply(0.11));
+         vec3d6 = vec3d5.add(vec3d.scale(0.66));
+         vec3d7 = vec3d6.add(vec3d.scale(0.24)).add(0.0, 0.06, 0.0);
+         vec3d8 = vec3d6.subtract(vec3d2.scale(0.26));
+         vec3d9 = vec3d6.add(vec3d2.scale(0.26));
+         vec3d10 = vec3d5.subtract(vec3d2.scale(0.11));
+         vec3d11 = vec3d5.add(vec3d2.scale(0.11));
          double y2 = Math.sin(angle) * multiplySubtractAmount * 0.25;
-         vec3d12 = vec3d8.subtract(vec3d2.multiply(0.18)).subtract(vec3d.multiply(0.45)).add(0.0, 0.05, 0.0);
-         vec3d13 = vec3d9.add(vec3d2.multiply(0.18)).subtract(vec3d.multiply(0.45)).add(0.0, 0.05, 0.0);
-         vec3d14 = vec3d10.subtract(vec3d.multiply(0.7)).add(0.0, y2, 0.0);
-         vec3d15 = vec3d11.subtract(vec3d.multiply(0.7)).add(0.0, -y2, 0.0);
+         vec3d12 = vec3d8.subtract(vec3d2.scale(0.18)).subtract(vec3d.scale(0.45)).add(0.0, 0.05, 0.0);
+         vec3d13 = vec3d9.add(vec3d2.scale(0.18)).subtract(vec3d.scale(0.45)).add(0.0, 0.05, 0.0);
+         vec3d14 = vec3d10.subtract(vec3d.scale(0.7)).add(0.0, y2, 0.0);
+         vec3d15 = vec3d11.subtract(vec3d.scale(0.7)).add(0.0, -y2, 0.0);
       } else {
          double y3 = multiplySubtractFlag3 ? 0.62 : 0.72;
          double multiplySubtractFactor4 = 0.66;
          double angle5 = multiplySubtractFlag3 ? 0.5 : 0.0;
          vec3d5 = vec3d4.add(0.0, y3, 0.0);
-         vec3d6 = vec3d5.add(vec3d.multiply(multiplySubtractFactor4 * Math.sin(angle5))).add(0.0, multiplySubtractFactor4 * Math.cos(angle5), 0.0);
-         vec3d7 = vec3d6.add(0.0, 0.22 * Math.cos(radians4), 0.0).add(vec3d3.multiply(0.22 * Math.sin(radians4)));
-         vec3d8 = vec3d6.subtract(vec3d2.multiply(0.28));
-         vec3d9 = vec3d6.add(vec3d2.multiply(0.28));
-         vec3d10 = vec3d5.subtract(vec3d2.multiply(0.11));
-         vec3d11 = vec3d5.add(vec3d2.multiply(0.11));
+         vec3d6 = vec3d5.add(vec3d.scale(multiplySubtractFactor4 * Math.sin(angle5))).add(0.0, multiplySubtractFactor4 * Math.cos(angle5), 0.0);
+         vec3d7 = vec3d6.add(0.0, 0.22 * Math.cos(radians4), 0.0).add(vec3d3.scale(0.22 * Math.sin(radians4)));
+         vec3d8 = vec3d6.subtract(vec3d2.scale(0.28));
+         vec3d9 = vec3d6.add(vec3d2.scale(0.28));
+         vec3d10 = vec3d5.subtract(vec3d2.scale(0.11));
+         vec3d11 = vec3d5.add(vec3d2.scale(0.11));
          double multiplySubtractValue5 = vehicle ? 1.35 : Math.sin(angle) * multiplySubtractAmount * 0.85;
          double multiplySubtractValue6 = Math.sin(angle) * multiplySubtractAmount * 0.6 + (multiplySubtractFlag3 ? 0.35 : 0.0);
          vec3d15 = getMultiply(vec3d11, vec3d, 0.72, multiplySubtractValue5);
@@ -129,7 +129,7 @@ public class PlayerESP extends Module {
       if (multiplySubtractFlag) {
          float multiplySubtractValue7 = z22 * 2.5F + 3.0F;
 
-         for (Vec3d vec3d16 : new Vec3d[]{vec3d7, vec3d12, vec3d13, vec3d5, vec3d14, vec3d15}) {
+         for (Vec3 vec3d16 : new Vec3[]{vec3d7, vec3d12, vec3d13, vec3d5, vec3d14, vec3d15}) {
             VertexBuilderUtils.handle(positionMatrix, vec3d16, vec3d16.add(0.0, 0.003, 0.0), vertexBuilderValue, multiplySubtractValue7);
          }
       }
@@ -138,12 +138,12 @@ public class PlayerESP extends Module {
    public boolean canGlowOutline(Entity entity) {
       return this.isEnabled()
          && this.enumHelper.getCurrentOption().equals("Outline Glow")
-         && entity instanceof PlayerEntity
+         && entity instanceof Player
          && (entity != mc.player || ClampMatrixUtils.isInstanceScreen());
    }
 
-   private static void handlePeekPosition(MatrixStack matrices, float peekPositionValue, float f2, float amountForDouble, float normalLineValue, float f5, float f6, Color color, int blockOverlayValue) {
-      Matrix4f positionMatrix = matrices.peek().getPositionMatrix();
+   private static void handlePeekPosition(PoseStack matrices, float peekPositionValue, float f2, float amountForDouble, float normalLineValue, float f5, float f6, Color color, int blockOverlayValue) {
+      Matrix4f positionMatrix = matrices.last().pose();
       VertexBuilderUtils.handle(positionMatrix, peekPositionValue, f2, amountForDouble, normalLineValue, f5, f6, color.getRGB(), blockOverlayValue);
    }
 
@@ -152,8 +152,8 @@ public class PlayerESP extends Module {
       return new Color(color.getRed(), color.getGreen(), color.getBlue(), alpha2);
    }
 
-   private static void handlePeekPositionForMatrixStackFloat(MatrixStack matrices, float peekPositionValue, float deltaY, float amountForDouble, float vertexBuilderValue, float y, float peekPositionValue6, Color color, int peekPositionValue7) {
-      Matrix4f positionMatrix = matrices.peek().getPositionMatrix();
+   private static void handlePeekPositionForMatrixStackFloat(PoseStack matrices, float peekPositionValue, float deltaY, float amountForDouble, float vertexBuilderValue, float y, float peekPositionValue6, Color color, int peekPositionValue7) {
+      Matrix4f positionMatrix = matrices.last().pose();
       int rgb = color.getRGB();
       float z22 = peekPositionValue7;
       float peekPositionValue8 = (vertexBuilderValue - peekPositionValue) * 0.25F;
@@ -187,28 +187,28 @@ public class PlayerESP extends Module {
 
    @Override
    public void onRender3D(QueueCommand queueCommand) {
-      if (mc.world != null && mc.player != null) {
+      if (mc.level != null && mc.player != null) {
          String formatText = this.enumHelper.getCurrentOption();
          Color releaseRight = getReleaseRight(this.cornerAlpha.getValue());
          Color releaseRight2 = getReleaseRight(this.integerHelper.getValue());
          Color releaseRight3 = getReleaseRight(255);
          Color color = new Color(255, 255, 255, 235);
 
-         for (PlayerEntity playerEntity : FrameSnapshot.players()) {
+         for (Player playerEntity : FrameSnapshot.players()) {
             if ((playerEntity != mc.player || ClampMatrixUtils.isInstanceScreen()) && !FriendNameStore.canFlag(playerEntity)) {
-               Camera camera = mc.gameRenderer.getCamera();
-               queueCommand.matrices.push();
+               Camera camera = mc.gameRenderer.getMainCamera();
+               queueCommand.matrices.pushPose();
                if (camera != null) {
-                  Vec3d cameraPos = camera.getCameraPos();
+                  Vec3 cameraPos = camera.position();
                   queueCommand.matrices.translate(-cameraPos.x, -cameraPos.y, -cameraPos.z);
                }
 
                float tickProgress = queueCommand.tickProgress;
-               double lerp = MathHelper.lerp((double)tickProgress, playerEntity.lastX, playerEntity.getX());
-               double lerp2 = MathHelper.lerp((double)tickProgress, playerEntity.lastY, playerEntity.getY());
-               double lerp3 = MathHelper.lerp((double)tickProgress, playerEntity.lastZ, playerEntity.getZ());
-               float widthScaled = playerEntity.getWidth() / 2.0F;
-               float height = playerEntity.getHeight();
+               double lerp = Mth.lerp((double)tickProgress, playerEntity.xo, playerEntity.getX());
+               double lerp2 = Mth.lerp((double)tickProgress, playerEntity.yo, playerEntity.getY());
+               double lerp3 = Mth.lerp((double)tickProgress, playerEntity.zo, playerEntity.getZ());
+               float widthScaled = playerEntity.getBbWidth() / 2.0F;
+               float height = playerEntity.getBbHeight();
                float playerEspValue = (float)lerp - widthScaled;
                float deltaY = (float)lerp2;
                float playerEspValue3 = (float)lerp3 - widthScaled;
@@ -247,10 +247,10 @@ public class PlayerESP extends Module {
                }
 
                if (this.tracers.isEnabled() && camera != null) {
-                  VectorDotUtils.handle(lerp, lerp2 + playerEntity.getHeight() * 0.5, lerp3, releaseRight3.getRGB(), 1.0F);
+                  VectorDotUtils.handle(lerp, lerp2 + playerEntity.getBbHeight() * 0.5, lerp3, releaseRight3.getRGB(), 1.0F);
                }
 
-               queueCommand.matrices.pop();
+               queueCommand.matrices.popPose();
             }
          }
 
@@ -264,8 +264,8 @@ public class PlayerESP extends Module {
       }
    }
 
-   private static Vec3d getMultiply(Vec3d vec, Vec3d vec2, double multiplyFactor, double angle) {
-      return vec.add(vec2.multiply(multiplyFactor * Math.sin(angle))).add(0.0, -multiplyFactor * Math.cos(angle), 0.0);
+   private static Vec3 getMultiply(Vec3 vec, Vec3 vec2, double multiplyFactor, double angle) {
+      return vec.add(vec2.scale(multiplyFactor * Math.sin(angle))).add(0.0, -multiplyFactor * Math.cos(angle), 0.0);
    }
 
    public int getReleaseRight() {
@@ -273,8 +273,8 @@ public class PlayerESP extends Module {
       return 0xFF000000 | color.getRed() << 16 | color.getGreen() << 8 | color.getBlue();
    }
 
-   private static void handlePeekPosition(MatrixStack matrices, float peekPositionValue, float deltaY, float peekPositionValue3, float vertexColorValue, float y, float amountForDouble, Color color) {
-      Matrix4f positionMatrix = matrices.peek().getPositionMatrix();
+   private static void handlePeekPosition(PoseStack matrices, float peekPositionValue, float deltaY, float peekPositionValue3, float vertexColorValue, float y, float amountForDouble, Color color) {
+      Matrix4f positionMatrix = matrices.last().pose();
       VertexBuilderUtils.handle(
          positionMatrix,
          peekPositionValue,
@@ -291,17 +291,17 @@ public class PlayerESP extends Module {
    }
 
    private static void handleHealthCos(
-      MatrixStack matrices, PlayerEntity playerEntity, double healthCosValue, double healthCosValue2, double healthCosValue3, float widthScaled, float healthCosFactor, Camera camera, int healthCosValue5
+      PoseStack matrices, Player playerEntity, double healthCosValue, double healthCosValue2, double healthCosValue3, float widthScaled, float healthCosFactor, Camera camera, int healthCosValue5
    ) {
       float maxMaxHealth = Math.max(1.0F, playerEntity.getMaxHealth());
-      float clamp = MathHelper.clamp(playerEntity.getHealth() / maxMaxHealth, 0.0F, 1.0F);
-      float angle = camera.getYaw() * (float) (Math.PI / 180.0);
+      float clamp = Mth.clamp(playerEntity.getHealth() / maxMaxHealth, 0.0F, 1.0F);
+      float angle = camera.yRot() * (float) (Math.PI / 180.0);
       float lineWidthOffset = widthScaled + 0.18F;
-      float vertexBuilderValue = (float)healthCosValue + MathHelper.cos(angle) * lineWidthOffset;
-      float amountForDouble = (float)healthCosValue3 + MathHelper.sin(angle) * lineWidthOffset;
+      float vertexBuilderValue = (float)healthCosValue + Mth.cos(angle) * lineWidthOffset;
+      float amountForDouble = (float)healthCosValue3 + Mth.sin(angle) * lineWidthOffset;
       float deltaY = (float)healthCosValue2;
       float y = deltaY + healthCosFactor;
-      Matrix4f positionMatrix = matrices.peek().getPositionMatrix();
+      Matrix4f positionMatrix = matrices.last().pose();
       float max9 = Math.max(3.0F, healthCosValue5 + 2.0F);
       float z22 = Math.max(1.5F, healthCosValue5 + 0.5F);
       VertexBuilderUtils.handleForMatrix4fFloat(positionMatrix, vertexBuilderValue, deltaY, amountForDouble, vertexBuilderValue, y, amountForDouble, -939524096, max9);

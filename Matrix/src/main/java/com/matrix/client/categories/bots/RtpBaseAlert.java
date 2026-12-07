@@ -9,10 +9,10 @@ import com.matrix.client.config.StringBase;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.SpawnGroup;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.player.Player;
 import ai.auth.Module;
 import ai.auth.ModuleRegistry;
 import com.matrix.client.categories.donutsmp.DeepPlayerFinder;
@@ -69,7 +69,7 @@ public class RtpBaseAlert extends Module {
 
    @Override
    protected void onReset() {
-      if (mc.world != null && mc.player != null) {
+      if (mc.level != null && mc.player != null) {
          if (this.firstRtpPending) {
             this.firstRtpPending = false;
             this.sendRtpCommand(this.west.getCurrentOption());
@@ -81,7 +81,7 @@ public class RtpBaseAlert extends Module {
                double z = mc.player.getZ();
 
                for (Entity entity : FrameSnapshot.entities()) {
-                  if (entity.getType().getSpawnGroup() == SpawnGroup.MONSTER) {
+                  if (entity.getType().getCategory() == MobCategory.MONSTER) {
                      double iIiFactor = entity.getX() - x;
                      double iIiFactor2 = entity.getY() - y;
                      double iIiFactor3 = entity.getZ() - z;
@@ -95,7 +95,7 @@ public class RtpBaseAlert extends Module {
 
             if (this.stopOnPlayer.isEnabled() && !this.paused && !this.justResumed) {
                for (Entity getEntitiesItem : FrameSnapshot.entities()) {
-                  if (getEntitiesItem instanceof PlayerEntity && getEntitiesItem != mc.player) {
+                  if (getEntitiesItem instanceof Player && getEntitiesItem != mc.player) {
                      String iIiText = getEntitiesItem.getName().getString();
                      boolean iIiFlag = false;
 
@@ -123,7 +123,7 @@ public class RtpBaseAlert extends Module {
 
                if (!this.resumeCountdownActive) {
                   for (Entity entity3 : FrameSnapshot.entities()) {
-                     if (entity3 instanceof PlayerEntity && entity3 != mc.player) {
+                     if (entity3 instanceof Player && entity3 != mc.player) {
                         String fastSmoothText = entity3.getName().getString();
 
                         for (String iIiText4 : this.getTpaHereNames()) {
@@ -244,7 +244,7 @@ public class RtpBaseAlert extends Module {
 
    private void sendInfoMessage(String messageLiteralText) {
       if (mc.player != null) {
-         mc.player.sendMessage(Text.literal("\u00a7b[RTP Base Alert]\u00a7r " + messageLiteralText), false);
+         mc.player.displayClientMessage(Component.literal("\u00a7b[RTP Base Alert]\u00a7r " + messageLiteralText), false);
       }
    }
 
@@ -327,8 +327,8 @@ public class RtpBaseAlert extends Module {
    }
 
    private void sendChatCommand(String networkText) {
-      if (mc.player != null && mc.player.networkHandler != null) {
-         mc.player.networkHandler.sendChatCommand(networkText);
+      if (mc.player != null && mc.player.connection != null) {
+         mc.player.connection.sendCommand(networkText);
       }
    }
 
@@ -336,8 +336,8 @@ public class RtpBaseAlert extends Module {
       this.disconnecting = true;
       this.sendInfoMessage("Disconnecting - " + networkText);
       this.setEnabled(false);
-      if (mc.getNetworkHandler() != null) {
-         mc.getNetworkHandler().getConnection().disconnect(Text.literal("[RTP Base Alert] " + networkText));
+      if (mc.getConnection() != null) {
+         mc.getConnection().getConnection().disconnect(Component.literal("[RTP Base Alert] " + networkText));
       }
    }
 
@@ -357,7 +357,7 @@ public class RtpBaseAlert extends Module {
 
    private void sendWarningMessage(String messageLiteralText) {
       if (mc.player != null) {
-         mc.player.sendMessage(Text.literal("\u00a7e[RTP Base Alert]\u00a7r " + messageLiteralText), false);
+         mc.player.displayClientMessage(Component.literal("\u00a7e[RTP Base Alert]\u00a7r " + messageLiteralText), false);
       }
    }
 }

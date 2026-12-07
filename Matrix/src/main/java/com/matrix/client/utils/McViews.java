@@ -1,17 +1,17 @@
 package com.matrix.client.utils;
 
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.Heightmap.Type;
-import net.minecraft.world.World;
 import com.matrix.client.utils.StandFinder;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.levelgen.Heightmap.Types;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.HunterBody;
 import com.matrix.client.utils.Cells;
 import com.matrix.client.utils.FleePlanner;
 
 public final class McViews {
    public static StandFinder.Sight getSight(HunterBody hunterBody) {
-      return (x, y, z, x2, bodyx, z2) -> hunterBody.findVisibleFacePoint(new Vec3d(x, y, z), new BlockPos(x2, bodyx, z2), 4.5) != null;
+      return (x, y, z, x2, bodyx, z2) -> hunterBody.findVisibleFacePoint(new Vec3(x, y, z), new BlockPos(x2, bodyx, z2), 4.5) != null;
    }
 
    public static boolean isSafeStandSpot(Cells cells, int mcViewsValue, int topY, int unpackLongZ) {
@@ -25,9 +25,9 @@ public final class McViews {
       }
    }
 
-   public static BlockPos getSurfaceStandPos(Cells cells, World world, int x2, int z2) {
-      if (world != null && world.getChunkManager().getWorldChunk(x2 >> 4, z2 >> 4) != null) {
-         int topY = world.getTopY(Type.MOTION_BLOCKING_NO_LEAVES, x2, z2);
+   public static BlockPos getSurfaceStandPos(Cells cells, Level world, int x2, int z2) {
+      if (world != null && world.getChunkSource().getChunkNow(x2 >> 4, z2 >> 4) != null) {
+         int topY = world.getHeight(Types.MOTION_BLOCKING_NO_LEAVES, x2, z2);
          return isSafeStandSpot(cells, x2, topY, z2) ? new BlockPos(x2, topY, z2) : null;
       } else {
          return null;

@@ -4,14 +4,14 @@ import com.matrix.client.MatrixClient;
 import com.matrix.client.render.MatrixRoundedUtils;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 import com.matrix.client.categories.misc.FakeCoordinates;
 import com.matrix.client.categories.misc.NameProtect;
 import com.matrix.client.categories.settings.Notifications;
 import com.matrix.client.categories.visuals.ShowHUD;
 import com.matrix.client.utils.CardStatusUtilsFlag;
+import com.mojang.blaze3d.vertex.PoseStack;
 
 public class DisabledEnabled {
    private static final String MODULE_DISABLED = "Module Disabled";
@@ -22,7 +22,7 @@ public class DisabledEnabled {
    private static final DisabledEnabled INSTANCE = new DisabledEnabled();
    private final List<CrossMatrix> disabledEnabledItems = new ArrayList<>();
    private static final String MODULE_ENABLED = "Module Enabled";
-   private final MatrixStack matrixStack = new MatrixStack();
+   private final PoseStack matrixStack = new PoseStack();
    private static final String ENABLED_SUFFIX = " enabled";
 
    public AutoCloseable getDisabledEnabled() {
@@ -34,7 +34,7 @@ public class DisabledEnabled {
       };
    }
 
-   public void renderScaledWindow(DrawContext context) {
+   public void renderScaledWindow(GuiGraphics context) {
       this.disabledEnabledItems.removeIf(CrossMatrix::isTimeFlag);
       if (!this.disabledEnabledItems.isEmpty()) {
          if (!Notifications.isInstanceBase()) {
@@ -43,23 +43,23 @@ public class DisabledEnabled {
             }
          }
 
-         MinecraftClient instance = MinecraftClient.getInstance();
-         double scaleFactor = instance.getWindow().getScaleFactor();
-         int calculateScaleFactor = instance.getWindow().calculateScaleFactor(ShowHUD.getMax(instance), instance.forcesUnicodeFont());
+         Minecraft instance = Minecraft.getInstance();
+         double scaleFactor = instance.getWindow().getGuiScale();
+         int calculateScaleFactor = instance.getWindow().calculateScale(ShowHUD.getMax(instance), instance.isEnforceUnicode());
          float scaledWindowDivisor = (float)(calculateScaleFactor / scaleFactor);
          boolean scaledWindowFlag = Math.abs(scaledWindowDivisor - 1.0F) > 1.0E-4F;
          int scaledWidth;
          int scaledHeight;
          if (scaledWindowFlag) {
-            scaledWidth = Math.round(instance.getWindow().getScaledWidth() / scaledWindowDivisor);
-            scaledHeight = Math.round(instance.getWindow().getScaledHeight() / scaledWindowDivisor);
+            scaledWidth = Math.round(instance.getWindow().getGuiScaledWidth() / scaledWindowDivisor);
+            scaledHeight = Math.round(instance.getWindow().getGuiScaledHeight() / scaledWindowDivisor);
          } else {
-            scaledWidth = instance.getWindow().getScaledWidth();
-            scaledHeight = instance.getWindow().getScaledHeight();
+            scaledWidth = instance.getWindow().getGuiScaledWidth();
+            scaledHeight = instance.getWindow().getGuiScaledHeight();
          }
 
-         MatrixStack matrixStack = MatrixClient.fontManager.getMatrixStack();
-         MatrixStack matrixStack2 = MatrixPeekUtilsRender.getMatrixStack();
+         PoseStack matrixStack = MatrixClient.fontManager.getMatrixStack();
+         PoseStack matrixStack2 = MatrixPeekUtilsRender.getMatrixStack();
          MatrixClient.fontManager.setMatrixStack(this.matrixStack);
          MatrixPeekUtilsRender.handleMatrixStack(this.matrixStack);
          if (scaledWindowFlag) {

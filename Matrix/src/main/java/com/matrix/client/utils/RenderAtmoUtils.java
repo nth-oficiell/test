@@ -4,13 +4,16 @@ import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.platform.DepthTestFunction;
+import com.mojang.blaze3d.shaders.UniformType;
 import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.systems.RenderSystem.ShapeIndexBuffer;
+import com.mojang.blaze3d.systems.RenderSystem.AutoStorageIndexBuffer;
 import com.mojang.blaze3d.textures.FilterMode;
-import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormat.Mode;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.Locale;
@@ -19,16 +22,13 @@ import java.util.OptionalInt;
 import java.util.function.Supplier;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.Framebuffer;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.gl.UniformType;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
@@ -186,7 +186,7 @@ public final class RenderAtmoUtils {
    private static void handleRenderMatrix(WorldRenderContext worldRenderContext) {
       if (!lateRenderActive && installRegisterSettings != null && !lateRenderFlag) {
          try {
-            MATRIX4_FMATRIX4F.set(RenderSystem.getModelViewMatrix()).mul(worldRenderContext.matrices().peek().getPositionMatrix());
+            MATRIX4_FMATRIX4F.set(RenderSystem.getModelViewMatrix()).mul(worldRenderContext.matrices().last().pose());
             handleMinTime(null);
             renderFlag = true;
          } catch (Throwable e) {
@@ -382,7 +382,7 @@ public final class RenderAtmoUtils {
       if (booleanValue == null) {
          boolean booleanValue2;
          try {
-            booleanValue2 = VertexFormats.POSITION_TEXTURE_COLOR_LIGHT.getVertexSize() == 28
+            booleanValue2 = DefaultVertexFormat.PARTICLE.getVertexSize() == 28
                && ByteOrder.nativeOrder() == ByteOrder.LITTLE_ENDIAN
                && RenderSystem.getDevice().precompilePipeline(RenderAtmoUtils.Gpu.build).isValid();
          } catch (Throwable e) {
@@ -451,14 +451,14 @@ public final class RenderAtmoUtils {
    }
 
    private static void handleMinTime(GpuBufferSlice gpuBufferSlice) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      ClientWorld world = instance.world;
-      ClientPlayerEntity player = instance.player;
+      Minecraft instance = Minecraft.getInstance();
+      ClientLevel world = instance.level;
+      LocalPlayer player = instance.player;
       if (world != null && player != null && !DirExtractionUtils.isFlag()) {
          long nanoTime = System.nanoTime();
          float atmoValue = lastNanoTime == 0L ? 0.0F : (float)Math.min(0.25, (nanoTime - lastNanoTime) / 1.0E9);
          lastNanoTime = nanoTime;
-         boolean atmoFlag = installRegisterSettings.isFlag() && world.getDimension().hasSkyLight() && !world.getDimension().hasCeiling();
+         boolean atmoFlag = installRegisterSettings.isFlag() && world.dimensionType().hasSkyLight() && !world.dimensionType().hasCeiling();
          int rosePetals = installRegisterSettings.getRosePetals();
          boolean atmoFlag2 = atmoFlag && rosePetals == 0;
          boolean atmoFlag3 = atmoFlag && rosePetals == 1;
@@ -483,15 +483,15 @@ public final class RenderAtmoUtils {
             float atmoValue2 = getAmount(installRegisterSettings.getInteger());
             float atmoValue3 = getAmount(installRegisterSettings.getIntegerHelper());
             PetalsAmounts.handle(atmoCount, atmoValue2, WIND_OFFSETS);
-            Camera camera = instance.gameRenderer.getCamera();
-            Vec3d cameraPos = camera.getCameraPos();
+            Camera camera = instance.gameRenderer.getMainCamera();
+            Vec3 cameraPos = camera.position();
             double x = cameraPos.x;
             double y = cameraPos.y;
             double z = cameraPos.z;
-            float tickProgress = instance.getRenderTickCounter().getTickProgress(false);
-            double atmoValue4 = player.lastX + (player.getX() - player.lastX) * tickProgress;
-            double atmoValue5 = player.lastY + (player.getY() - player.lastY) * tickProgress;
-            double atmoValue6 = player.lastZ + (player.getZ() - player.lastZ) * tickProgress;
+            float tickProgress = instance.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+            double atmoValue4 = player.xo + (player.getX() - player.xo) * tickProgress;
+            double atmoValue5 = player.yo + (player.getY() - player.yo) * tickProgress;
+            double atmoValue6 = player.zo + (player.getZ() - player.zo) * tickProgress;
             handleAmountFlag(atmoValue4, atmoValue5, atmoValue6, atmoValue);
             mutableActive = true;
             WORLD_MUTABLE.handleTimesWorld(world);
@@ -514,7 +514,7 @@ public final class RenderAtmoUtils {
             MATRIX4_FMATRIX4F.normalizedPositiveX(VECTOR3F);
             MATRIX4_FMATRIX4F.normalizedPositiveY(VECTOR3F3);
             MATRIX4_FMATRIX4F.normalizedPositiveZ(VECTOR3F4);
-            float maxFramebufferHeight = Math.max(1, instance.getWindow().getFramebufferHeight());
+            float maxFramebufferHeight = Math.max(1, instance.getWindow().getHeight());
             float degrees = FovOptionsUtils.getValue();
             if (!(degrees > 1.0F) || !(degrees < 179.0F)) {
                degrees = 70.0F;
@@ -551,7 +551,7 @@ public final class RenderAtmoUtils {
       }
    }
 
-   private static void handleBufferDynamic(MinecraftClient client, int bufferDynamicValue, GpuBufferSlice gpuBufferSlice) {
+   private static void handleBufferDynamic(Minecraft client, int bufferDynamicValue, GpuBufferSlice gpuBufferSlice) {
       int orderLimit = bufferDynamicValue * 4 * 28;
       int atmoValue32 = atmoValue;
       atmoValue = (atmoValue + 1) % 3;
@@ -567,13 +567,13 @@ public final class RenderAtmoUtils {
       commandEncoder.writeToBuffer(gpuBuffer.slice(0L, orderLimit), memAlloc);
       memAlloc.clear();
       int quadsScaled = bufferDynamicValue * 6;
-      ShapeIndexBuffer sequentialBuffer = RenderSystem.getSequentialBuffer(DrawMode.QUADS);
-      GpuBuffer indexBuffer = sequentialBuffer.getIndexBuffer(quadsScaled);
-      GpuBufferSlice write = RenderSystem.getDynamicUniforms().write(MATRIX4_FMATRIX4F, VECTOR4F, VECTOR3_FVECTOR3F, MATRIX4F);
-      Framebuffer framebuffer = client.getFramebuffer();
+      AutoStorageIndexBuffer sequentialBuffer = RenderSystem.getSequentialBuffer(Mode.QUADS);
+      GpuBuffer indexBuffer = sequentialBuffer.getBuffer(quadsScaled);
+      GpuBufferSlice write = RenderSystem.getDynamicUniforms().writeTransform(MATRIX4_FMATRIX4F, VECTOR4F, VECTOR3_FVECTOR3F, MATRIX4F);
+      RenderTarget framebuffer = client.getMainRenderTarget();
 
       try (RenderPass renderPass = commandEncoder.createRenderPass(
-            SUPPLIER, framebuffer.getColorAttachmentView(), OptionalInt.empty(), framebuffer.getDepthAttachmentView(), OptionalDouble.empty()
+            SUPPLIER, framebuffer.getColorTextureView(), OptionalInt.empty(), framebuffer.getDepthTextureView(), OptionalDouble.empty()
          )) {
          renderPass.setPipeline(RenderAtmoUtils.Gpu.build);
          RenderSystem.bindDefaultUniforms(renderPass);
@@ -582,9 +582,9 @@ public final class RenderAtmoUtils {
          }
 
          renderPass.setUniform("DynamicTransforms", write);
-         renderPass.bindTexture("Sampler2", client.gameRenderer.getLightmapTextureManager().getGlTextureView(), RenderSystem.getSamplerCache().get(FilterMode.LINEAR));
+         renderPass.bindTexture("Sampler2", client.gameRenderer.lightTexture().getTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
          renderPass.setVertexBuffer(0, gpuBuffer);
-         renderPass.setIndexBuffer(indexBuffer, sequentialBuffer.getIndexType());
+         renderPass.setIndexBuffer(indexBuffer, sequentialBuffer.type());
          renderPass.drawIndexed(0, 0, quadsScaled, 1);
       }
    }
@@ -752,13 +752,13 @@ public final class RenderAtmoUtils {
    }
 
    private static final class Gpu {
-      static final RenderPipeline build = RenderPipeline.builder(RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET)
-         .withLocation(Identifier.of("matrixclient", "pipeline/atmo_particles"))
-         .withVertexShader(Identifier.of("matrixclient", "core/matrix_atmo"))
-         .withFragmentShader(Identifier.of("matrixclient", "core/matrix_atmo"))
+      static final RenderPipeline build = RenderPipeline.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
+         .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/atmo_particles"))
+         .withVertexShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_atmo"))
+         .withFragmentShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_atmo"))
          .withUniform("Fog", UniformType.UNIFORM_BUFFER)
          .withSampler("Sampler2")
-         .withVertexFormat(VertexFormats.POSITION_TEXTURE_COLOR_LIGHT, DrawMode.QUADS)
+         .withVertexFormat(DefaultVertexFormat.PARTICLE, Mode.QUADS)
          .withBlend(BlendFunction.TRANSLUCENT)
          .withCull(false)
          .withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)

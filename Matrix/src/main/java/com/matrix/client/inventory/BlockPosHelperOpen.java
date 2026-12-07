@@ -14,30 +14,29 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Random;
 import java.util.Set;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.FallingBlock;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult.Type;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.BlockPos.Mutable;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Direction.Axis;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.RaycastContext;
-import net.minecraft.world.RaycastContext.FluidHandling;
-import net.minecraft.world.RaycastContext.ShapeType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.BlockPos.MutableBlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Direction.Axis;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.ClipContext.Block;
+import net.minecraft.world.level.ClipContext.Fluid;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.FallingBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult.Type;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.ToolBreakerUtils;
 import com.matrix.client.utils.WrapDegreesUtils;
 import com.matrix.client.utils.BlockOffsetUtils;
@@ -73,9 +72,9 @@ public final class BlockPosHelperOpen {
       Items.DRIPSTONE_BLOCK
    );
    private int mutableUnpackValue;
-   private final MinecraftClient minecraftClient;
+   private final Minecraft minecraftClient;
    private boolean closerRemainFlag;
-   private final Mutable mutable;
+   private final MutableBlockPos mutable;
    private final LongOpenHashSet longOpenHashSet;
    private int minZ;
    private int maxY;
@@ -117,7 +116,7 @@ public final class BlockPosHelperOpen {
    private boolean blockPosActive;
    private int posMinecraftCount;
    private boolean remainCloserActive;
-   private final Mutable mutableMutable;
+   private final MutableBlockPos mutableMutable;
    private boolean airborneDistFlag;
    private float pitch;
    private int maxX;
@@ -135,7 +134,7 @@ public final class BlockPosHelperOpen {
    private int nextHashOpenTick;
 
    private boolean isMinecraftClient() {
-      int foodLevel = this.minecraftClient.player.getHungerManager().getFoodLevel();
+      int foodLevel = this.minecraftClient.player.getFoodData().getFoodLevel();
       byte minecraftClientValue = 15;
       if (!this.blockPosActive && foodLevel > 10) {
          return false;
@@ -154,8 +153,8 @@ public final class BlockPosHelperOpen {
                this.minecraftClient.player.getInventory().setSelectedSlot(componentsFood);
             }
 
-            this.getEyeMinecraft(this.minecraftClient.player.getEyePos().add(0.0, 4.0, 0.0));
-            this.minecraftClient.options.useKey.setPressed(true);
+            this.getEyeMinecraft(this.minecraftClient.player.getEyePosition().add(0.0, 4.0, 0.0));
+            this.minecraftClient.options.keyUse.setDown(true);
             return true;
          }
       }
@@ -170,14 +169,14 @@ public final class BlockPosHelperOpen {
          if (mutableMin2 != null) {
             return mutableMin2;
          } else {
-            BlockPos blockPos = this.minecraftClient.player.getBlockPos();
+            BlockPos blockPos = this.minecraftClient.player.blockPosition();
             BlockPos fromLong2 = null;
             double longValue = Double.MAX_VALUE;
 
             for (long longValue2 : this.longPositionSet) {
-               int unpackLongX = BlockPos.unpackLongX(longValue2);
-               int unpackLongY = BlockPos.unpackLongY(longValue2);
-               int unpackLongZ = BlockPos.unpackLongZ(longValue2);
+               int unpackLongX = BlockPos.getX(longValue2);
+               int unpackLongY = BlockPos.getY(longValue2);
+               int unpackLongZ = BlockPos.getZ(longValue2);
                double longFactor = unpackLongX - blockPos.getX();
                double longFactor2 = unpackLongY - blockPos.getY();
                double longFactor3 = unpackLongZ - blockPos.getZ();
@@ -188,7 +187,7 @@ public final class BlockPosHelperOpen {
                      && this.canHardnessMinecraft(this.mutableMutable)
                      && this.canReplaceableMutable(this.mutableMutable)
                      && !this.canHashOpen(unpackLongX, unpackLongY, unpackLongZ)) {
-                     fromLong2 = BlockPos.fromLong(longValue2);
+                     fromLong2 = BlockPos.of(longValue2);
                      longValue = longLimit;
                   }
                }
@@ -200,7 +199,7 @@ public final class BlockPosHelperOpen {
    }
 
    private void handlePosMinecraft(BlockPos blockPos) {
-      BlockPos blockPos2 = this.minecraftClient.player.getBlockPos();
+      BlockPos blockPos2 = this.minecraftClient.player.blockPosition();
       this.posMinecraftActive = true;
       this.blockPosMinecraftClient = blockPos;
       this.x = blockPos2.getX();
@@ -220,11 +219,11 @@ public final class BlockPosHelperOpen {
    }
 
    private void updateMinecraftOptions() {
-      this.minecraftClient.options.forwardKey.setPressed(false);
-      ElytraAutoUtils.handleRawPressed(this.minecraftClient.options.sprintKey, false);
-      ElytraAutoUtils.handleRawPressed(this.minecraftClient.options.sneakKey, false);
-      this.minecraftClient.options.jumpKey.setPressed(false);
-      this.minecraftClient.options.useKey.setPressed(false);
+      this.minecraftClient.options.keyUp.setDown(false);
+      ElytraAutoUtils.handleRawPressed(this.minecraftClient.options.keySprint, false);
+      ElytraAutoUtils.handleRawPressed(this.minecraftClient.options.keyShift, false);
+      this.minecraftClient.options.keyJump.setDown(false);
+      this.minecraftClient.options.keyUse.setDown(false);
    }
 
    private boolean canHashOpen(BlockPos pos2) {
@@ -237,15 +236,15 @@ public final class BlockPosHelperOpen {
    }
 
    public void updateBlockPos() {
-      if (this.minecraftClient.player != null && this.minecraftClient.world != null && this.minecraftClient.interactionManager != null) {
+      if (this.minecraftClient.player != null && this.minecraftClient.level != null && this.minecraftClient.gameMode != null) {
          this.updateMinecraftOptions();
          this.hashActive = false;
          this.airborneDistFlag = false;
-         if (this.minecraftClientHost.isFlag() && this.minecraftClient.currentScreen != null) {
+         if (this.minecraftClientHost.isFlag() && this.minecraftClient.screen != null) {
             this.updateCancelBreaking();
          } else if (this.isFlag() && !this.closerRemainFlag) {
             this.blockPosCount++;
-            ((AccessorClientPlayerInteractionManager)this.minecraftClient.interactionManager).setBlockBreakingCooldown(0);
+            ((AccessorClientPlayerInteractionManager)this.minecraftClient.gameMode).setBlockBreakingCooldown(0);
             this.updateMutableUnpack();
             if (!this.minecraftClientHost.isFlag2() || !this.isMinecraftClient()) {
                this.blockPosActive = false;
@@ -259,7 +258,7 @@ public final class BlockPosHelperOpen {
                } else {
                   if (this.blockPos != null
                      && (!this.canFlag(this.blockPos) || !this.canHardnessMinecraft(this.blockPos) || !this.canReplaceableMutable(this.blockPos))) {
-                     if (this.minecraftClient.world.getBlockState(this.blockPos).isAir()) {
+                     if (this.minecraftClient.level.getBlockState(this.blockPos).isAir()) {
                         this.posExpiryTicks.put(this.blockPos.asLong(), this.blockPosCount + 15);
                         if (this.minecraftClientActive && this.blockPos.equals(this.down)) {
                            this.handleBlockState(this.blockPos);
@@ -287,24 +286,24 @@ public final class BlockPosHelperOpen {
                   }
 
                   boolean blockPosFlag = this.minecraftClientActive && this.blockPos != null && this.blockPos.equals(this.down);
-                  boolean blockPosFlag2 = this.minecraftClient.player.isOnGround() || blockPosFlag;
+                  boolean blockPosFlag2 = this.minecraftClient.player.onGround() || blockPosFlag;
                   if (this.blockPos != null && this.canSquaredEye(this.blockPos) && blockPosFlag2) {
                      this.longBlockPos = null;
                      this.distanceMinecraftCount = 0;
                      this.handleSelectedSlot(this.blockPos);
-                     float[] eyeMinecraft = this.getEyeMinecraft(Vec3d.ofCenter(this.blockPos));
+                     float[] eyeMinecraft = this.getEyeMinecraft(Vec3.atCenterOf(this.blockPos));
                      if (blockPosFlag) {
                         this.handleMinecraftClient(this.blockPos, this.sideMinecraftClient);
                         this.closeRangeTicks = 0;
                         return;
                      }
 
-                     BlockHitResult minecraftClient = this.getMinecraftClient(this.minecraftClient.player.getEyePos(), eyeMinecraft[0], eyeMinecraft[1], this.getMinMinecraftClientHost());
+                     BlockHitResult minecraftClient = this.getMinecraftClient(this.minecraftClient.player.getEyePosition(), eyeMinecraft[0], eyeMinecraft[1], this.getMinMinecraftClientHost());
                      if (minecraftClient.getType() == Type.BLOCK && minecraftClient.getBlockPos().equals(this.blockPos)) {
                         this.closeRangeTicks = 0;
                         boolean blockPosFlag3 = canAxisSide(minecraftClient, this.blockPos, 0.22F) || this.posBlockCount >= 6;
                         if (++this.posBlockCount >= 1 && this.blockPosCount >= this.nextHashOpenTick && blockPosFlag3) {
-                           this.handleMinecraftClient(this.blockPos, minecraftClient.getSide());
+                           this.handleMinecraftClient(this.blockPos, minecraftClient.getDirection());
                         }
 
                         return;
@@ -332,7 +331,7 @@ public final class BlockPosHelperOpen {
                      this.blockPos = null;
                   }
 
-                  BlockPos down = this.minecraftClient.player.getBlockPos().down();
+                  BlockPos down = this.minecraftClient.player.blockPosition().below();
                   BlockPos down2 = this.getDown();
                   if (!this.minecraftClientActive || this.down == null || !this.down.equals(down) && !this.down.equals(down2)) {
                      this.updateCancelBreaking();
@@ -357,7 +356,7 @@ public final class BlockPosHelperOpen {
                   } else {
                      if (this.blockPosCount - this.lastClientHandleTick > 40) {
                         double sqrt = Math.sqrt(
-                           this.minecraftClient.player.squaredDistanceTo(this.longBlockPos.getX() + 0.5, this.longBlockPos.getY() + 0.5, this.longBlockPos.getZ() + 0.5)
+                           this.minecraftClient.player.distanceToSqr(this.longBlockPos.getX() + 0.5, this.longBlockPos.getY() + 0.5, this.longBlockPos.getZ() + 0.5)
                         );
                         String blockPosText = this.isMultiplierMining() ? "" : " \u00a7c(no pickaxe in your hotbar!)";
                         this.handleApi(
@@ -365,7 +364,7 @@ public final class BlockPosHelperOpen {
                               + formatText(this.longBlockPos)
                               + " \u00a77dist="
                               + String.format("%.1f", sqrt)
-                              + (this.minecraftClient.player.isOnGround() ? "" : " \u00a77(airborne)")
+                              + (this.minecraftClient.player.onGround() ? "" : " \u00a77(airborne)")
                               + blockPosText
                         );
                      }
@@ -380,7 +379,7 @@ public final class BlockPosHelperOpen {
    }
 
    private BlockPos getMutableMin(int mutableValue) {
-      BlockPos blockPos = this.minecraftClient.player.getBlockPos();
+      BlockPos blockPos = this.minecraftClient.player.blockPosition();
       int max2 = Math.max(this.mutableClampValue, blockPos.getX() - mutableValue);
       int mutableLimit = Math.min(this.maxX, blockPos.getX() + mutableValue);
       int max3 = Math.max(this.minY, blockPos.getY() - mutableValue);
@@ -446,10 +445,10 @@ public final class BlockPosHelperOpen {
    }
 
    private int getInventoryStack() {
-      PlayerInventory inventory = this.minecraftClient.player.getInventory();
+      Inventory inventory = this.minecraftClient.player.getInventory();
 
       for (int i = 0; i < 9; i++) {
-         ItemStack stack = inventory.getStack(i);
+         ItemStack stack = inventory.getItem(i);
          if (!stack.isEmpty() && stack.getItem() instanceof BlockItem && ALLOWED_BLOCK_ITEMS.contains(stack.getItem())) {
             return i;
          }
@@ -480,8 +479,8 @@ public final class BlockPosHelperOpen {
    }
 
    private boolean canSquaredEye(BlockPos pos2) {
-      Vec3d eyePos = this.minecraftClient.player.getEyePos();
-      return eyePos.squaredDistanceTo(getClamp(eyePos, pos2)) <= this.getMinMinecraftClientHost() * this.getMinMinecraftClientHost();
+      Vec3 eyePos = this.minecraftClient.player.getEyePosition();
+      return eyePos.distanceToSqr(getClamp(eyePos, pos2)) <= this.getMinMinecraftClientHost() * this.getMinMinecraftClientHost();
    }
 
    public int getMutableClampValue() {
@@ -500,7 +499,7 @@ public final class BlockPosHelperOpen {
    }
 
    private void handleDistanceMinecraft(BlockPos pos) {
-      double distanceTo = this.minecraftClient.player.squaredDistanceTo(pos.getX() + 0.5, this.minecraftClient.player.getY(), pos.getZ() + 0.5);
+      double distanceTo = this.minecraftClient.player.distanceToSqr(pos.getX() + 0.5, this.minecraftClient.player.getY(), pos.getZ() + 0.5);
       if (distanceTo < this.distanceTo - 0.01) {
          this.distanceTo = distanceTo;
          this.distanceMinecraftCount = 0;
@@ -514,24 +513,24 @@ public final class BlockPosHelperOpen {
    }
 
    private boolean canMinecraftClient(BlockPos pos) {
-      Direction horizontalDegrees = Direction.fromHorizontalDegrees(MathClampUtils.getWrapDegrees(this.minecraftClient.player.getEyePos(), Vec3d.ofCenter(pos))[0]);
-      return this.canEmptyMinecraft(this.minecraftClient.player.getBlockPos().offset(horizontalDegrees).up());
+      Direction horizontalDegrees = Direction.fromYRot(MathClampUtils.getWrapDegrees(this.minecraftClient.player.getEyePosition(), Vec3.atCenterOf(pos))[0]);
+      return this.canEmptyMinecraft(this.minecraftClient.player.blockPosition().relative(horizontalDegrees).above());
    }
 
    private boolean canHashOpenForBlockPos(BlockPos pos2) {
       return this.brokenBlockExpiryTicks.get(pos2.asLong()) > this.blockPosCount;
    }
 
-   private float[] getEyeMinecraft(Vec3d vec) {
-      float[] wrapDegrees = MathClampUtils.getWrapDegrees(this.minecraftClient.player.getEyePos(), vec);
+   private float[] getEyeMinecraft(Vec3 vec) {
+      float[] wrapDegrees = MathClampUtils.getWrapDegrees(this.minecraftClient.player.getEyePosition(), vec);
       return this.getWrapPitch(wrapDegrees[0], wrapDegrees[1]);
    }
 
    private BlockPos getMutableClamp() {
-      BlockPos blockPos = this.minecraftClient.player.getBlockPos();
+      BlockPos blockPos = this.minecraftClient.player.blockPosition();
       double mutableClampFactor = this.getMinMinecraftClientHost();
       int mutableClampLimit = (int)Math.ceil(mutableClampFactor) + 1;
-      Vec3d eyePos = this.minecraftClient.player.getEyePos();
+      Vec3 eyePos = this.minecraftClient.player.getEyePosition();
       BlockPos blockPos2 = null;
       BlockPos blockPos3 = null;
       double maxValue = Double.MAX_VALUE;
@@ -553,9 +552,9 @@ public final class BlockPosHelperOpen {
                   double mutableClampFactor2 = x + 0.5 - this.minecraftClient.player.getX();
                   double mutableClampFactor3 = z + 0.5 - this.minecraftClient.player.getZ();
                   if (!(mutableClampFactor2 * mutableClampFactor2 + mutableClampFactor3 * mutableClampFactor3 > 6.760000000000001)) {
-                     double mutableClampFactor4 = MathHelper.clamp(eyePos.x, (double)x, x + 1.0) - eyePos.x;
-                     double mutableClampFactor5 = MathHelper.clamp(eyePos.y, (double)y, y + 1.0) - eyePos.y;
-                     double mutableClampFactor6 = MathHelper.clamp(eyePos.z, (double)z, z + 1.0) - eyePos.z;
+                     double mutableClampFactor4 = Mth.clamp(eyePos.x, (double)x, x + 1.0) - eyePos.x;
+                     double mutableClampFactor5 = Mth.clamp(eyePos.y, (double)y, y + 1.0) - eyePos.y;
+                     double mutableClampFactor6 = Mth.clamp(eyePos.z, (double)z, z + 1.0) - eyePos.z;
                      double mutableClampLimit4 = mutableClampFactor4 * mutableClampFactor4 + mutableClampFactor5 * mutableClampFactor5 + mutableClampFactor6 * mutableClampFactor6;
                      if (!(mutableClampLimit4 > mutableClampFactor * mutableClampFactor)
                         && !(mutableClampLimit4 >= (y >= blockPos.getY() ? maxValue : maxValue3))
@@ -586,15 +585,15 @@ public final class BlockPosHelperOpen {
    }
 
    private void handleSelectedSlot(BlockPos pos) {
-      PlayerInventory inventory = this.minecraftClient.player.getInventory();
-      BlockState blockState = this.minecraftClient.world.getBlockState(pos);
-      float[] floats = new float[PlayerInventory.getHotbarSize()];
+      Inventory inventory = this.minecraftClient.player.getInventory();
+      BlockState blockState = this.minecraftClient.level.getBlockState(pos);
+      float[] floats = new float[Inventory.getSelectionSize()];
       boolean[] booleans = new boolean[floats.length];
 
       for (int i = 0; i < floats.length; i++) {
-         ItemStack stack = inventory.getStack(i);
-         floats[i] = stack.getMiningSpeedMultiplier(blockState);
-         booleans[i] = stack.isSuitableFor(blockState);
+         ItemStack stack = inventory.getItem(i);
+         floats[i] = stack.getDestroySpeed(blockState);
+         booleans[i] = stack.isCorrectToolForDrops(blockState);
       }
 
       int selectedSlot = ToolBreakerUtils.selectBestToolIndex(floats, booleans, inventory.getSelectedSlot());
@@ -604,8 +603,8 @@ public final class BlockPosHelperOpen {
    }
 
    private void updateMinecraftClient() {
-      BlockPos blockPos = this.minecraftClient.player.getBlockPos();
-      boolean onGround = this.minecraftClient.player.isOnGround();
+      BlockPos blockPos = this.minecraftClient.player.blockPosition();
+      boolean onGround = this.minecraftClient.player.onGround();
       if (onGround && this.up == null) {
          if (blockPos.getX() != this.x || blockPos.getZ() != this.z) {
             this.x = blockPos.getX();
@@ -634,16 +633,16 @@ public final class BlockPosHelperOpen {
          }
       }
 
-      this.minecraftClient.options.forwardKey.setPressed(false);
-      ElytraAutoUtils.handleRawPressed(this.minecraftClient.options.sprintKey, false);
-      ElytraAutoUtils.handleRawPressed(this.minecraftClient.options.sneakKey, false);
+      this.minecraftClient.options.keyUp.setDown(false);
+      ElytraAutoUtils.handleRawPressed(this.minecraftClient.options.keySprint, false);
+      ElytraAutoUtils.handleRawPressed(this.minecraftClient.options.keyShift, false);
       this.minecraftClient.player.setSprinting(false);
       BlockPos pos2 = new BlockPos(this.x, this.scanY, this.z);
-      BlockPos up = pos2.up();
-      Vec3d vec3d = new Vec3d(pos2.getX() + 0.5, pos2.getY() + 1.0, pos2.getZ() + 0.5);
+      BlockPos up = pos2.above();
+      Vec3 vec3d = new Vec3(pos2.getX() + 0.5, pos2.getY() + 1.0, pos2.getZ() + 0.5);
       if (this.up != null) {
-         BlockState blockState = this.minecraftClient.world.getBlockState(this.up);
-         if (!blockState.isAir() && !blockState.isReplaceable()) {
+         BlockState blockState = this.minecraftClient.level.getBlockState(this.up);
+         if (!blockState.isAir() && !blockState.canBeReplaced()) {
             this.longOpenHashSet.add(this.up.asLong());
             this.scanY = this.up.getY();
             this.up = null;
@@ -657,8 +656,8 @@ public final class BlockPosHelperOpen {
          }
 
          pos2 = new BlockPos(this.x, this.scanY, this.z);
-         up = pos2.up();
-         vec3d = new Vec3d(pos2.getX() + 0.5, pos2.getY() + 1.0, pos2.getZ() + 0.5);
+         up = pos2.above();
+         vec3d = new Vec3(pos2.getX() + 0.5, pos2.getY() + 1.0, pos2.getZ() + 0.5);
       }
 
       double y = this.minecraftClient.player.getY();
@@ -672,7 +671,7 @@ public final class BlockPosHelperOpen {
       if (++this.posMinecraftCount > 400 || this.minecraftClientCount > 60) {
          this.handlePutPos(this.blockPosMinecraftClient);
          this.updatePosBlock();
-      } else if (this.canEmptyMinecraft(blockPos.up(2))) {
+      } else if (this.canEmptyMinecraft(blockPos.above(2))) {
          this.handlePutPos(this.blockPosMinecraftClient);
          this.updatePosBlock();
       } else {
@@ -688,17 +687,17 @@ public final class BlockPosHelperOpen {
 
             float[] eyeMinecraft = this.getEyeMinecraft(vec3d);
             if (onGround) {
-               this.minecraftClient.options.jumpKey.setPressed(true);
+               this.minecraftClient.options.keyJump.setDown(true);
             }
 
-            BlockState blockState2 = this.minecraftClient.world.getBlockState(up);
+            BlockState blockState2 = this.minecraftClient.level.getBlockState(up);
             boolean minecraftClientFlag2 = this.minecraftClient.player.getY() >= up.getY() + 0.9;
-            boolean minecraftClientFlag3 = blockState2.isAir() || blockState2.isReplaceable();
+            boolean minecraftClientFlag3 = blockState2.isAir() || blockState2.canBeReplaced();
             if (minecraftClientFlag2 && minecraftClientFlag3 && this.canEmptyMinecraft(pos2)) {
-               BlockHitResult minecraftClient = this.getMinecraftClient(this.minecraftClient.player.getEyePos(), eyeMinecraft[0], eyeMinecraft[1], this.getMinMinecraftClientHost());
-               if (minecraftClient.getType() == Type.BLOCK && minecraftClient.getBlockPos().equals(pos2) && minecraftClient.getSide() == Direction.UP) {
-                  this.minecraftClient.interactionManager.interactBlock(this.minecraftClient.player, Hand.MAIN_HAND, minecraftClient);
-                  this.minecraftClient.player.swingHand(Hand.MAIN_HAND);
+               BlockHitResult minecraftClient = this.getMinecraftClient(this.minecraftClient.player.getEyePosition(), eyeMinecraft[0], eyeMinecraft[1], this.getMinMinecraftClientHost());
+               if (minecraftClient.getType() == Type.BLOCK && minecraftClient.getBlockPos().equals(pos2) && minecraftClient.getDirection() == Direction.UP) {
+                  this.minecraftClient.gameMode.useItemOn(this.minecraftClient.player, InteractionHand.MAIN_HAND, minecraftClient);
+                  this.minecraftClient.player.swing(InteractionHand.MAIN_HAND);
                   this.up = up;
                   this.blockPosValue = this.blockPosCount;
                }
@@ -707,7 +706,7 @@ public final class BlockPosHelperOpen {
       }
    }
 
-   public BlockPosHelperOpen(MinecraftClient minecraftClient, BlockPosHelperOpen.Host api) {
+   public BlockPosHelperOpen(Minecraft minecraftClient, BlockPosHelperOpen.Host api) {
       this.mutableUnpackValue = -1000;
       this.blockBrokeWatchList = new ArrayList<>();
       this.posBlockValue = -1000;
@@ -716,8 +715,8 @@ public final class BlockPosHelperOpen {
       this.distanceTo = Double.MAX_VALUE;
       this.lastClientHandleTick = -1000;
       this.apiValue = -1000;
-      this.mutableMutable = new Mutable();
-      this.mutable = new Mutable();
+      this.mutableMutable = new MutableBlockPos();
+      this.mutable = new MutableBlockPos();
       this.minecraftClient = minecraftClient;
       this.minecraftClientHost = api;
       this.long2IntOpenHashMap.defaultReturnValue(Integer.MIN_VALUE);
@@ -726,18 +725,18 @@ public final class BlockPosHelperOpen {
    }
 
    private void handleMinecraftClient(BlockPos down, Direction side) {
-      if (this.minecraftClient.world.getBlockState(down).isAir()) {
+      if (this.minecraftClient.level.getBlockState(down).isAir()) {
          this.updateCancelBreaking();
       } else {
          if (!down.equals(this.down)) {
             this.updateCancelBreaking();
             this.sideMinecraftClient = side;
             this.minecraftClientValue = this.blockPosCount;
-            this.blockState = this.minecraftClient.world.getBlockState(down);
+            this.blockState = this.minecraftClient.level.getBlockState(down);
          }
 
-         if (this.minecraftClient.interactionManager.updateBlockBreakingProgress(down, this.sideMinecraftClient)) {
-            this.minecraftClient.player.swingHand(Hand.MAIN_HAND);
+         if (this.minecraftClient.gameMode.continueDestroyBlock(down, this.sideMinecraftClient)) {
+            this.minecraftClient.player.swing(InteractionHand.MAIN_HAND);
          }
 
          this.minecraftClientActive = true;
@@ -747,7 +746,7 @@ public final class BlockPosHelperOpen {
    }
 
    private void handleMinecraftClient(BlockPos pos) {
-      if (pos != null && pos.getY() < this.minecraftClient.player.getBlockPos().getY() && !this.canMinecraftClient(pos)) {
+      if (pos != null && pos.getY() < this.minecraftClient.player.blockPosition().getY() && !this.canMinecraftClient(pos)) {
          this.updatePosBlockMinecraftClient();
       } else {
          this.handlePutPos(pos);
@@ -761,12 +760,12 @@ public final class BlockPosHelperOpen {
    }
 
    private boolean isMultiplierMining() {
-      PlayerInventory inventory = this.minecraftClient.player.getInventory();
-      BlockState defaultState = Blocks.STONE.getDefaultState();
+      Inventory inventory = this.minecraftClient.player.getInventory();
+      BlockState defaultState = Blocks.STONE.defaultBlockState();
 
       for (int i = 0; i < 9; i++) {
-         ItemStack stack = inventory.getStack(i);
-         if (!stack.isEmpty() && stack.getMiningSpeedMultiplier(defaultState) > 1.5F) {
+         ItemStack stack = inventory.getItem(i);
+         if (!stack.isEmpty() && stack.getDestroySpeed(defaultState) > 1.5F) {
             return true;
          }
       }
@@ -776,7 +775,7 @@ public final class BlockPosHelperOpen {
 
    private void updatePosBlock() {
       this.posBlockValue = this.blockPosCount;
-      this.posBlockActive = this.minecraftClient.player.getBlockPos().getY() > this.posMinecraftValue;
+      this.posBlockActive = this.minecraftClient.player.blockPosition().getY() > this.posMinecraftValue;
       this.posBlockBlockPos = this.blockPosMinecraftClient;
       this.posMinecraftActive = false;
       this.up = null;
@@ -790,7 +789,7 @@ public final class BlockPosHelperOpen {
 
    private void updateCancelBreaking() {
       if (this.minecraftClientActive) {
-         this.minecraftClient.interactionManager.cancelBlockBreaking();
+         this.minecraftClient.gameMode.stopDestroyBlock();
          this.minecraftClientActive = false;
       }
 
@@ -799,17 +798,17 @@ public final class BlockPosHelperOpen {
 
    private boolean canMinecraftClientForBlockPos(BlockPos pos) {
       BlockHitResult raycast = this.minecraftClient
-         .world
-         .raycast(
-            new RaycastContext(this.minecraftClient.player.getEyePos(), Vec3d.ofCenter(pos), ShapeType.COLLIDER, FluidHandling.NONE, this.minecraftClient.player)
+         .level
+         .clip(
+            new ClipContext(this.minecraftClient.player.getEyePosition(), Vec3.atCenterOf(pos), Block.COLLIDER, Fluid.NONE, this.minecraftClient.player)
          );
       return raycast.getType() == Type.BLOCK && raycast.getBlockPos().equals(pos);
    }
 
    private boolean canReplaceableMutable(BlockPos pos2) {
       for (Direction direction : replaceableMutableDirections) {
-         BlockState blockState = this.minecraftClient.world.getBlockState(this.mutable.set(pos2, direction));
-         if (blockState.isAir() || blockState.isReplaceable()) {
+         BlockState blockState = this.minecraftClient.level.getBlockState(this.mutable.setWithOffset(pos2, direction));
+         if (blockState.isAir() || blockState.canBeReplaced()) {
             return true;
          }
       }
@@ -832,14 +831,14 @@ public final class BlockPosHelperOpen {
    }
 
    private double getMinMinecraftClientHost() {
-      return Math.min(this.minecraftClientHost.getAmount(), this.minecraftClient.player.getBlockInteractionRange());
+      return Math.min(this.minecraftClientHost.getAmount(), this.minecraftClient.player.blockInteractionRange());
    }
 
-   private static Vec3d getClamp(Vec3d vec, BlockPos pos2) {
-      return new Vec3d(
-         MathHelper.clamp(vec.x, (double)pos2.getX(), pos2.getX() + 1.0),
-         MathHelper.clamp(vec.y, (double)pos2.getY(), pos2.getY() + 1.0),
-         MathHelper.clamp(vec.z, (double)pos2.getZ(), pos2.getZ() + 1.0)
+   private static Vec3 getClamp(Vec3 vec, BlockPos pos2) {
+      return new Vec3(
+         Mth.clamp(vec.x, (double)pos2.getX(), pos2.getX() + 1.0),
+         Mth.clamp(vec.y, (double)pos2.getY(), pos2.getY() + 1.0),
+         Mth.clamp(vec.z, (double)pos2.getZ(), pos2.getZ() + 1.0)
       );
    }
 
@@ -848,7 +847,7 @@ public final class BlockPosHelperOpen {
          return null;
       } else {
          int longY = this.longY;
-         BlockPos blockPos = this.minecraftClient.player.getBlockPos();
+         BlockPos blockPos = this.minecraftClient.player.blockPosition();
          boolean mutableFlag = true;
 
          for (int i = this.mutableClampValue; i <= this.maxX; i++) {
@@ -873,8 +872,8 @@ public final class BlockPosHelperOpen {
    }
 
    private boolean canMinecraftClientFlag(BlockPos pos2) {
-      BlockState blockState = this.minecraftClient.world.getBlockState(pos2);
-      if (!blockState.isAir() && !blockState.isReplaceable()) {
+      BlockState blockState = this.minecraftClient.level.getBlockState(pos2);
+      if (!blockState.isAir() && !blockState.canBeReplaced()) {
          return false;
       } else {
          BlockHitResult offsetOpposite = BlockOffsetUtils.findPlacementHit(pos2);
@@ -890,14 +889,14 @@ public final class BlockPosHelperOpen {
                }
 
                this.updateCancelBreaking();
-               float[] eyeMinecraft = this.getEyeMinecraft(offsetOpposite.getPos());
-               BlockHitResult minecraftClient = this.getMinecraftClient(this.minecraftClient.player.getEyePos(), eyeMinecraft[0], eyeMinecraft[1], this.getMinMinecraftClientHost());
+               float[] eyeMinecraft = this.getEyeMinecraft(offsetOpposite.getLocation());
+               BlockHitResult minecraftClient = this.getMinecraftClient(this.minecraftClient.player.getEyePosition(), eyeMinecraft[0], eyeMinecraft[1], this.getMinMinecraftClientHost());
                if (minecraftClient.getType() == Type.BLOCK
                   && minecraftClient.getBlockPos().equals(offsetOpposite.getBlockPos())
-                  && minecraftClient.getBlockPos().offset(minecraftClient.getSide()).equals(pos2)
+                  && minecraftClient.getBlockPos().relative(minecraftClient.getDirection()).equals(pos2)
                   && this.blockPosCount - this.lastClientCheckTick >= 4) {
-                  this.minecraftClient.interactionManager.interactBlock(this.minecraftClient.player, Hand.MAIN_HAND, minecraftClient);
-                  this.minecraftClient.player.swingHand(Hand.MAIN_HAND);
+                  this.minecraftClient.gameMode.useItemOn(this.minecraftClient.player, InteractionHand.MAIN_HAND, minecraftClient);
+                  this.minecraftClient.player.swing(InteractionHand.MAIN_HAND);
                   this.lastClientCheckTick = this.blockPosCount;
                   this.longOpenHashSet.add(pos2.asLong());
                }
@@ -913,10 +912,10 @@ public final class BlockPosHelperOpen {
    }
 
    private void updatePosBlockMinecraftClient() {
-      BlockPos blockPos = this.minecraftClient.player.getBlockPos();
+      BlockPos blockPos = this.minecraftClient.player.blockPosition();
       BlockPos down = this.getDown();
       if (down == null) {
-         down = blockPos.down();
+         down = blockPos.below();
       }
 
       if (this.canEmptyMinecraft(down)) {
@@ -930,9 +929,9 @@ public final class BlockPosHelperOpen {
             return;
          }
 
-         if (!this.canBlockDown(down.down())) {
+         if (!this.canBlockDown(down.below())) {
             this.updateCancelBreaking();
-            if (!this.minecraftClientHost.isFlag4() || !this.canMinecraftClientFlag(down.down())) {
+            if (!this.minecraftClientHost.isFlag4() || !this.canMinecraftClientFlag(down.below())) {
                this.handlePutPos(this.longBlockPos);
             }
 
@@ -940,17 +939,17 @@ public final class BlockPosHelperOpen {
          }
 
          this.handleSelectedSlot(down);
-         float[] eyeMinecraft = this.getEyeMinecraft(Vec3d.ofCenter(down));
+         float[] eyeMinecraft = this.getEyeMinecraft(Vec3.atCenterOf(down));
          if (this.minecraftClientActive && down.equals(this.down)) {
             this.handleMinecraftClient(down, this.sideMinecraftClient);
             return;
          }
 
-         BlockHitResult minecraftClient = this.getMinecraftClient(this.minecraftClient.player.getEyePos(), eyeMinecraft[0], eyeMinecraft[1], this.getMinMinecraftClientHost());
+         BlockHitResult minecraftClient = this.getMinecraftClient(this.minecraftClient.player.getEyePosition(), eyeMinecraft[0], eyeMinecraft[1], this.getMinMinecraftClientHost());
          if (minecraftClient.getType() == Type.BLOCK && minecraftClient.getBlockPos().equals(down)) {
             boolean posBlockFlag = canAxisSide(minecraftClient, down, 0.22F) || this.posBlockCount >= 6;
             if (++this.posBlockCount >= 1 && posBlockFlag) {
-               this.handleMinecraftClient(down, minecraftClient.getSide());
+               this.handleMinecraftClient(down, minecraftClient.getDirection());
             }
          } else {
             this.posBlockCount = 0;
@@ -974,7 +973,7 @@ public final class BlockPosHelperOpen {
    }
 
    private void handleMinecraftClientForBlockPos(BlockPos pos) {
-      BlockPos blockPos = this.minecraftClient.player.getBlockPos();
+      BlockPos blockPos = this.minecraftClient.player.blockPosition();
       double hypot = Math.hypot(pos.getX() + 0.5 - this.minecraftClient.player.getX(), pos.getZ() + 0.5 - this.minecraftClient.player.getZ());
       int deltaY = pos.getY() - blockPos.getY();
       if (deltaY >= 2 && hypot <= 1.7) {
@@ -989,26 +988,26 @@ public final class BlockPosHelperOpen {
          }
       } else if (deltaY <= -1 && hypot <= 1.5) {
          this.updatePosBlockMinecraftClient();
-      } else if (deltaY <= -1 && this.longOpenHashSet.contains(blockPos.down().asLong())) {
+      } else if (deltaY <= -1 && this.longOpenHashSet.contains(blockPos.below().asLong())) {
          this.updatePosBlockMinecraftClient();
-      } else if (deltaY >= 2 && this.longOpenHashSet.contains(blockPos.down().asLong())) {
+      } else if (deltaY >= 2 && this.longOpenHashSet.contains(blockPos.below().asLong())) {
          this.updatePosBlockMinecraftClient();
       } else {
-         Vec3d eyePos = this.minecraftClient.player.getEyePos();
-         float minecraftClientValue = MathClampUtils.getWrapDegrees(eyePos, new Vec3d(pos.getX() + 0.5, eyePos.y, pos.getZ() + 0.5))[0];
-         Direction horizontalDegrees = Direction.fromHorizontalDegrees(minecraftClientValue);
-         BlockPos offset = blockPos.offset(horizontalDegrees);
-         BlockPos down = offset.down();
+         Vec3 eyePos = this.minecraftClient.player.getEyePosition();
+         float minecraftClientValue = MathClampUtils.getWrapDegrees(eyePos, new Vec3(pos.getX() + 0.5, eyePos.y, pos.getZ() + 0.5))[0];
+         Direction horizontalDegrees = Direction.fromYRot(minecraftClientValue);
+         BlockPos offset = blockPos.relative(horizontalDegrees);
+         BlockPos down = offset.below();
          int hashValue12 = this.hashValue;
          this.hashValue = 0;
-         if (this.canEmptyMinecraft(offset) && !this.canEmptyMinecraft(offset.up()) && !this.canEmptyMinecraft(offset.up(2))) {
+         if (this.canEmptyMinecraft(offset) && !this.canEmptyMinecraft(offset.above()) && !this.canEmptyMinecraft(offset.above(2))) {
             float eyeWrap = this.getEyeWrap(pos);
             if (eyeWrap < 72.0F) {
-               if (this.minecraftClient.player.isOnGround()) {
-                  this.minecraftClient.options.jumpKey.setPressed(true);
+               if (this.minecraftClient.player.onGround()) {
+                  this.minecraftClient.options.keyJump.setDown(true);
                }
 
-               this.minecraftClient.options.forwardKey.setPressed(true);
+               this.minecraftClient.options.keyUp.setDown(true);
             }
 
             this.handleDistanceMinecraft(pos);
@@ -1016,15 +1015,15 @@ public final class BlockPosHelperOpen {
             if (pos.getY() <= blockPos.getY() && this.canBlockDown(down)) {
                float eyeWrap2 = this.getEyeWrap(pos);
                if (eyeWrap2 < 72.0F) {
-                  this.minecraftClient.options.forwardKey.setPressed(true);
+                  this.minecraftClient.options.keyUp.setDown(true);
                }
 
                this.handleDistanceMinecraft(pos);
             } else {
-               ElytraAutoUtils.handleRawPressed(this.minecraftClient.options.sneakKey, true);
+               ElytraAutoUtils.handleRawPressed(this.minecraftClient.options.keyShift, true);
                if (this.minecraftClientHost.isFlag4() && this.canMinecraftClientFlag(down)) {
-                  ElytraAutoUtils.handleRawPressed(this.minecraftClient.options.sneakKey, true);
-                  this.minecraftClient.options.forwardKey.setPressed(true);
+                  ElytraAutoUtils.handleRawPressed(this.minecraftClient.options.keyShift, true);
+                  this.minecraftClient.options.keyUp.setDown(true);
                   this.hashValue = hashValue12 + 1;
                   if (this.hashValue > 80) {
                      this.hashValue = 0;
@@ -1043,16 +1042,16 @@ public final class BlockPosHelperOpen {
          } else {
             float eyeWrap3 = this.getEyeWrap(pos);
             if (this.canDownOffset(offset, horizontalDegrees)) {
-               ElytraAutoUtils.handleRawPressed(this.minecraftClient.options.sneakKey, true);
+               ElytraAutoUtils.handleRawPressed(this.minecraftClient.options.keyShift, true);
             }
 
             if (eyeWrap3 < 72.0F) {
-               this.minecraftClient.options.forwardKey.setPressed(true);
+               this.minecraftClient.options.keyUp.setDown(true);
                if (this.minecraftClientHost.isFlag3()
                   && eyeWrap3 < 32.0F
                   && !this.canDownOffset(offset, horizontalDegrees)
-                  && this.minecraftClient.player.getHungerManager().getFoodLevel() > 6) {
-                  ElytraAutoUtils.handleRawPressed(this.minecraftClient.options.sprintKey, true);
+                  && this.minecraftClient.player.getFoodData().getFoodLevel() > 6) {
+                  ElytraAutoUtils.handleRawPressed(this.minecraftClient.options.keySprint, true);
                }
             }
 
@@ -1062,11 +1061,11 @@ public final class BlockPosHelperOpen {
    }
 
    private int getComponentsFood() {
-      PlayerInventory inventory = this.minecraftClient.player.getInventory();
+      Inventory inventory = this.minecraftClient.player.getInventory();
 
       for (int i = 0; i < 9; i++) {
-         ItemStack stack = inventory.getStack(i);
-         if (!stack.isEmpty() && stack.getItem().getComponents().contains(DataComponentTypes.FOOD)) {
+         ItemStack stack = inventory.getItem(i);
+         if (!stack.isEmpty() && stack.getItem().components().has(DataComponents.FOOD)) {
             return i;
          }
       }
@@ -1075,7 +1074,7 @@ public final class BlockPosHelperOpen {
    }
 
    private float getEyeWrap(BlockPos pos) {
-      this.getEyeMinecraft(new Vec3d(pos.getX() + 0.5, this.minecraftClient.player.getEyePos().y, pos.getZ() + 0.5));
+      this.getEyeMinecraft(new Vec3(pos.getX() + 0.5, this.minecraftClient.player.getEyePosition().y, pos.getZ() + 0.5));
       return this.wrapDegrees;
    }
 
@@ -1092,8 +1091,8 @@ public final class BlockPosHelperOpen {
    }
 
    private static boolean canAxisSide(BlockHitResult blockHitResult, BlockPos pos2, double axisSideLimit) {
-      Vec3d pos3 = blockHitResult.getPos();
-      Axis axis = blockHitResult.getSide().getAxis();
+      Vec3 pos3 = blockHitResult.getLocation();
+      Axis axis = blockHitResult.getDirection().getAxis();
       if (axis != Axis.X) {
          double deltaX = pos3.x - pos2.getX();
          if (deltaX < axisSideLimit || deltaX > 1.0 - axisSideLimit) {
@@ -1124,8 +1123,8 @@ public final class BlockPosHelperOpen {
 
    private boolean canBlockDown(BlockPos pos) {
       for (int i = 0; i <= 5; i++) {
-         BlockPos down = pos.down(i);
-         if (this.minecraftClient.world.getBlockState(down).getBlock() == Blocks.LAVA) {
+         BlockPos down = pos.below(i);
+         if (this.minecraftClient.level.getBlockState(down).getBlock() == Blocks.LAVA) {
             return false;
          }
 
@@ -1138,24 +1137,24 @@ public final class BlockPosHelperOpen {
    }
 
    private boolean canEmptyMinecraft(BlockPos pos2) {
-      BlockState blockState = this.minecraftClient.world.getBlockState(pos2);
-      return !blockState.isAir() && blockState.getFluidState().isEmpty() ? !blockState.getCollisionShape(this.minecraftClient.world, pos2).isEmpty() : false;
+      BlockState blockState = this.minecraftClient.level.getBlockState(pos2);
+      return !blockState.isAir() && blockState.getFluidState().isEmpty() ? !blockState.getCollisionShape(this.minecraftClient.level, pos2).isEmpty() : false;
    }
 
    private boolean canDownOffset(BlockPos pos, Direction direction) {
-      BlockPos offset = pos.offset(direction);
-      return this.canEmptyMinecraft(offset.down()) ? false : !this.canBlockDown(offset.down());
+      BlockPos offset = pos.relative(direction);
+      return this.canEmptyMinecraft(offset.below()) ? false : !this.canBlockDown(offset.below());
    }
 
    private BlockPos getDown() {
-      BlockPos blockPos = this.minecraftClient.player.getBlockPos();
-      BlockPos down = blockPos.down();
+      BlockPos blockPos = this.minecraftClient.player.blockPosition();
+      BlockPos down = blockPos.below();
       if (this.canEmptyMinecraft(down)) {
          return down;
-      } else if (!this.minecraftClient.player.isOnGround()) {
+      } else if (!this.minecraftClient.player.onGround()) {
          return null;
       } else {
-         Box boundingBox = this.minecraftClient.player.getBoundingBox();
+         AABB boundingBox = this.minecraftClient.player.getBoundingBox();
          int y = blockPos.getY() - 1;
 
          for (int i = (int)Math.floor(boundingBox.minX); i <= (int)Math.floor(boundingBox.maxX); i++) {
@@ -1207,8 +1206,8 @@ public final class BlockPosHelperOpen {
 
    public void updateMinecraftClient2() {
       this.updateMinecraftOptions();
-      if (this.minecraftClient.interactionManager != null) {
-         this.minecraftClient.interactionManager.cancelBlockBreaking();
+      if (this.minecraftClient.gameMode != null) {
+         this.minecraftClient.gameMode.stopDestroyBlock();
       }
 
       this.blockPos = null;
@@ -1220,21 +1219,21 @@ public final class BlockPosHelperOpen {
    }
 
    private float[] getWrapPitch(float wrapPitchValue, float wrapPitchValue2) {
-      this.yaw = this.minecraftClient.player.getYaw();
-      this.pitch = this.minecraftClient.player.getPitch();
+      this.yaw = this.minecraftClient.player.getYRot();
+      this.pitch = this.minecraftClient.player.getXRot();
       this.hashActive = true;
       float wrapPitchValue3 = 60.0F * (0.85F + this.random.nextFloat() * 0.3F);
-      float clamp = MathHelper.clamp(wrapPitchValue3 / 150.0F, 0.08F, 0.9F);
+      float clamp = Mth.clamp(wrapPitchValue3 / 150.0F, 0.08F, 0.9F);
       float wobbleOffset = WrapDegreesUtils.getWobbleOffset(this.blockPosCount, 0.2F, 0);
       float wobbleOffset5 = WrapDegreesUtils.getWobbleOffset(this.blockPosCount, 0.12F, 1);
       float amount = WrapDegreesUtils.stepAngleProportional(this.yaw, wrapPitchValue + wobbleOffset, clamp, wrapPitchValue3, 0.8F);
-      float clamp2 = MathHelper.clamp(WrapDegreesUtils.stepAngleProportional(this.pitch, wrapPitchValue2 + wobbleOffset5, clamp, wrapPitchValue3, 0.8F), -90.0F, 90.0F);
-      this.minecraftClient.player.setYaw(amount);
-      this.minecraftClient.player.setPitch(clamp2);
+      float clamp2 = Mth.clamp(WrapDegreesUtils.stepAngleProportional(this.pitch, wrapPitchValue2 + wobbleOffset5, clamp, wrapPitchValue3, 0.8F), -90.0F, 90.0F);
+      this.minecraftClient.player.setYRot(amount);
+      this.minecraftClient.player.setXRot(clamp2);
       this.targetYaw = amount;
       this.clamp = clamp2;
-      this.wrapDegrees = Math.abs(MathHelper.wrapDegrees(wrapPitchValue - amount));
-      this.hypot = (float)Math.hypot(MathHelper.wrapDegrees(wrapPitchValue - amount), wrapPitchValue2 - clamp2);
+      this.wrapDegrees = Math.abs(Mth.wrapDegrees(wrapPitchValue - amount));
+      this.hypot = (float)Math.hypot(Mth.wrapDegrees(wrapPitchValue - amount), wrapPitchValue2 - clamp2);
       return new float[]{amount, clamp2};
    }
 
@@ -1244,7 +1243,7 @@ public final class BlockPosHelperOpen {
 
    private boolean canHashOpen(int hashOpenValue, int unpackLongY, int unpackLongZ) {
       if (!this.longOpenHashSet.isEmpty() && this.longOpenHashSet.contains(BlockPos.asLong(hashOpenValue, unpackLongY, unpackLongZ))) {
-         BlockPos blockPos = this.minecraftClient.player.getBlockPos();
+         BlockPos blockPos = this.minecraftClient.player.blockPosition();
          return hashOpenValue == blockPos.getX() && unpackLongZ == blockPos.getZ() && unpackLongY < blockPos.getY();
       } else {
          return false;
@@ -1252,12 +1251,12 @@ public final class BlockPosHelperOpen {
    }
 
    private boolean canHardnessMinecraft(BlockPos pos2) {
-      BlockState blockState = this.minecraftClient.world.getBlockState(pos2);
+      BlockState blockState = this.minecraftClient.level.getBlockState(pos2);
       if (blockState.isAir()) {
          return false;
       } else {
-         Block block = blockState.getBlock();
-         return block != Blocks.WATER && block != Blocks.LAVA ? blockState.getHardness(this.minecraftClient.world, pos2) >= 0.0F : false;
+         net.minecraft.world.level.block.Block block = blockState.getBlock();
+         return block != Blocks.WATER && block != Blocks.LAVA ? blockState.getDestroySpeed(this.minecraftClient.level, pos2) >= 0.0F : false;
       }
    }
 
@@ -1271,13 +1270,13 @@ public final class BlockPosHelperOpen {
       }
    }
 
-   private BlockHitResult getMinecraftClient(Vec3d vec, float degrees, float degrees2, double minecraftClientValue) {
+   private BlockHitResult getMinecraftClient(Vec3 vec, float degrees, float degrees2, double minecraftClientValue) {
       double angle = Math.toRadians(degrees);
       double radians = Math.toRadians(degrees2);
-      Vec3d vec3d = new Vec3d(-Math.sin(angle) * Math.cos(radians), -Math.sin(radians), Math.cos(angle) * Math.cos(radians));
+      Vec3 vec3d = new Vec3(-Math.sin(angle) * Math.cos(radians), -Math.sin(radians), Math.cos(angle) * Math.cos(radians));
       return this.minecraftClient
-         .world
-         .raycast(new RaycastContext(vec, vec.add(vec3d.multiply(minecraftClientValue)), ShapeType.COLLIDER, FluidHandling.NONE, this.minecraftClient.player));
+         .level
+         .clip(new ClipContext(vec, vec.add(vec3d.scale(minecraftClientValue)), Block.COLLIDER, Fluid.NONE, this.minecraftClient.player));
    }
 
    private void updateHashOpen() {
@@ -1295,8 +1294,8 @@ public final class BlockPosHelperOpen {
    public boolean canLerpAngle(DeltaAngle deltaAngle) {
       if (!Freecam.isInstanceFlag() && this.hashActive && this.minecraftClient.player != null) {
          float tickDelta = deltaAngle.getTickDelta();
-         deltaAngle.setAngleDegrees(MathHelper.lerpAngleDegrees(tickDelta, this.yaw, this.targetYaw));
-         deltaAngle.setLerp(MathHelper.lerp(tickDelta, this.pitch, this.clamp));
+         deltaAngle.setAngleDegrees(Mth.rotLerp(tickDelta, this.yaw, this.targetYaw));
+         deltaAngle.setLerp(Mth.lerp(tickDelta, this.pitch, this.clamp));
          deltaAngle.updateFlag();
          return true;
       } else {
@@ -1313,7 +1312,7 @@ public final class BlockPosHelperOpen {
 
          while (iterator.hasNext()) {
             long randomLong = iterator.nextLong();
-            int unpackLongY = BlockPos.unpackLongY(randomLong);
+            int unpackLongY = BlockPos.getY(randomLong);
             if (unpackLongY <= mutableUnpackLimit && unpackLongY > longY) {
                this.mutableMutable.set(randomLong);
                if (!this.canHashOpenForBlockPos(this.mutableMutable) && this.canHardnessMinecraft(this.mutableMutable) && this.canReplaceableMutable(this.mutableMutable)) {
@@ -1332,7 +1331,7 @@ public final class BlockPosHelperOpen {
 
          while (iterator.hasNext()) {
             BlockPosHelperOpen.Watch watch = (BlockPosHelperOpen.Watch)iterator.next();
-            BlockState blockState = this.minecraftClient.world.getBlockState(watch.pos);
+            BlockState blockState = this.minecraftClient.level.getBlockState(watch.pos);
             if (!blockState.isAir() && blockState.getBlock() == watch.original.getBlock()) {
                this.brokenBlockExpiryTicks.put(watch.pos.asLong(), this.blockPosCount + 1200);
                iterator.remove();
@@ -1344,7 +1343,7 @@ public final class BlockPosHelperOpen {
    }
 
    private boolean canMinecraftClient4(BlockPos pos) {
-      BlockPos blockPos = this.minecraftClient.player.getBlockPos();
+      BlockPos blockPos = this.minecraftClient.player.blockPosition();
       return pos.getX() == blockPos.getX() && pos.getZ() == blockPos.getZ() && (pos.getY() == blockPos.getY() || pos.getY() == blockPos.getY() - 1);
    }
 

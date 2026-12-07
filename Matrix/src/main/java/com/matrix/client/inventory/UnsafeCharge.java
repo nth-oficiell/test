@@ -5,19 +5,19 @@ import com.matrix.client.entity.PosBlockUtilsSelf;
 import com.matrix.client.world.ChargeAmountApi;
 import com.matrix.client.world.MathClampUtils;
 import com.matrix.client.world.PosBlockUtilsBonus;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.RespawnAnchorBlock;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.RespawnAnchorBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.categories.combat.AutoInventoryTotem;
 import com.matrix.client.utils.BlockHitResolver;
 import com.matrix.client.utils.EntityDamageUtils;
@@ -32,7 +32,7 @@ public final class UnsafeCharge {
    private PosBlockUtilsSelf.Plan unsafe;
    private long timeoutChargeTime;
    private boolean unsafeCoverFlag;
-   private Vec3d pos;
+   private Vec3 pos;
    private int netherCount;
    private boolean chargeUnsafeActive;
    private int placeAnchorValue;
@@ -104,7 +104,7 @@ public final class UnsafeCharge {
    }
 
    private static boolean canRespawnAnchor(BlockState state) {
-      return !state.isOf(Blocks.RESPAWN_ANCHOR);
+      return !state.is(Blocks.RESPAWN_ANCHOR);
    }
 
    private static boolean canFlag(boolean[] unsafeChargeFlags, int index) {
@@ -119,9 +119,9 @@ public final class UnsafeCharge {
       this.unsafeCoverFlag = unsafeCoverFlag;
    }
 
-   private boolean canDetonatorUndying(ClientPlayerEntity clientPlayerEntity) {
-      return canFlag(this.detonateDetonatorValue) && clientPlayerEntity.getInventory().getStack(this.detonateDetonatorValue).isOf(Items.TOTEM_OF_UNDYING)
-         || clientPlayerEntity.getOffHandStack().isOf(Items.TOTEM_OF_UNDYING);
+   private boolean canDetonatorUndying(LocalPlayer clientPlayerEntity) {
+      return canFlag(this.detonateDetonatorValue) && clientPlayerEntity.getInventory().getItem(this.detonateDetonatorValue).is(Items.TOTEM_OF_UNDYING)
+         || clientPlayerEntity.getOffhandItem().is(Items.TOTEM_OF_UNDYING);
    }
 
    static int getValueForIntIntArray(int index, int[] unsafeChargeValues, boolean[] unsafeChargeFlags) {
@@ -140,7 +140,7 @@ public final class UnsafeCharge {
       }
    }
 
-   private BlockPosHelperBlocked.Result getGlowstonePos(ClientPlayerEntity clientPlayerEntity) {
+   private BlockPosHelperBlocked.Result getGlowstonePos(LocalPlayer clientPlayerEntity) {
       if (this.blockPos == null || !BlockPosUtilsRespawn.canReplaceableAir(this.blockPos)) {
          this.handleTimeoutDetonate(this.getChargeDetonate(UnsafeCharge.Phase.COVER));
          return BlockPosHelperBlocked.Result.WAITING;
@@ -150,10 +150,10 @@ public final class UnsafeCharge {
          if (!this.chargeUnsafeActive) {
             if (BlockPosUtilsRespawn.getChargesRespawn(this.immutable) <= 0
                   && getValue(this.chargeGlowstoneValue, getInventoryStack(clientPlayerEntity, Items.GLOWSTONE), getFlags()) < 2
-               || !BlockPosUtilsRespawn.canAbsentPlace(this.blockPos, Blocks.GLOWSTONE.getDefaultState())
-               || !PosBlockUtilsSelf.canRaycastAmounts(clientPlayerEntity.getEyePos(), this.timeout.getAmountDouble(), this.immutable, this.blockPos, null, null)
+               || !BlockPosUtilsRespawn.canAbsentPlace(this.blockPos, Blocks.GLOWSTONE.defaultBlockState())
+               || !PosBlockUtilsSelf.canRaycastAmounts(clientPlayerEntity.getEyePosition(), this.timeout.getAmountDouble(), this.immutable, this.blockPos, null, null)
                || !this.armedCoverBlockPosHelperBloc
-                  .canImmutableFlag(this.blockPos, this.chargeGlowstoneValue, Blocks.GLOWSTONE.getDefaultState(), this.immutable, this.detonateChargeValue)) {
+                  .canImmutableFlag(this.blockPos, this.chargeGlowstoneValue, Blocks.GLOWSTONE.defaultBlockState(), this.immutable, this.detonateChargeValue)) {
                return this.getCoverWaiting();
             }
 
@@ -182,8 +182,8 @@ public final class UnsafeCharge {
 
    private boolean isUnsafeCover() {
       if (this.unsafe != null && this.unsafe.cover() != null) {
-         ClientWorld world = MinecraftClient.getInstance().world;
-         return world == null || !world.getBlockState(this.unsafe.cover()).isOf(Blocks.GLOWSTONE);
+         ClientLevel world = Minecraft.getInstance().level;
+         return world == null || !world.getBlockState(this.unsafe.cover()).is(Blocks.GLOWSTONE);
       } else {
          return false;
       }
@@ -204,10 +204,10 @@ public final class UnsafeCharge {
       return this.coverArmedType == UnsafeCharge.Phase.PLACE && this.armedCoverBlockPosHelperBloc.isFlag();
    }
 
-   private boolean canDetonatorUndyingForClientPlayerEntity(ClientPlayerEntity clientPlayerEntity) {
-      boolean detonatorUndyingFlag = clientPlayerEntity.getInventory().getStack(this.detonateDetonatorValue).isOf(Items.TOTEM_OF_UNDYING)
+   private boolean canDetonatorUndyingForClientPlayerEntity(LocalPlayer clientPlayerEntity) {
+      boolean detonatorUndyingFlag = clientPlayerEntity.getInventory().getItem(this.detonateDetonatorValue).is(Items.TOTEM_OF_UNDYING)
          && !AutoInventoryTotem.isSlotInPendingSwap(this.detonateDetonatorValue);
-      boolean detonatorUndyingFlag2 = clientPlayerEntity.getOffHandStack().isOf(Items.TOTEM_OF_UNDYING) && !AutoInventoryTotem.isSlotInPendingSwap(40);
+      boolean detonatorUndyingFlag2 = clientPlayerEntity.getOffhandItem().is(Items.TOTEM_OF_UNDYING) && !AutoInventoryTotem.isSlotInPendingSwap(40);
       return detonatorUndyingFlag || detonatorUndyingFlag2;
    }
 
@@ -220,20 +220,20 @@ public final class UnsafeCharge {
       this.placeTimeoutStartMs = this.timeout.getTime();
    }
 
-   private static boolean canInventoryStack(ClientPlayerEntity clientPlayerEntity, int inventoryStackValue, Item item2) {
-      return canFlag(inventoryStackValue) && clientPlayerEntity.getInventory().getStack(inventoryStackValue).isOf(item2);
+   private static boolean canInventoryStack(LocalPlayer clientPlayerEntity, int inventoryStackValue, Item item2) {
+      return canFlag(inventoryStackValue) && clientPlayerEntity.getInventory().getItem(inventoryStackValue).is(item2);
    }
 
    private static int getValue() {
       return Math.round(EntityDamageUtils.getCachedHurtTimeLimit() / 50.0F);
    }
 
-   private static int[] getInventoryStack(ClientPlayerEntity clientPlayerEntity, Item item2) {
+   private static int[] getInventoryStack(LocalPlayer clientPlayerEntity, Item item2) {
       int[] ints = new int[9];
 
       for (int i = 0; i < 9; i++) {
-         ItemStack stack = clientPlayerEntity.getInventory().getStack(i);
-         ints[i] = stack.isOf(item2) ? stack.getCount() : 0;
+         ItemStack stack = clientPlayerEntity.getInventory().getItem(i);
+         ints[i] = stack.is(item2) ? stack.getCount() : 0;
       }
 
       return ints;
@@ -245,7 +245,7 @@ public final class UnsafeCharge {
       return BlockPosHelperBlocked.Result.WAITING;
    }
 
-   private BlockPosHelperBlocked.Result getTimeoutCharge(ClientPlayerEntity clientPlayerEntity) {
+   private BlockPosHelperBlocked.Result getTimeoutCharge(LocalPlayer clientPlayerEntity) {
       int chargesRespawn = BlockPosUtilsRespawn.getChargesRespawn(this.immutable);
       if (chargesRespawn < 0) {
          return this.getUnsafeArmed("anchor gone");
@@ -277,7 +277,7 @@ public final class UnsafeCharge {
       }
    }
 
-   private BlockPosHelperBlocked.Result getDetonateUnsafe(ClientPlayerEntity clientPlayerEntity) {
+   private BlockPosHelperBlocked.Result getDetonateUnsafe(LocalPlayer clientPlayerEntity) {
       int chargesRespawn = BlockPosUtilsRespawn.getChargesRespawn(this.immutable);
       if (chargesRespawn < 0) {
          return this.placeTimeoutFlag ? this.getDoneUnsafe() : this.getUnsafeArmed("anchor gone");
@@ -287,11 +287,11 @@ public final class UnsafeCharge {
                return this.getUnsafeArmed("no charge");
             }
 
-            if (clientPlayerEntity.getOffHandStack().isOf(Items.GLOWSTONE)) {
+            if (clientPlayerEntity.getOffhandItem().is(Items.GLOWSTONE)) {
                return this.getUnsafeArmed("glowstone in offhand");
             }
 
-            if (!BlockPosUtilsRespawn.canRespawnGlowstone(clientPlayerEntity.getInventory().getStack(this.detonateDetonatorValue))) {
+            if (!BlockPosUtilsRespawn.canRespawnGlowstone(clientPlayerEntity.getInventory().getItem(this.detonateDetonatorValue))) {
                return this.getUnsafeArmed("no detonator");
             }
 
@@ -358,7 +358,7 @@ public final class UnsafeCharge {
       }
    }
 
-   private BlockPosHelperBlocked.Result getPlaceTimeout(ClientPlayerEntity clientPlayerEntity) {
+   private BlockPosHelperBlocked.Result getPlaceTimeout(LocalPlayer clientPlayerEntity) {
       if (BlockPosUtilsRespawn.getChargesRespawn(this.immutable) >= 0) {
          this.handleTimeoutDetonate(this.getChargeDetonate(UnsafeCharge.Phase.PLACE));
          return BlockPosHelperBlocked.Result.WAITING;
@@ -373,7 +373,7 @@ public final class UnsafeCharge {
             }
 
             if (!this.armedCoverBlockPosHelperBloc
-               .canImmutableFlag(this.immutable, this.placeAnchorValue, Blocks.RESPAWN_ANCHOR.getDefaultState(), null, this.detonateChargeValue)) {
+               .canImmutableFlag(this.immutable, this.placeAnchorValue, Blocks.RESPAWN_ANCHOR.defaultBlockState(), null, this.detonateChargeValue)) {
                return this.getUnsafeArmed("can't place");
             }
 
@@ -395,14 +395,14 @@ public final class UnsafeCharge {
    }
 
    private static boolean canChargesRespawn(BlockState state) {
-      return state.isOf(Blocks.RESPAWN_ANCHOR) && state.get(RespawnAnchorBlock.CHARGES) > 0;
+      return state.is(Blocks.RESPAWN_ANCHOR) && state.getValue(RespawnAnchorBlock.CHARGE) > 0;
    }
 
    static boolean canFlag(long unsafeChargeValue, long unsafeChargeLimit) {
       return unsafeChargeValue == Long.MIN_VALUE || unsafeChargeLimit >= unsafeChargeValue;
    }
 
-   private float getImmutable(ClientPlayerEntity entity) {
+   private float getImmutable(LocalPlayer entity) {
       float boxBounding = EntityCenterUtils.getBoxBounding(this.immutable, null, null);
       return PosBlockUtilsBonus.getToughnessEpf(boxBounding, BlockEntityUtils.getAttributeArmor(entity));
    }
@@ -427,9 +427,9 @@ public final class UnsafeCharge {
       if (!this.isCoverArmedType()) {
          return BlockPosHelperBlocked.Result.IDLE;
       } else {
-         MinecraftClient instance = MinecraftClient.getInstance();
-         ClientPlayerEntity player = instance.player;
-         if (player != null && instance.world != null) {
+         Minecraft instance = Minecraft.getInstance();
+         LocalPlayer player = instance.player;
+         if (player != null && instance.level != null) {
             if (!BlockPosUtilsRespawn.isRegistryWorld()) {
                return this.getUnsafeArmed("nether");
             } else {
@@ -467,22 +467,22 @@ public final class UnsafeCharge {
       }
    }
 
-   private void handleSidePos(ClientPlayerEntity clientPlayerEntity, boolean sidePosFlag) {
-      Vec3d eyePos = clientPlayerEntity.getEyePos();
+   private void handleSidePos(LocalPlayer clientPlayerEntity, boolean sidePosFlag) {
+      Vec3 eyePos = clientPlayerEntity.getEyePosition();
       double sidePosValue = this.timeout.getAmountDouble();
       if (this.pos == null || !this.canSquaredDistance(this.pos, this.sideSidePos, eyePos, sidePosValue)) {
          this.pos = null;
          this.sideSidePos = null;
-         float[] wrapDegrees = MathClampUtils.getWrapDegrees(eyePos, Vec3d.ofCenter(this.immutable));
+         float[] wrapDegrees = MathClampUtils.getWrapDegrees(eyePos, Vec3.atCenterOf(this.immutable));
          BlockHitResult posEye = BlockHitResolver.findNearestRotationHit(this.immutable, sidePosValue, wrapDegrees[0], wrapDegrees[1]);
          if (posEye != null) {
-            this.sideSidePos = posEye.getSide();
-            Vec3d vec3d = BlockEntityUtils.getVec3d(this.immutable, this.sideSidePos);
-            this.pos = this.canSquaredDistance(vec3d, this.sideSidePos, eyePos, sidePosValue) ? vec3d : posEye.getPos();
+            this.sideSidePos = posEye.getDirection();
+            Vec3 vec3d = BlockEntityUtils.getVec3d(this.immutable, this.sideSidePos);
+            this.pos = this.canSquaredDistance(vec3d, this.sideSidePos, eyePos, sidePosValue) ? vec3d : posEye.getLocation();
          }
       }
 
-      this.timeout.handleEyeAction(this.pos != null ? this.pos : Vec3d.ofCenter(this.immutable), sidePosFlag);
+      this.timeout.handleEyeAction(this.pos != null ? this.pos : Vec3.atCenterOf(this.immutable), sidePosFlag);
    }
 
    public UnsafeCharge.Phase getCoverArmedType() {
@@ -499,13 +499,13 @@ public final class UnsafeCharge {
 
    public boolean canUnsafeImmutable(PosBlockUtilsSelf.Plan unsafe, int placeAnchorValue, int chargeGlowstoneValue, int detonateDetonatorValue, boolean flag) {
       if (!this.isCoverArmedType() && unsafe != null && unsafe.anchor() != null) {
-         MinecraftClient instance = MinecraftClient.getInstance();
-         if (instance.player == null || instance.world == null || !BlockPosUtilsRespawn.isRegistryWorld()) {
+         Minecraft instance = Minecraft.getInstance();
+         if (instance.player == null || instance.level == null || !BlockPosUtilsRespawn.isRegistryWorld()) {
             return false;
          } else if (!canFlag(detonateDetonatorValue)) {
             return false;
          } else {
-            BlockPos immutable = unsafe.anchor().toImmutable();
+            BlockPos immutable = unsafe.anchor().immutable();
             int chargesRespawn = BlockPosUtilsRespawn.getChargesRespawn(immutable);
             if (chargesRespawn >= 0 || canInventoryStack(instance.player, placeAnchorValue, Items.RESPAWN_ANCHOR) && BlockPosUtilsRespawn.canReplaceableAir(immutable)) {
                if (chargesRespawn <= 0 && !canInventoryStack(instance.player, chargeGlowstoneValue, Items.GLOWSTONE)) {
@@ -515,7 +515,7 @@ public final class UnsafeCharge {
                   this.unsafe = unsafe;
                   this.immutable = immutable;
                   this.blockPos = unsafe.cover() != null && canInventoryStack(instance.player, chargeGlowstoneValue, Items.GLOWSTONE)
-                     ? unsafe.cover().toImmutable()
+                     ? unsafe.cover().immutable()
                      : null;
                   this.placeAnchorValue = placeAnchorValue;
                   this.chargeGlowstoneValue = chargeGlowstoneValue;
@@ -545,8 +545,8 @@ public final class UnsafeCharge {
       return text2 == null ? posBlockText + " failed" : posBlockText + ": " + text2;
    }
 
-   private boolean canSquaredDistance(Vec3d vec, Direction direction, Vec3d vec2, double squaredDistanceFactor) {
-      if (vec2.squaredDistanceTo(vec) > squaredDistanceFactor * squaredDistanceFactor) {
+   private boolean canSquaredDistance(Vec3 vec, Direction direction, Vec3 vec2, double squaredDistanceFactor) {
+      if (vec2.distanceToSqr(vec) > squaredDistanceFactor * squaredDistanceFactor) {
          return false;
       } else {
          float[] wrapDegrees = MathClampUtils.getWrapDegrees(vec2, vec);
@@ -566,7 +566,7 @@ public final class UnsafeCharge {
       return BlockPosHelperBlocked.Result.FAILED;
    }
 
-   private boolean canUnsafeAbsorption(ClientPlayerEntity clientPlayerEntity) {
+   private boolean canUnsafeAbsorption(LocalPlayer clientPlayerEntity) {
       float immutable = this.getImmutable(clientPlayerEntity);
       boolean unsafeAbsorptionFlag = this.unsafe.needsTotem() || immutable >= clientPlayerEntity.getHealth() + clientPlayerEntity.getAbsorptionAmount() - 1.0F;
       return unsafeAbsorptionFlag && !this.canDetonatorUndying(clientPlayerEntity) ? false : this.timeout.canAmountAbsorption(immutable, this.getMin(immutable), this.unsafe.kills());
@@ -614,7 +614,7 @@ public final class UnsafeCharge {
       return this.coverArmedType == UnsafeCharge.Phase.PLACE && this.armedCoverBlockPosHelperBloc.isBlockedEntity();
    }
 
-   private BlockPosHelperBlocked.Result getChargeUnsafe(ClientPlayerEntity clientPlayerEntity) {
+   private BlockPosHelperBlocked.Result getChargeUnsafe(LocalPlayer clientPlayerEntity) {
       int chargesRespawn = BlockPosUtilsRespawn.getChargesRespawn(this.immutable);
       if (chargesRespawn < 0) {
          return this.getUnsafeArmed("anchor gone");

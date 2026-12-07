@@ -2,33 +2,33 @@ package com.matrix.client.render;
 
 import com.matrix.client.config.LayeredQuadBuffer;
 import java.util.Arrays;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.ChestBlock;
-import net.minecraft.block.CopperChestBlock;
-import net.minecraft.block.EnderChestBlock;
-import net.minecraft.block.TrappedChestBlock;
-import net.minecraft.block.enums.ChestType;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.model.ModelPart;
-import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.TexturedRenderLayers;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.block.entity.model.ChestBlockModel;
-import net.minecraft.client.render.block.entity.state.ChestBlockEntityRenderState.Variant;
-import net.minecraft.client.texture.AbstractTexture;
-import net.minecraft.client.texture.MissingSprite;
-import net.minecraft.client.texture.Sprite;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.RotationAxis;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.object.chest.ChestModel;
+import net.minecraft.client.renderer.Sheets;
+import net.minecraft.client.renderer.blockentity.state.ChestRenderState.ChestMaterialType;
+import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.CopperChestBlock;
+import net.minecraft.world.level.block.EnderChestBlock;
+import net.minecraft.world.level.block.TrappedChestBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.ChestType;
 import com.matrix.client.utils.ModelQuadUtils;
 import com.matrix.client.utils.SpriteFrameUtils;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
 
 public final class ModelChest {
    private final ModelPart[] modelParts;
    private static final int[] vertexTable = new int[6];
-   private final Sprite[][] sprites;
+   private final TextureAtlasSprite[][] sprites;
    private static ModelPart[] modelTextureModelParts;
 
    ModelChest.Spec getPositiveTranslate(BlockState blockState) {
@@ -37,20 +37,20 @@ public final class ModelChest {
          return null;
       } else {
          try {
-            ChestType chestType = blockState.contains(ChestBlock.CHEST_TYPE) ? blockState.get(ChestBlock.CHEST_TYPE) : ChestType.SINGLE;
-            Variant copperUnaffected = getCopperUnaffected(block);
-            ChestType chestType2 = copperUnaffected == Variant.ENDER_CHEST ? ChestType.SINGLE : chestType;
-            Sprite sprite = this.sprites[copperUnaffected.ordinal()][chestType2.ordinal()];
+            ChestType chestType = blockState.hasProperty(ChestBlock.TYPE) ? blockState.getValue(ChestBlock.TYPE) : ChestType.SINGLE;
+            ChestMaterialType copperUnaffected = getCopperUnaffected(block);
+            ChestType chestType2 = copperUnaffected == ChestMaterialType.ENDER_CHEST ? ChestType.SINGLE : chestType;
+            TextureAtlasSprite sprite = this.sprites[copperUnaffected.ordinal()][chestType2.ordinal()];
             if (sprite == null) {
                return null;
             } else {
-               Direction direction = blockState.contains(ChestBlock.FACING) ? blockState.get(ChestBlock.FACING) : Direction.NORTH;
-               MatrixStack matrixStack = new MatrixStack();
+               Direction direction = blockState.hasProperty(ChestBlock.FACING) ? blockState.getValue(ChestBlock.FACING) : Direction.NORTH;
+               PoseStack matrixStack = new PoseStack();
                matrixStack.translate(0.5F, 0.5F, 0.5F);
-               matrixStack.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-direction.getPositiveHorizontalDegrees()));
+               matrixStack.mulPose(Axis.YP.rotationDegrees(-direction.toYRot()));
                matrixStack.translate(-0.5F, -0.5F, -0.5F);
                ModelChest.Baker baker = new ModelChest.Baker(sprite);
-               this.modelParts[chestType.ordinal()].render(matrixStack, baker, 15728880, OverlayTexture.DEFAULT_UV);
+               this.modelParts[chestType.ordinal()].render(matrixStack, baker, 15728880, OverlayTexture.NO_OVERLAY);
                return baker.vertexCount != 0 && baker.positiveTranslateCount == 0
                   ? new ModelChest.Spec(Arrays.copyOf(baker.copyOf, baker.writeIndex), Arrays.copyOf(baker.copyOfVertex, baker.vertexCount))
                   : null;
@@ -61,29 +61,29 @@ public final class ModelChest {
       }
    }
 
-   public static ModelChest getModelTexture(MinecraftClient client) {
+   public static ModelChest getModelTexture(Minecraft client) {
       if (modelTextureModelParts == null) {
          modelTextureModelParts = new ModelPart[]{
-            ChestBlockModel.getSingleTexturedModelData().createModel(),
-            ChestBlockModel.getDoubleChestLeftTexturedBlockData().createModel(),
-            ChestBlockModel.getDoubleChestRightTexturedBlockData().createModel()
+            ChestModel.createSingleBodyLayer().bakeRoot(),
+            ChestModel.createDoubleBodyLeftLayer().bakeRoot(),
+            ChestModel.createDoubleBodyRightLayer().bakeRoot()
          };
       }
 
-      AbstractTexture texture = client.getTextureManager().getTexture(TexturedRenderLayers.CHEST_ATLAS_TEXTURE);
-      if (texture != null && texture.getGlTextureView() != null) {
-         Variant[] variants = Variant.values();
+      AbstractTexture texture = client.getTextureManager().getTexture(Sheets.CHEST_SHEET);
+      if (texture != null && texture.getTextureView() != null) {
+         ChestMaterialType[] variants = ChestMaterialType.values();
          ChestType[] chestTypes = ChestType.values();
-         Sprite[][] sprites = new Sprite[variants.length][chestTypes.length];
+         TextureAtlasSprite[][] sprites = new TextureAtlasSprite[variants.length][chestTypes.length];
          int modelTextureCounter = 0;
 
-         for (Variant variant : variants) {
-            if (variant != Variant.CHRISTMAS) {
+         for (ChestMaterialType variant : variants) {
+            if (variant != ChestMaterialType.CHRISTMAS) {
                for (ChestType chestType : chestTypes) {
-                  if (variant != Variant.ENDER_CHEST || chestType == ChestType.SINGLE) {
+                  if (variant != ChestMaterialType.ENDER_CHEST || chestType == ChestType.SINGLE) {
                      try {
-                        Sprite sprite = client.getAtlasManager().getSprite(TexturedRenderLayers.getChestTextureId(variant, chestType));
-                        if (sprite != null && !MissingSprite.getMissingSpriteId().equals(sprite.getContents().getId())) {
+                        TextureAtlasSprite sprite = client.getAtlasManager().get(Sheets.chooseMaterial(variant, chestType));
+                        if (sprite != null && !MissingTextureAtlasSprite.getLocation().equals(sprite.contents().name())) {
                            sprites[variant.ordinal()][chestType.ordinal()] = sprite;
                            modelTextureCounter++;
                         }
@@ -100,22 +100,22 @@ public final class ModelChest {
       }
    }
 
-   private static Variant getCopperUnaffected(Block block) {
+   private static ChestMaterialType getCopperUnaffected(Block block) {
       if (block instanceof EnderChestBlock) {
-         return Variant.ENDER_CHEST;
+         return ChestMaterialType.ENDER_CHEST;
       } else if (block instanceof CopperChestBlock copperChestBlock) {
-         return switch (copperChestBlock.getOxidationLevel()) {
-            case EXPOSED -> Variant.COPPER_EXPOSED;
-            case WEATHERED -> Variant.COPPER_WEATHERED;
-            case OXIDIZED -> Variant.COPPER_OXIDIZED;
-            default -> Variant.COPPER_UNAFFECTED;
+         return switch (copperChestBlock.getState()) {
+            case EXPOSED -> ChestMaterialType.COPPER_EXPOSED;
+            case WEATHERED -> ChestMaterialType.COPPER_WEATHERED;
+            case OXIDIZED -> ChestMaterialType.COPPER_OXIDIZED;
+            default -> ChestMaterialType.COPPER_UNAFFECTED;
          };
       } else {
-         return block instanceof TrappedChestBlock ? Variant.TRAPPED : Variant.REGULAR;
+         return block instanceof TrappedChestBlock ? ChestMaterialType.TRAPPED : ChestMaterialType.REGULAR;
       }
    }
 
-   private ModelChest(ModelPart[] modelParts, Sprite[][] sprites2) {
+   private ModelChest(ModelPart[] modelParts, TextureAtlasSprite[][] sprites2) {
       this.modelParts = modelParts;
       this.sprites = sprites2;
    }
@@ -129,7 +129,7 @@ public final class ModelChest {
    private static final class Baker implements VertexConsumer {
       private float[] copyOf;
       private int writeIndex;
-      private final Sprite sprite;
+      private final TextureAtlasSprite sprite;
       private final float[][] vertexFloats = new float[4][3];
       private final float[][] bakerFloats = new float[4][2];
       private int vertexCount;
@@ -137,22 +137,22 @@ public final class ModelChest {
       private int positiveTranslateCount;
 
       @Override
-      public VertexConsumer overlay(int overlayValue, int overlayValue2) {
+      public VertexConsumer setUv1(int overlayValue, int overlayValue2) {
          return this;
       }
 
       @Override
-      public VertexConsumer color(int colorValue) {
+      public VertexConsumer setColor(int colorValue) {
          return this;
       }
 
       @Override
-      public VertexConsumer texture(float textureValue, float textureValue2) {
+      public VertexConsumer setUv(float textureValue, float textureValue2) {
          return this;
       }
 
       @Override
-      public VertexConsumer color(int colorValue, int colorValue2, int colorValue3, int colorValue4) {
+      public VertexConsumer setColor(int colorValue, int colorValue2, int colorValue3, int colorValue4) {
          return this;
       }
 
@@ -163,38 +163,38 @@ public final class ModelChest {
       }
 
       @Override
-      public VertexConsumer vertex(float vertexValue, float vertexValue2, float vertexValue3) {
+      public VertexConsumer addVertex(float vertexValue, float vertexValue2, float vertexValue3) {
          return this;
       }
 
       @Override
-      public VertexConsumer light(int lightValue, int lightValue2) {
+      public VertexConsumer setUv2(int lightValue, int lightValue2) {
          return this;
       }
 
       @Override
-      public VertexConsumer normal(float normalValue, float normalValue2, float normalValue3) {
+      public VertexConsumer setNormal(float normalValue, float normalValue2, float normalValue3) {
          return this;
       }
 
-      Baker(Sprite sprite2) {
+      Baker(TextureAtlasSprite sprite2) {
          this.copyOf = new float[360];
          this.copyOfVertex = new int[18];
          this.sprite = sprite2;
       }
 
       @Override
-      public VertexConsumer lineWidth(float lineWidthValue) {
+      public VertexConsumer setLineWidth(float lineWidthValue) {
          return this;
       }
 
       @Override
-      public void vertex(float vertexValue, float vertexValue2, float vertexValue3, int vertexValue4, float vertexValue5, float vertexValue6, int vertexValue7, int vertexValue8, float spriteFrameFactor, float vertexValue10, float vertexValue11) {
+      public void addVertex(float vertexValue, float vertexValue2, float vertexValue3, int vertexValue4, float vertexValue5, float vertexValue6, int vertexValue7, int vertexValue8, float spriteFrameFactor, float vertexValue10, float vertexValue11) {
          this.vertexFloats[this.positiveTranslateCount][0] = vertexValue;
          this.vertexFloats[this.positiveTranslateCount][1] = vertexValue2;
          this.vertexFloats[this.positiveTranslateCount][2] = vertexValue3;
-         this.bakerFloats[this.positiveTranslateCount][0] = this.sprite.getFrameU(vertexValue5);
-         this.bakerFloats[this.positiveTranslateCount][1] = this.sprite.getFrameV(vertexValue6);
+         this.bakerFloats[this.positiveTranslateCount][0] = this.sprite.getU(vertexValue5);
+         this.bakerFloats[this.positiveTranslateCount][1] = this.sprite.getV(vertexValue6);
          if (++this.positiveTranslateCount >= 4) {
             this.positiveTranslateCount = 0;
             if (!SpriteFrameUtils.canFlag(this.vertexFloats[0], this.vertexFloats[1], this.vertexFloats[2], this.vertexFloats[3], spriteFrameFactor, vertexValue10, vertexValue11)) {
@@ -218,7 +218,7 @@ public final class ModelChest {
                this.copyOf[this.writeIndex++] = this.bakerFloats[i][1];
             }
 
-            this.copyOfVertex[this.vertexCount++] = ModelChest.vertexTable[Direction.getFacing(spriteFrameFactor, vertexValue10, vertexValue11).ordinal()];
+            this.copyOfVertex[this.vertexCount++] = ModelChest.vertexTable[Direction.getApproximateNearest(spriteFrameFactor, vertexValue10, vertexValue11).ordinal()];
          }
       }
    }

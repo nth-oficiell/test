@@ -3,10 +3,10 @@ package com.matrix.client.categories.visuals;
 import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.DoubleSetting;
 import com.matrix.client.utils.IconsPngType;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.world.item.ItemStack;
 import ai.auth.Module;
 import ai.auth.ModuleRegistry;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.item.ItemStack;
 
 /**
  * Slows the first-person item-use animation (eating, drinking, bow and crossbow draw,
@@ -24,7 +24,7 @@ public class SlowTools extends Module {
    }
 
    /** Scales the elapsed use-time the first-person renderer sees, never the real one. */
-   public static int scaleUseTime(AbstractClientPlayerEntity player, int useTimeLeft) {
+   public static int scaleUseTime(AbstractClientPlayer player, int useTimeLeft) {
       SlowTools module = (SlowTools)ModuleRegistry.getModule(SlowTools.class);
       if (module == null || !module.isEnabled() || player == null || useTimeLeft <= 0) {
          return useTimeLeft;
@@ -35,8 +35,8 @@ public class SlowTools extends Module {
          return useTimeLeft;
       }
 
-      ItemStack stack = player.getActiveItem();
-      int max = stack.getMaxUseTime(player);
+      ItemStack stack = player.getUseItem();
+      int max = stack.getUseDuration(player);
       if (max <= 0) {
          return useTimeLeft;
       }

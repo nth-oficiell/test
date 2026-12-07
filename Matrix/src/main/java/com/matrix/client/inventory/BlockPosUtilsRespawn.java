@@ -2,38 +2,38 @@ package com.matrix.client.inventory;
 
 import java.util.Random;
 import java.util.function.Predicate;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.RespawnAnchorBlock;
-import net.minecraft.block.ShapeContext;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.RespawnAnchorBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 import com.matrix.client.utils.GlowstoneTimeout;
 
 public final class BlockPosUtilsRespawn {
    public static boolean canHelmetBoots(BlockPos pos2, double helmetBootsValue) {
-      Box expand = new Box(pos2).expand(helmetBootsValue);
+      AABB expand = new AABB(pos2).inflate(helmetBootsValue);
 
-      for (Entity entity : getInstance().world.getOtherEntities(null, expand)) {
+      for (Entity entity : getInstance().level.getEntities(null, expand)) {
          if (entity instanceof ItemEntity itemEntity) {
-            ItemStack stack = itemEntity.getStack();
+            ItemStack stack = itemEntity.getItem();
             if (!stack.isEmpty()) {
-               if (stack.isOf(Items.TNT)) {
+               if (stack.is(Items.TNT)) {
                   return true;
                }
 
-               String path = Registries.ITEM.getId(stack.getItem()).getPath();
+               String path = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
                if (path.contains("helmet") || path.contains("chestplate") || path.contains("leggings") || path.contains("boots") || path.contains("sword")) {
                   return true;
                }
@@ -44,15 +44,15 @@ public final class BlockPosUtilsRespawn {
       return false;
    }
 
-   private static double[] getAmounts(Vec3d vec) {
+   private static double[] getAmounts(Vec3 vec) {
       return new double[]{vec.x, vec.y, vec.z};
    }
 
-   public static boolean canSidePos(BlockHitResult blockHitResult, Vec3d vec, double sidePosValue) {
-      return blockHitResult != null && GlowstoneTimeout.canAmounts(getAmounts(vec, blockHitResult.getBlockPos()), getValue(blockHitResult.getSide()), sidePosValue);
+   public static boolean canSidePos(BlockHitResult blockHitResult, Vec3 vec, double sidePosValue) {
+      return blockHitResult != null && GlowstoneTimeout.canAmounts(getAmounts(vec, blockHitResult.getBlockPos()), getValue(blockHitResult.getDirection()), sidePosValue);
    }
 
-   public static GlowstoneTimeout.CoverPlan getMinMax(BlockPos pos, Box box, Predicate<BlockPos> predicate, BlockState state) {
+   public static GlowstoneTimeout.CoverPlan getMinMax(BlockPos pos, AABB box, Predicate<BlockPos> predicate, BlockState state) {
       double[] doubles = new double[]{
          box.minX - pos.getX(),
          box.minY - pos.getY(),
@@ -75,29 +75,29 @@ public final class BlockPosUtilsRespawn {
    }
 
    public static boolean isRegistryWorld() {
-      MinecraftClient instance = getInstance();
-      return instance.world != null && !World.NETHER.equals(instance.world.getRegistryKey());
+      Minecraft instance = getInstance();
+      return instance.level != null && !Level.NETHER.equals(instance.level.dimension());
    }
 
    public static boolean canAbsentPlace(BlockPos pos2, BlockState blockState) {
-      return getInstance().world.canPlace(blockState, pos2, ShapeContext.absent());
+      return getInstance().level.isUnobstructed(blockState, pos2, CollisionContext.empty());
    }
 
    public static double getRangeInteraction() {
-      MinecraftClient instance = getInstance();
-      double rangeInteractionBound = instance.player == null ? 4.5 : instance.player.getBlockInteractionRange();
+      Minecraft instance = getInstance();
+      double rangeInteractionBound = instance.player == null ? 4.5 : instance.player.blockInteractionRange();
       return Math.min(4.5, rangeInteractionBound) - 0.1;
    }
 
-   public static boolean canPosBlock(BlockHitResult blockHitResult, Vec3d vec, double posBlockValue) {
+   public static boolean canPosBlock(BlockHitResult blockHitResult, Vec3 vec, double posBlockValue) {
       return blockHitResult != null && !canReplaceableAir(blockHitResult.getBlockPos()) && canSidePos(blockHitResult, vec, posBlockValue);
    }
 
    public static boolean canRespawnGlowstone(ItemStack itemStack) {
-      return !itemStack.isOf(Items.GLOWSTONE) && !itemStack.isOf(Items.RESPAWN_ANCHOR) && !(itemStack.getItem() instanceof BlockItem);
+      return !itemStack.is(Items.GLOWSTONE) && !itemStack.is(Items.RESPAWN_ANCHOR) && !(itemStack.getItem() instanceof BlockItem);
    }
 
-   public static Vec3d getAxis(Vec3d vec, Direction direction, Random random) {
+   public static Vec3 getAxis(Vec3 vec, Direction direction, Random random) {
       double x = (random.nextDouble() * 2.0 - 1.0) * 0.3;
       double z = (random.nextDouble() * 2.0 - 1.0) * 0.3;
 
@@ -110,7 +110,7 @@ public final class BlockPosUtilsRespawn {
 
    public static BlockPos getBlockPos(BlockPos pos, int blockPosValue) {
       int[] blockPosValues = GlowstoneTimeout.blockPosInts[blockPosValue];
-      return pos.add(blockPosValues[0], 0, blockPosValues[1]);
+      return pos.offset(blockPosValues[0], 0, blockPosValues[1]);
    }
 
    public static Direction getSouthNorth(BlockPos pos, BlockPos pos2) {
@@ -126,29 +126,29 @@ public final class BlockPosUtilsRespawn {
       }
    }
 
-   private static MinecraftClient getInstance() {
-      return MinecraftClient.getInstance();
+   private static Minecraft getInstance() {
+      return Minecraft.getInstance();
    }
 
    public static int getChargesRespawn(BlockPos pos2) {
-      BlockState blockState = getInstance().world.getBlockState(pos2);
-      return blockState.isOf(Blocks.RESPAWN_ANCHOR) ? blockState.get(RespawnAnchorBlock.CHARGES) : -1;
+      BlockState blockState = getInstance().level.getBlockState(pos2);
+      return blockState.is(Blocks.RESPAWN_ANCHOR) ? blockState.getValue(RespawnAnchorBlock.CHARGE) : -1;
    }
 
    public static boolean canReplaceableAir(BlockPos pos2) {
-      BlockState blockState = getInstance().world.getBlockState(pos2);
-      return blockState.isAir() || blockState.isReplaceable();
+      BlockState blockState = getInstance().level.getBlockState(pos2);
+      return blockState.isAir() || blockState.canBeReplaced();
    }
 
    private BlockPosUtilsRespawn() {
    }
 
-   public static BlockHitResult getOffsetManhattan(BlockPos pos, BlockPos pos2, Vec3d vec, Vec3d vec2, double offsetManhattanValue, Random random) {
-      int glowstoneTimeoutValue = pos2 != null && pos.getManhattanDistance(pos2) == 1 ? getValue(getSouthNorth(pos, pos2)) : -1;
+   public static BlockHitResult getOffsetManhattan(BlockPos pos, BlockPos pos2, Vec3 vec, Vec3 vec2, double offsetManhattanValue, Random random) {
+      int glowstoneTimeoutValue = pos2 != null && pos.distManhattan(pos2) == 1 ? getValue(getSouthNorth(pos, pos2)) : -1;
       boolean[] booleans = new boolean[6];
 
       for (int i = 0; i < 6; i++) {
-         booleans[i] = !canReplaceableAir(pos.offset(getUp(i)));
+         booleans[i] = !canReplaceableAir(pos.relative(getUp(i)));
       }
 
       int blockPosValue = GlowstoneTimeout.getAmounts(booleans, glowstoneTimeoutValue, getAmounts(vec, pos), getAmounts(vec2), offsetManhattanValue);
@@ -156,9 +156,9 @@ public final class BlockPosUtilsRespawn {
          return null;
       } else {
          Direction up = getUp(blockPosValue);
-         BlockPos offset = pos.offset(up);
+         BlockPos offset = pos.relative(up);
          Direction opposite = up.getOpposite();
-         Vec3d axis = getAxis(Vec3d.ofCenter(pos).add(up.getOffsetX() * 0.5, up.getOffsetY() * 0.5, up.getOffsetZ() * 0.5), up, random);
+         Vec3 axis = getAxis(Vec3.atCenterOf(pos).add(up.getStepX() * 0.5, up.getStepY() * 0.5, up.getStepZ() * 0.5), up, random);
          return new BlockHitResult(axis, opposite, offset, false);
       }
    }
@@ -174,17 +174,17 @@ public final class BlockPosUtilsRespawn {
       };
    }
 
-   private static double[] getAmounts(Vec3d vec, BlockPos pos) {
+   private static double[] getAmounts(Vec3 vec, BlockPos pos) {
       return new double[]{vec.x - pos.getX(), vec.y - pos.getY(), vec.z - pos.getZ()};
    }
 
-   public static BlockHitResult getOffsetCenter(BlockPos pos, Vec3d vec, Vec3d vec2, double offsetCenterValue, Random random) {
+   public static BlockHitResult getOffsetCenter(BlockPos pos, Vec3 vec, Vec3 vec2, double offsetCenterValue, Random random) {
       int blockPosValue = GlowstoneTimeout.getAmounts(getAmounts(vec, pos), getAmounts(vec2), offsetCenterValue);
       if (blockPosValue == -1) {
          return null;
       } else {
          Direction up = getUp(blockPosValue);
-         Vec3d axis = getAxis(Vec3d.ofCenter(pos).add(up.getOffsetX() * 0.5, up.getOffsetY() * 0.5, up.getOffsetZ() * 0.5), up, random);
+         Vec3 axis = getAxis(Vec3.atCenterOf(pos).add(up.getStepX() * 0.5, up.getStepY() * 0.5, up.getStepZ() * 0.5), up, random);
          return new BlockHitResult(axis, up, pos, false);
       }
    }

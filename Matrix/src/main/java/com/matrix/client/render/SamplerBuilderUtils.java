@@ -6,17 +6,17 @@ import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.platform.DepthTestFunction;
 import com.mojang.blaze3d.platform.DestFactor;
 import com.mojang.blaze3d.platform.SourceFactor;
+import com.mojang.blaze3d.shaders.UniformType;
 import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormat.Mode;
 import java.awt.Color;
 import java.nio.ByteBuffer;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.gl.UniformType;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 import org.lwjgl.system.MemoryUtil;
 import com.matrix.client.utils.FovOptionsUtils;
 
@@ -24,7 +24,7 @@ public final class SamplerBuilderUtils {
    private static final BlendFunction BLEND_FUNCTION = new BlendFunction(SourceFactor.ONE, DestFactor.ZERO, SourceFactor.ONE, DestFactor.ZERO);
    private static long timeMillis = -1L;
    public static final RenderPipeline REGISTER = getRegister(
-      RenderPipeline.builder(RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET)
+      RenderPipeline.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
          .withLocation("pipeline/kawase_down")
          .withUniform("KawaseData", UniformType.UNIFORM_BUFFER)
          .withSampler("Sampler0")
@@ -34,11 +34,11 @@ public final class SamplerBuilderUtils {
          .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
          .withDepthWrite(false)
          .withCull(false)
-         .withVertexFormat(VertexFormats.EMPTY, DrawMode.TRIANGLES)
+         .withVertexFormat(DefaultVertexFormat.EMPTY, Mode.TRIANGLES)
          .build()
    );
    public static final RenderPipeline KAWASE_FINAL_PIPELINE = getRegister(
-      RenderPipeline.builder(RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET)
+      RenderPipeline.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
          .withLocation("pipeline/kawase_up")
          .withUniform("KawaseData", UniformType.UNIFORM_BUFFER)
          .withSampler("Sampler0")
@@ -48,11 +48,11 @@ public final class SamplerBuilderUtils {
          .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
          .withDepthWrite(false)
          .withCull(false)
-         .withVertexFormat(VertexFormats.EMPTY, DrawMode.TRIANGLES)
+         .withVertexFormat(DefaultVertexFormat.EMPTY, Mode.TRIANGLES)
          .build()
    );
    public static final RenderPipeline PIPELINE = getRegister(
-      RenderPipeline.builder(RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET)
+      RenderPipeline.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
          .withLocation("pipeline/hand_fire")
          .withUniform("HandFireData", UniformType.UNIFORM_BUFFER)
          .withSampler("SceneSampler")
@@ -64,12 +64,12 @@ public final class SamplerBuilderUtils {
          .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
          .withDepthWrite(false)
          .withCull(false)
-         .withVertexFormat(VertexFormats.EMPTY, DrawMode.TRIANGLES)
+         .withVertexFormat(DefaultVertexFormat.EMPTY, Mode.TRIANGLES)
          .build()
    );
    private static GpuBuffer buffer;
    public static final RenderPipeline SAMPLER_TRAIL_PIPELINE = getRegister(
-      RenderPipeline.builder(RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET)
+      RenderPipeline.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
          .withLocation("pipeline/hand_trail")
          .withUniform("HandTrailData", UniformType.UNIFORM_BUFFER)
          .withSampler("PrevTrailSampler")
@@ -81,11 +81,11 @@ public final class SamplerBuilderUtils {
          .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
          .withDepthWrite(false)
          .withCull(false)
-         .withVertexFormat(VertexFormats.EMPTY, DrawMode.TRIANGLES)
+         .withVertexFormat(DefaultVertexFormat.EMPTY, Mode.TRIANGLES)
          .build()
    );
    public static final RenderPipeline SAMPLER_BIND_PIPELINE = getRegister(
-      RenderPipeline.builder(RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET)
+      RenderPipeline.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
          .withLocation("pipeline/mask_diff")
          .withUniform("MaskData", UniformType.UNIFORM_BUFFER)
          .withSampler("BeforeSampler")
@@ -98,11 +98,11 @@ public final class SamplerBuilderUtils {
          .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
          .withDepthWrite(false)
          .withCull(false)
-         .withVertexFormat(VertexFormats.EMPTY, DrawMode.TRIANGLES)
+         .withVertexFormat(DefaultVertexFormat.EMPTY, Mode.TRIANGLES)
          .build()
    );
    public static final RenderPipeline SAMPLER_DYNAMIC_PIPELINE = getRegister(
-      RenderPipeline.builder(RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET)
+      RenderPipeline.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
          .withLocation("pipeline/hand_outline")
          .withUniform("HandOutlineData", UniformType.UNIFORM_BUFFER)
          .withSampler("SceneSampler")
@@ -113,7 +113,7 @@ public final class SamplerBuilderUtils {
          .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
          .withDepthWrite(false)
          .withCull(false)
-         .withVertexFormat(VertexFormats.EMPTY, DrawMode.TRIANGLES)
+         .withVertexFormat(DefaultVertexFormat.EMPTY, Mode.TRIANGLES)
          .build()
    );
    public static final RenderPipeline SHADER_FOG = getShaderFog("drain", "drain");
@@ -127,7 +127,7 @@ public final class SamplerBuilderUtils {
 
    private static RenderPipeline getShaderFog(String shaderFogText, String identifierText) {
       return getRegister(
-         RenderPipeline.builder(RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET)
+         RenderPipeline.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
             .withLocation("pipeline/" + shaderFogText)
             .withUniform("ShaderFogData", UniformType.UNIFORM_BUFFER)
             .withVertexShader(getIdentifier("shader_fog"))
@@ -136,7 +136,7 @@ public final class SamplerBuilderUtils {
             .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
             .withDepthWrite(false)
             .withCull(false)
-            .withVertexFormat(VertexFormats.EMPTY, DrawMode.TRIANGLES)
+            .withVertexFormat(DefaultVertexFormat.EMPTY, Mode.TRIANGLES)
             .build()
       );
    }
@@ -146,7 +146,7 @@ public final class SamplerBuilderUtils {
    }
 
    public static Identifier getIdentifier(String identifierText) {
-      return Identifier.of("matrixclient", "core/" + identifierText);
+      return Identifier.fromNamespaceAndPath("matrixclient", "core/" + identifierText);
    }
 
    private SamplerBuilderUtils() {
@@ -172,18 +172,18 @@ public final class SamplerBuilderUtils {
       }
 
       GpuBuffer bufferAlloc = getBufferAlloc();
-      MinecraftClient instance = MinecraftClient.getInstance();
+      Minecraft instance = Minecraft.getInstance();
       if (instance.getWindow() != null) {
          float seconds = (float)(System.currentTimeMillis() - timeMillis) / 1000.0F;
-         float framebufferWidth = instance.getWindow().getFramebufferWidth();
-         float framebufferHeight = instance.getWindow().getFramebufferHeight();
+         float framebufferWidth = instance.getWindow().getWidth();
+         float framebufferHeight = instance.getWindow().getHeight();
          float radians5 = 0.0F;
          float radians6 = 0.0F;
          float allocMemValue7 = 70.0F;
-         if (instance.gameRenderer != null && instance.gameRenderer.getCamera() != null) {
-            Camera camera = instance.gameRenderer.getCamera();
-            radians5 = (float)Math.toRadians(-camera.getYaw());
-            radians6 = (float)Math.toRadians(camera.getPitch());
+         if (instance.gameRenderer != null && instance.gameRenderer.getMainCamera() != null) {
+            Camera camera = instance.gameRenderer.getMainCamera();
+            radians5 = (float)Math.toRadians(-camera.yRot());
+            radians6 = (float)Math.toRadians(camera.xRot());
          }
 
          float allocMemValue8 = FovOptionsUtils.getValue();

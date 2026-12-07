@@ -2,12 +2,12 @@ package com.matrix.client.categories.combat;
 
 import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.IntegerSetting;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.util.Hand;
 import ai.auth.Module;
 import com.matrix.client.utils.IconsPngType;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 public class KeyPearl extends Module {
    public final IntegerSetting switchBackSlotSetting = new IntegerSetting("Switch Back Slot", "Hotbar slot to select after throwing", 1, 1, 9);
@@ -16,7 +16,7 @@ public class KeyPearl extends Module {
 
    private int findPearlSlot() {
       for (int i = 0; i < 9; i++) {
-         if (mc.player.getInventory().getStack(i).isOf(Items.ENDER_PEARL)) {
+         if (mc.player.getInventory().getItem(i).is(Items.ENDER_PEARL)) {
             return i;
          }
       }
@@ -37,10 +37,10 @@ public class KeyPearl extends Module {
 
    @Override
    protected void onReset() {
-      if (mc.player == null || mc.interactionManager == null) {
+      if (mc.player == null || mc.gameMode == null) {
          this.toggle();
-      } else if (mc.currentScreen == null) {
-         PlayerInventory inventory = mc.player.getInventory();
+      } else if (mc.screen == null) {
+         Inventory inventory = mc.player.getInventory();
          switch (this.pearlStage) {
             case 0:
                int inventoryEnder = this.findPearlSlot();
@@ -56,13 +56,13 @@ public class KeyPearl extends Module {
                this.pearlStage = 1;
                break;
             case 1:
-               ItemStack mainHandStack = mc.player.getMainHandStack();
-               if (!mainHandStack.isOf(Items.ENDER_PEARL)) {
+               ItemStack mainHandStack = mc.player.getMainHandItem();
+               if (!mainHandStack.is(Items.ENDER_PEARL)) {
                   this.pearlStage = 2;
                   return;
                }
 
-               if (mc.player.getItemCooldownManager().isCoolingDown(mainHandStack)) {
+               if (mc.player.getCooldowns().isOnCooldown(mainHandStack)) {
                   if (++this.cooldownWaitTicks > 10) {
                      this.pearlStage = 2;
                   }
@@ -70,7 +70,7 @@ public class KeyPearl extends Module {
                   return;
                }
 
-               mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
+               mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
                this.pearlStage = 2;
                break;
             default:

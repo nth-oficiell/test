@@ -6,16 +6,16 @@ import com.matrix.client.inventory.StackEnchantmentsUtils;
 import com.matrix.client.world.BlockStateUtilsDirections;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.BooleanSupplier;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.enchantment.Enchantments;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.ActionResult.Success;
-import net.minecraft.util.ActionResult.SwingSource;
-import net.minecraft.util.Hand;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionResult.Success;
+import net.minecraft.world.InteractionResult.SwingSource;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantments;
 import com.matrix.client.utils.BotActionType;
 import com.matrix.client.utils.HotbarSlotSwitcher;
 import com.matrix.client.utils.HandswapGate;
@@ -77,9 +77,9 @@ public final class MendingRepaired {
    }
 
    public boolean tryThrowXpBottle() {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      ClientPlayerEntity player = instance.player;
-      if (player != null && instance.interactionManager != null) {
+      Minecraft instance = Minecraft.getInstance();
+      LocalPlayer player = instance.player;
+      if (player != null && instance.gameMode != null) {
          long time = ClientThreadUtils.getTime();
          if (time < this.restUntilTick) {
             return false;
@@ -92,7 +92,7 @@ public final class MendingRepaired {
             }
 
             if (this.xpThrowCount < 32 && time - this.lastXpThrowTick < 40L) {
-               int selectedSlot = this.repaired.findSlotMatching(stack -> stack.isOf(Items.EXPERIENCE_BOTTLE), false);
+               int selectedSlot = this.repaired.findSlotMatching(stack -> stack.is(Items.EXPERIENCE_BOTTLE), false);
                if (selectedSlot < 0) {
                   this.finishMendingSession(time, true);
                   return false;
@@ -105,15 +105,15 @@ public final class MendingRepaired {
                   } else if (this.trackFlick.getCurrentPitch() < 75.0F) {
                      return false;
                   } else if (this.ledgerHandswap.isSwitchAllowed() && this.ledgerHandswap.isRotationSynced()) {
-                     ItemStack stack2 = player.getInventory().getStack(selectedSlot);
-                     if (stack2.isOf(Items.EXPERIENCE_BOTTLE) && !player.getItemCooldownManager().isCoolingDown(stack2)) {
-                        ActionResult actionResult;
+                     ItemStack stack2 = player.getInventory().getItem(selectedSlot);
+                     if (stack2.is(Items.EXPERIENCE_BOTTLE) && !player.getCooldowns().isOnCooldown(stack2)) {
+                        InteractionResult actionResult;
                         try (HandswapGate.SwitchHandle handler = this.ledgerHandswap.acquireHandle()) {
-                           actionResult = instance.interactionManager.interactItem(player, Hand.MAIN_HAND);
+                           actionResult = instance.gameMode.useItem(player, InteractionHand.MAIN_HAND);
                         }
 
                         if (actionResult instanceof Success success && success.swingSource() == SwingSource.CLIENT) {
-                           player.swingHand(Hand.MAIN_HAND);
+                           player.swing(InteractionHand.MAIN_HAND);
                         }
 
                         this.lastBottleUseTick = time;
@@ -136,12 +136,12 @@ public final class MendingRepaired {
       }
    }
 
-   private static double getLowestMendingDurabilityFraction(ClientPlayerEntity player) {
+   private static double getLowestMendingDurabilityFraction(LocalPlayer player) {
       double naN = Double.NaN;
 
       for (EquipmentSlot equipmentSlot : ARMOR_SLOTS) {
-         ItemStack equippedStack = player.getEquippedStack(equipmentSlot);
-         if (!equippedStack.isEmpty() && equippedStack.isDamageable() && InventoryStackUtilsEmpty.getEnchantmentsDefault(equippedStack, Enchantments.MENDING) > 0) {
+         ItemStack equippedStack = player.getItemBySlot(equipmentSlot);
+         if (!equippedStack.isEmpty() && equippedStack.isDamageableItem() && InventoryStackUtilsEmpty.getEnchantmentsDefault(equippedStack, Enchantments.MENDING) > 0) {
             double damageDamageable = StackEnchantmentsUtils.getDamageDamageable(equippedStack);
             naN = Double.isNaN(naN) ? damageDamageable : Math.min(naN, damageDamageable);
          }
@@ -151,8 +151,8 @@ public final class MendingRepaired {
    }
 
    public CaseMaxData evaluateMendingOption(SelfPopData selfPopData) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      ClientPlayerEntity player = instance.player;
+      Minecraft instance = Minecraft.getInstance();
+      LocalPlayer player = instance.player;
       if (player != null && selfPopData != null && selfPopData.self() != null) {
          long mendingWornValue = ClientThreadUtils.getTime();
          if (!this.isSafeToMend(selfPopData)) {
@@ -177,7 +177,7 @@ public final class MendingRepaired {
                   }
 
                   return CaseMaxData.getCaseMaxData(SurroundKitType.XP, "repaired");
-               } else if (this.repaired.findSlotMatching(stack -> stack.isOf(Items.EXPERIENCE_BOTTLE), false) >= 0) {
+               } else if (this.repaired.findSlotMatching(stack -> stack.is(Items.EXPERIENCE_BOTTLE), false) >= 0) {
                   return new CaseMaxData(SurroundKitType.XP, true, 2.0, this.mendingActive ? 0 : 2, false, false, this.mendingActive ? "mending" : "worn");
                } else if (this.stackInventory != null && selfPopData.self().xpBottles() > 0) {
                   this.stackInventory.setKindBlockedUntil(HotbarKitRestocker.Kind.XP, mendingWornValue + 60L);

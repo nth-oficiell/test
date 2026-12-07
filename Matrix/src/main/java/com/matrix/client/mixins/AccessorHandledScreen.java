@@ -1,17 +1,17 @@
 package com.matrix.client.mixins;
 
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
-@Mixin({HandledScreen.class})
+@Mixin({AbstractContainerScreen.class})
 public interface AccessorHandledScreen {
-   @Accessor("x")
+   @Accessor("leftPos")
    int matrixX();
 
-   @Accessor("y")
+   @Accessor("topPos")
    int matrixY();
 
-   @Accessor("backgroundWidth")
+   @Accessor("imageWidth")
    int matrixBackgroundWidth();
 }

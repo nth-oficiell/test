@@ -2,13 +2,13 @@ package com.matrix.client.categories.misc;
 
 import com.mojang.authlib.GameProfile;
 import java.util.UUID;
-import net.minecraft.client.network.OtherClientPlayerEntity;
-import net.minecraft.entity.Entity.RemovalReason;
+import net.minecraft.client.player.RemotePlayer;
+import net.minecraft.world.entity.Entity.RemovalReason;
 import ai.auth.Module;
 import com.matrix.client.utils.IconsPngType;
 
 public class FakePlayer extends Module {
-   private OtherClientPlayerEntity otherClientPlayerEntity;
+   private RemotePlayer otherClientPlayerEntity;
 
    public FakePlayer() {
       super("Fake Player", IconsPngType.MISC);
@@ -16,20 +16,20 @@ public class FakePlayer extends Module {
 
    @Override
    public void onDisable() {
-      if (this.otherClientPlayerEntity != null && mc.world != null) {
-         mc.world.removeEntity(this.otherClientPlayerEntity.getId(), RemovalReason.DISCARDED);
+      if (this.otherClientPlayerEntity != null && mc.level != null) {
+         mc.level.removeEntity(this.otherClientPlayerEntity.getId(), RemovalReason.DISCARDED);
          this.otherClientPlayerEntity = null;
       }
    }
 
    @Override
    public void onEnable() {
-      if (mc.world != null && mc.player != null) {
+      if (mc.level != null && mc.player != null) {
          GameProfile gameProfile = new GameProfile(UUID.randomUUID(), "MatrixClient");
-         this.otherClientPlayerEntity = new OtherClientPlayerEntity(mc.world, gameProfile);
-         this.otherClientPlayerEntity.copyPositionAndRotation(mc.player);
-         this.otherClientPlayerEntity.getInventory().clone(mc.player.getInventory());
-         mc.world.addEntity(this.otherClientPlayerEntity);
+         this.otherClientPlayerEntity = new RemotePlayer(mc.level, gameProfile);
+         this.otherClientPlayerEntity.copyPosition(mc.player);
+         this.otherClientPlayerEntity.getInventory().replaceWith(mc.player.getInventory());
+         mc.level.addEntity(this.otherClientPlayerEntity);
       } else {
          this.setEnabled(false);
       }

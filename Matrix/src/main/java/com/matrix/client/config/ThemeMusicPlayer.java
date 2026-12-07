@@ -12,45 +12,44 @@ import it.unimi.dsi.fastutil.floats.FloatConsumer;
 import java.io.IOException;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.sound.AbstractSoundInstance;
-import net.minecraft.client.sound.AudioStream;
-import net.minecraft.client.sound.BufferedAudioStream;
-import net.minecraft.client.sound.Channel.SourceManager;
-import net.minecraft.client.sound.RepeatingAudioStream;
-import net.minecraft.client.sound.SoundInstance;
-import net.minecraft.client.sound.SoundInstance.AttenuationType;
-import net.minecraft.client.sound.SoundManager;
-import net.minecraft.client.sound.SoundSystem;
-import net.minecraft.client.sound.SoundSystem.PlayResult;
-import net.minecraft.client.sound.Source;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.sound.SoundEvent;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.resources.sounds.AbstractSoundInstance;
+import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.client.sounds.AudioStream;
+import net.minecraft.client.sounds.ChannelAccess.ChannelHandle;
+import net.minecraft.client.sounds.FloatSampleSource;
+import net.minecraft.client.sounds.LoopingAudioStream;
+import net.minecraft.client.sounds.SoundEngine;
+import net.minecraft.client.sounds.SoundEngine.PlayResult;
+import net.minecraft.client.sounds.SoundManager;
+import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Util;
 import com.matrix.client.categories.theme.ThemeCustomizer;
 import com.matrix.client.utils.DirExtractionUtils;
 import com.matrix.client.utils.HalloweenChristmasType;
+import com.mojang.blaze3d.audio.Channel;
 
 public final class ThemeMusicPlayer {
    private static long lastSourcePlayingCheckNanos;
    private static long soundResumeDeadlineNanos;
-   private static final Consumer<Source> APPLY_VOLUME_SOURCE = source -> source.setVolume(ThemeMusicPlayer.adjustedVolume);
+   private static final Consumer<Channel> APPLY_VOLUME_SOURCE = source -> source.setVolume(ThemeMusicPlayer.adjustedVolume);
    private static long lastTickNanos;
    private static volatile boolean sourcePlayingDetected;
    private static long lastVolumesRefreshNanos;
    private static volatile float adjustedVolume;
    private static ThemeMusicPlayer.Voice currentVoice;
-   private static final Consumer<Source> PAUSE_SOURCE = Source::pause;
+   private static final Consumer<Channel> PAUSE_SOURCE = Channel::pause;
    private static volatile ThemeMusicPlayer.Voice pendingVoice;
    private static long lastVolumeApplyNanos;
    private static float soundFadeProgress;
    private static boolean disabledAfterError;
-   private static final Consumer<Source> RESUME_SOURCE = Source::resume;
+   private static final Consumer<Channel> RESUME_SOURCE = Channel::unpause;
    private static boolean musicPaused;
-   private static final Consumer<Source> DETECT_PLAYING_SOURCE = source -> {
-      if (source.isPlaying()) {
+   private static final Consumer<Channel> DETECT_PLAYING_SOURCE = source -> {
+      if (source.playing()) {
          sourcePlayingDetected = true;
       }
    };
@@ -69,10 +68,10 @@ public final class ThemeMusicPlayer {
       boolean adjustedVolumeFlag = soundFadeProgress <= 0.0F || soundFadeProgress >= 1.0F;
       if (!(Math.abs(voiceVolume - lastAppliedVolumeFactor) < 1.0E-4F)) {
          if (adjustedVolumeFlag || nanoTime - lastVolumeApplyNanos >= 8000000L) {
-            SourceManager soundSources = getVoiceSourceManager();
+            ChannelHandle soundSources = getVoiceSourceManager();
             if (soundSources != null) {
                adjustedVolume = ((AccessorSoundSystem)getSoundSystem()).matrixAdjustedVolume(currentVoice);
-               soundSources.run(APPLY_VOLUME_SOURCE);
+               soundSources.execute(APPLY_VOLUME_SOURCE);
                lastAppliedVolumeFactor = voiceVolume;
                lastVolumeApplyNanos = nanoTime;
             }
@@ -80,11 +79,11 @@ public final class ThemeMusicPlayer {
       }
    }
 
-   static boolean isMatrixScreenShowing(MinecraftClient client) {
+   static boolean isMatrixScreenShowing(Minecraft client) {
       if (!MatrixMatrix.isScissorMatrixActive()) {
          return false;
       } else {
-         Screen currentScreen = client.currentScreen;
+         Screen currentScreen = client.screen;
 
          for (int i = 0; i < 4 && currentScreen != null; i++) {
             if (currentScreen instanceof MatrixMatricesScreen) {
@@ -115,8 +114,8 @@ public final class ThemeMusicPlayer {
       return currentVoice != null && !musicPaused ? 1.0F - smoothStep(soundFadeProgress) : 1.0F;
    }
 
-   private static SourceManager getVoiceSourceManager() {
-      SoundSystem soundSystem = getSoundSystem();
+   private static ChannelHandle getVoiceSourceManager() {
+      SoundEngine soundSystem = getSoundSystem();
       return soundSystem != null && currentVoice != null ? ((AccessorSoundSystem)soundSystem).matrixSources().get(currentVoice) : null;
    }
 
@@ -125,7 +124,7 @@ public final class ThemeMusicPlayer {
       if (amount != lastRefreshedDuckFactor) {
          boolean volumesRefreshFlag = amount >= 1.0F || amount <= 0.0F;
          if (volumesRefreshFlag || !(Math.abs(amount - lastRefreshedDuckFactor) < 0.01F) && nanoTime - lastVolumesRefreshNanos >= 30000000L) {
-            soundManager.refreshSoundVolumes(SoundCategory.MUSIC);
+            soundManager.refreshCategoryVolume(SoundSource.MUSIC);
             lastRefreshedDuckFactor = amount;
             lastVolumesRefreshNanos = nanoTime;
          }
@@ -149,7 +148,7 @@ public final class ThemeMusicPlayer {
    }
 
    private static void tickMusic() {
-      MinecraftClient instance = MinecraftClient.getInstance();
+      Minecraft instance = Minecraft.getInstance();
       if (instance != null) {
          SoundManager soundManager = instance.getSoundManager();
          if (soundManager != null) {
@@ -172,10 +171,10 @@ public final class ThemeMusicPlayer {
       }
    }
 
-   private static void runOnVoiceSources(Consumer<Source> consumer) {
-      SourceManager soundSources = getVoiceSourceManager();
+   private static void runOnVoiceSources(Consumer<Channel> consumer) {
+      ChannelHandle soundSources = getVoiceSourceManager();
       if (soundSources != null) {
-         soundSources.run(consumer);
+         soundSources.execute(consumer);
       }
    }
 
@@ -215,14 +214,14 @@ public final class ThemeMusicPlayer {
       }
    }
 
-   private static void updateVoicePlayback(MinecraftClient client, SoundManager soundManager, long soundValue, float soundValue2, long soundValue3) {
+   private static void updateVoicePlayback(Minecraft client, SoundManager soundManager, long soundValue, float soundValue2, long soundValue3) {
       ThemeMusicPlayer.Track baseInstance = getDesiredTrack();
       boolean soundFlag = baseInstance != null && isMatrixScreenShowing(client) && isUiVolumeAudible(client);
       if (currentVoice != null && currentVoice.playbackStarted && !musicPaused) {
          currentVoice.playbackPositionFrames += soundValue3;
       }
 
-      if (currentVoice != null && !soundManager.isPlaying(currentVoice)) {
+      if (currentVoice != null && !soundManager.isActive(currentVoice)) {
          saveAndClearVoice();
       }
 
@@ -247,7 +246,7 @@ public final class ThemeMusicPlayer {
             pendingVoice = null;
          }
 
-         if (playResult == PlayResult.NOT_STARTED || !soundManager.isPlaying(voice)) {
+         if (playResult == PlayResult.NOT_STARTED || !soundManager.isActive(voice)) {
             soundResumeDeadlineNanos = soundValue + 3000000000L;
             return;
          }
@@ -313,7 +312,7 @@ public final class ThemeMusicPlayer {
             disabledAfterError = true;
 
             try {
-               MinecraftClient instance = MinecraftClient.getInstance();
+               Minecraft instance = Minecraft.getInstance();
                if (currentVoice != null && instance != null && instance.getSoundManager() != null) {
                   instance.getSoundManager().stop(currentVoice);
                }
@@ -328,8 +327,8 @@ public final class ThemeMusicPlayer {
    private ThemeMusicPlayer() {
    }
 
-   private static boolean isUiVolumeAudible(MinecraftClient client) {
-      return client.options != null && client.options.getSoundVolume(SoundCategory.UI) > 0.0F;
+   private static boolean isUiVolumeAudible(Minecraft client) {
+      return client.options != null && client.options.getFinalSoundSourceVolume(SoundSource.UI) > 0.0F;
    }
 
    private static void saveAndClearVoice() {
@@ -343,15 +342,15 @@ public final class ThemeMusicPlayer {
       lastAppliedVolumeFactor = -1.0F;
    }
 
-   private static SoundSystem getSoundSystem() {
-      MinecraftClient instance = MinecraftClient.getInstance();
+   private static SoundEngine getSoundSystem() {
+      Minecraft instance = Minecraft.getInstance();
       SoundManager soundManager = instance == null ? null : instance.getSoundManager();
       return soundManager == null ? null : ((AccessorSoundManager)soundManager).matrixSoundSystem();
    }
 
    public static CompletableFuture<AudioStream> hookVoiceStreamLoad(Identifier id2, CompletableFuture<AudioStream> completableFuture) {
       ThemeMusicPlayer.Voice pendingVoice22 = pendingVoice;
-      if (pendingVoice22 != null && !pendingVoice22.streamHooked && completableFuture != null && pendingVoice22.getSound() != null && pendingVoice22.getSound().getLocation().equals(id2)) {
+      if (pendingVoice22 != null && !pendingVoice22.streamHooked && completableFuture != null && pendingVoice22.getSound() != null && pendingVoice22.getSound().getPath().equals(id2)) {
          pendingVoice22.streamHooked = true;
          return completableFuture.thenApplyAsync(stream -> {
             try {
@@ -361,7 +360,7 @@ public final class ThemeMusicPlayer {
 
             pendingVoice22.streamReady = true;
             return (AudioStream)stream;
-         }, Util.getDownloadWorkerExecutor());
+         }, Util.nonCriticalIoPool());
       } else {
          return null;
       }
@@ -371,7 +370,7 @@ public final class ThemeMusicPlayer {
       if (delegateReadFactor <= 0L) {
          return 0L;
       } else if (!(
-         (audioStream instanceof RepeatingAudioStream repeatingAudioStream ? ((AccessorRepeatingAudioStream)repeatingAudioStream).matrixDelegate() : audioStream) instanceof BufferedAudioStream bufferedAudioStream
+         (audioStream instanceof LoopingAudioStream repeatingAudioStream ? ((AccessorRepeatingAudioStream)repeatingAudioStream).matrixDelegate() : audioStream) instanceof FloatSampleSource bufferedAudioStream
       )) {
          return 0L;
       } else {
@@ -379,7 +378,7 @@ public final class ThemeMusicPlayer {
          long delegateReadLimit = delegateReadFactor * maxChannels;
          ThemeMusicPlayer.SampleCounter sampleCounter = new ThemeMusicPlayer.SampleCounter();
 
-         while (sampleCounter.sampleCount < delegateReadLimit && bufferedAudioStream.read(sampleCounter)) {
+         while (sampleCounter.sampleCount < delegateReadLimit && bufferedAudioStream.readChunk(sampleCounter)) {
          }
 
          return sampleCounter.sampleCount / maxChannels;
@@ -402,7 +401,7 @@ public final class ThemeMusicPlayer {
       final long loopLengthFrames;
 
       private Track(String soundStopText, long matrixclientTime) {
-         this.matrixclient = SoundEvent.of(Identifier.of("matrixclient", soundStopText));
+         this.matrixclient = SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("matrixclient", soundStopText));
          this.loopLengthFrames = matrixclientTime;
       }
    }
@@ -418,21 +417,21 @@ public final class ThemeMusicPlayer {
       volatile long streamOffsetFrames;
 
       Voice(ThemeMusicPlayer.Track halloweenChristmasType, long time, long nanoTime) {
-         super(halloweenChristmasType.matrixclient, SoundCategory.UI, SoundInstance.createRandom());
+         super(halloweenChristmasType.matrixclient, SoundSource.UI, SoundInstance.createUnseededRandom());
          this.track = halloweenChristmasType;
          this.startOffsetFrames = time;
          this.streamOffsetFrames = time;
          this.createdNanos = nanoTime;
-         this.repeat = true;
-         this.repeatDelay = 0;
+         this.looping = true;
+         this.delay = 0;
          this.volume = 0.0F;
          this.pitch = 1.0F;
          this.relative = true;
-         this.attenuationType = AttenuationType.NONE;
+         this.attenuation = Attenuation.NONE;
       }
 
       @Override
-      public boolean shouldAlwaysPlay() {
+      public boolean canStartSilent() {
          return true;
       }
 

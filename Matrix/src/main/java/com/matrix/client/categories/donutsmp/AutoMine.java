@@ -4,14 +4,14 @@ import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.BooleanSetting;
 import com.matrix.client.config.DoubleSetting;
 import com.matrix.client.config.IntegerSetting;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.util.Hand;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
 import ai.auth.Module;
 import com.matrix.client.utils.IconsPngType;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 
 public class AutoMine extends Module {
    private float yaw;
@@ -27,54 +27,54 @@ public class AutoMine extends Module {
    private Direction avoidDirection;
 
    private void mineBlockAhead() {
-      Direction horizontalDegrees = Direction.fromHorizontalDegrees(this.yaw);
+      Direction horizontalDegrees = Direction.fromYRot(this.yaw);
       if (this.miningTarget != null) {
-         BlockState blockState = mc.world.getBlockState(this.miningTarget);
+         BlockState blockState = mc.level.getBlockState(this.miningTarget);
          if (this.isBreakableBlock(blockState, this.miningTarget)) {
-            mc.interactionManager.updateBlockBreakingProgress(this.miningTarget, horizontalDegrees.getOpposite());
-            mc.player.swingHand(Hand.MAIN_HAND);
+            mc.gameMode.continueDestroyBlock(this.miningTarget, horizontalDegrees.getOpposite());
+            mc.player.swing(InteractionHand.MAIN_HAND);
             return;
          }
 
          this.miningTarget = null;
       }
 
-      BlockPos offset = mc.player.getBlockPos().offset(horizontalDegrees);
-      if (this.isBreakableBlock(mc.world.getBlockState(offset), offset)) {
+      BlockPos offset = mc.player.blockPosition().relative(horizontalDegrees);
+      if (this.isBreakableBlock(mc.level.getBlockState(offset), offset)) {
          this.miningTarget = offset;
-         mc.interactionManager.attackBlock(this.miningTarget, horizontalDegrees.getOpposite());
-         mc.player.swingHand(Hand.MAIN_HAND);
+         mc.gameMode.startDestroyBlock(this.miningTarget, horizontalDegrees.getOpposite());
+         mc.player.swing(InteractionHand.MAIN_HAND);
       }
    }
 
    private boolean isFireOrLava(BlockPos pos2) {
-      Block block = mc.world.getBlockState(pos2).getBlock();
+      Block block = mc.level.getBlockState(pos2).getBlock();
       return block == Blocks.LAVA || block == Blocks.FIRE || block == Blocks.SOUL_FIRE;
    }
 
    private Direction getHazardAheadDirection() {
-      BlockPos blockPos = mc.player.getBlockPos();
-      Direction horizontalDegrees = Direction.fromHorizontalDegrees(this.yaw);
+      BlockPos blockPos = mc.player.blockPosition();
+      Direction horizontalDegrees = Direction.fromYRot(this.yaw);
       int horizontalDegreesLimit = this.scanRange.getValue();
 
       for (int i = 1; i <= horizontalDegreesLimit; i++) {
-         BlockPos offset = blockPos.offset(horizontalDegrees, i);
+         BlockPos offset = blockPos.relative(horizontalDegrees, i);
 
          for (int j = -1; j <= 2; j++) {
-            if (this.isFireOrLava(offset.up(j))) {
+            if (this.isFireOrLava(offset.above(j))) {
                return horizontalDegrees;
             }
          }
 
-         Direction rotateYCounterclockwise = horizontalDegrees.rotateYCounterclockwise();
-         Direction rotateYClockwise = horizontalDegrees.rotateYClockwise();
+         Direction rotateYCounterclockwise = horizontalDegrees.getCounterClockWise();
+         Direction rotateYClockwise = horizontalDegrees.getClockWise();
 
          for (int k = -1; k <= 2; k++) {
-            if (this.isFireOrLava(offset.offset(rotateYCounterclockwise).up(k))) {
+            if (this.isFireOrLava(offset.relative(rotateYCounterclockwise).above(k))) {
                return horizontalDegrees;
             }
 
-            if (this.isFireOrLava(offset.offset(rotateYClockwise).up(k))) {
+            if (this.isFireOrLava(offset.relative(rotateYClockwise).above(k))) {
                return horizontalDegrees;
             }
          }
@@ -86,7 +86,7 @@ public class AutoMine extends Module {
    @Override
    protected void onEnable() {
       if (mc.player != null) {
-         this.yaw = mc.player.getYaw();
+         this.yaw = mc.player.getYRot();
       }
 
       this.avoidTicksRemaining = 0;
@@ -97,10 +97,10 @@ public class AutoMine extends Module {
    @Override
    protected void onDisable() {
       if (mc.player != null) {
-         mc.options.forwardKey.setPressed(false);
-         mc.options.leftKey.setPressed(false);
-         mc.options.rightKey.setPressed(false);
-         mc.options.attackKey.setPressed(false);
+         mc.options.keyUp.setDown(false);
+         mc.options.keyLeft.setDown(false);
+         mc.options.keyRight.setDown(false);
+         mc.options.keyAttack.setDown(false);
       }
 
       this.avoidTicksRemaining = 0;
@@ -108,19 +108,19 @@ public class AutoMine extends Module {
    }
 
    private void releaseStrafeKeys() {
-      mc.options.leftKey.setPressed(false);
-      mc.options.rightKey.setPressed(false);
+      mc.options.keyLeft.setDown(false);
+      mc.options.keyRight.setDown(false);
    }
 
    private int countHazardsOnSide(BlockPos pos, Direction direction) {
       int offsetDegrees = 0;
-      Direction horizontalDegrees = Direction.fromHorizontalDegrees(this.yaw);
+      Direction horizontalDegrees = Direction.fromYRot(this.yaw);
 
       for (int i = 0; i <= this.scanRange.getValue(); i++) {
-         BlockPos offset = pos.offset(horizontalDegrees, i).offset(direction, 2);
+         BlockPos offset = pos.relative(horizontalDegrees, i).relative(direction, 2);
 
          for (int j = -1; j <= 2; j++) {
-            if (this.isFireOrLava(offset.up(j))) {
+            if (this.isFireOrLava(offset.above(j))) {
                offsetDegrees++;
             }
          }
@@ -130,10 +130,10 @@ public class AutoMine extends Module {
    }
 
    private Direction chooseSaferSide() {
-      BlockPos blockPos = mc.player.getBlockPos();
-      Direction horizontalDegrees = Direction.fromHorizontalDegrees(this.yaw);
-      Direction rotateYCounterclockwise = horizontalDegrees.rotateYCounterclockwise();
-      Direction rotateYClockwise = horizontalDegrees.rotateYClockwise();
+      BlockPos blockPos = mc.player.blockPosition();
+      Direction horizontalDegrees = Direction.fromYRot(this.yaw);
+      Direction rotateYCounterclockwise = horizontalDegrees.getCounterClockWise();
+      Direction rotateYClockwise = horizontalDegrees.getClockWise();
       int offsetDegrees = this.countHazardsOnSide(blockPos, rotateYCounterclockwise);
       int countHazardsOnSide2 = this.countHazardsOnSide(blockPos, rotateYClockwise);
       return offsetDegrees <= countHazardsOnSide2 ? rotateYCounterclockwise : rotateYClockwise;
@@ -157,18 +157,18 @@ public class AutoMine extends Module {
    }
 
    private boolean isBreakableBlock(BlockState blockState, BlockPos pos2) {
-      return !blockState.isAir() && !this.isLiquidBlock(blockState) && blockState.getHardness(mc.world, pos2) >= 0.0F;
+      return !blockState.isAir() && !this.isLiquidBlock(blockState) && blockState.getDestroySpeed(mc.level, pos2) >= 0.0F;
    }
 
    @Override
    protected void onReset() {
-      if (mc.player != null && mc.world != null && mc.interactionManager != null) {
+      if (mc.player != null && mc.level != null && mc.gameMode != null) {
          if (this.lockpitch.isEnabled()) {
-            mc.player.setPitch((float)this.pitchSetting.getValue());
+            mc.player.setXRot((float)this.pitchSetting.getValue());
          }
 
          if (this.lockyaw.isEnabled()) {
-            mc.player.setYaw(this.yaw);
+            mc.player.setYRot(this.yaw);
          }
 
          if (this.avoidlava.isEnabled()) {
@@ -188,11 +188,11 @@ public class AutoMine extends Module {
 
          this.releaseStrafeKeys();
          if (this.autoBreak.isEnabled()) {
-            mc.options.attackKey.setPressed(true);
+            mc.options.keyAttack.setDown(true);
          }
 
          if (this.autoforward.isEnabled()) {
-            mc.options.forwardKey.setPressed(true);
+            mc.options.keyUp.setDown(true);
          }
       }
    }
@@ -200,29 +200,29 @@ public class AutoMine extends Module {
    private void applyAvoidanceMovement() {
       this.avoidTicksRemaining--;
       if (this.lockpitch.isEnabled()) {
-         mc.player.setPitch((float)this.pitchSetting.getValue());
+         mc.player.setXRot((float)this.pitchSetting.getValue());
       }
 
       if (this.lockyaw.isEnabled()) {
-         mc.player.setYaw(this.yaw);
+         mc.player.setYRot(this.yaw);
       }
 
-      Direction horizontalDegrees = Direction.fromHorizontalDegrees(this.yaw);
-      Direction rotateYCounterclockwise = horizontalDegrees.rotateYCounterclockwise();
+      Direction horizontalDegrees = Direction.fromYRot(this.yaw);
+      Direction rotateYCounterclockwise = horizontalDegrees.getCounterClockWise();
       if (this.avoidDirection == rotateYCounterclockwise) {
-         mc.options.leftKey.setPressed(true);
-         mc.options.rightKey.setPressed(false);
+         mc.options.keyLeft.setDown(true);
+         mc.options.keyRight.setDown(false);
       } else {
-         mc.options.rightKey.setPressed(true);
-         mc.options.leftKey.setPressed(false);
+         mc.options.keyRight.setDown(true);
+         mc.options.keyLeft.setDown(false);
       }
 
       if (this.autoforward.isEnabled()) {
-         mc.options.forwardKey.setPressed(true);
+         mc.options.keyUp.setDown(true);
       }
 
       if (this.autoBreak.isEnabled()) {
-         mc.options.attackKey.setPressed(true);
+         mc.options.keyAttack.setDown(true);
       }
 
       if (this.avoidTicksRemaining <= 0) {

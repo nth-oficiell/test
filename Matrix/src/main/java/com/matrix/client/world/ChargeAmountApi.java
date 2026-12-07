@@ -1,7 +1,7 @@
 package com.matrix.client.world;
 
-import net.minecraft.util.math.Vec3d;
 import com.matrix.client.utils.HandleTime;
+import net.minecraft.world.phys.Vec3;
 
 public interface ChargeAmountApi {
    default boolean canSelectedInventory(int selectedInventoryValue) {
@@ -13,7 +13,7 @@ public interface ChargeAmountApi {
    default void update() {
    }
 
-   default float[] getEyeAction(Vec3d vec) {
+   default float[] getEyeAction(Vec3 vec) {
       return null;
    }
 
@@ -41,7 +41,7 @@ public interface ChargeAmountApi {
 
    boolean isSprintSneak();
 
-   void handleEyeAction(Vec3d vec, boolean eyeActionFlag);
+   void handleEyeAction(Vec3 vec, boolean eyeActionFlag);
 
    long getTimeLong();
 

@@ -1,16 +1,16 @@
 package com.matrix.client.render;
 
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.RenderSetup;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.VertexConsumerProvider.Immediate;
-import net.minecraft.client.util.BufferAllocator;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import com.matrix.client.categories.visuals.NameTags;
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.Camera;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.MultiBufferSource.BufferSource;
+import net.minecraft.client.renderer.rendertype.RenderSetup;
+import net.minecraft.client.renderer.rendertype.RenderType;
 
 public final class VectorDotUtils {
    private static int lastRotateCount;
@@ -45,7 +45,7 @@ public final class VectorDotUtils {
    public static void updateDrawImmediate() {
       if (immediateActive) {
          immediateActive = false;
-         VectorDotUtils.Late.immediate.draw();
+         VectorDotUtils.Late.immediate.endBatch();
       }
    }
 
@@ -239,7 +239,7 @@ public final class VectorDotUtils {
          VECTOR3_FVECTOR3F.set(0.0F, 0.0F, -1.5F);
       }
 
-      Quaternionf rotation = camera.getRotation();
+      Quaternionf rotation = camera.rotation();
       VECTOR3_FVECTOR3F.rotate(rotation);
       VECTOR3F.set(0.0F, 0.0F, -1.0F).rotate(rotation);
       VECTOR3F4.set(1.0F, 0.0F, 0.0F).rotate(rotation);
@@ -260,7 +260,7 @@ public final class VectorDotUtils {
    }
 
    private static final class Late {
-      static final RenderLayer renderLayer = RenderLayer.of("matrix_tracers", RenderSetup.builder(VertexBuilderUtils.build).build());
-      static final Immediate immediate = VertexConsumerProvider.immediate(new BufferAllocator(262144));
+      static final RenderType renderLayer = RenderType.create("matrix_tracers", RenderSetup.builder(VertexBuilderUtils.build).createRenderSetup());
+      static final BufferSource immediate = MultiBufferSource.immediate(new ByteBufferBuilder(262144));
    }
 }

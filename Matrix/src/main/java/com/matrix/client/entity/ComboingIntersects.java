@@ -25,15 +25,15 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.PreferAnchorData;
 import com.matrix.client.utils.RoutedBreachingApi;
 import com.matrix.client.utils.SprintResetTracker;
@@ -89,12 +89,12 @@ public final class ComboingIntersects {
    private long vecValue;
    private PosVecUtils.Path pathIframe;
    private int kitSuccessCount;
-   private Vec3d vecTime;
+   private Vec3 vecTime;
    private double iframeLosAmount;
    private final int[] kitSurroundTable;
    private long iframeLosValue;
    public static final int UNUSED_ONE = 1;
-   private Vec3d prepAnchorVec;
+   private Vec3 prepAnchorVec;
    private RefBareData airRefBareData;
    private long moveAirTime;
    public static final String FIGHTING = "Fighting";
@@ -117,7 +117,7 @@ public final class ComboingIntersects {
    private String ok;
    private double distanceTo;
    private final long[] iframeTable;
-   private Vec3d minEyeVec;
+   private Vec3 minEyeVec;
    private CenterVecData.Stand vecData;
    private boolean iframeActive;
    private int flooredLastValue;
@@ -160,12 +160,12 @@ public final class ComboingIntersects {
    private int iframeValue;
 
    private CenterVecData getMaxTouching(
-      ComboingIntersects.Ctx ctx, ComboingIntersects.View view, ClientPlayerEntity clientPlayerEntity, LivingEntityHelperVisible.Seed seed, LivingEntity entity
+      ComboingIntersects.Ctx ctx, ComboingIntersects.View view, LocalPlayer clientPlayerEntity, LivingEntityHelperVisible.Seed seed, LivingEntity entity
    ) {
       float lastScaledTaken = ctx.target().lastScaledTaken();
       if (!this.playstyleTerminator || !IframeComboUtils.canFlag(view.readyIn(), lastScaledTaken, BoxLengthUtils.getMax(ctx.self().pingMs()))) {
          return null;
-      } else if (!entity.isTouchingWater() && view.h() <= 6.0) {
+      } else if (!entity.isInWater() && view.h() <= 6.0) {
          ComboingIntersects.Episode kindEpisode174 = this.kindEpisode;
          if (kindEpisode174 != null && kindEpisode174.doneOpenType == ComboingIntersects.Outcome.OPEN) {
             return null;
@@ -307,7 +307,7 @@ public final class ComboingIntersects {
             this.blockPos = null;
          }
 
-         ClientPlayerEntity player = MinecraftClient.getInstance().player;
+         LocalPlayer player = Minecraft.getInstance().player;
          LivingEntityHelperVisible.Seed seed = data.tracker().getDataGroundMax();
          LivingEntity entity = data.target().entity();
          if (player != null && seed != null && entity != null && entity.isAlive() && !entity.isRemoved()) {
@@ -447,7 +447,7 @@ public final class ComboingIntersects {
             } else {
                boolean vecPosFlag = ctx.sprint() != null && ctx.sprint().isSprinting();
                boolean eyeCenterFlag = !chipExcessFlag && VecPosUtilsAmount.canFlag(vecPosFlag, ctx.self().swordCharge());
-               Vec3d vec3d = this.vecTime;
+               Vec3 vec3d = this.vecTime;
                this.canPitchEye(view, excessChipTime, vec3d);
                this.stgPosPending = null;
                this.excessChipTimeIframe = excessChipTime;
@@ -473,13 +473,13 @@ public final class ComboingIntersects {
       }
    }
 
-   private static Vec3d getMinEye(ComboingIntersects.View view, LivingEntity entity) {
-      Box targetBox = view.targetBox();
-      Vec3d center = targetBox.getCenter();
+   private static Vec3 getMinEye(ComboingIntersects.View view, LivingEntity entity) {
+      AABB targetBox = view.targetBox();
+      Vec3 center = targetBox.getCenter();
       double[][] doubles = IframeComboUtils.getAmounts(targetBox.minX, targetBox.minY, targetBox.minZ, targetBox.maxX, targetBox.maxY, targetBox.maxZ, center.x - view.eye().x, center.z - view.eye().z);
 
       for (double[] eyeValues : doubles) {
-         Vec3d vec3d = new Vec3d(eyeValues[0], eyeValues[1], eyeValues[2]);
+         Vec3 vec3d = new Vec3(eyeValues[0], eyeValues[1], eyeValues[2]);
          if (canFlag(view.eye(), vec3d, entity)) {
             return vec3d;
          }
@@ -492,7 +492,7 @@ public final class ComboingIntersects {
       return this.formatPendingWeapon(ctx, view, entity, comboingIntersectsValue, comboingIntersectsFlag, freshLimit, false);
    }
 
-   private static Vec3d getEye(ComboingIntersects.View view, Vec3d vec, int eyeValue) {
+   private static Vec3 getEye(ComboingIntersects.View view, Vec3 vec, int eyeValue) {
       return eyeValue <= 1 ? view.eye() : vec.add(0.0, 1.62, 0.0);
    }
 
@@ -505,7 +505,7 @@ public final class ComboingIntersects {
       boolean canPlaceOnBedrockObsidian = world.canPlaceOnBedrockObsidian(cell);
       CenterVecData.CrystalStep crystalStep = null;
       String anchorComboingText = anchorComboingFlag ? "air:" : "prep:";
-      Vec3d vec3d;
+      Vec3 vec3d;
       if (hasWorld) {
          vec3d = BlockEntityUtils.getVec3d(cell).add(0.0, 0.5, 0.0);
          this.anchor = anchorComboingText + "hold";
@@ -559,8 +559,8 @@ public final class ComboingIntersects {
       }
    }
 
-   private static Vec3d getVec3d(PosVecUtils.Sample sample) {
-      return new Vec3d(sample.x(), sample.y(), sample.z());
+   private static Vec3 getVec3d(PosVecUtils.Sample sample) {
+      return new Vec3(sample.x(), sample.y(), sample.z());
    }
 
    private void handleBreakTick(ComboingIntersects.Ctx ctx, long comboingIntersectsLimit) {
@@ -613,7 +613,7 @@ public final class ComboingIntersects {
 
    private CenterVecData getDigComboing(ComboingIntersects.Ctx ctx, ComboingIntersects.View view, LivingEntity entity) {
       long tick = ctx.tick();
-      if (entity.isTouchingWater()) {
+      if (entity.isInWater()) {
          return null;
       } else if (!IframeComboUtils.canFlag(view.us().y - view.level(), view.grounded(), view.h(), view.lowOk(), IframeComboUtils.getTime(tick, this.airValue), view.pocket())) {
          return null;
@@ -655,7 +655,7 @@ public final class ComboingIntersects {
       }
    }
 
-   private static Box getBox(PosVecUtils.Sample sample) {
+   private static AABB getBox(PosVecUtils.Sample sample) {
       return WorldCollisionHelper.getPlayerBoxAt(sample.x(), sample.y(), sample.z(), 0.0);
    }
 
@@ -663,7 +663,7 @@ public final class ComboingIntersects {
       return this.getFillSpam(ctx, view, null, null);
    }
 
-   private EmptyLvl.Pick getLvlEmpty(ComboingIntersects.Ctx ctx, Vec3d vec, double lvlEmptyValue, Vec3d vec2, double lvlEmptyValue2, boolean lvlEmptyFlag) {
+   private EmptyLvl.Pick getLvlEmpty(ComboingIntersects.Ctx ctx, Vec3 vec, double lvlEmptyValue, Vec3 vec2, double lvlEmptyValue2, boolean lvlEmptyFlag) {
       int value = ctx.target().id();
       boolean emptyFlag = value != this.lvlEmptyValue || IframeComboUtils.canFlag(IframeComboUtils.getTime(ctx.tick(), this.airValue));
       this.lvlEmptyValue = value;
@@ -671,7 +671,7 @@ public final class ComboingIntersects {
          this.emptyLvl.handleEmptyTime("far");
          return null;
       } else {
-         ClientWorld world = MinecraftClient.getInstance().world;
+         ClientLevel world = Minecraft.getInstance().level;
          if (world == null) {
             this.emptyLvl.handleEmptyTime("empty");
             return null;
@@ -690,7 +690,7 @@ public final class ComboingIntersects {
          this.anchor = "anchor";
       }
 
-      Vec3d vec3d = followUp.support() != null && ctx.world().isReplaceableAt(followUp.cell()) ? BlockEntityUtils.getVec3d(followUp.support(), followUp.face()) : Vec3d.ofCenter(followUp.cell());
+      Vec3 vec3d = followUp.support() != null && ctx.world().isReplaceableAt(followUp.cell()) ? BlockEntityUtils.getVec3d(followUp.support(), followUp.face()) : Vec3.atCenterOf(followUp.cell());
       return this.getLoopHit(
          ComboingIntersects.Phase.FOLLOW_UP,
          ctx.tick(),
@@ -709,7 +709,7 @@ public final class ComboingIntersects {
    private void handleGround(
       ComboingIntersects.Ctx ctx,
       ComboingIntersects.View view,
-      ClientPlayerEntity clientPlayerEntity,
+      LocalPlayer clientPlayerEntity,
       LivingEntity entity,
       PosVecUtils.Path path,
       int groundValue,
@@ -718,7 +718,7 @@ public final class ComboingIntersects {
       boolean eyeFlag,
       double squaredFactor,
       float lastScaledTaken,
-      Vec3d vec,
+      Vec3 vec,
       PosVecUtils.Sample sample,
       Set<Long> set,
       List<ComboingIntersects.Cand> list
@@ -746,11 +746,11 @@ public final class ComboingIntersects {
       }
    }
 
-   private static Vec3d getVec3d(ComboingIntersects.View view, BlockPos pos, double vec3dValue) {
+   private static Vec3 getVec3d(ComboingIntersects.View view, BlockPos pos, double vec3dValue) {
       return getVec3d(view, pos, getAnchor(view, pos, vec3dValue));
    }
 
-   private static Vec3d getVec3d(BlockPos pos, BlockPos pos2, Direction direction) {
+   private static Vec3 getVec3d(BlockPos pos, BlockPos pos2, Direction direction) {
       return pos2 != null && direction != null ? BlockEntityUtils.getVec3d(pos2, direction) : getVec3d(pos);
    }
 
@@ -760,7 +760,7 @@ public final class ComboingIntersects {
          : false;
    }
 
-   private Vec3d getLoadoutWorld(ComboingIntersects.Ctx ctx, ComboingIntersects.View view, PosVecUtils.Path path, int loadoutWorldValue) {
+   private Vec3 getLoadoutWorld(ComboingIntersects.Ctx ctx, ComboingIntersects.View view, PosVecUtils.Path path, int loadoutWorldValue) {
       if (path == null) {
          return null;
       } else {
@@ -784,7 +784,7 @@ public final class ComboingIntersects {
       return this.loopText;
    }
 
-   private boolean canPitchEye(ComboingIntersects.View view, long time, Vec3d vec) {
+   private boolean canPitchEye(ComboingIntersects.View view, long time, Vec3 vec) {
       boolean flag = IframeComboUtils.canFlagForDouble(WorldCollisionHelper.computeAngleFromRotation(view.yaw(), view.pitch(), view.eye(), vec));
       this.pitchEyeValue = time;
       this.iframeActive = flag;
@@ -799,14 +799,14 @@ public final class ComboingIntersects {
       if (view.pocket()) {
          return getFollowAbove(view, null);
       } else {
-         Vec3d anchor = view.anchor();
+         Vec3 anchor = view.anchor();
          double groundedFeet = getGroundedFeet(view);
-         Vec3d lengthSquared = getLengthSquared(view, anchor.x, anchor.z);
+         Vec3 lengthSquared = getLengthSquared(view, anchor.x, anchor.z);
          double[] followLowValues = IframeComboUtils.getAmounts(anchor.x, anchor.z, lengthSquared.x, lengthSquared.z, followLowValue);
-         Vec3d vec3d = getVec3d(view, null, new Vec3d(followLowValues[0], groundedFeet, followLowValues[1]));
+         Vec3 vec3d = getVec3d(view, null, new Vec3(followLowValues[0], groundedFeet, followLowValues[1]));
          boolean followLowFlag = IframeComboUtils.canFlag(view.h());
          return new CenterVecData.Stand(
-            CenterVecData.StandKind.FOLLOW, vec3d, 0.35, followLowFlag, !followLowFlag, Long.MIN_VALUE, new Vec3d(anchor.x, groundedFeet, anchor.z), PreferAnchorData.Kind.MELEE_LOW
+            CenterVecData.StandKind.FOLLOW, vec3d, 0.35, followLowFlag, !followLowFlag, Long.MIN_VALUE, new Vec3(anchor.x, groundedFeet, anchor.z), PreferAnchorData.Kind.MELEE_LOW
          );
       }
    }
@@ -815,16 +815,16 @@ public final class ComboingIntersects {
       ComboingIntersects.Ctx ctx, ComboingIntersects.View view, PosVecUtils.Path path, ComboingIntersects.WindowPlan windowPlan, boolean intersectsFaceFlag
    ) {
       BlockPos cell = windowPlan.cell();
-      Box box = intersectsFaceFlag ? BlockEntityUtils.getBox3(cell) : BlockEntityUtils.getBoxForBlockPos(cell);
+      AABB box = intersectsFaceFlag ? BlockEntityUtils.getBox3(cell) : BlockEntityUtils.getBoxForBlockPos(cell);
       if (!box.intersects(view.targetBox()) && !box.intersects(view.ourBox())) {
          if (path == null || !box.intersects(getBoxForSample(path.getDataForInt(1))) && !box.intersects(getBoxForSample(path.getDataForInt(2)))) {
             if (!intersectsFaceFlag && path != null && canIntersects(path, box, windowPlan.window() - ctx.tick())) {
                return false;
-            } else if (intersectsFaceFlag && ctx.world().hasBlockingEntities(cell, ctx.target().entity(), MinecraftClient.getInstance().player)) {
+            } else if (intersectsFaceFlag && ctx.world().hasBlockingEntities(cell, ctx.target().entity(), Minecraft.getInstance().player)) {
                return false;
             } else {
                double intersectsFaceLimit = getAmount(canFreshSince(ctx));
-               Vec3d vec3d = intersectsFaceFlag ? WorldCollisionHelper.getTopCenter(cell) : getVec3d(cell, windowPlan.support(), windowPlan.face());
+               Vec3 vec3d = intersectsFaceFlag ? WorldCollisionHelper.getTopCenter(cell) : getVec3d(cell, windowPlan.support(), windowPlan.face());
                if (!(view.eye().distanceTo(vec3d) <= intersectsFaceLimit)) {
                   return false;
                } else {
@@ -847,11 +847,11 @@ public final class ComboingIntersects {
       }
    }
 
-   private CenterVecData getPosBlock(ComboingIntersects.Ctx ctx, ComboingIntersects.View view, ClientPlayerEntity clientPlayerEntity, LivingEntity entity) {
+   private CenterVecData getPosBlock(ComboingIntersects.Ctx ctx, ComboingIntersects.View view, LocalPlayer clientPlayerEntity, LivingEntity entity) {
       int readyIn = view.readyIn();
       if (readyIn <= 0 || !(view.h() <= 6.0)) {
          return null;
-      } else if (!view.grounded() && ctx.tracker().isSampleGround() && !entity.isTouchingWater()) {
+      } else if (!view.grounded() && ctx.tracker().isSampleGround() && !entity.isInWater()) {
          ComboingIntersects.Episode kindEpisode174 = this.kindEpisode;
          if (kindEpisode174 != null && kindEpisode174.doneOpenType == ComboingIntersects.Outcome.OPEN) {
             return null;
@@ -917,7 +917,7 @@ public final class ComboingIntersects {
       CenterVecData.PearlShot pearlShot,
       CenterVecData.AnchorStep anchorStep,
       CenterVecData.Stand stand,
-      Vec3d vec,
+      Vec3 vec,
       String loopHitText
    ) {
       if (prepareStrikeType == ComboingIntersects.Phase.PEARL && (this.prepareStrikeType != ComboingIntersects.Phase.PEARL || this.loopHitValue != time - 1L)) {
@@ -951,12 +951,12 @@ public final class ComboingIntersects {
       );
    }
 
-   private static Vec3d getVec3d(ComboingIntersects.View view, BlockPos pos, Vec3d vec) {
-      Vec3d intersectsLow = getIntersectsLow(view, pos);
+   private static Vec3 getVec3d(ComboingIntersects.View view, BlockPos pos, Vec3 vec) {
+      Vec3 intersectsLow = getIntersectsLow(view, pos);
       return intersectsLow != null ? intersectsLow : vec;
    }
 
-   private static boolean canIntersects(PosVecUtils.Path path, Box box, long intersectsBound) {
+   private static boolean canIntersects(PosVecUtils.Path path, AABB box, long intersectsBound) {
       int intersectsLimit = (int)Math.min((long)(path.getValue() - 1), Math.max(0L, intersectsBound));
 
       for (int i = 3; i <= intersectsLimit; i++) {
@@ -975,7 +975,7 @@ public final class ComboingIntersects {
    private CenterVecData getRefAnchor(
       ComboingIntersects.Ctx ctx,
       ComboingIntersects.View view,
-      ClientPlayerEntity clientPlayerEntity,
+      LocalPlayer clientPlayerEntity,
       LivingEntityHelperVisible.Seed seed,
       LivingEntity entity,
       int refAnchorValue,
@@ -1050,21 +1050,21 @@ public final class ComboingIntersects {
       }
    }
 
-   private static Vec3d getLengthSquared(ComboingIntersects.View view, double lengthSquaredValue, double vec3dValue2) {
-      Vec3d vec3d = LivingEntityHelperVisible.getVec3d(new Vec3d(lengthSquaredValue - view.us().x, 0.0, vec3dValue2 - view.us().z));
-      return vec3d.lengthSquared() < 0.5 ? view.u() : vec3d;
+   private static Vec3 getLengthSquared(ComboingIntersects.View view, double lengthSquaredValue, double vec3dValue2) {
+      Vec3 vec3d = LivingEntityHelperVisible.getVec3d(new Vec3(lengthSquaredValue - view.us().x, 0.0, vec3dValue2 - view.us().z));
+      return vec3d.lengthSqr() < 0.5 ? view.u() : vec3d;
    }
 
-   private static Vec3d getOppositeSquared(BlockPos pos, Vec3d vec) {
-      Vec3d oppositeSquared = null;
+   private static Vec3 getOppositeSquared(BlockPos pos, Vec3 vec) {
+      Vec3 oppositeSquared = null;
       double oppositeSquaredLimit = Double.POSITIVE_INFINITY;
 
       for (Direction direction : Direction.values()) {
-         BlockPos offset = pos.offset(direction);
+         BlockPos offset = pos.relative(direction);
          Direction opposite = direction.getOpposite();
          if (BlockEntityUtils.canBlockState(offset, opposite)) {
-            Vec3d vec3d = BlockEntityUtils.getVec3d(offset, opposite);
-            double squaredDistanceTo = vec.squaredDistanceTo(vec3d);
+            Vec3 vec3d = BlockEntityUtils.getVec3d(offset, opposite);
+            double squaredDistanceTo = vec.distanceToSqr(vec3d);
             if (squaredDistanceTo < oppositeSquaredLimit) {
                oppositeSquaredLimit = squaredDistanceTo;
                oppositeSquared = vec3d;
@@ -1076,7 +1076,7 @@ public final class ComboingIntersects {
    }
 
    private CenterVecData getReplanLevel(
-      ComboingIntersects.Ctx ctx, ComboingIntersects.View view, ClientPlayerEntity clientPlayerEntity, LivingEntityHelperVisible.Seed seed, LivingEntity entity
+      ComboingIntersects.Ctx ctx, ComboingIntersects.View view, LocalPlayer clientPlayerEntity, LivingEntityHelperVisible.Seed seed, LivingEntity entity
    ) {
       ComboingIntersects.Episode episode = this.kindEpisode;
       if (episode != null && episode.doneOpenType == ComboingIntersects.Outcome.OPEN) {
@@ -1132,13 +1132,13 @@ public final class ComboingIntersects {
    }
 
    private static CenterVecData.Stand getFollowAbove(ComboingIntersects.View view, BlockPos pos) {
-      Vec3d intersectsLow = getIntersectsLow(view, pos);
+      Vec3 intersectsLow = getIntersectsLow(view, pos);
       if (intersectsLow != null) {
          return new CenterVecData.Stand(CenterVecData.StandKind.FOLLOW, intersectsLow, 0.35, false, true, Long.MIN_VALUE);
       } else if (IframeComboUtils.canFlag3(view.above(), view.h())) {
          return new CenterVecData.Stand(CenterVecData.StandKind.FOLLOW, view.us(), 0.35, false, true, Long.MIN_VALUE);
       } else {
-         Vec3d anchor = view.anchor();
+         Vec3 anchor = view.anchor();
          double followAboveValue = view.above() > 0.5 ? view.level() : view.us().y;
          return new CenterVecData.Stand(
             CenterVecData.StandKind.FOLLOW, getVec3d(view, anchor.x, anchor.z, followAboveValue, 3.0), 0.35, IframeComboUtils.canFlag(view.h()), true, Long.MIN_VALUE
@@ -1146,8 +1146,8 @@ public final class ComboingIntersects {
       }
    }
 
-   private Vec3d getTrackerVec(ComboingIntersects.Ctx ctx, ComboingIntersects.View view) {
-      Vec3d vec3d2 = this.prepAnchorVec;
+   private Vec3 getTrackerVec(ComboingIntersects.Ctx ctx, ComboingIntersects.View view) {
+      Vec3 vec3d2 = this.prepAnchorVec;
       if (vec3d2 == null && (view.readyIn() <= 0 || this.airRefBareData.ref()) && IframeComboUtils.canFlagForDoubleInt(view.h(), 0)) {
          LivingEntityHelperVisible.Seed seed = ctx.tracker().getDataGroundMax();
          vec3d2 = this.getLoadoutWorld(ctx, view, this.getCalToward(ctx, view, seed, 3), 2);
@@ -1169,7 +1169,7 @@ public final class ComboingIntersects {
       return IframeComboUtils.canFlagForInt(pingSelfValue, BoxLengthUtils.getMax(ctx.self().pingMs()));
    }
 
-   private static EmptyLvl.Threat getThreatSelf(ComboingIntersects.Ctx ctx, Vec3d vec) {
+   private static EmptyLvl.Threat getThreatSelf(ComboingIntersects.Ctx ctx, Vec3 vec) {
       VecBlock threat = ctx.threat();
       AbsorptionPosData self = ctx.self();
       if (threat != null && self != null) {
@@ -1179,7 +1179,7 @@ public final class ComboingIntersects {
          } else {
             double[] doubles = new double[]{Double.NaN};
             return (x2, y2, z2) -> {
-               float maxPower = threat.getMaxPower(new Vec3d(x2, y2, z2), WorldCollisionHelper.getPlayerBoxAt(x2, y2, z2, 0.0), null);
+               float maxPower = threat.getMaxPower(new Vec3(x2, y2, z2), WorldCollisionHelper.getPlayerBoxAt(x2, y2, z2, 0.0), null);
                if (maxPower < threatSelfLimit) {
                   return true;
                } else {
@@ -1196,11 +1196,11 @@ public final class ComboingIntersects {
       }
    }
 
-   private static boolean canFlag(Vec3d vec, BlockPos pos, double comboingIntersectsValue) {
+   private static boolean canFlag(Vec3 vec, BlockPos pos, double comboingIntersectsValue) {
       return BlockEntityUtils.getMinMax(vec, BlockEntityUtils.getBox(pos)) < 3.0 - comboingIntersectsValue;
    }
 
-   private static Vec3d getVec3d(ComboingIntersects.View view, int vec3dValue, boolean vec3dFlag) {
+   private static Vec3 getVec3d(ComboingIntersects.View view, int vec3dValue, boolean vec3dFlag) {
       return view.us().add(getMultiply(view, vec3dValue, vec3dFlag));
    }
 
@@ -1229,15 +1229,15 @@ public final class ComboingIntersects {
          } else if (!watchSeenFlag && !IframeComboUtils.canFlag4(view.h())) {
             return this.getAmount(view);
          } else {
-            Vec3d anchor = view.anchor();
+            Vec3 anchor = view.anchor();
             double groundedFeet = getGroundedFeet(view);
-            Vec3d lowAnchor = getLowAnchor(view);
+            Vec3 lowAnchor = getLowAnchor(view);
             if (lowAnchor == null) {
                lowAnchor = getVec3d(view, anchor.x, anchor.z, groundedFeet, 1.1);
             }
 
             return new CenterVecData.Stand(
-               CenterVecData.StandKind.FOLLOW, lowAnchor, 0.3, true, true, Long.MIN_VALUE, new Vec3d(anchor.x, groundedFeet, anchor.z), PreferAnchorData.Kind.MELEE_LOW
+               CenterVecData.StandKind.FOLLOW, lowAnchor, 0.3, true, true, Long.MIN_VALUE, new Vec3(anchor.x, groundedFeet, anchor.z), PreferAnchorData.Kind.MELEE_LOW
             );
          }
       }
@@ -1284,7 +1284,7 @@ public final class ComboingIntersects {
       }
    }
 
-   private static boolean canGlowstoneObsidian(ComboingIntersects.Ctx ctx, Vec3d vec, BlockPos pos) {
+   private static boolean canGlowstoneObsidian(ComboingIntersects.Ctx ctx, Vec3 vec, BlockPos pos) {
       BowGappleType main = ctx.target().main();
       if (main != BowGappleType.CRYSTAL && main != BowGappleType.OBSIDIAN && main != BowGappleType.ANCHOR && main != BowGappleType.GLOWSTONE) {
          AmountConstTime.Spot targetThreat = getTargetThreat(ctx);
@@ -1318,11 +1318,11 @@ public final class ComboingIntersects {
       );
    }
 
-   private Vec3d getWorldSnap(ComboingIntersects.Ctx ctx, ComboingIntersects.View view) {
+   private Vec3 getWorldSnap(ComboingIntersects.Ctx ctx, ComboingIntersects.View view) {
       TickStatusData snap = ctx.snap();
       BlockPos blockPos = snap != null && snap.kind() != null ? snap.base() : null;
       if (blockPos == null) {
-         Vec3d loadoutWorld = this.getLoadoutWorld(ctx, view, this.pathIframe != null ? this.pathIframe : this.getCalToward(ctx, view, ctx.tracker().getDataGroundMax(), 3), 0);
+         Vec3 loadoutWorld = this.getLoadoutWorld(ctx, view, this.pathIframe != null ? this.pathIframe : this.getCalToward(ctx, view, ctx.tracker().getDataGroundMax(), 3), 0);
          return loadoutWorld != null ? loadoutWorld : getSample(view);
       } else if (ctx.world().findCrystalAt(blockPos) != null) {
          return BlockEntityUtils.getVec3d(blockPos).add(0.0, 0.5, 0.0);
@@ -1336,7 +1336,7 @@ public final class ComboingIntersects {
       }
    }
 
-   private boolean canFlooredFlag(ComboingIntersects.Ctx ctx, int value, BlockPos floored, Vec3d vec, Vec3d vec2, double flooredValue, boolean flooredFlag) {
+   private boolean canFlooredFlag(ComboingIntersects.Ctx ctx, int value, BlockPos floored, Vec3 vec, Vec3 vec2, double flooredValue, boolean flooredFlag) {
       long time = ctx.tick();
       int value2 = ctx.target().id();
       if (value2 != this.flooredLastValue) {
@@ -1466,11 +1466,11 @@ public final class ComboingIntersects {
       return this.airRefBareData.canBare(selfEhp, ctx.self().getAbsorptionHealth(), this.airRefBareData.canBareBehind(kills, totemTargetFlag));
    }
 
-   private static int getInventoryStack(ClientPlayerEntity clientPlayerEntity) {
-      PlayerInventory inventory = clientPlayerEntity.getInventory();
+   private static int getInventoryStack(LocalPlayer clientPlayerEntity) {
+      Inventory inventory = clientPlayerEntity.getInventory();
 
       for (int i = 0; i < 9; i++) {
-         if (InventoryStackUtilsEmpty.canSecondsDisable(inventory.getStack(i))) {
+         if (InventoryStackUtilsEmpty.canSecondsDisable(inventory.getItem(i))) {
             return i;
          }
       }
@@ -1522,7 +1522,7 @@ public final class ComboingIntersects {
       }
    }
 
-   private Vec3d getVecTime(ComboingIntersects.View view, LivingEntity entity, long time) {
+   private Vec3 getVecTime(ComboingIntersects.View view, LivingEntity entity, long time) {
       if (this.vecValue != time) {
          this.vecValue = time;
          this.minEyeVec = getMinEye(view, entity);
@@ -1582,7 +1582,7 @@ public final class ComboingIntersects {
       CenterVecData.CrystalStep crystalStep = new CenterVecData.CrystalStep(
          cell, blockPos, Direction.UP, false, true, true, followUp.feetAt(), followUp.boxAt(), followUp.support(), followUp.face()
       );
-      Vec3d vec3d = comboingBuildFlag
+      Vec3 vec3d = comboingBuildFlag
          ? BlockEntityUtils.getVec3d(cell).add(0.0, 0.5, 0.0)
          : (world ? WorldCollisionHelper.getTopCenter(cell) : getVec3d(cell, followUp.support(), followUp.face()));
       if ("-".equals(this.anchor)) {
@@ -1673,8 +1673,8 @@ public final class ComboingIntersects {
       return getFollowLow(view, this.iframeLosAmount + this.distanceBonus);
    }
 
-   private static Box getOffsetOur(ComboingIntersects.View view, int offsetOurValue, boolean offsetOurFlag) {
-      return view.ourBox().offset(getMultiply(view, offsetOurValue, offsetOurFlag));
+   private static AABB getOffsetOur(ComboingIntersects.View view, int offsetOurValue, boolean offsetOurFlag) {
+      return view.ourBox().move(getMultiply(view, offsetOurValue, offsetOurFlag));
    }
 
    public void handle(
@@ -1695,8 +1695,8 @@ public final class ComboingIntersects {
       if (view.pocket()) {
          return getFollowAbove(view, pos);
       } else {
-         Vec3d vec3d = BlockEntityUtils.getVec3d(pos);
-         Vec3d vec3d2 = getVec3d(view, pos, followCrystalValue);
+         Vec3 vec3d = BlockEntityUtils.getVec3d(pos);
+         Vec3 vec3d2 = getVec3d(view, pos, followCrystalValue);
          boolean followCrystalFlag = IframeComboUtils.canFlag(view.h());
          return new CenterVecData.Stand(
             CenterVecData.StandKind.FOLLOW, vec3d2, 0.35, followCrystalFlag, !followCrystalFlag, Long.MIN_VALUE, vec3d.add(0.0, 1.0, 0.0), PreferAnchorData.Kind.CRYSTAL
@@ -1717,7 +1717,7 @@ public final class ComboingIntersects {
       int pathBound = -1;
       int spaceLevelValue;
       if (posBlockData4.kind() == ComboingIntersects.Kind.BUILD && !canPlaceOnBedrockObsidian) {
-         if (!world.isReplaceableAt(cell) || !world.isAirAt(cell.up())) {
+         if (!world.isReplaceableAt(cell) || !world.isAirAt(cell.above())) {
             this.levelSpaceText = "fu:block";
             return null;
          }
@@ -1730,7 +1730,7 @@ public final class ComboingIntersects {
          pathBound = getValue(posBlockData4.obsidianTick() - tick, spaceLevelLimit);
          spaceLevelValue = Math.max(pathBound + 1, getValue(posBlockData4.placeTick() - tick, spaceLevelLimit));
       } else {
-         if (!canPlaceOnBedrockObsidian || !world.isAirAt(cell.up())) {
+         if (!canPlaceOnBedrockObsidian || !world.isAirAt(cell.above())) {
             this.levelSpaceText = "fu:block";
             return null;
          }
@@ -1759,10 +1759,10 @@ public final class ComboingIntersects {
                this.levelSpaceText = "fu:break";
                return null;
             } else {
-               Box box = BlockEntityUtils.getBox3(cell);
+               AABB box = BlockEntityUtils.getBox3(cell);
                if (!box.intersects(getBoxForSample(path.getDataForInt(spaceLevelValue))) && !box.intersects(getBoxForSample(sample)) && !box.intersects(view.ourBox())) {
                   if (pathBound >= 0) {
-                     Box boxForBlockPos = BlockEntityUtils.getBoxForBlockPos(cell);
+                     AABB boxForBlockPos = BlockEntityUtils.getBoxForBlockPos(cell);
                      if (boxForBlockPos.intersects(getBoxForSample(path.getDataForInt(pathBound))) || boxForBlockPos.intersects(getBoxForSample(sample)) || boxForBlockPos.intersects(view.ourBox())) {
                         this.levelSpaceText = "fu:space";
                         return null;
@@ -1800,7 +1800,7 @@ public final class ComboingIntersects {
    private CenterVecData getNofollowWeakfollow(
       ComboingIntersects.Ctx ctx,
       ComboingIntersects.View view,
-      ClientPlayerEntity clientPlayerEntity,
+      LocalPlayer clientPlayerEntity,
       LivingEntityHelperVisible.Seed seed,
       LivingEntity entity,
       int nofollowWeakfollowValue,
@@ -1819,7 +1819,7 @@ public final class ComboingIntersects {
          this.anchor = anchor;
          return null;
       } else {
-         Vec3d vec3d = this.vecTime;
+         Vec3 vec3d = this.vecTime;
          boolean anchorGlowstone = canAnchorGlowstone(ctx);
          boolean vecPosFlag = ctx.sprint() != null && ctx.sprint().isSprinting();
          boolean sprintHit = !nofollowWeakfollowFlag && VecPosUtilsAmount.canFlag(vecPosFlag, ctx.self().swordCharge());
@@ -1866,11 +1866,11 @@ public final class ComboingIntersects {
 
    private static BlockEntityUtils.Support getOppositeImmutable(BlockPos pos, ComboingIntersects.View view, double oppositeImmutableValue) {
       for (Direction direction : Direction.values()) {
-         BlockPos offset = pos.offset(direction);
+         BlockPos offset = pos.relative(direction);
          Direction opposite = direction.getOpposite();
          if (BlockEntityUtils.canBlockSquare(offset, opposite)
             && BlockEntityUtils.getAmountsSquared(offset, new Direction[]{opposite}, opposite, view.eye(), view.yaw(), view.pitch(), oppositeImmutableValue) != null) {
-            return new BlockEntityUtils.Support(offset.toImmutable(), opposite);
+            return new BlockEntityUtils.Support(offset.immutable(), opposite);
          }
       }
 
@@ -1893,11 +1893,11 @@ public final class ComboingIntersects {
       }
    }
 
-   private static Vec3d getLowAnchor(ComboingIntersects.View view) {
+   private static Vec3 getLowAnchor(ComboingIntersects.View view) {
       EmptyLvl.Pick low = view.low();
       if (low != null && view.lowOk()) {
-         Vec3d anchor = view.anchor();
-         return !(Math.hypot(low.getAmount2() - anchor.x, low.getAmount() - anchor.z) <= 1.6) ? null : new Vec3d(low.getAmount2(), low.y(), low.getAmount());
+         Vec3 anchor = view.anchor();
+         return !(Math.hypot(low.getAmount2() - anchor.x, low.getAmount() - anchor.z) <= 1.6) ? null : new Vec3(low.getAmount2(), low.y(), low.getAmount());
       } else {
          return null;
       }
@@ -1908,7 +1908,7 @@ public final class ComboingIntersects {
       return null;
    }
 
-   private CenterVecData getFillSpam(ComboingIntersects.Ctx ctx, ComboingIntersects.View view, CenterVecData.Stand stand, Vec3d vec) {
+   private CenterVecData getFillSpam(ComboingIntersects.Ctx ctx, ComboingIntersects.View view, CenterVecData.Stand stand, Vec3 vec) {
       boolean spamFlag = IframeComboUtils.canFlag(view.readyIn(), ctx.target().lastScaledTaken());
       if ((spamFlag || this.playstyleTerminator) && (view.readyIn() <= 0 || !this.canSinceOwn(ctx)) && !this.canReady(view)) {
          CaseMaxData options = ctx.s().getOptions(SurroundKitType.CRYSTAL);
@@ -1939,7 +1939,7 @@ public final class ComboingIntersects {
       return kind == ImmutablePos.Kind.PLACE || kind == ImmutablePos.Kind.BREAK;
    }
 
-   private static double getEyePitch(ComboingIntersects.View view, Vec3d vec, Vec3d vec2) {
+   private static double getEyePitch(ComboingIntersects.View view, Vec3 vec, Vec3 vec2) {
       return vec != null ? WorldCollisionHelper.computeAngleDifference(view.eye(), vec, vec2) : WorldCollisionHelper.computeAngleFromRotation(view.yaw(), view.pitch(), view.eye(), vec2);
    }
 
@@ -1970,8 +1970,8 @@ public final class ComboingIntersects {
       }
    }
 
-   private static CenterVecData.Strike getEyeCenter(ComboingIntersects.View view, int eyeCenterValue, boolean eyeCenterFlag, Vec3d vec) {
-      Vec3d center = view.targetBox().getCenter();
+   private static CenterVecData.Strike getEyeCenter(ComboingIntersects.View view, int eyeCenterValue, boolean eyeCenterFlag, Vec3 vec) {
+      Vec3 center = view.targetBox().getCenter();
       float eyeCenterValue2 = VecShieldUtilsAmounts.getAmount(center.x - view.eye().x, center.z - view.eye().z);
       double degreesLimit = Math.max(0.5, WorldCollisionHelper.horizontalDistance(view.eye(), center));
       float degrees = (float)VecShieldUtilsAmounts.getDegrees(degreesLimit);
@@ -1990,7 +1990,7 @@ public final class ComboingIntersects {
          boolean hasWorld = world.findCrystalAt(cell) != null;
          boolean canPlaceOnBedrockObsidian = world.canPlaceOnBedrockObsidian(cell);
          if (!hasWorld) {
-            if (!world.isAirAt(cell.up())) {
+            if (!world.isAirAt(cell.above())) {
                return null;
             }
 
@@ -2009,7 +2009,7 @@ public final class ComboingIntersects {
          if (!IframeComboUtils.canFlag(iframeComboLimit, iframeComboValue, view.hole(), sample.onGround(), 0.2) && !IframeComboUtils.canFlag(iframeComboLimit, iframeComboValue, sample.onGround(), 0.2)) {
             return null;
          } else {
-            Vec3d vec3d = getVec3d(view, cell, getAnchor(view, sample.y(), sample.onGround()));
+            Vec3 vec3d = getVec3d(view, cell, getAnchor(view, sample.y(), sample.onGround()));
             if (!canFlag(vec3d.add(0.0, 1.62, 0.0), cell, 0.0)) {
                return null;
             } else {
@@ -2023,14 +2023,14 @@ public final class ComboingIntersects {
                   }
 
                   int pathBound = Math.max(0, intersectsCryValue - windowPlan.cryRd());
-                  Box box = BlockEntityUtils.getBox3(cell);
+                  AABB box = BlockEntityUtils.getBox3(cell);
                   if (box.intersects(getBoxForSample(path.getDataForInt(pathBound))) || pathBound <= 1 && (box.intersects(view.targetBox()) || box.intersects(view.ourBox()))) {
                      return null;
                   }
 
                   if (!canPlaceOnBedrockObsidian) {
                      int max6 = Math.max(0, intersectsCryValue - windowPlan.obsRd());
-                     Box boxForBlockPos = BlockEntityUtils.getBoxForBlockPos(cell);
+                     AABB boxForBlockPos = BlockEntityUtils.getBoxForBlockPos(cell);
                      if (boxForBlockPos.intersects(getBoxForSample(path.getDataForInt(max6))) || max6 <= 1 && (boxForBlockPos.intersects(view.targetBox()) || boxForBlockPos.intersects(view.ourBox()))) {
                         return null;
                      }
@@ -2057,9 +2057,9 @@ public final class ComboingIntersects {
    }
 
    private CenterVecData getLvlMax(
-      ComboingIntersects.Ctx ctx, ComboingIntersects.View view, ClientPlayerEntity clientPlayerEntity, LivingEntityHelperVisible.Seed seed, LivingEntity entity
+      ComboingIntersects.Ctx ctx, ComboingIntersects.View view, LocalPlayer clientPlayerEntity, LivingEntityHelperVisible.Seed seed, LivingEntity entity
    ) {
-      if (view.readyIn() <= 0 && !entity.isTouchingWater()) {
+      if (view.readyIn() <= 0 && !entity.isInWater()) {
          PosVecUtils.Sample sample = view.sample();
          double lvlValue = ctx.target().eating() ? 0.0 : Math.sqrt(sample.vx() * sample.vx() + sample.vz() * sample.vz());
          if (!IframeComboUtils.canFlag(view.us().y - view.level(), view.grounded(), view.h(), lvlValue)) {
@@ -2124,7 +2124,7 @@ public final class ComboingIntersects {
    private ComboingIntersects.Cand getIntersectsBuild(
       ComboingIntersects.Ctx ctx,
       ComboingIntersects.View view,
-      ClientPlayerEntity clientPlayerEntity,
+      LocalPlayer clientPlayerEntity,
       LivingEntity entity,
       PosVecUtils.Path path,
       int intersectsBuildValue,
@@ -2133,14 +2133,14 @@ public final class ComboingIntersects {
       boolean eyeFlag,
       double squaredFactor,
       float lastScaledTaken,
-      Vec3d vec,
+      Vec3 vec,
       BlockPos pos
    ) {
       WorldCollisionHelper world = ctx.world();
       if (this.canFlag(pos)) {
          return null;
       } else {
-         Vec3d vec3d = BlockEntityUtils.getVec3d(pos);
+         Vec3 vec3d = BlockEntityUtils.getVec3d(pos);
          if (ctx.veto() != null && ctx.veto().test(vec3d)) {
             return null;
          } else {
@@ -2149,26 +2149,26 @@ public final class ComboingIntersects {
                if (world.findCrystalAt(pos) != null) {
                   kind = ComboingIntersects.Kind.ARMED;
                } else {
-                  if (!world.isAirAt(pos.up())) {
+                  if (!world.isAirAt(pos.above())) {
                      return null;
                   }
 
                   kind = ComboingIntersects.Kind.DIRECT;
                }
             } else {
-               if (!intersectsBuildFlag || !world.isReplaceableAt(pos) || !world.isAirAt(pos.up()) || !world.canOppositeOffsetAt(pos)) {
+               if (!intersectsBuildFlag || !world.isReplaceableAt(pos) || !world.isAirAt(pos.above()) || !world.canOppositeOffsetAt(pos)) {
                   return null;
                }
 
                kind = ComboingIntersects.Kind.BUILD;
             }
 
-            Vec3d vec3d2 = kind == ComboingIntersects.Kind.BUILD ? getOppositeSquared(pos, view.eye()) : null;
+            Vec3 vec3d2 = kind == ComboingIntersects.Kind.BUILD ? getOppositeSquared(pos, view.eye()) : null;
             if (kind == ComboingIntersects.Kind.BUILD && vec3d2 == null) {
                return null;
             } else {
-               Vec3d vec3d3 = WorldCollisionHelper.getTopCenter(pos);
-               Vec3d add = vec3d.add(0.0, 0.5, 0.0);
+               Vec3 vec3d3 = WorldCollisionHelper.getTopCenter(pos);
+               Vec3 add = vec3d.add(0.0, 0.5, 0.0);
                int pathBound = -1;
                int intersectsBuildValue6 = -1;
                int intersectsBuildLimit;
@@ -2210,9 +2210,9 @@ public final class ComboingIntersects {
                   } else if (!canFlag(getEye(view, intersectsBuildLimit, eyeFlag), pos, 0.1)) {
                      return null;
                   } else {
-                     Box targetBox = view.targetBox();
+                     AABB targetBox = view.targetBox();
                      if (kind == ComboingIntersects.Kind.BUILD) {
-                        Box box = BlockEntityUtils.getBoxForBlockPos(pos);
+                        AABB box = BlockEntityUtils.getBoxForBlockPos(pos);
                         if (box.intersects(getBoxForSample(path.getDataForInt(pathBound)))
                            || box.intersects(getBoxForSample(sample))
                            || box.intersects(targetBox)
@@ -2223,7 +2223,7 @@ public final class ComboingIntersects {
                      }
 
                      if (kind != ComboingIntersects.Kind.ARMED) {
-                        Box box3 = BlockEntityUtils.getBox3(pos);
+                        AABB box3 = BlockEntityUtils.getBox3(pos);
                         if (box3.intersects(getBoxForSample(path.getDataForInt(intersectsBuildValue6)))
                            || box3.intersects(getBoxForSample(sample))
                            || box3.intersects(targetBox)
@@ -2304,9 +2304,9 @@ public final class ComboingIntersects {
       return view.readyIn() > 0 && this.airRefBareData.on() && this.kitSurroundCount >= 3;
    }
 
-   private CenterVecData getSelfBusy(ComboingIntersects.Ctx ctx, ComboingIntersects.View view, ClientPlayerEntity clientPlayerEntity, LivingEntity entity) {
+   private CenterVecData getSelfBusy(ComboingIntersects.Ctx ctx, ComboingIntersects.View view, LocalPlayer clientPlayerEntity, LivingEntity entity) {
       long tick = ctx.tick();
-      if (!view.aboveNear() && clientPlayerEntity.isOnGround()) {
+      if (!view.aboveNear() && clientPlayerEntity.onGround()) {
          TickStatusData snap = ctx.snap();
          BlockPos blockPos = this.busyFlag && snap != null && snap.kind() == ImmutablePos.Kind.OBSIDIAN ? snap.base() : null;
          VecPos.Loadout loadout = ctx.loadout();
@@ -2345,7 +2345,7 @@ public final class ComboingIntersects {
                      if (oppositeImmutable == null) {
                         return this.getCenterVecData("sup");
                      } else {
-                        Vec3d vec3d = getVec3d(intersectsDistance, oppositeImmutable.pos(), oppositeImmutable.face());
+                        Vec3 vec3d = getVec3d(intersectsDistance, oppositeImmutable.pos(), oppositeImmutable.face());
                         if (!IframeComboUtils.canIframe(this.anchor, view.readyIn(), WorldCollisionHelper.computeAngleFromRotation(view.yaw(), view.pitch(), view.eye(), vec3d), slotSword)) {
                            return this.getCenterVecData("turn");
                         } else {
@@ -2355,7 +2355,7 @@ public final class ComboingIntersects {
                            if (!this.canIntersectsFace(ctx, view, path, windowPlan, false)) {
                               return this.getCenterVecData("clear");
                            } else {
-                              Vec3d vec3d2 = BlockEntityUtils.getVec3d(intersectsDistance);
+                              Vec3 vec3d2 = BlockEntityUtils.getVec3d(intersectsDistance);
                               VecBlockingData target = ctx.target();
                               AbsorptionPosData self = ctx.self();
                               float toughnessEpf = PosBlockUtilsBonus.getToughnessEpf(
@@ -2364,7 +2364,7 @@ public final class ComboingIntersects {
                               if (toughnessEpf < 4.0F) {
                                  return this.getCenterVecData("dmg");
                               } else {
-                                 Vec3d vec3d3 = getVec3d(view, intersectsDistance, getAnchor(view, sample.y(), sample.onGround()));
+                                 Vec3 vec3d3 = getVec3d(view, intersectsDistance, getAnchor(view, sample.y(), sample.onGround()));
                                  float creativeSpectator = BlockEntityUtils.getCreativeSpectator(
                                     clientPlayerEntity, vec3d2, vec3d3, WorldCollisionHelper.getPlayerBoxAt(vec3d3.x, vec3d3.y, vec3d3.z, 0.0), intersectsDistance, null, 6.0F
                                  );
@@ -2438,7 +2438,7 @@ public final class ComboingIntersects {
       return target != null && (ctx.s().getSelfPop().on() || DenyCrystals.canTerminator(carefulBalancedType, target.distance()));
    }
 
-   private static boolean canDistance(BlockPos pos, Vec3d vec) {
+   private static boolean canDistance(BlockPos pos, Vec3 vec) {
       return pos != null && vec != null ? BlockEntityUtils.getVec3d(pos).distanceTo(vec) <= 4.0 : true;
    }
 
@@ -2466,42 +2466,42 @@ public final class ComboingIntersects {
       );
    }
 
-   private static Vec3d getEye(ComboingIntersects.View view, int eyeValue, boolean eyeFlag) {
+   private static Vec3 getEye(ComboingIntersects.View view, int eyeValue, boolean eyeFlag) {
       return view.eye().add(getMultiply(view, eyeValue, eyeFlag));
    }
 
    private ComboingIntersects.FollowUp getIntersectsFloored(
       ComboingIntersects.Ctx ctx,
       ComboingIntersects.View view,
-      ClientPlayerEntity clientPlayerEntity,
+      LocalPlayer clientPlayerEntity,
       LivingEntity entity,
       PosVecUtils.Path path,
       int intersectsFlooredValue,
       float loadoutSword,
-      Vec3d vec
+      Vec3 vec
    ) {
       if (path != null && this.canAnchorsFresh(ctx)) {
          WorldCollisionHelper world = ctx.world();
          int intersectsFlooredValue2 = intersectsFlooredValue;
          PosVecUtils.Sample sample = path.getDataForInt(IframeComboUtils.getValueInt(0.0) - 1 + intersectsFlooredValue);
-         BlockPos floored = BlockPos.ofFloored(sample.x(), sample.y() + 0.01, sample.z());
+         BlockPos floored = BlockPos.containing(sample.x(), sample.y() + 0.01, sample.z());
          Direction southNorth = getSouthNorth(view.us().x - sample.x(), view.us().z - sample.z());
          ArrayList arrayList = new ArrayList(5);
-         arrayList.add(floored.offset(southNorth));
-         arrayList.add(floored.up().offset(southNorth));
-         arrayList.add(floored.offset(southNorth.rotateYClockwise()));
-         arrayList.add(floored.offset(southNorth.rotateYCounterclockwise()));
+         arrayList.add(floored.relative(southNorth));
+         arrayList.add(floored.above().relative(southNorth));
+         arrayList.add(floored.relative(southNorth.getClockWise()));
+         arrayList.add(floored.relative(southNorth.getCounterClockWise()));
          if (view.hole()) {
-            arrayList.add(floored.up(2));
+            arrayList.add(floored.above(2));
          }
 
          boolean freshSince = canFreshSince(ctx);
          double oppositeImmutableValue = getAmount(freshSince);
-         Box offsetOur = getOffsetOur(view, intersectsFlooredValue, freshSince);
-         Box box = getBoxForSample(path.getDataForInt(intersectsFlooredValue));
-         BlockPos ofFloored = BlockPos.ofFloored(view.us().x, view.us().y + 0.01, view.us().z);
-         Vec3d vec3d = getVec3d(view, intersectsFlooredValue, freshSince);
-         BlockPos pos2 = BlockPos.ofFloored(vec3d.x, vec3d.y + 0.01, vec3d.z);
+         AABB offsetOur = getOffsetOur(view, intersectsFlooredValue, freshSince);
+         AABB box = getBoxForSample(path.getDataForInt(intersectsFlooredValue));
+         BlockPos ofFloored = BlockPos.containing(view.us().x, view.us().y + 0.01, view.us().z);
+         Vec3 vec3d = getVec3d(view, intersectsFlooredValue, freshSince);
+         BlockPos pos2 = BlockPos.containing(vec3d.x, vec3d.y + 0.01, vec3d.z);
          AbsorptionPosData self = ctx.self();
          VecBlockingData target = ctx.target();
          PosBlockUtilsBonus.Window window = new PosBlockUtilsBonus.Window(ctx.s().selfClosedFor(), self.lastScaledTaken());
@@ -2513,15 +2513,15 @@ public final class ComboingIntersects {
          ComboingIntersects.FollowUp intersectsFloored = null;
          int intersectsFlooredCounter = 0;
 
-         for (BlockPos blockPos : (Iterable<net.minecraft.util.math.BlockPos>) (arrayList)) {
+         for (BlockPos blockPos : (Iterable<net.minecraft.core.BlockPos>) (arrayList)) {
             if (intersectsFlooredCounter >= 6) {
                break;
             }
 
             if (!this.canFlag(blockPos) && !canDown(blockPos, ofFloored) && !canDown(blockPos, pos2)) {
-               Vec3d center = Vec3d.ofCenter(blockPos);
+               Vec3 center = Vec3.atCenterOf(blockPos);
                if ((ctx.veto() == null || !ctx.veto().test(center)) && world.isReplaceableAt(blockPos) && !(view.eye().distanceTo(center) > oppositeImmutableValue)) {
-                  Box boxForBlockPos = BlockEntityUtils.getBoxForBlockPos(blockPos);
+                  AABB boxForBlockPos = BlockEntityUtils.getBoxForBlockPos(blockPos);
                   if (!boxForBlockPos.intersects(box) && !boxForBlockPos.intersects(view.targetBox()) && !boxForBlockPos.intersects(view.ourBox()) && !boxForBlockPos.intersects(offsetOur)) {
                      double eyePitch = getEyePitch(view, vec, center);
                      int pathBound = Math.min(path.getValue() - 1, IframeComboUtils.getValueInt(eyePitch) - 1 + intersectsFlooredValue);
@@ -2530,7 +2530,7 @@ public final class ComboingIntersects {
                      float boxBounding = EntityCenterUtils.getBoxBounding(entity, new BlockEntityUtils.Predicted(getVec3d(dataForInt), getBox(dataForInt)), blockPos, null);
                      float toughnessEpf = PosBlockUtilsBonus.getToughnessEpf(Math.max(0.0F, boxBounding - loadoutSword), target.armor());
                      if (!(toughnessEpf < this.getRef())) {
-                        Vec3d vec3d2 = getVec3d(view, pathBound, freshSince);
+                        Vec3 vec3d2 = getVec3d(view, pathBound, freshSince);
                         BlockEntityUtils.Predicted predicted = new BlockEntityUtils.Predicted(vec3d2, WorldCollisionHelper.getPlayerBoxAt(vec3d2.x, vec3d2.y, vec3d2.z, 0.0));
                         float toughnessEpfLimit = EntityCenterUtils.getBoxBounding(blockPos, null, predicted);
                         float selfEhp = PosBlockUtilsBonus.getToughnessEpf(toughnessEpfLimit, self.armor());
@@ -2701,15 +2701,15 @@ public final class ComboingIntersects {
       return getAmount(view.us().y, comboingIntersectsValue);
    }
 
-   private static Vec3d getMultiply(ComboingIntersects.View view, int multiplyBound, boolean multiplyFlag) {
-      return multiplyFlag ? view.u().multiply(-0.3 * Math.min(Math.max(0, multiplyBound), 3)) : view.u().multiply(IframeComboUtils.getAmount(multiplyBound));
+   private static Vec3 getMultiply(ComboingIntersects.View view, int multiplyBound, boolean multiplyFlag) {
+      return multiplyFlag ? view.u().scale(-0.3 * Math.min(Math.max(0, multiplyBound), 3)) : view.u().scale(IframeComboUtils.getAmount(multiplyBound));
    }
 
    private CenterVecData getPosBlock(
       CenterVecData posBlock,
       ComboingIntersects.Ctx ctx,
       ComboingIntersects.View view,
-      ClientPlayerEntity clientPlayerEntity,
+      LocalPlayer clientPlayerEntity,
       LivingEntityHelperVisible.Seed seed,
       LivingEntity entity,
       int posBlockValue,
@@ -2771,7 +2771,7 @@ public final class ComboingIntersects {
    }
 
    private static boolean canDown(BlockPos pos, BlockPos pos2) {
-      return pos.equals(pos2) || pos.equals(pos2.up()) || pos.equals(pos2.down());
+      return pos.equals(pos2) || pos.equals(pos2.above()) || pos.equals(pos2.below());
    }
 
    private void handleOpenDone(ComboingIntersects.Episode episode) {
@@ -2781,20 +2781,20 @@ public final class ComboingIntersects {
       }
    }
 
-   private static Box getBoxForSample(PosVecUtils.Sample sample) {
+   private static AABB getBoxForSample(PosVecUtils.Sample sample) {
       return WorldCollisionHelper.getPlayerBoxAt(sample.x(), sample.y(), sample.z(), 0.05);
    }
 
    private ComboingIntersects.FollowUp getIdxDet(
       ComboingIntersects.Ctx ctx,
       ComboingIntersects.View view,
-      ClientPlayerEntity clientPlayerEntity,
+      LocalPlayer clientPlayerEntity,
       LivingEntity entity,
       LivingEntityHelperVisible.Seed seed,
       PosVecUtils.Path path,
       int idxDetValue,
       float lastScaledTaken,
-      Vec3d vec
+      Vec3 vec
    ) {
       if (path == null) {
          return null;
@@ -2838,15 +2838,15 @@ public final class ComboingIntersects {
                   idxDetCounter++;
                   BlockPos cell = cand.cell();
                   boolean iframeComboFlag = cand.kind() == ComboingIntersects.Kind.BUILD;
-                  Vec3d vec3d = BlockEntityUtils.getVec3d(cell);
-                  Vec3d vec3d2 = getVec3d(cand.at());
-                  Box box = getBox(cand.at());
+                  Vec3 vec3d = BlockEntityUtils.getVec3d(cell);
+                  Vec3 vec3d2 = getVec3d(cand.at());
+                  AABB box = getBox(cand.at());
                   BlockPos blockPos = iframeComboFlag ? cell : null;
                   float creativeSpectator = BlockEntityUtils.getCreativeSpectator(entity, vec3d, vec3d2, box, blockPos, null, 6.0F);
                   float toughnessEpf = PosBlockUtilsBonus.getToughnessEpf(Math.max(0.0F, creativeSpectator - lastScaledTaken), target.armor());
                   if (!(toughnessEpf < this.getAirRefBareData())) {
-                     Vec3d vec3d3 = getVec3d(view, cand.detIdx(), freshSince);
-                     Box playerBoxAt = WorldCollisionHelper.getPlayerBoxAt(vec3d3.x, vec3d3.y, vec3d3.z, 0.0);
+                     Vec3 vec3d3 = getVec3d(view, cand.detIdx(), freshSince);
+                     AABB playerBoxAt = WorldCollisionHelper.getPlayerBoxAt(vec3d3.x, vec3d3.y, vec3d3.z, 0.0);
                      float toughnessEpfLimit = BlockEntityUtils.getCreativeSpectator(clientPlayerEntity, vec3d, vec3d3, playerBoxAt, blockPos, null, 6.0F);
                      float selfEhp = PosBlockUtilsBonus.getToughnessEpf(toughnessEpfLimit, self.armor());
                      float scaledInstance = PosBlockUtilsBonus.getScaledInstance(toughnessEpfLimit, self.armor(), window, cand.detIdx());
@@ -2895,7 +2895,7 @@ public final class ComboingIntersects {
       if (view.hold()) {
          return null;
       } else if (this.distanceValue > 0 && !IframeComboUtils.canFlag2(view.anchor().y - view.us().y, view.h())) {
-         Vec3d anchor = view.anchor();
+         Vec3 anchor = view.anchor();
          if (this.routedSearchingValue <= 0) {
             RoutedBreachingApi nav = ctx.nav();
             AnchorRoutePlanner.Mode mode = nav == null ? null : nav.getRouteMode();
@@ -2903,7 +2903,7 @@ public final class ComboingIntersects {
                return null;
             }
 
-            Vec3d lengthSquared = getLengthSquared(view, anchor.x, anchor.z);
+            Vec3 lengthSquared = getLengthSquared(view, anchor.x, anchor.z);
             this.routedSearchingValue = this.distanceValue;
             this.x = lengthSquared.x;
             this.z = lengthSquared.z;
@@ -2912,23 +2912,23 @@ public final class ComboingIntersects {
          double routedSearchingValue = IframeComboUtils.getAmountForInt(this.distanceValue - this.routedSearchingValue + 1);
          double[] routedSearchingValues = IframeComboUtils.getAmounts(anchor.x, anchor.z, this.x, this.z, routedSearchingValue, 5.0);
          return new CenterVecData.Stand(
-            CenterVecData.StandKind.FOLLOW, new Vec3d(routedSearchingValues[0], view.above() > 0.5 ? getGroundedFeet(view) : view.us().y, routedSearchingValues[1]), 0.35, true, false, Long.MIN_VALUE
+            CenterVecData.StandKind.FOLLOW, new Vec3(routedSearchingValues[0], view.above() > 0.5 ? getGroundedFeet(view) : view.us().y, routedSearchingValues[1]), 0.35, true, false, Long.MIN_VALUE
          );
       } else {
          return null;
       }
    }
 
-   private static Vec3d getIntersectsLow(ComboingIntersects.View view, BlockPos pos) {
+   private static Vec3 getIntersectsLow(ComboingIntersects.View view, BlockPos pos) {
       EmptyLvl.Pick low = view.low();
       if (low != null && view.lowOk()) {
-         Vec3d vec3d = new Vec3d(low.getAmount2(), low.y(), low.getAmount());
+         Vec3 vec3d = new Vec3(low.getAmount2(), low.y(), low.getAmount());
          if (pos == null) {
             return vec3d;
          } else if (!canFlag(vec3d.add(0.0, 1.62, 0.0), pos, 0.1)) {
             return null;
          } else {
-            Box box = WorldCollisionHelper.getPlayerBoxAt(vec3d.x, vec3d.y, vec3d.z, 0.0);
+            AABB box = WorldCollisionHelper.getPlayerBoxAt(vec3d.x, vec3d.y, vec3d.z, 0.0);
             return !BlockEntityUtils.getBox3(pos).intersects(box) && !BlockEntityUtils.getBoxForBlockPos(pos).intersects(box) ? vec3d : null;
          }
       } else {
@@ -2936,11 +2936,11 @@ public final class ComboingIntersects {
       }
    }
 
-   private static double getAmount(PosVecUtils.Sample sample, BlockPos pos, Vec3d vec) {
+   private static double getAmount(PosVecUtils.Sample sample, BlockPos pos, Vec3 vec) {
       return 0.5 * getAmount(sample.x(), sample.z(), pos.getX() + 0.5, pos.getZ() + 0.5, vec.x, vec.z);
    }
 
-   private static boolean canFlag(Vec3d vec, Vec3d vec2, LivingEntity entity) {
+   private static boolean canFlag(Vec3 vec, Vec3 vec2, LivingEntity entity) {
       double deltaX = vec2.x - vec.x;
       double deltaY = vec2.y - vec.y;
       double deltaZ = vec2.z - vec.z;
@@ -3007,7 +3007,7 @@ public final class ComboingIntersects {
    }
 
    private ComboingIntersects.WindowPlan getSelfDmg(
-      ComboingIntersects.Ctx ctx, ComboingIntersects.View view, ClientPlayerEntity clientPlayerEntity, LivingEntity entity, PosVecUtils.Path path, int selfDmgValue
+      ComboingIntersects.Ctx ctx, ComboingIntersects.View view, LocalPlayer clientPlayerEntity, LivingEntity entity, PosVecUtils.Path path, int selfDmgValue
    ) {
       VecPos.Loadout loadout = ctx.loadout();
       PearlsPlaystyleData cfg = ctx.s().cfg();
@@ -3049,8 +3049,8 @@ public final class ComboingIntersects {
          boolean terminatorPlaystyle = canTerminatorPlaystyle(ctx);
          float absorptionHealth = self.getAbsorptionHealth();
          float selfSpent = ctx.s().selfSpent();
-         Vec3d vec3d = getVec3d(sample);
-         Box box = getBox(sample);
+         Vec3 vec3d = getVec3d(sample);
+         AABB box = getBox(sample);
          double anchor = getAnchor(view, sample.y(), sample.onGround());
          ComboingIntersects.WindowPlan selfDmg = null;
          int selfDmgCounter = 0;
@@ -3065,15 +3065,15 @@ public final class ComboingIntersects {
             selfDmgCounter++;
             BlockPos cell = cand.cell();
             boolean iframeComboFlag = cand.kind() == ComboingIntersects.Kind.BUILD;
-            Vec3d vec3d2 = BlockEntityUtils.getVec3d(cell);
+            Vec3 vec3d2 = BlockEntityUtils.getVec3d(cell);
             BlockPos pos = iframeComboFlag ? cell : null;
             float toughnessEpf = PosBlockUtilsBonus.getToughnessEpf(
                BlockEntityUtils.getCreativeSpectator(entity, vec3d2, vec3d, box, pos, null, 6.0F), target.armor()
             );
             if (!(toughnessEpf < 4.0F)) {
                selfDmgFlag3 = true;
-               Vec3d vec3d3 = getVec3d(view, cell, anchor);
-               Box playerBoxAt = WorldCollisionHelper.getPlayerBoxAt(vec3d3.x, vec3d3.y, vec3d3.z, 0.0);
+               Vec3 vec3d3 = getVec3d(view, cell, anchor);
+               AABB playerBoxAt = WorldCollisionHelper.getPlayerBoxAt(vec3d3.x, vec3d3.y, vec3d3.z, 0.0);
                float creativeSpectator = BlockEntityUtils.getCreativeSpectator(clientPlayerEntity, vec3d2, vec3d3, playerBoxAt, pos, null, 6.0F);
                float selfEhp = PosBlockUtilsBonus.getToughnessEpf(creativeSpectator, self.armor());
                float scaledInstance = PosBlockUtilsBonus.getScaledInstance(creativeSpectator, self.armor(), window, selfDmgValue);
@@ -3122,7 +3122,7 @@ public final class ComboingIntersects {
       }
    }
 
-   private CenterVecData getPrepAnchor(ComboingIntersects.Ctx ctx, ComboingIntersects.View view, ClientPlayerEntity clientPlayerEntity, LivingEntity entity) {
+   private CenterVecData getPrepAnchor(ComboingIntersects.Ctx ctx, ComboingIntersects.View view, LocalPlayer clientPlayerEntity, LivingEntity entity) {
       int readyIn = view.readyIn();
       long tick = ctx.tick();
       if (readyIn <= 0) {
@@ -3198,7 +3198,7 @@ public final class ComboingIntersects {
                   }
 
                   if (this.prepAnchorVec == null && getSlotSword(loadout, ctx, clientPlayerEntity) > readyIn) {
-                     Vec3d vec3d = this.getLoadoutWorld(ctx, view, path, readyIn);
+                     Vec3 vec3d = this.getLoadoutWorld(ctx, view, path, readyIn);
                      if (vec3d != null && readyIn <= IframeComboUtils.getValue(WorldCollisionHelper.computeAngleFromRotation(view.yaw(), view.pitch(), view.eye(), vec3d)) + 1) {
                         this.prepAnchorVec = vec3d;
                      }
@@ -3213,7 +3213,7 @@ public final class ComboingIntersects {
             boolean hasWorld = world.findCrystalAt(cell) != null;
             boolean canPlaceOnBedrockObsidian = world.canPlaceOnBedrockObsidian(cell);
             CenterVecData.CrystalStep crystalStep = null;
-            Vec3d vec3d2;
+            Vec3 vec3d2;
             if (hasWorld) {
                vec3d2 = BlockEntityUtils.getVec3d(cell).add(0.0, 0.5, 0.0);
                this.anchor = "prep:hold";
@@ -3267,7 +3267,7 @@ public final class ComboingIntersects {
       return this.iframeStartTick != Long.MIN_VALUE && comboingIntersectsLimit >= this.iframeStartTick ? (int)Math.min(2147483647L, comboingIntersectsLimit - this.iframeStartTick) : -1;
    }
 
-   private BlockPos getIntersectsDistance(Vec3d vec, Vec3d vec2) {
+   private BlockPos getIntersectsDistance(Vec3 vec, Vec3 vec2) {
       ComboingIntersects.Ctx iframeCtx08 = this.iframeCtx;
       if (iframeCtx08 != null && vec != null && vec2 != null && iframeCtx08.world() != null && iframeCtx08.s() != null) {
          VecPos.Loadout loadout = iframeCtx08.loadout();
@@ -3275,10 +3275,10 @@ public final class ComboingIntersects {
             PearlsPlaystyleData cfg = iframeCtx08.s().cfg();
             boolean intersectsDistanceFlag = loadout.obsidianSlot() >= 0 && cfg != null && cfg.buildObsidian();
             WorldCollisionHelper world = iframeCtx08.world();
-            Vec3d add = vec.add(0.0, 1.62, 0.0);
+            Vec3 add = vec.add(0.0, 1.62, 0.0);
             double intersectsDistanceValue = 4.25;
-            Box box = WorldCollisionHelper.getPlayerBoxAt(vec2.x, vec2.y, vec2.z, 0.0);
-            Box playerBoxAt = WorldCollisionHelper.getPlayerBoxAt(vec.x, vec.y, vec.z, 0.0);
+            AABB box = WorldCollisionHelper.getPlayerBoxAt(vec2.x, vec2.y, vec2.z, 0.0);
+            AABB playerBoxAt = WorldCollisionHelper.getPlayerBoxAt(vec.x, vec.y, vec.z, 0.0);
             int floor2 = (int)Math.floor(vec2.x);
             int floor3 = (int)Math.floor(vec2.z);
             int intersectsDistanceLimit = (int)Math.floor(vec2.y + 0.001);
@@ -3296,18 +3296,18 @@ public final class ComboingIntersects {
                         if ((intersectsDistance == null || (!intersectsDistanceFlag2 || canPlaceOnBedrockObsidian) && (canPlaceOnBedrockObsidian != intersectsDistanceFlag2 || !(iframeComboValue >= positiveInfinity)))
                            && IframeComboUtils.canFlag(blockPos.getY() + 1.0 - vec2.y, iframeComboValue, false, true)
                            && !this.canFlag(blockPos)
-                           && world.isAirAt(blockPos.up())
+                           && world.isAirAt(blockPos.above())
                            && (iframeCtx08.veto() == null || !iframeCtx08.veto().test(BlockEntityUtils.getVec3d(blockPos)))
                            && (canPlaceOnBedrockObsidian || intersectsDistanceFlag && world.isReplaceableAt(blockPos) && world.canOppositeOffsetAt(blockPos))) {
-                           Box box3 = BlockEntityUtils.getBox3(blockPos);
+                           AABB box3 = BlockEntityUtils.getBox3(blockPos);
                            if (!box3.intersects(box) && !box3.intersects(playerBoxAt)) {
                               if (!canPlaceOnBedrockObsidian) {
-                                 Box boxForBlockPos = BlockEntityUtils.getBoxForBlockPos(blockPos);
+                                 AABB boxForBlockPos = BlockEntityUtils.getBoxForBlockPos(blockPos);
                                  if (boxForBlockPos.intersects(box) || boxForBlockPos.intersects(playerBoxAt)) {
                                     continue;
                                  }
 
-                                 Vec3d oppositeSquared = getOppositeSquared(blockPos, add);
+                                 Vec3 oppositeSquared = getOppositeSquared(blockPos, add);
                                  if (oppositeSquared == null || add.distanceTo(oppositeSquared) > intersectsDistanceValue) {
                                     continue;
                                  }
@@ -3359,7 +3359,7 @@ public final class ComboingIntersects {
    }
 
    private CenterVecData getMaxOpen(
-      ComboingIntersects.Ctx ctx, ComboingIntersects.View view, ClientPlayerEntity clientPlayerEntity, LivingEntityHelperVisible.Seed seed, LivingEntity entity
+      ComboingIntersects.Ctx ctx, ComboingIntersects.View view, LocalPlayer clientPlayerEntity, LivingEntityHelperVisible.Seed seed, LivingEntity entity
    ) {
       if (view.readyIn() > 0) {
          return null;
@@ -3401,7 +3401,7 @@ public final class ComboingIntersects {
       return hypot > 1.0E-6 && hypot2 > 1.0E-6 ? Math.max(-1.0, Math.min(1.0, (comboingIntersectsFactor * deltaX + deltaZ * comboingIntersectsFactor4) / (hypot * hypot2))) : 0.0;
    }
 
-   private CenterVecData getReleaseComboing(ComboingIntersects.Ctx ctx, ComboingIntersects.View view, ClientPlayerEntity player, LivingEntity entity) {
+   private CenterVecData getReleaseComboing(ComboingIntersects.Ctx ctx, ComboingIntersects.View view, LocalPlayer player, LivingEntity entity) {
       ComboingIntersects.WindowPlan posBlockData6 = this.posBlockData;
       if (posBlockData6 != null && view.readyIn() <= 0) {
          BlockPos cell = posBlockData6.cell();
@@ -3410,7 +3410,7 @@ public final class ComboingIntersects {
                this.anchor = "release:reach";
                return null;
             } else {
-               Vec3d vec3d = BlockEntityUtils.getVec3d(cell);
+               Vec3 vec3d = BlockEntityUtils.getVec3d(cell);
                VecBlockingData target = ctx.target();
                float toughnessEpf = PosBlockUtilsBonus.getToughnessEpf(
                   BlockEntityUtils.getCreativeSpectator(entity, vec3d, view.feet(), view.targetBox(), null, null, 6.0F), target.armor()
@@ -3421,7 +3421,7 @@ public final class ComboingIntersects {
                } else {
                   AbsorptionPosData self = ctx.self();
                   PosBlockUtilsBonus.Window window = new PosBlockUtilsBonus.Window(ctx.s().selfClosedFor(), self.lastScaledTaken());
-                  Box box = self.box() != null ? self.box() : player.getBoundingBox();
+                  AABB box = self.box() != null ? self.box() : player.getBoundingBox();
                   float creativeSpectator = BlockEntityUtils.getCreativeSpectator(player, vec3d, view.us(), box, null, null, 6.0F);
                   float selfEhp = PosBlockUtilsBonus.getToughnessEpf(creativeSpectator, self.armor());
                   float scaledInstance = PosBlockUtilsBonus.getScaledInstance(creativeSpectator, self.armor(), window, 0);
@@ -3485,18 +3485,18 @@ public final class ComboingIntersects {
       }
    }
 
-   private static int getSlotSword(VecPos.Loadout loadout, ComboingIntersects.Ctx ctx, ClientPlayerEntity clientPlayerEntity) {
+   private static int getSlotSword(VecPos.Loadout loadout, ComboingIntersects.Ctx ctx, LocalPlayer clientPlayerEntity) {
       int slotSwordValue = loadout == null ? -1 : loadout.swordSlot();
       return slotSwordValue < 0
          ? Integer.MAX_VALUE
          : IframeComboUtils.getValue(
-            clientPlayerEntity.getInventory().getSelectedSlot() == slotSwordValue, ctx.self().swordCharge(), clientPlayerEntity.getAttackCooldownProgressPerTick(), VecPosUtilsAmount.getValue(1.6) + 1
+            clientPlayerEntity.getInventory().getSelectedSlot() == slotSwordValue, ctx.self().swordCharge(), clientPlayerEntity.getCurrentItemAttackStrengthDelay(), VecPosUtilsAmount.getValue(1.6) + 1
          );
    }
 
-   private static Vec3d getSample(ComboingIntersects.View view) {
+   private static Vec3 getSample(ComboingIntersects.View view) {
       PosVecUtils.Sample sample = view.sample();
-      return new Vec3d(sample.x() + sample.vx(), sample.y() + 0.45, sample.z() + sample.vz());
+      return new Vec3(sample.x() + sample.vx(), sample.y() + 0.45, sample.z() + sample.vz());
    }
 
    static boolean canIgnoredFar(String ignoredFarText) {
@@ -3584,7 +3584,7 @@ public final class ComboingIntersects {
    }
 
    private ComboingIntersects.WindowPlan getWindowPos(
-      ComboingIntersects.Ctx ctx, ComboingIntersects.View view, ClientPlayerEntity clientPlayerEntity, LivingEntity entity, PosVecUtils.Path path, int windowPosValue
+      ComboingIntersects.Ctx ctx, ComboingIntersects.View view, LocalPlayer clientPlayerEntity, LivingEntity entity, PosVecUtils.Path path, int windowPosValue
    ) {
       ComboingIntersects.WindowPlan windowPlan = this.posBlockData;
       boolean windowPosFlag = windowPlan != null && Math.abs(windowPlan.window() - (ctx.tick() + windowPosValue)) <= 1L;
@@ -3604,13 +3604,13 @@ public final class ComboingIntersects {
       return this.airRefBareData.ref() ? 1.0F : 2.0F;
    }
 
-   private static Vec3d getAnchor(ComboingIntersects.View view, BlockPos pos, double anchorValue) {
+   private static Vec3 getAnchor(ComboingIntersects.View view, BlockPos pos, double anchorValue) {
       double y2 = getAmount(view, anchorValue);
       return pos == null ? getVec3d(view, view.anchor().x, view.anchor().z, y2, 2.7) : getVec3d(view, pos.getX() + 0.5, pos.getZ() + 0.5, y2, 2.6);
    }
 
    private CenterVecData getAirOpen(
-      ComboingIntersects.Ctx ctx, ComboingIntersects.View view, ClientPlayerEntity clientPlayerEntity, LivingEntityHelperVisible.Seed seed, LivingEntity entity
+      ComboingIntersects.Ctx ctx, ComboingIntersects.View view, LocalPlayer clientPlayerEntity, LivingEntityHelperVisible.Seed seed, LivingEntity entity
    ) {
       if (view.readyIn() <= 0 && view.h() <= 6.0) {
          boolean airOpenFlag = !view.grounded() && ctx.tracker().isSampleGround();
@@ -3684,8 +3684,8 @@ public final class ComboingIntersects {
       );
    }
 
-   private static Vec3d getVec3d(BlockPos pos) {
-      return new Vec3d(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+   private static Vec3 getVec3d(BlockPos pos) {
+      return new Vec3(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
    }
 
    private static int getPrepTicks(ComboingIntersects.Ctx ctx, CaseMaxData caseMaxData) {
@@ -3698,7 +3698,7 @@ public final class ComboingIntersects {
       }
    }
 
-   private static int getLoadoutSword(ComboingIntersects.Ctx ctx, ClientPlayerEntity clientPlayerEntity, boolean loadoutSwordFlag) {
+   private static int getLoadoutSword(ComboingIntersects.Ctx ctx, LocalPlayer clientPlayerEntity, boolean loadoutSwordFlag) {
       if (loadoutSwordFlag) {
          return getInventoryStack(clientPlayerEntity);
       } else {
@@ -3707,9 +3707,9 @@ public final class ComboingIntersects {
       }
    }
 
-   private static Vec3d getVec3d(ComboingIntersects.View view, double vec3dValue, double vec3dValue2, double y2, double vec3dFactor) {
-      Vec3d lengthSquared = getLengthSquared(view, vec3dValue, vec3dValue2);
-      return new Vec3d(vec3dValue - lengthSquared.x * vec3dFactor, y2, vec3dValue2 - lengthSquared.z * vec3dFactor);
+   private static Vec3 getVec3d(ComboingIntersects.View view, double vec3dValue, double vec3dValue2, double y2, double vec3dFactor) {
+      Vec3 lengthSquared = getLengthSquared(view, vec3dValue, vec3dValue2);
+      return new Vec3(vec3dValue - lengthSquared.x * vec3dFactor, y2, vec3dValue2 - lengthSquared.z * vec3dFactor);
    }
 
    private void handleDistanceAmount(long time, double distanceTo) {
@@ -3747,15 +3747,15 @@ public final class ComboingIntersects {
       }
    }
 
-   private static CenterVecData.Stand getFollowLow(ComboingIntersects.View view, Vec3d vec, BlockPos pos) {
+   private static CenterVecData.Stand getFollowLow(ComboingIntersects.View view, Vec3 vec, BlockPos pos) {
       if (view.pocket()) {
          return getFollowAbove(view, pos);
       } else {
-         Vec3d vec3d = vec == null ? view.anchor() : vec;
+         Vec3 vec3d = vec == null ? view.anchor() : vec;
          double groundedFeet = getGroundedFeet(view);
-         Vec3d vec3d2 = getVec3d(view, pos, getVec3d(view, vec3d.x, vec3d.z, groundedFeet, 2.6));
+         Vec3 vec3d2 = getVec3d(view, pos, getVec3d(view, vec3d.x, vec3d.z, groundedFeet, 2.6));
          return new CenterVecData.Stand(
-            CenterVecData.StandKind.FOLLOW, vec3d2, 0.35, true, true, Long.MIN_VALUE, new Vec3d(vec3d.x, groundedFeet, vec3d.z), PreferAnchorData.Kind.MELEE_LOW
+            CenterVecData.StandKind.FOLLOW, vec3d2, 0.35, true, true, Long.MIN_VALUE, new Vec3(vec3d.x, groundedFeet, vec3d.z), PreferAnchorData.Kind.MELEE_LOW
          );
       }
    }
@@ -3788,28 +3788,28 @@ public final class ComboingIntersects {
       }
    }
 
-   private ComboingIntersects.View getGroundBox(ComboingIntersects.Ctx ctx, ClientPlayerEntity clientPlayerEntity, LivingEntityHelperVisible.Seed seed, LivingEntity entity) {
+   private ComboingIntersects.View getGroundBox(ComboingIntersects.Ctx ctx, LocalPlayer clientPlayerEntity, LivingEntityHelperVisible.Seed seed, LivingEntity entity) {
       PosVecUtils.Sample sample = seed.sample();
-      Vec3d vec3d = new Vec3d(sample.x(), sample.y(), sample.z());
+      Vec3 vec3d = new Vec3(sample.x(), sample.y(), sample.z());
       AbsorptionPosData self = ctx.self();
-      Vec3d vec3d2 = self.pos() != null ? self.pos() : clientPlayerEntity.getEntityPos();
-      Vec3d vec3d3 = self.eye() != null ? self.eye() : clientPlayerEntity.getEyePos();
-      Box box = self.box() != null ? self.box() : clientPlayerEntity.getBoundingBox();
-      Vec3d velocity = clientPlayerEntity.getVelocity();
-      if (!clientPlayerEntity.isOnGround() || velocity.horizontalLengthSquared() > 1.0E-4) {
-         box = box.stretch(clientPlayerEntity.isOnGround() ? new Vec3d(velocity.x, 0.0, velocity.z) : velocity).expand(0.05);
+      Vec3 vec3d2 = self.pos() != null ? self.pos() : clientPlayerEntity.position();
+      Vec3 vec3d3 = self.eye() != null ? self.eye() : clientPlayerEntity.getEyePosition();
+      AABB box = self.box() != null ? self.box() : clientPlayerEntity.getBoundingBox();
+      Vec3 velocity = clientPlayerEntity.getDeltaMovement();
+      if (!clientPlayerEntity.onGround() || velocity.horizontalDistanceSqr() > 1.0E-4) {
+         box = box.expandTowards(clientPlayerEntity.onGround() ? new Vec3(velocity.x, 0.0, velocity.z) : velocity).inflate(0.05);
       }
 
       double groundBoxValue = WorldCollisionHelper.horizontalDistance(vec3d2, vec3d);
-      Vec3d vec3d4 = LivingEntityHelperVisible.getVec3d(vec3d.subtract(vec3d2));
-      if (vec3d4.lengthSquared() < 0.5) {
-         double angle = Math.toRadians(clientPlayerEntity.getYaw());
-         vec3d4 = new Vec3d(-Math.sin(angle), 0.0, Math.cos(angle));
+      Vec3 vec3d4 = LivingEntityHelperVisible.getVec3d(vec3d.subtract(vec3d2));
+      if (vec3d4.lengthSqr() < 0.5) {
+         double angle = Math.toRadians(clientPlayerEntity.getYRot());
+         vec3d4 = new Vec3(-Math.sin(angle), 0.0, Math.cos(angle));
       }
 
-      Vec3d vec3d5 = new Vec3d(-vec3d4.x, 0.0, -vec3d4.z);
-      Vec3d vec3d6 = vec3d;
-      if (ctx.tracker().isSampleGround() && (entity == null || !entity.isTouchingWater())) {
+      Vec3 vec3d5 = new Vec3(-vec3d4.x, 0.0, -vec3d4.z);
+      Vec3 vec3d6 = vec3d;
+      if (ctx.tracker().isSampleGround() && (entity == null || !entity.isInWater())) {
          PosVecUtils.Path sampleTick = ctx.tracker().getSampleTick(40, ctx.world(), ctx.cal(), vec3d5, null);
          if (sampleTick != null) {
             vec3d6 = getVec3d(sampleTick.getDataForInt(Math.min(sampleTick.getValueGround(), sampleTick.getValue() - 1)));
@@ -3817,8 +3817,8 @@ public final class ComboingIntersects {
       }
 
       double groundBoxValue2 = sample.onGround() ? vec3d.y : vec3d6.y;
-      ClientWorld world = MinecraftClient.getInstance().world;
-      BlockPos floored = BlockPos.ofFloored(vec3d.x, vec3d.y + 0.001, vec3d.z);
+      ClientLevel world = Minecraft.getInstance().level;
+      BlockPos floored = BlockPos.containing(vec3d.x, vec3d.y + 0.001, vec3d.z);
       int groundBoxValue3 = sample.onGround() && world != null ? BlockStateUtilsDirections.getOffsetDirections(world, floored) : 0;
       boolean flooredFlag = this.canFlooredFlag(ctx, groundBoxValue3, floored, vec3d, vec3d6, groundBoxValue, sample.onGround());
       EmptyLvl.Pick lvlEmpty = this.getLvlEmpty(ctx, vec3d6, groundBoxValue2, vec3d2, groundBoxValue, flooredFlag);
@@ -3826,13 +3826,13 @@ public final class ComboingIntersects {
       this.airText = EmptyLvl.formatLvlNone(vec3d2.y - groundBoxValue2, lvlEmpty, relHigh, this.emptyLvl.getEmpty());
       boolean groundBoxFlag = vec3d2.y - groundBoxValue2 > 0.5;
       long iframeComboLimit = IframeComboUtils.getTime(ctx.tick(), Math.max(this.flooredValue, this.iframeLastKitTime));
-      if (clientPlayerEntity.isOnGround()) {
+      if (clientPlayerEntity.onGround()) {
          this.y = vec3d2.y;
       }
 
-      double groundBoxLimit = (!clientPlayerEntity.isOnGround() && !Double.isNaN(this.y) ? Math.min(vec3d2.y, this.y) : vec3d2.y) - groundBoxValue2;
+      double groundBoxLimit = (!clientPlayerEntity.onGround() && !Double.isNaN(this.y) ? Math.min(vec3d2.y, this.y) : vec3d2.y) - groundBoxValue2;
       boolean groundBoxFlag2 = groundBoxLimit > 0.5;
-      this.groundBoxValue = clientPlayerEntity.isOnGround() ? Math.min(this.groundBoxValue + 1, 2) : 0;
+      this.groundBoxValue = clientPlayerEntity.onGround() ? Math.min(this.groundBoxValue + 1, 2) : 0;
       boolean groundBoxFlag3 = groundBoxFlag2 && groundBoxValue <= 7.0;
       if (!relHigh && groundBoxFlag3 && this.groundBoxValue >= 2 && lvlEmpty != null && lvlEmpty.dist() <= 10.0) {
          relHigh = true;
@@ -3849,8 +3849,8 @@ public final class ComboingIntersects {
          vec3d4,
          vec3d5,
          entity.getBoundingBox(),
-         clientPlayerEntity.getYaw(),
-         clientPlayerEntity.getPitch(),
+         clientPlayerEntity.getYRot(),
+         clientPlayerEntity.getXRot(),
          ctx.s().targetReadyIn(),
          ctx.target().isHoleSides(),
          vec3d6,
@@ -3886,7 +3886,7 @@ public final class ComboingIntersects {
    private ComboingIntersects.Cand getIntersectsEye(
       ComboingIntersects.Ctx ctx,
       ComboingIntersects.View view,
-      ClientPlayerEntity clientPlayerEntity,
+      LocalPlayer clientPlayerEntity,
       LivingEntity entity,
       PosVecUtils.Path path,
       int intersectsEyeValue,
@@ -3900,7 +3900,7 @@ public final class ComboingIntersects {
       if (this.canFlag(pos)) {
          return null;
       } else {
-         Vec3d vec3d = BlockEntityUtils.getVec3d(pos);
+         Vec3 vec3d = BlockEntityUtils.getVec3d(pos);
          if (ctx.veto() != null && ctx.veto().test(vec3d)) {
             return null;
          } else {
@@ -3909,14 +3909,14 @@ public final class ComboingIntersects {
                if (world.findCrystalAt(pos) != null) {
                   kind = ComboingIntersects.Kind.ARMED;
                } else {
-                  if (!world.isAirAt(pos.up())) {
+                  if (!world.isAirAt(pos.above())) {
                      return null;
                   }
 
                   kind = ComboingIntersects.Kind.DIRECT;
                }
             } else {
-               if (!intersectsEyeFlag || !world.isReplaceableAt(pos) || !world.isAirAt(pos.up()) || !world.canOppositeOffsetAt(pos)) {
+               if (!intersectsEyeFlag || !world.isReplaceableAt(pos) || !world.isAirAt(pos.above()) || !world.canOppositeOffsetAt(pos)) {
                   return null;
                }
 
@@ -3928,19 +3928,19 @@ public final class ComboingIntersects {
             if (!IframeComboUtils.canFlag(iframeComboLimit, intersectsEyeValue5, view.hole(), sample.onGround()) && !IframeComboUtils.canFlagForDoubleFlag(iframeComboLimit, intersectsEyeValue5, sample.onGround())) {
                return null;
             } else {
-               Vec3d vec3d2 = getVec3d(view, pos, getAnchor(view, sample.y(), sample.onGround()));
+               Vec3 vec3d2 = getVec3d(view, pos, getAnchor(view, sample.y(), sample.onGround()));
                if (!canFlag(vec3d2.add(0.0, 1.62, 0.0), pos, 0.1)) {
                   return null;
                } else {
-                  Vec3d vec3d3 = WorldCollisionHelper.getTopCenter(pos);
-                  Vec3d add = vec3d.add(0.0, 0.5, 0.0);
+                  Vec3 vec3d3 = WorldCollisionHelper.getTopCenter(pos);
+                  Vec3 add = vec3d.add(0.0, 0.5, 0.0);
                   byte intersectsEyeValue6 = -1;
                   byte intersectsEyeValue7 = -1;
                   int intersectsEyeLimit;
                   int intersectsEyeLimit2;
                   double eyePitch;
                   if (kind == ComboingIntersects.Kind.BUILD) {
-                     Vec3d oppositeSquared = getOppositeSquared(pos, view.eye());
+                     Vec3 oppositeSquared = getOppositeSquared(pos, view.eye());
                      if (oppositeSquared == null) {
                         return null;
                      }
@@ -3984,10 +3984,10 @@ public final class ComboingIntersects {
                      intersectsEyeLimit = intersectsEyeLimit2;
                   }
 
-                  Box box = WorldCollisionHelper.getPlayerBoxAt(vec3d2.x, vec3d2.y, vec3d2.z, 0.0);
+                  AABB box = WorldCollisionHelper.getPlayerBoxAt(vec3d2.x, vec3d2.y, vec3d2.z, 0.0);
                   if (kind == ComboingIntersects.Kind.BUILD) {
                      int max14 = Math.max(0, intersectsEyeValue - intersectsEyeLimit);
-                     Box boxForBlockPos = BlockEntityUtils.getBoxForBlockPos(pos);
+                     AABB boxForBlockPos = BlockEntityUtils.getBoxForBlockPos(pos);
                      if (boxForBlockPos.intersects(getBoxForSample(path.getDataForInt(max14)))
                         || boxForBlockPos.intersects(getBoxForSample(sample))
                         || boxForBlockPos.intersects(box)
@@ -3998,7 +3998,7 @@ public final class ComboingIntersects {
 
                   if (kind != ComboingIntersects.Kind.ARMED) {
                      int pathBound = Math.max(0, intersectsEyeValue - intersectsEyeLimit2);
-                     Box box3 = BlockEntityUtils.getBox3(pos);
+                     AABB box3 = BlockEntityUtils.getBox3(pos);
                      if (box3.intersects(getBoxForSample(path.getDataForInt(pathBound)))
                         || box3.intersects(box)
                         || pathBound <= 1 && (box3.intersects(view.targetBox()) || box3.intersects(view.ourBox()))) {
@@ -4113,7 +4113,7 @@ public final class ComboingIntersects {
       VecBlock threat,
       List<VecBlockingData> enemies,
       TickStatusData snap,
-      Predicate<Vec3d> veto,
+      Predicate<Vec3> veto,
       SprintResetTracker sprint,
       float selfBudget,
       VecPos.Loadout loadout,
@@ -4132,7 +4132,7 @@ public final class ComboingIntersects {
          VecBlock veto,
          List<VecBlockingData> loadout,
          TickStatusData target,
-         Predicate<Vec3d> tracker,
+         Predicate<Vec3> tracker,
          SprintResetTracker snap,
          float watch,
          VecPos.Loadout threat
@@ -4166,8 +4166,8 @@ public final class ComboingIntersects {
       long obsidianTick,
       long placeTick,
       long detTick,
-      Vec3d feetAt,
-      Box boxAt,
+      Vec3 feetAt,
+      AABB boxAt,
       double value,
       double dy,
       double hz,
@@ -4216,19 +4216,19 @@ public final class ComboingIntersects {
 
    private record View(
       PosVecUtils.Sample sample,
-      Vec3d feet,
-      Vec3d us,
-      Vec3d eye,
-      Box ourBox,
+      Vec3 feet,
+      Vec3 us,
+      Vec3 eye,
+      AABB ourBox,
       double h,
-      Vec3d u,
-      Vec3d towardUs,
-      Box targetBox,
+      Vec3 u,
+      Vec3 towardUs,
+      AABB targetBox,
       float yaw,
       float pitch,
       int readyIn,
       boolean hole,
-      Vec3d anchor,
+      Vec3 anchor,
       boolean grounded,
       double level,
       EmptyLvl.Pick low,
@@ -4241,7 +4241,7 @@ public final class ComboingIntersects {
    }
 
    private record WindowPlan(
-      ComboingIntersects.Kind kind, BlockPos cell, BlockPos support, Direction face, long window, Vec3d feetAt, Box boxAt, double value, int obsRd, int cryRd
+      ComboingIntersects.Kind kind, BlockPos cell, BlockPos support, Direction face, long window, Vec3 feetAt, AABB boxAt, double value, int obsRd, int cryRd
    ) {
    }
 }

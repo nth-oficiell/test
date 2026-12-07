@@ -1,11 +1,11 @@
 package com.matrix.client.render;
 
-import net.minecraft.client.render.entity.state.PlayerEntityRenderState;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.Arm;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import com.matrix.client.utils.AmountConstStrain;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.world.entity.HumanoidArm;
 
 final class VectorRadiansUtils {
    static final float radians = (float)Math.toRadians(5.0);
@@ -26,12 +26,12 @@ final class VectorRadiansUtils {
       return vector3f.set(-0.71875F, -0.8125F, -0.3125F).rotateY(rotateValue);
    }
 
-   static Vector3f getPositionIdentity(RadiansVectorModel radiansVectorModel, PlayerEntityRenderState playerEntityRenderState, Quaternionf quaternionf, MatrixStack matrices, Vector3f vector3f) {
-      matrices.loadIdentity();
+   static Vector3f getPositionIdentity(RadiansVectorModel radiansVectorModel, AvatarRenderState playerEntityRenderState, Quaternionf quaternionf, PoseStack matrices, Vector3f vector3f) {
+      matrices.setIdentity();
       handleTranslateMultiply(matrices, quaternionf);
-      radiansVectorModel.setArmAngle(playerEntityRenderState, Arm.RIGHT, matrices);
+      radiansVectorModel.translateToHand(playerEntityRenderState, HumanoidArm.RIGHT, matrices);
       matrices.translate(-0.0625F, 0.84375F, 0.0F);
-      return matrices.peek().getPositionMatrix().transformPosition(vector3f.set(0.0F, 0.0F, 0.0F));
+      return matrices.last().pose().transformPosition(vector3f.set(0.0F, 0.0F, 0.0F));
    }
 
    static float getAmount(float vectorRadiansValue, float vectorRadiansFactor) {
@@ -84,9 +84,9 @@ final class VectorRadiansUtils {
       return vector3f.set(vector3f.x / 0.0625F, (vector3f.y + 1.5F) / 0.0625F, vector3f.z / 0.0625F);
    }
 
-   static void handleTranslateMultiply(MatrixStack matrices, Quaternionf quaternionf) {
+   static void handleTranslateMultiply(PoseStack matrices, Quaternionf quaternionf) {
       matrices.translate(0.0F, 1.5F, 0.0F);
-      matrices.multiply(quaternionf);
+      matrices.mulPose(quaternionf);
       matrices.translate(0.0F, -1.5F, 0.0F);
    }
 

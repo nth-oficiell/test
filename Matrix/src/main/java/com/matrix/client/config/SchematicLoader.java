@@ -176,7 +176,7 @@ public final class SchematicLoader {
       ensureSchematicsDir();
 
       try {
-         Util.getOperatingSystem().open(SCHEMATICS_DIR.toUri());
+         Util.getPlatform().openUri(SCHEMATICS_DIR.toUri());
       } catch (Exception e) {
          DisabledEnabled.getInstance().handleDisabledEnabled("Auto Builder", "Couldn't open folder", false);
       }

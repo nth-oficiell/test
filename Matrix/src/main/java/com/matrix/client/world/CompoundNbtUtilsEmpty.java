@@ -5,14 +5,14 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Optional;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.nbt.NbtCompound;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
-import net.minecraft.nbt.NbtList;
-import net.minecraft.nbt.NbtSizeTracker;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import com.matrix.client.utils.DisabledMaskData;
 
 public final class CompoundNbtUtilsEmpty {
@@ -39,11 +39,11 @@ public final class CompoundNbtUtilsEmpty {
    }
 
    public static ElseBuilder getCompoundEmpty(Path path)  throws java.io.IOException {
-      NbtCompound compressed = NbtIo.readCompressed(path, NbtSizeTracker.ofUnlimitedBytes());
-      NbtCompound compoundOrEmpty = compressed.getCompoundOrEmpty("Metadata");
+      CompoundTag compressed = NbtIo.readCompressed(path, NbtAccounter.unlimitedHeap());
+      CompoundTag compoundOrEmpty = compressed.getCompoundOrEmpty("Metadata");
       String replaceFirst = path.getFileName().toString().replaceFirst("\\.litematic$", "");
       String orElse = compoundOrEmpty.getString("Name").filter(compoundEmptyText -> !compoundEmptyText.isBlank()).orElse(replaceFirst);
-      NbtCompound compoundOrEmpty2 = compoundOrEmpty.getCompoundOrEmpty("EnclosingSize");
+      CompoundTag compoundOrEmpty2 = compoundOrEmpty.getCompoundOrEmpty("EnclosingSize");
       int absOrElse = Math.abs(compoundOrEmpty2.getInt("x").orElse(0));
       int abs2 = Math.abs(compoundOrEmpty2.getInt("y").orElse(0));
       int abs3 = Math.abs(compoundOrEmpty2.getInt("z").orElse(0));
@@ -51,11 +51,11 @@ public final class CompoundNbtUtilsEmpty {
       LinkedHashMap linkedHashMap = new LinkedHashMap();
       ArrayList arrayList2 = new ArrayList();
       int compoundEmptyCounter = 0;
-      NbtCompound compoundOrEmpty3 = compressed.getCompoundOrEmpty("Regions");
+      CompoundTag compoundOrEmpty3 = compressed.getCompoundOrEmpty("Regions");
 
-      for (String getKeysItem : compoundOrEmpty3.getKeys()) {
-         NbtCompound compoundOrEmpty4 = compoundOrEmpty3.getCompoundOrEmpty(getKeysItem);
-         NbtCompound compoundOrEmpty5 = compoundOrEmpty4.getCompoundOrEmpty("Size");
+      for (String getKeysItem : compoundOrEmpty3.keySet()) {
+         CompoundTag compoundOrEmpty4 = compoundOrEmpty3.getCompoundOrEmpty(getKeysItem);
+         CompoundTag compoundOrEmpty5 = compoundOrEmpty4.getCompoundOrEmpty("Size");
          int orElse2 = compoundOrEmpty5.getInt("x").orElse(0);
          int orElse3 = compoundOrEmpty5.getInt("y").orElse(0);
          int orElse4 = compoundOrEmpty5.getInt("z").orElse(0);
@@ -63,20 +63,20 @@ public final class CompoundNbtUtilsEmpty {
          int compoundEmptyLimit = Math.abs(orElse3);
          int compoundEmptyFactor2 = Math.abs(orElse4);
          if (compoundEmptyFactor != 0 && compoundEmptyLimit != 0 && compoundEmptyFactor2 != 0) {
-            NbtCompound compoundOrEmpty6 = compoundOrEmpty4.getCompoundOrEmpty("Position");
+            CompoundTag compoundOrEmpty6 = compoundOrEmpty4.getCompoundOrEmpty("Position");
             int orElse5 = compoundOrEmpty6.getInt("x").orElse(0);
             int orElse6 = compoundOrEmpty6.getInt("y").orElse(0);
             int orElse7 = compoundOrEmpty6.getInt("z").orElse(0);
-            NbtList listOrEmpty = compoundOrEmpty4.getListOrEmpty("BlockStatePalette");
+            ListTag listOrEmpty = compoundOrEmpty4.getListOrEmpty("BlockStatePalette");
             BlockState[] blockStates = new BlockState[listOrEmpty.size()];
 
             for (int i = 0; i < listOrEmpty.size(); i++) {
-               NbtCompound orElse8 = listOrEmpty.getCompound(i).orElse(new NbtCompound());
+               CompoundTag orElse8 = listOrEmpty.getCompound(i).orElse(new CompoundTag());
                String moneyEnoughText = orElse8.getString("Name").orElse("minecraft:air");
                Identifier tryParse = Identifier.tryParse(moneyEnoughText);
-               Optional optional = tryParse == null ? Optional.empty() : Registries.BLOCK.getOptionalValue(tryParse);
+               Optional optional = tryParse == null ? Optional.empty() : BuiltInRegistries.BLOCK.getOptional(tryParse);
                if (optional.isPresent()) {
-                  NbtCompound nbtCompound = orElse8.getCompoundOrEmpty("Properties");
+                  CompoundTag nbtCompound = orElse8.getCompoundOrEmpty("Properties");
                   blockStates[i] = UnparseableSuchUtils.getPropertyUnparseable((Block)optional.get(), nbtCompound, (reason, val, blk, prop) -> {});
                } else {
                   blockStates[i] = null;
@@ -97,10 +97,10 @@ public final class CompoundNbtUtilsEmpty {
 
             HashMap hashMap = new HashMap();
             HashMap hashMap2 = new HashMap();
-            NbtList listOrEmpty2 = compoundOrEmpty4.getListOrEmpty("TileEntities");
+            ListTag listOrEmpty2 = compoundOrEmpty4.getListOrEmpty("TileEntities");
 
             for (int k = 0; k < listOrEmpty2.size(); k++) {
-               NbtCompound orElse11 = listOrEmpty2.getCompound(k).orElse(null);
+               CompoundTag orElse11 = listOrEmpty2.getCompound(k).orElse(null);
                if (orElse11 != null) {
                   int orElse12 = orElse11.getInt("x").orElse(-1);
                   int orElse13 = orElse11.getInt("y").orElse(-1);
@@ -112,13 +112,13 @@ public final class CompoundNbtUtilsEmpty {
                         hashMap.put(cellIndex, DisabledMaskData.getValue(disabledSlots));
                      }
 
-                     NbtCompound blockEntityData = orElse11.copy();
+                     CompoundTag blockEntityData = orElse11.copy();
                      blockEntityData.remove("x");
                      blockEntityData.remove("y");
                      blockEntityData.remove("z");
                      blockEntityData.remove("id");
                      addItemSlots(blockEntityData);
-                     if (!blockEntityData.getKeys().isEmpty()) {
+                     if (!blockEntityData.keySet().isEmpty()) {
                         hashMap2.put(cellIndex, blockEntityData);
                      }
                   }
@@ -148,13 +148,13 @@ public final class CompoundNbtUtilsEmpty {
    private CompoundNbtUtilsEmpty() {
    }
    /** Container NBT usually stores items without Slot: the list index is the slot. */
-   private static void addItemSlots(NbtCompound blockEntityData) {
+   private static void addItemSlots(CompoundTag blockEntityData) {
       if (!blockEntityData.contains("Items")) {
          return;
       }
-      NbtList items = blockEntityData.getListOrEmpty("Items");
+      ListTag items = blockEntityData.getListOrEmpty("Items");
       for (int slot = 0; slot < items.size(); slot++) {
-         NbtCompound item = items.getCompound(slot).orElse(null);
+         CompoundTag item = items.getCompound(slot).orElse(null);
          if (item != null && !item.contains("Slot")) {
             item.putByte("Slot", (byte) slot);
          }

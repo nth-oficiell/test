@@ -1,6 +1,6 @@
 package com.matrix.client.utils;
 
-import net.minecraft.network.packet.Packet;
+import net.minecraft.network.protocol.Packet;
 
 public class AutoVanish {
    private boolean autoVanishActive;

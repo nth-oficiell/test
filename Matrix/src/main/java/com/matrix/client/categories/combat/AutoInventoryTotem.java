@@ -11,32 +11,31 @@ import java.util.Arrays;
 import java.util.Random;
 import java.util.concurrent.atomic.AtomicIntegerArray;
 import java.util.function.BooleanSupplier;
-import net.minecraft.client.gui.screen.DeathScreen;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.client.gui.screen.ingame.InventoryScreen;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
-import net.minecraft.network.packet.c2s.play.CloseHandledScreenC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket.Action;
-import net.minecraft.network.packet.c2s.play.PlayerInteractBlockC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerInteractEntityC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerInteractItemC2SPacket;
-import net.minecraft.network.packet.s2c.play.InventoryS2CPacket;
-import net.minecraft.network.packet.s2c.play.PlayerRespawnS2CPacket;
-import net.minecraft.network.packet.s2c.play.ScreenHandlerSlotUpdateS2CPacket;
-import net.minecraft.network.packet.s2c.play.SetPlayerInventoryS2CPacket;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.screen.sync.ComponentChangesHash.ComponentHasher;
-import net.minecraft.screen.sync.ItemStackHash;
-import net.minecraft.text.Text;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
+import net.minecraft.client.gui.screens.DeathScreen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.HashedPatchMap.HashGenerator;
+import net.minecraft.network.HashedStack;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket;
+import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
+import net.minecraft.network.protocol.game.ClientboundRespawnPacket;
+import net.minecraft.network.protocol.game.ClientboundSetPlayerInventoryPacket;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
+import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action;
+import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import com.matrix.client.categories.movement.Scaffold;
 import com.matrix.client.utils.AutoVanish;
 import com.matrix.client.utils.InventoryPlayer;
@@ -118,13 +117,13 @@ public class AutoInventoryTotem extends Module {
    private void checkPendingSwapResult(long invTgtValue) {
       AutoInventoryTotem.PendingSwap pendingSwap = this.pendingSwap;
       if (pendingSwap != null) {
-         PlayerInventory inventory = mc.player.getInventory();
+         Inventory inventory = mc.player.getInventory();
          long invTgtLimit = invTgtValue - pendingSwap.sentMs();
          boolean invTgtFlag = SLOT_UPDATE_COUNTS.get(pendingSwap.srcHandlerSlot()) > pendingSwap.srcSeqAtSend();
          boolean invTgtFlag2 = SLOT_UPDATE_COUNTS.get(pendingSwap.tgtHandlerSlot()) > pendingSwap.tgtSeqAtSend();
          boolean invTgtFlag3 = fullSyncCount > pendingSwap.fullSyncSeqAtSend();
          boolean invTgtFlag4 = invTgtFlag || invTgtFlag2 || invTgtFlag3;
-         boolean of = inventory.getStack(pendingSwap.tgtInv()).isOf(Items.TOTEM_OF_UNDYING);
+         boolean of = inventory.getItem(pendingSwap.tgtInv()).is(Items.TOTEM_OF_UNDYING);
          if (invTgtFlag4 && of) {
             this.clearPendingSwap();
          } else if (invTgtFlag4 && invTgtLimit >= 60L) {
@@ -138,11 +137,11 @@ public class AutoInventoryTotem extends Module {
                   + "ms; "
                   + describeSlot(pendingSwap.tgtInv())
                   + " holds "
-                  + describeStack(inventory.getStack(pendingSwap.tgtInv()))
+                  + describeStack(inventory.getItem(pendingSwap.tgtInv()))
                   + ", inv "
                   + pendingSwap.srcInv()
                   + " holds "
-                  + describeStack(inventory.getStack(pendingSwap.srcInv()))
+                  + describeStack(inventory.getItem(pendingSwap.srcInv()))
                   + "; last slot update: "
                   + lastSlotUpdateText
             );
@@ -150,8 +149,8 @@ public class AutoInventoryTotem extends Module {
          } else {
             if (invTgtLimit > 500L) {
                if (!invTgtFlag4) {
-                  inventory.setStack(pendingSwap.srcInv(), pendingSwap.srcBefore());
-                  inventory.setStack(pendingSwap.tgtInv(), pendingSwap.tgtBefore());
+                  inventory.setItem(pendingSwap.srcInv(), pendingSwap.srcBefore());
+                  inventory.setItem(pendingSwap.tgtInv(), pendingSwap.tgtBefore());
                   this.onSwapFailed(invTgtValue, pendingSwap, "DROPPED \u2014 no server answer in " + invTgtLimit + "ms, prediction rolled back; last slot update: " + lastSlotUpdateText);
                } else {
                   this.onSwapFailed(
@@ -162,7 +161,7 @@ public class AutoInventoryTotem extends Module {
                         + "ms); "
                         + describeSlot(pendingSwap.tgtInv())
                         + " holds "
-                        + describeStack(inventory.getStack(pendingSwap.tgtInv()))
+                        + describeStack(inventory.getItem(pendingSwap.tgtInv()))
                         + "; last slot update: "
                         + lastSlotUpdateText
                   );
@@ -175,13 +174,13 @@ public class AutoInventoryTotem extends Module {
    }
 
    private int findHotbarTotemSlot() {
-      PlayerInventory inventory = mc.player.getInventory();
+      Inventory inventory = mc.player.getInventory();
       int integer = this.getReserveHotbarSlot();
-      if (inventory.getStack(integer).isOf(Items.TOTEM_OF_UNDYING) && !isSlotInPendingSwap(integer)) {
+      if (inventory.getItem(integer).is(Items.TOTEM_OF_UNDYING) && !isSlotInPendingSwap(integer)) {
          return integer;
       } else {
          for (int i = 0; i < 9; i++) {
-            if (inventory.getStack(i).isOf(Items.TOTEM_OF_UNDYING) && !isSlotInPendingSwap(i)) {
+            if (inventory.getItem(i).is(Items.TOTEM_OF_UNDYING) && !isSlotInPendingSwap(i)) {
                return i;
             }
          }
@@ -220,8 +219,8 @@ public class AutoInventoryTotem extends Module {
 
    private void sendSwapAndClose(int reserveNetworkValue, int autoInventoryLimit, int integer) {
       this.sendPredictedSwapClick(reserveNetworkValue, autoInventoryLimit, integer, integer == 40 ? "off-hand" : "reserve");
-      if (this.reserve.isEnabled() && mc.getNetworkHandler() != null && !(mc.currentScreen instanceof HandledScreen)) {
-         mc.getNetworkHandler().sendPacket(new CloseHandledScreenC2SPacket(reserveNetworkValue));
+      if (this.reserve.isEnabled() && mc.getConnection() != null && !(mc.screen instanceof AbstractContainerScreen)) {
+         mc.getConnection().send(new ServerboundContainerClosePacket(reserveNetworkValue));
       }
    }
 
@@ -230,13 +229,13 @@ public class AutoInventoryTotem extends Module {
    }
 
    private void openLegitInventoryScreen(boolean screenMouseFlag) {
-      if (this.mouseInventoryScreen == null && mc.currentScreen == null && mc.player != null) {
+      if (this.mouseInventoryScreen == null && mc.screen == null && mc.player != null) {
          if (this.tickCount >= this.screenCooldownUntilTick && !this.isSwapBlocked(System.currentTimeMillis())) {
             if (!(ModuleRegistry.getModule(SafeAnchor.class) instanceof SafeAnchor safeAnchor && safeAnchor.isShieldOrComboRunning())) {
                if (InventoryStackUtilsHandle.canFlagForObject(this)) {
                   MouseInventoryScreen mouseInventoryScreen = new MouseInventoryScreen(mc.player, this);
                   mc.setScreen(mouseInventoryScreen);
-                  if (mc.currentScreen != mouseInventoryScreen) {
+                  if (mc.screen != mouseInventoryScreen) {
                      InventoryStackUtilsHandle.handle(this);
                   } else {
                      this.mouseInventoryScreen = mouseInventoryScreen;
@@ -251,11 +250,11 @@ public class AutoInventoryTotem extends Module {
    }
 
    private boolean tryHandSwapToOffhand(long timeMillis) {
-      if (mc.currentScreen == null && mc.getNetworkHandler() != null) {
+      if (mc.screen == null && mc.getConnection() != null) {
          int value = this.findHotbarTotemSlot();
          if (value == -1) {
             return false;
-         } else if (this.lastInteractAge == mc.player.age) {
+         } else if (this.lastInteractAge == mc.player.tickCount) {
             return false;
          } else if (ModuleRegistry.getModule(SafeAnchor.class) instanceof SafeAnchor safeAnchor && safeAnchor.isEnabled() && safeAnchor.isAutoComboRunning()) {
             return false;
@@ -266,7 +265,7 @@ public class AutoInventoryTotem extends Module {
             this.handSwapSentMs = timeMillis;
             handSwapSlotActive = true;
             InventorySelectedUtils.handleSelectedSlot(value);
-            mc.getNetworkHandler().sendPacket(new PlayerActionC2SPacket(Action.SWAP_ITEM_WITH_OFFHAND, BlockPos.ORIGIN, Direction.DOWN));
+            mc.getConnection().send(new ServerboundPlayerActionPacket(Action.SWAP_ITEM_WITH_OFFHAND, BlockPos.ZERO, Direction.DOWN));
             return true;
          }
       } else {
@@ -301,21 +300,21 @@ public class AutoInventoryTotem extends Module {
             return false;
          } else {
             boolean pendingFlag = this.moveBypass.isEnabled() && !this.clicksOnlyWhenIdle.isEnabled() && !Scaffold.isGodBridge();
-            int syncId = mc.player.playerScreenHandler.syncId;
+            int syncId = mc.player.inventoryMenu.containerId;
             int autoInventoryLimit = hotbarToHandlerSlot(pendingValue);
             int value = integer == 40 ? 40 : integer;
             this.nextActionTimeMs = spectatorPlayerValue + this.getSwapSpacingMs();
             this.pendingTargetSlot = value;
             Runnable action = () -> {
                if (this.isEnabled() || externalOwner != null) {
-                  if (mc.player != null && mc.interactionManager != null && mc.player.isAlive()) {
-                     if (mc.player.currentScreenHandler == mc.player.playerScreenHandler) {
-                        if (mc.player.currentScreenHandler.getCursorStack().isEmpty()) {
+                  if (mc.player != null && mc.gameMode != null && mc.player.isAlive()) {
+                     if (mc.player.containerMenu == mc.player.inventoryMenu) {
+                        if (mc.player.containerMenu.getCarried().isEmpty()) {
                            if (this.pendingSwap == null) {
                               if (!this.isSwapBlocked(System.currentTimeMillis())) {
-                                 if (!mc.player.getInventory().getStack(value).isOf(Items.TOTEM_OF_UNDYING)) {
-                                    if (mc.player.getInventory().getStack(pendingValue).isOf(Items.TOTEM_OF_UNDYING)) {
-                                       if (!creativeMode || mc.currentScreen instanceof InventoryScreen) {
+                                 if (!mc.player.getInventory().getItem(value).is(Items.TOTEM_OF_UNDYING)) {
+                                    if (mc.player.getInventory().getItem(pendingValue).is(Items.TOTEM_OF_UNDYING)) {
+                                       if (!creativeMode || mc.screen instanceof InventoryScreen) {
                                           boolean var7x = InventoryStackUtilsHandle.canFlagInventoryStackObject(this);
                                           if (var7x || InventoryStackUtilsHandle.canFlagForObject(this)) {
                                              try {
@@ -352,44 +351,44 @@ public class AutoInventoryTotem extends Module {
    }
 
    private void sendPredictedSwapClick(int stackSwapValue, int autoInventoryLimit, int integer, String stackSwapText) {
-      ScreenHandler currentScreenHandler = mc.player.currentScreenHandler;
-      if (stackSwapValue == currentScreenHandler.syncId && mc.getNetworkHandler() != null) {
+      AbstractContainerMenu currentScreenHandler = mc.player.containerMenu;
+      if (stackSwapValue == currentScreenHandler.containerId && mc.getConnection() != null) {
          int containerToInventorySlot2 = containerToInventorySlot(autoInventoryLimit);
          int slotLimit = integer == 40 ? 40 : integer;
          int slot = inventoryToHandlerSlot(slotLimit);
-         PlayerInventory inventory = mc.player.getInventory();
-         ItemStack copy = inventory.getStack(containerToInventorySlot2).copy();
-         ItemStack copy2 = inventory.getStack(slotLimit).copy();
+         Inventory inventory = mc.player.getInventory();
+         ItemStack copy = inventory.getItem(containerToInventorySlot2).copy();
+         ItemStack copy2 = inventory.getItem(slotLimit).copy();
          int atomic_integer_array = SLOT_UPDATE_COUNTS.get(autoInventoryLimit);
          int atomic_integer_array2 = SLOT_UPDATE_COUNTS.get(slot);
          var arrayList = new ArrayList(currentScreenHandler.slots.size());
 
          for (Slot slot2 : currentScreenHandler.slots) {
-            arrayList.add(slot2.getStack().copy());
+            arrayList.add(slot2.getItem().copy());
          }
 
-         currentScreenHandler.onSlotClick(autoInventoryLimit, integer, SlotActionType.SWAP, mc.player);
-         ComponentHasher componentHasher = mc.getNetworkHandler().getComponentHasher();
+         currentScreenHandler.clicked(autoInventoryLimit, integer, ClickType.SWAP, mc.player);
+         HashGenerator componentHasher = mc.getConnection().decoratedHashOpsGenenerator();
          var int2ObjectOpenHashMap = new Int2ObjectOpenHashMap();
 
          for (int i = 0; i < arrayList.size(); i++) {
-            ItemStack stack = currentScreenHandler.slots.get(i).getStack();
-            if (!ItemStack.areEqual((ItemStack)arrayList.get(i), stack)) {
-               int2ObjectOpenHashMap.put(i, ItemStackHash.fromItemStack(stack, componentHasher));
+            ItemStack stack = currentScreenHandler.slots.get(i).getItem();
+            if (!ItemStack.matches((ItemStack)arrayList.get(i), stack)) {
+               int2ObjectOpenHashMap.put(i, HashedStack.create(stack, componentHasher));
             }
          }
 
-         int2ObjectOpenHashMap.put(autoInventoryLimit, ItemStackHash.fromItemStack((ItemStack)arrayList.get(autoInventoryLimit), componentHasher));
-         mc.getNetworkHandler()
-            .sendPacket(
-               new ClickSlotC2SPacket(
+         int2ObjectOpenHashMap.put(autoInventoryLimit, HashedStack.create((ItemStack)arrayList.get(autoInventoryLimit), componentHasher));
+         mc.getConnection()
+            .send(
+               new ServerboundContainerClickPacket(
                   stackSwapValue,
-                  currentScreenHandler.getRevision(),
+                  currentScreenHandler.getStateId(),
                   (short)autoInventoryLimit,
                   (byte)integer,
-                  SlotActionType.SWAP,
+                  ClickType.SWAP,
                   int2ObjectOpenHashMap,
-                  ItemStackHash.fromItemStack(currentScreenHandler.getCursorStack(), componentHasher)
+                  HashedStack.create(currentScreenHandler.getCarried(), componentHasher)
                )
             );
          this.pendingSwap = new AutoInventoryTotem.PendingSwap(System.currentTimeMillis(), stackSwapText, containerToInventorySlot2, slotLimit, autoInventoryLimit, slot, copy, copy2, atomic_integer_array, atomic_integer_array2, fullSyncCount);
@@ -413,7 +412,7 @@ public class AutoInventoryTotem extends Module {
 
    private void sendChatMessage(String messageLiteralText) {
       if (mc.player != null) {
-         mc.player.sendMessage(Text.literal(messageLiteralText), false);
+         mc.player.displayClientMessage(Component.literal(messageLiteralText), false);
       }
    }
 
@@ -476,9 +475,9 @@ public class AutoInventoryTotem extends Module {
       this.clearLegitScreen();
       if (mouseInventoryScreen != null
          && mc.player != null
-         && mc.currentScreen == mouseInventoryScreen
-         && mc.player.currentScreenHandler.getCursorStack().isEmpty()) {
-         mc.player.closeHandledScreen();
+         && mc.screen == mouseInventoryScreen
+         && mc.player.containerMenu.getCarried().isEmpty()) {
+         mc.player.closeContainer();
       }
    }
 
@@ -518,7 +517,7 @@ public class AutoInventoryTotem extends Module {
          this.nextActionTimeMs = undyingInventoryValue + this.getSwapSpacingMs();
       } else {
          int undyingStack = this.findTotemForOffhand();
-         if (undyingStack != -1 && !mc.player.getInventory().getStack(40).isOf(Items.TOTEM_OF_UNDYING)) {
+         if (undyingStack != -1 && !mc.player.getInventory().getItem(40).is(Items.TOTEM_OF_UNDYING)) {
             this.tryScheduleSwap(undyingStack, 40, undyingInventoryValue);
          }
       }
@@ -529,7 +528,7 @@ public class AutoInventoryTotem extends Module {
    }
 
    private boolean isLegitModeActive() {
-      return this.legitMode.isEnabled() && externalOwner == null && mc.player != null && !mc.player.isInCreativeMode();
+      return this.legitMode.isEnabled() && externalOwner == null && mc.player != null && !mc.player.hasInfiniteMaterials();
    }
 
    public static int getReserveSlotIfEnabled() {
@@ -566,7 +565,7 @@ public class AutoInventoryTotem extends Module {
          this.handSwapStage = 2;
       }
 
-      if (mc.player.getInventory().getStack(40).isOf(Items.TOTEM_OF_UNDYING)) {
+      if (mc.player.getInventory().getItem(40).is(Items.TOTEM_OF_UNDYING)) {
          this.onHandSwapFinished(selectedSlotValue, true);
       } else if (selectedSlotValue - this.handSwapSentMs > 600L) {
          this.onHandSwapFinished(selectedSlotValue, false);
@@ -585,14 +584,14 @@ public class AutoInventoryTotem extends Module {
 
    private boolean isLegitScreenReady() {
       if (this.mouseInventoryScreen == null) {
-         if (mc.currentScreen instanceof InventoryScreen) {
+         if (mc.screen instanceof InventoryScreen) {
             return true;
          } else {
             this.openLegitInventoryScreen(false);
             return false;
          }
       } else {
-         return mc.currentScreen == this.mouseInventoryScreen && this.tickCount >= this.screenReadyTick;
+         return mc.screen == this.mouseInventoryScreen && this.tickCount >= this.screenReadyTick;
       }
    }
 
@@ -648,8 +647,8 @@ public class AutoInventoryTotem extends Module {
    @Override
    public void onReset() {
       this.tickCount++;
-      if (mc.player != null && mc.interactionManager != null) {
-         if (this.mouseInventoryScreen != null && mc.currentScreen != this.mouseInventoryScreen) {
+      if (mc.player != null && mc.gameMode != null) {
+         if (this.mouseInventoryScreen != null && mc.screen != this.mouseInventoryScreen) {
             this.clearLegitScreen();
          }
 
@@ -658,18 +657,18 @@ public class AutoInventoryTotem extends Module {
             this.closeLegitScreen();
          }
 
-         if (mc.player.currentScreenHandler == mc.player.playerScreenHandler
-            && mc.player.currentScreenHandler.getCursorStack().isEmpty()) {
+         if (mc.player.containerMenu == mc.player.inventoryMenu
+            && mc.player.containerMenu.getCarried().isEmpty()) {
             long timeMillis = System.currentTimeMillis();
-            if (mc.player.isAlive() && !(mc.currentScreen instanceof DeathScreen)) {
+            if (mc.player.isAlive() && !(mc.screen instanceof DeathScreen)) {
                if (this.respawnPending) {
                   this.respawnPending = false;
                   this.lastRespawnMs = timeMillis;
                }
 
                for (int i = 0; i < 9; i++) {
-                  ItemStack stack = mc.player.getInventory().getStack(i);
-                  if (stack.isOf(Items.TOTEM_OF_UNDYING)) {
+                  ItemStack stack = mc.player.getInventory().getItem(i);
+                  if (stack.is(Items.TOTEM_OF_UNDYING)) {
                      this.totemSlotMemory[i] = true;
                   } else if (!stack.isEmpty()) {
                      this.totemSlotMemory[i] = false;
@@ -685,7 +684,7 @@ public class AutoInventoryTotem extends Module {
                if (this.handSwapStage != 0) {
                   this.advanceHandSwap(timeMillis);
                } else {
-                  boolean itemStack = mc.player.getInventory().getStack(40).isOf(Items.TOTEM_OF_UNDYING);
+                  boolean itemStack = mc.player.getInventory().getItem(40).is(Items.TOTEM_OF_UNDYING);
                   boolean offhandHasTotem2 = this.offhandHasTotem;
                   this.offhandHasTotem = itemStack;
                   if (itemStack) {
@@ -704,7 +703,7 @@ public class AutoInventoryTotem extends Module {
                         boolean iIiFlag3 = this.offHandViaHandSwap.isEnabled() && !this.isLegitModeActive() && this.findHotbarTotemSlot() == -1;
                         this.lastPopMs = timeMillis;
                         this.popStartTick = this.tickCount;
-                        this.poppedWithoutMainHandTotem = offhandHasTotem2 && !mc.player.getMainHandStack().isOf(Items.TOTEM_OF_UNDYING);
+                        this.poppedWithoutMainHandTotem = offhandHasTotem2 && !mc.player.getMainHandItem().is(Items.TOTEM_OF_UNDYING);
                         this.reactionNotRecorded = this.poppedWithoutMainHandTotem;
                         this.lastTotalHealth = mc.player.getHealth() + mc.player.getAbsorptionAmount();
                         int iIiValue = getReactionMode(iIiFlag, iIiFlag2, iIiFlag3);
@@ -746,7 +745,7 @@ public class AutoInventoryTotem extends Module {
                      if (timeMillis >= this.nextActionTimeMs) {
                         if (this.keepReserveTotem.isEnabled()) {
                            int integer = this.getReserveHotbarSlot();
-                           if (!mc.player.getInventory().getStack(integer).isOf(Items.TOTEM_OF_UNDYING)) {
+                           if (!mc.player.getInventory().getItem(integer).is(Items.TOTEM_OF_UNDYING)) {
                               int undyingInventory = this.findStorageTotemSlot();
                               if (undyingInventory != -1) {
                                  this.tryScheduleSwap(undyingInventory, integer, timeMillis);
@@ -759,7 +758,7 @@ public class AutoInventoryTotem extends Module {
                            }
 
                            for (int j = 0; j < 9; j++) {
-                              if (j != integer && this.totemSlotMemory[j] && mc.player.getInventory().getStack(j).isEmpty()) {
+                              if (j != integer && this.totemSlotMemory[j] && mc.player.getInventory().getItem(j).isEmpty()) {
                                  int storageTotemSlot = this.findStorageTotemSlot();
                                  if (storageTotemSlot != -1) {
                                     this.tryScheduleSwap(storageTotemSlot, j, timeMillis);
@@ -820,34 +819,34 @@ public class AutoInventoryTotem extends Module {
 
    @Override
    protected void onPacketReceive(AutoVanish autoVanish) {
-      if (autoVanish.packet instanceof InventoryS2CPacket inventoryS2CPacket) {
-         if (inventoryS2CPacket.syncId() == 0) {
+      if (autoVanish.packet instanceof ClientboundContainerSetContentPacket inventoryS2CPacket) {
+         if (inventoryS2CPacket.containerId() == 0) {
             fullSyncCount++;
             if (pendingSwapTargetSlot == -1) {
                this.lastFullSyncMs = System.currentTimeMillis();
             }
          }
-      } else if (autoVanish.packet instanceof PlayerRespawnS2CPacket) {
+      } else if (autoVanish.packet instanceof ClientboundRespawnPacket) {
          this.lastRespawnMs = System.currentTimeMillis();
-      } else if (autoVanish.packet instanceof ScreenHandlerSlotUpdateS2CPacket screenHandlerSlotUpdateS2CPa) {
+      } else if (autoVanish.packet instanceof ClientboundContainerSetSlotPacket screenHandlerSlotUpdateS2CPa) {
          int slot = screenHandlerSlotUpdateS2CPa.getSlot();
-         if (screenHandlerSlotUpdateS2CPa.getSyncId() == 0) {
+         if (screenHandlerSlotUpdateS2CPa.getContainerId() == 0) {
             if (slot >= 0 && slot < 46) {
                SLOT_UPDATE_COUNTS.incrementAndGet(slot);
             }
 
             String iiIText = slot == 45 ? "off-hand" : (slot >= 36 && slot <= 44 ? "hotbar " + (slot - 35) : "inv " + slot);
-            lastSlotUpdateText = "SetSlot(" + iiIText + "=" + describeStack(screenHandlerSlotUpdateS2CPa.getStack()) + ")";
-         } else if (screenHandlerSlotUpdateS2CPa.getSyncId() == -2) {
+            lastSlotUpdateText = "SetSlot(" + iiIText + "=" + describeStack(screenHandlerSlotUpdateS2CPa.getItem()) + ")";
+         } else if (screenHandlerSlotUpdateS2CPa.getContainerId() == -2) {
             int slot2 = inventoryToHandlerSlot(slot);
             if (slot2 >= 0 && slot2 < 46) {
                SLOT_UPDATE_COUNTS.incrementAndGet(slot2);
             }
 
             String iiIText2 = slot == 40 ? "off-hand" : (slot < 9 ? "hotbar " + (slot + 1) : "inv " + slot);
-            lastSlotUpdateText = "SetSlot[-2](" + iiIText2 + "=" + describeStack(screenHandlerSlotUpdateS2CPa.getStack()) + ")";
+            lastSlotUpdateText = "SetSlot[-2](" + iiIText2 + "=" + describeStack(screenHandlerSlotUpdateS2CPa.getItem()) + ")";
          }
-      } else if (autoVanish.packet instanceof SetPlayerInventoryS2CPacket setPlayerInventoryS2CPacket) {
+      } else if (autoVanish.packet instanceof ClientboundSetPlayerInventoryPacket setPlayerInventoryS2CPacket) {
          int slot3 = setPlayerInventoryS2CPacket.slot();
          int slot4 = inventoryToHandlerSlot(slot3);
          if (slot4 >= 0 && slot4 < 46) {
@@ -873,16 +872,16 @@ public class AutoInventoryTotem extends Module {
       if (undyingInventory != -1) {
          return undyingInventory;
       } else {
-         PlayerInventory inventory = mc.player.getInventory();
+         Inventory inventory = mc.player.getInventory();
          int integer = this.getReserveHotbarSlot();
 
          for (int i = 0; i < 9; i++) {
-            if (i != integer && inventory.getStack(i).isOf(Items.TOTEM_OF_UNDYING) && !isSlotInPendingSwap(i)) {
+            if (i != integer && inventory.getItem(i).is(Items.TOTEM_OF_UNDYING) && !isSlotInPendingSwap(i)) {
                return i;
             }
          }
 
-         return inventory.getStack(integer).isOf(Items.TOTEM_OF_UNDYING) && !isSlotInPendingSwap(integer) ? integer : -1;
+         return inventory.getItem(integer).is(Items.TOTEM_OF_UNDYING) && !isSlotInPendingSwap(integer) ? integer : -1;
       }
    }
 
@@ -900,21 +899,21 @@ public class AutoInventoryTotem extends Module {
    protected void onPacketSend(InventoryPlayer inventoryPlayer) {
       if (mc.player != null) {
          var packet = inventoryPlayer.packet;
-         boolean llIFlag = packet instanceof PlayerInteractEntityC2SPacket
-            || packet instanceof PlayerInteractBlockC2SPacket
-            || packet instanceof PlayerInteractItemC2SPacket
-            || packet instanceof PlayerActionC2SPacket playerActionC2SPacket && playerActionC2SPacket.getAction() != Action.SWAP_ITEM_WITH_OFFHAND;
+         boolean llIFlag = packet instanceof ServerboundInteractPacket
+            || packet instanceof ServerboundUseItemOnPacket
+            || packet instanceof ServerboundUseItemPacket
+            || packet instanceof ServerboundPlayerActionPacket playerActionC2SPacket && playerActionC2SPacket.getAction() != Action.SWAP_ITEM_WITH_OFFHAND;
          if (llIFlag) {
-            this.lastInteractAge = mc.player.age;
+            this.lastInteractAge = mc.player.tickCount;
          }
       }
    }
 
    private int findStorageTotemSlot() {
-      PlayerInventory inventory = mc.player.getInventory();
+      Inventory inventory = mc.player.getInventory();
 
       for (int i = 9; i < 36; i++) {
-         if (inventory.getStack(i).isOf(Items.TOTEM_OF_UNDYING)) {
+         if (inventory.getItem(i).is(Items.TOTEM_OF_UNDYING)) {
             return i;
          }
       }
@@ -1023,15 +1022,15 @@ public class AutoInventoryTotem extends Module {
    }
 
    private boolean needsTotemMove() {
-      PlayerInventory inventory = mc.player.getInventory();
-      if (!inventory.getStack(40).isOf(Items.TOTEM_OF_UNDYING) && this.findTotemForOffhand() != -1) {
+      Inventory inventory = mc.player.getInventory();
+      if (!inventory.getItem(40).is(Items.TOTEM_OF_UNDYING) && this.findTotemForOffhand() != -1) {
          return true;
       } else if (this.keepReserveTotem.isEnabled() && this.findStorageTotemSlot() != -1) {
-         if (!inventory.getStack(this.getReserveHotbarSlot()).isOf(Items.TOTEM_OF_UNDYING)) {
+         if (!inventory.getItem(this.getReserveHotbarSlot()).is(Items.TOTEM_OF_UNDYING)) {
             return true;
          } else {
             for (int i = 0; i < 9; i++) {
-               if (this.totemSlotMemory[i] && inventory.getStack(i).isEmpty()) {
+               if (this.totemSlotMemory[i] && inventory.getItem(i).isEmpty()) {
                   return true;
                }
             }

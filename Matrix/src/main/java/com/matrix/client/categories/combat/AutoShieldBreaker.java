@@ -6,13 +6,13 @@ import com.matrix.client.entity.ThreadClientHandlerConst;
 import com.matrix.client.entity.ThreadClientHandlerConst.Result;
 import com.matrix.client.inventory.InventoryStackUtilsEmpty;
 import com.matrix.client.inventory.PlayerInventoryApi;
-import net.minecraft.entity.Entity;
-import net.minecraft.item.ItemStack;
 import com.matrix.client.utils.InventoryPlayer;
 import com.matrix.client.utils.InventoryPlayerUtils;
 import ai.auth.Module;
 import com.matrix.client.utils.IconsPngType;
 import com.matrix.client.utils.SwapPreferenceData;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.ItemStack;
 
 public class AutoShieldBreaker extends Module implements PlayerInventoryApi, ThreadClientHandlerConst {
    private final BooleanSetting requireWeapon;
@@ -61,7 +61,7 @@ public class AutoShieldBreaker extends Module implements PlayerInventoryApi, Thr
       if (this.requireWeapon.isEnabled() && !InventoryStackUtilsEmpty.canAxesEmpty(stack)) {
          return false;
       } else {
-         return this.requireAttackKey.isEnabled() && obj != null ? mc.options != null && mc.options.attackKey.isPressed() : true;
+         return this.requireAttackKey.isEnabled() && obj != null ? mc.options != null && mc.options.keyAttack.isDown() : true;
       }
    }
 

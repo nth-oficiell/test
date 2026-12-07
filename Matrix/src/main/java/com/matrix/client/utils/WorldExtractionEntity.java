@@ -6,28 +6,28 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.Disconnect;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldExtractionContext;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.network.OtherClientPlayerEntity;
-import net.minecraft.client.render.entity.EntityRenderManager;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.player.RemotePlayer;
+import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
+import net.minecraft.world.phys.Vec3;
 
-public final class WorldExtractionEntity extends OtherClientPlayerEntity {
+public final class WorldExtractionEntity extends RemotePlayer {
    private static volatile WorldExtractionEntity instance2Inventory;
    private static boolean extractionActive;
-   private final ClientWorld world;
+   private final ClientLevel world;
 
    public static void updateInstance() {
       instance2Inventory = null;
    }
 
-   public static boolean canInstanceWorld(ClientWorld clientWorld) {
+   public static boolean canInstanceWorld(ClientLevel clientWorld) {
       WorldExtractionEntity instance2Inventory2 = instance2Inventory;
       return instance2Inventory2 != null && clientWorld != null && instance2Inventory2.world == clientWorld;
    }
 
-   private WorldExtractionEntity(ClientWorld world2, GameProfile gameProfile) {
+   private WorldExtractionEntity(ClientLevel world2, GameProfile gameProfile) {
       super(world2, gameProfile);
       this.world = world2;
    }
@@ -35,32 +35,32 @@ public final class WorldExtractionEntity extends OtherClientPlayerEntity {
    private static void handleRenderCamera(WorldExtractionContext worldExtractionContext) {
       WorldExtractionEntity instance2Inventory2 = instance2Inventory;
       if (instance2Inventory2 != null && !DirExtractionUtils.isFlag() && worldExtractionContext.world() == instance2Inventory2.world) {
-         EntityRenderManager entityRenderDispatcher = MinecraftClient.getInstance().getEntityRenderDispatcher();
-         Vec3d cameraPos = worldExtractionContext.camera().getCameraPos();
+         EntityRenderDispatcher entityRenderDispatcher = Minecraft.getInstance().getEntityRenderDispatcher();
+         Vec3 cameraPos = worldExtractionContext.camera().position();
          if (entityRenderDispatcher.shouldRender(instance2Inventory2, worldExtractionContext.frustum(), cameraPos.x, cameraPos.y, cameraPos.z)) {
-            worldExtractionContext.worldState().entityRenderStates.add(entityRenderDispatcher.getAndUpdateRenderState(instance2Inventory2, worldExtractionContext.tickCounter().getTickProgress(true)));
+            worldExtractionContext.worldState().entityRenderStates.add(entityRenderDispatcher.extractEntity(instance2Inventory2, worldExtractionContext.tickCounter().getGameTimeDeltaPartialTick(true)));
          }
       }
    }
 
-   private void handleYawRender(Vec3d vec, float inventoryValue, float pitch2, float lastHeadYaw, float lastBodyYaw) {
-      this.refreshPositionAndAngles(vec.x, vec.y, vec.z, inventoryValue, pitch2);
-      this.lastRenderX = vec.x;
-      this.lastRenderY = vec.y;
-      this.lastRenderZ = vec.z;
-      this.setHeadYaw(lastHeadYaw);
-      this.lastHeadYaw = lastHeadYaw;
-      this.setBodyYaw(lastBodyYaw);
-      this.lastBodyYaw = lastBodyYaw;
-      this.setVelocity(Vec3d.ZERO);
+   private void handleYawRender(Vec3 vec, float inventoryValue, float pitch2, float lastHeadYaw, float lastBodyYaw) {
+      this.snapTo(vec.x, vec.y, vec.z, inventoryValue, pitch2);
+      this.xOld = vec.x;
+      this.yOld = vec.y;
+      this.zOld = vec.z;
+      this.setYHeadRot(lastHeadYaw);
+      this.yHeadRotO = lastHeadYaw;
+      this.setYBodyRot(lastBodyYaw);
+      this.yBodyRotO = lastBodyYaw;
+      this.setDeltaMovement(Vec3.ZERO);
    }
 
-   private static int getEntity(ClientWorld clientWorld) {
+   private static int getEntity(ClientLevel clientWorld) {
       ThreadLocalRandom current = ThreadLocalRandom.current();
 
       for (int i = 0; i < 32; i++) {
          int entity = -(1 + current.nextInt(99999));
-         if (clientWorld.getEntityById(entity) == null) {
+         if (clientWorld.getEntity(entity) == null) {
             return entity;
          }
       }
@@ -85,7 +85,7 @@ public final class WorldExtractionEntity extends OtherClientPlayerEntity {
       }
    }
 
-   public static void handleInventoryInstance(ClientWorld clientWorld, ClientPlayerEntity clientPlayerEntity, Vec3d vec, float inventoryValue, float inventoryValue2, float lastHeadYaw, float lastBodyYaw) {
+   public static void handleInventoryInstance(ClientLevel clientWorld, LocalPlayer clientPlayerEntity, Vec3 vec, float inventoryValue, float inventoryValue2, float lastHeadYaw, float lastBodyYaw) {
       if (clientWorld != null && clientPlayerEntity != null && vec != null) {
          updateRegisterExtraction();
          WorldExtractionEntity instance2Inventory2 = instance2Inventory;
@@ -100,7 +100,7 @@ public final class WorldExtractionEntity extends OtherClientPlayerEntity {
             instance2Inventory2.setId(entity);
          }
 
-         instance2Inventory2.getInventory().clone(clientPlayerEntity.getInventory());
+         instance2Inventory2.getInventory().replaceWith(clientPlayerEntity.getInventory());
          instance2Inventory2.handleYawRender(vec, inventoryValue, inventoryValue2, lastHeadYaw, lastBodyYaw);
          instance2Inventory = instance2Inventory2;
       }

@@ -2,8 +2,8 @@ package com.matrix.client.mixins;
 
 import io.netty.channel.ChannelFutureListener;
 import io.netty.channel.ChannelHandlerContext;
-import net.minecraft.network.ClientConnection;
-import net.minecraft.network.packet.Packet;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.Packet;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -14,7 +14,7 @@ import com.matrix.client.utils.ConnectionTimeUtils;
 import com.matrix.client.utils.InventoryPlayer;
 import ai.auth.ModuleRegistry;
 
-@Mixin({ClientConnection.class})
+@Mixin({Connection.class})
 public class MixinClientConnection {
    @Inject(
       method = {"method_10743(Lnet/minecraft/class_2596;)V"},
@@ -22,7 +22,7 @@ public class MixinClientConnection {
       cancellable = true
    )
    private void onPacketSend(Packet<?> packet, CallbackInfo callbackInfo) {
-      InventoryPlayer event = new InventoryPlayer(packet, (ClientConnection)((net.minecraft.network.ClientConnection) (Object) (this)));
+      InventoryPlayer event = new InventoryPlayer(packet, (Connection)((net.minecraft.network.Connection) (Object) (this)));
       ModuleRegistry.dispatchPacketSend(event);
       ConnectionTimeUtils.Outbound.handlePacket(event);
       if (event.isFlag()) {
@@ -36,7 +36,7 @@ public class MixinClientConnection {
       cancellable = true
    )
    private void matrixOrderOutbound(Packet<?> packet, ChannelFutureListener channelFutureListener, boolean matrixOrderFlag, CallbackInfo callbackInfo) {
-      if (ConnectionTimeUtils.Outbound.canEventLoop((ClientConnection)((net.minecraft.network.ClientConnection) (Object) (this)), packet, channelFutureListener, matrixOrderFlag)) {
+      if (ConnectionTimeUtils.Outbound.canEventLoop((Connection)((net.minecraft.network.Connection) (Object) (this)), packet, channelFutureListener, matrixOrderFlag)) {
          callbackInfo.cancel();
       }
    }
@@ -61,7 +61,7 @@ public class MixinClientConnection {
       cancellable = true
    )
    private void matrixHoldInbound(ChannelHandlerContext channelHandlerContext, Packet<?> packet, CallbackInfo callbackInfo) {
-      if (ConnectionTimeUtils.Inbound.canConnectionClient((ClientConnection)((net.minecraft.network.ClientConnection) (Object) (this)), packet)) {
+      if (ConnectionTimeUtils.Inbound.canConnectionClient((Connection)((net.minecraft.network.Connection) (Object) (this)), packet)) {
          callbackInfo.cancel();
       }
    }

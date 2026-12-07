@@ -6,13 +6,13 @@ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
+import net.minecraft.client.Camera;
+import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.render.GuiRenderer;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.GameRenderer;
-import net.minecraft.client.render.RawProjectionMatrix;
-import net.minecraft.client.render.RenderTickCounter;
-import net.minecraft.client.render.fog.FogRenderer;
-import net.minecraft.client.render.fog.FogRenderer.FogType;
+import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.PerspectiveProjectionMatrixBuffer;
+import net.minecraft.client.renderer.fog.FogRenderer;
+import net.minecraft.client.renderer.fog.FogRenderer.FogMode;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.spongepowered.asm.mixin.Final;
@@ -38,7 +38,7 @@ import com.matrix.client.utils.FovOptionsUtils;
 public abstract class MixinGameRenderer {
    @Shadow
    @Final
-   private Camera camera;
+   private Camera mainCamera;
    @Shadow
    @Final
    private GuiRenderer guiRenderer;
@@ -65,7 +65,7 @@ public abstract class MixinGameRenderer {
       method = {"method_3192(Lnet/minecraft/class_9779;Z)V"},
       at = {@At("HEAD")}
    )
-   private void matrix$gui3dFrame(RenderTickCounter renderTickCounter, boolean matrixgui3dFrameFlag, CallbackInfo callbackInfo) {
+   private void matrix$gui3dFrame(DeltaTracker renderTickCounter, boolean matrixgui3dFrameFlag, CallbackInfo callbackInfo) {
       FpsHistory.updateTimeAmount();
       ClampMatrixUtils.updateFrameFlag();
    }
@@ -77,10 +77,10 @@ public abstract class MixinGameRenderer {
          target = "Lnet/minecraft/class_437;method_47413(Lnet/minecraft/class_332;IIF)V"
       )}
    )
-   private void matrix$gui3dBegin(RenderTickCounter renderTickCounter, boolean matrixgui3dBeginFlag, CallbackInfo callbackInfo) {
+   private void matrix$gui3dBegin(DeltaTracker renderTickCounter, boolean matrixgui3dBeginFlag, CallbackInfo callbackInfo) {
       if (ClampMatrixUtils.isFlagFrame()) {
          try {
-            this.guiRenderer.render(this.fogRenderer.getFogBuffer(FogType.NONE));
+            this.guiRenderer.render(this.fogRenderer.getBuffer(FogMode.NONE));
          } catch (Throwable e) {
             ClampMatrixUtils.handleFlag(e);
          }
@@ -97,7 +97,7 @@ public abstract class MixinGameRenderer {
          shift = Shift.AFTER
       )}
    )
-   private void matrix$gui3dEnd(RenderTickCounter renderTickCounter, boolean matrixgui3dEndFlag, CallbackInfo callbackInfo) {
+   private void matrix$gui3dEnd(DeltaTracker renderTickCounter, boolean matrixgui3dEndFlag, CallbackInfo callbackInfo) {
       FramebufferSimpleUtils.updateCompositeFramebuffer();
    }
 
@@ -105,7 +105,7 @@ public abstract class MixinGameRenderer {
       method = {"method_3192(Lnet/minecraft/class_9779;Z)V"},
       at = {@At("RETURN")}
    )
-   private void matrix$gui3dLeave(RenderTickCounter renderTickCounter, boolean matrixgui3dLeaveFlag, CallbackInfo callbackInfo) {
+   private void matrix$gui3dLeave(DeltaTracker renderTickCounter, boolean matrixgui3dLeaveFlag, CallbackInfo callbackInfo) {
       FramebufferSimpleUtils.updateCompositeBegin();
    }
 
@@ -116,9 +116,9 @@ public abstract class MixinGameRenderer {
          target = "Lnet/minecraft/class_11286;method_71123(Lorg/joml/Matrix4f;)Lcom/mojang/blaze3d/buffers/GpuBufferSlice;"
       )
    )
-   private GpuBufferSlice matrix_captureProjection(RawProjectionMatrix rawProjectionMatrix, Matrix4f matrix) {
+   private GpuBufferSlice matrix_captureProjection(PerspectiveProjectionMatrixBuffer rawProjectionMatrix, Matrix4f matrix) {
       NameTags.MATRIX4F.set(matrix);
-      return rawProjectionMatrix.set(matrix);
+      return rawProjectionMatrix.getBuffer(matrix);
    }
 
    @Inject(
@@ -129,10 +129,10 @@ public abstract class MixinGameRenderer {
          ordinal = 1
       )}
    )
-   private void onWorldRender(RenderTickCounter renderTickCounter, CallbackInfo callbackInfo) {
-      Camera cam = Module.mc.gameRenderer.getCamera();
+   private void onWorldRender(DeltaTracker renderTickCounter, CallbackInfo callbackInfo) {
+      Camera cam = Module.mc.gameRenderer.getMainCamera();
       NameTags.MATRIX4_FMATRIX4F.identity();
-      NameTags.MATRIX4F3.set(new Matrix4f().rotation(cam.getRotation().conjugate(new Quaternionf())));
+      NameTags.MATRIX4F3.set(new Matrix4f().rotation(cam.rotation().conjugate(new Quaternionf())));
    }
 
    @ModifyReturnValue(

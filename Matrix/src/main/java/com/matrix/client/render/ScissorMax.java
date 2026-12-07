@@ -6,10 +6,10 @@ import com.matrix.client.gui.MatrixPeekUtilsRender;
 import com.matrix.client.gui.VertexGuiUtils;
 import java.awt.Color;
 import java.util.function.IntSupplier;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.render.VertexConsumer;
+import net.minecraft.client.gui.GuiGraphics;
 import com.matrix.client.utils.QuintBounceType;
 import com.matrix.client.utils.QuintScissor;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 
 public class ScissorMax {
    private int customWidth;
@@ -33,7 +33,7 @@ public class ScissorMax {
    private boolean popupFocused;
    private int colorValue;
 
-   private void renderMaxAmount(DrawContext context, int scissorValue, int configsLikeValue, int scissorFactor, int scissorValue3) {
+   private void renderMaxAmount(GuiGraphics context, int scissorValue, int configsLikeValue, int scissorFactor, int scissorValue3) {
       byte scissorDivisor = 4;
       VertexConsumer quads = VertexGuiUtils.getQuads();
 
@@ -106,7 +106,7 @@ public class ScissorMax {
       MatrixEspUtils.updateFlagTime();
    }
 
-   public void render(DrawContext context) {
+   public void render(GuiGraphics context) {
       this.updateSupplierFlag();
       this.renderForDrawContext(context);
    }
@@ -182,7 +182,7 @@ public class ScissorMax {
       return MatrixRoundedUtils.getPanelOverlay(scissorValue);
    }
 
-   private void renderMaxAmountForDrawContextInt(DrawContext context, int scissorValue, int scissorValue2, int scissorFactor, int scissorFactor2) {
+   private void renderMaxAmountForDrawContextInt(GuiGraphics context, int scissorValue, int scissorValue2, int scissorFactor, int scissorFactor2) {
       byte scissorDivisor = 48;
       byte scissorDivisor2 = 48;
       VertexConsumer quads = VertexGuiUtils.getQuads();
@@ -220,7 +220,7 @@ public class ScissorMax {
       MatrixPeekUtilsRender.renderMatrixStack(context, matrixStackValue, scissorValue14, 2, 0xFF000000 | Color.HSBtoRGB(this.hue, this.colorAmount, this.brightness) & 16777215);
    }
 
-   public void renderScissorDisable(DrawContext context, int scissorDisableValue, int mouseY) {
+   public void renderScissorDisable(GuiGraphics context, int scissorDisableValue, int mouseY) {
       this.updateSupplierFlag();
       double scissorDisableValue3 = this.scissorDisableActive ? 1.0 : 0.0;
       if (Math.abs(this.openAnimation.getTargetAmount() - scissorDisableValue3) > 0.01) {
@@ -371,7 +371,7 @@ public class ScissorMax {
       this.scissorActive = false;
    }
 
-   private void renderMax(DrawContext context, int scissorValue, int configsLikeValue, int scissorFactor, int scissorValue3) {
+   private void renderMax(GuiGraphics context, int scissorValue, int configsLikeValue, int scissorFactor, int scissorValue3) {
       byte scissorDivisor = 60;
       VertexConsumer quads = VertexGuiUtils.getQuads();
 
@@ -394,7 +394,7 @@ public class ScissorMax {
       MatrixPeekUtilsRender.renderMatrixStack(context, matrixStackValue, scissorValue8, 3, 0xFF000000 | Color.HSBtoRGB(this.hue, 1.0F, 1.0F) & 16777215);
    }
 
-   private void renderForDrawContext(DrawContext context) {
+   private void renderForDrawContext(GuiGraphics context) {
       int scissorValue = this.getFlagHasCustomBounds();
       int scissorFactor = this.getMin();
       int scissorValue3 = this.getFlag();

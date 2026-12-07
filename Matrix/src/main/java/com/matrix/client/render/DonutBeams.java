@@ -1,13 +1,13 @@
 package com.matrix.client.render;
 
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Random;
 import java.util.function.DoubleUnaryOperator;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
 public final class DonutBeams {
@@ -94,14 +94,14 @@ public final class DonutBeams {
    }
 
    public void render(Collection<Beam> beams, Style style, double yLevel) {
-      MinecraftClient mc = MinecraftClient.getInstance();
-      if (mc.player == null || mc.world == null || beams.isEmpty()) {
+      Minecraft mc = Minecraft.getInstance();
+      if (mc.player == null || mc.level == null || beams.isEmpty()) {
          return;
       }
       long now = System.nanoTime();
       this.t = (now - START) / 1.0E9;
       this.st = style;
-      Vec3d cam = mc.gameRenderer.getCamera().getCameraPos();
+      Vec3 cam = mc.gameRenderer.getMainCamera().position();
       this.camX = cam.x;
       this.camY = cam.y;
       this.camZ = cam.z;
@@ -927,16 +927,16 @@ public final class DonutBeams {
    }
 
    private static double ground(Beam beam, Style style, double yLevel) {
-      MinecraftClient mc = MinecraftClient.getInstance();
+      Minecraft mc = Minecraft.getInstance();
       if ("Player".equals(style.anchor) && mc.player != null) {
          return mc.player.getY();
       }
-      if ("Surface".equals(style.anchor) && mc.world != null) {
+      if ("Surface".equals(style.anchor) && mc.level != null) {
          try {
             int bx = (int)Math.floor(beam.x());
             int bz = (int)Math.floor(beam.z());
-            int y = mc.world.getChunk(bx >> 4, bz >> 4).sampleHeightmap(net.minecraft.world.Heightmap.Type.WORLD_SURFACE, bx & 15, bz & 15);
-            if (y > mc.world.getBottomY()) {
+            int y = mc.level.getChunk(bx >> 4, bz >> 4).getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, bx & 15, bz & 15);
+            if (y > mc.level.getMinY()) {
                return y + 1;
             }
          } catch (Throwable ignored) {

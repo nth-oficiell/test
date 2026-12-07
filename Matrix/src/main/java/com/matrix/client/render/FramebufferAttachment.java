@@ -1,9 +1,9 @@
 package com.matrix.client.render;
 
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import java.awt.Color;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.Framebuffer;
+import net.minecraft.client.Minecraft;
 import com.matrix.client.utils.FireSampler;
 import com.matrix.client.utils.SamplerMask;
 import com.matrix.client.utils.TexturePost;
@@ -28,7 +28,7 @@ public class FramebufferAttachment {
    private float trailSaturation;
    private float trailContrast;
    private KawaseGpu kawaseGpu;
-   private final MinecraftClient instancePostTexture = MinecraftClient.getInstance();
+   private final Minecraft instancePostTexture = Minecraft.getInstance();
    private TrailSampler trailSampler;
 
    public boolean canPostTexture(Color color) {
@@ -37,8 +37,8 @@ public class FramebufferAttachment {
 
          boolean postTexture;
          try {
-            Framebuffer framebuffer = this.instancePostTexture.getFramebuffer();
-            if (framebuffer == null || framebuffer.getColorAttachment() == null) {
+            RenderTarget framebuffer = this.instancePostTexture.getMainRenderTarget();
+            if (framebuffer == null || framebuffer.getColorTexture() == null) {
                return false;
             }
 
@@ -95,7 +95,7 @@ public class FramebufferAttachment {
 
                this.fireSampler
                   .handleSamplerBind(
-                     framebuffer.getColorAttachmentView(),
+                     framebuffer.getColorTextureView(),
                      this.texturePost.getTexturePostGpuTextureView(),
                      kawaseFinal,
                      this.texturePost.getTextureGpuGpuTextureView(),

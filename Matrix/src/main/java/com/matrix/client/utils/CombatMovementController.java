@@ -12,15 +12,15 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Random;
-import net.minecraft.block.BlockState;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.entity.projectile.thrown.EnderPearlEntity;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction.Axis;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.shape.VoxelShape;
-import net.minecraft.world.World;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction.Axis;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import com.matrix.client.utils.HeightDeltaMath;
 import com.matrix.client.utils.PathFollower;
 import com.matrix.client.utils.PathGoals;
@@ -55,7 +55,7 @@ public final class CombatMovementController {
    private boolean steeringThisTick;
    private double fireEscapeDirZ;
    private double targetVelX;
-   private Vec3d latchedGoal;
+   private Vec3 latchedGoal;
    private final Random random;
    private long lastSetbackAgeMs;
    private PathFollower.Cmd pathCommand;
@@ -69,7 +69,7 @@ public final class CombatMovementController {
    private int stuckCount;
    private int leadTargetCount;
    private long pearlLandingSeenTick;
-   private Vec3d lastTargetPos;
+   private Vec3 lastTargetPos;
    private long targetBaseTick;
    private int groundedTicks;
    private boolean walkerJumpAdvised;
@@ -123,7 +123,7 @@ public final class CombatMovementController {
       return this.waterApproachActive;
    }
 
-   private void applyWalkerAdvice(long vecHashValue, Vec3d vec, WalkerSurface.Advice advice) {
+   private void applyWalkerAdvice(long vecHashValue, Vec3 vec, WalkerSurface.Advice advice) {
       if (advice != null) {
          switch (advice) {
             case JUMP:
@@ -141,11 +141,11 @@ public final class CombatMovementController {
       }
    }
 
-   static double getVisibleCellHeightLevel(CombatMovementController.Env env, int posBlockValue, int z2, Vec3d vec, AmountConstTime.Spot spot) {
+   static double getVisibleCellHeightLevel(CombatMovementController.Env env, int posBlockValue, int z2, Vec3 vec, AmountConstTime.Spot spot) {
       return getVisibleCellHeight(env, posBlockValue, z2, vec, spot, 0.5, -0.5);
    }
 
-   static boolean isRepositionCellStillValid(CombatMovementController.Env env, double[] posBlockValues, Vec3d vec, Vec3d vec2, AmountConstTime.Spot spot) {
+   static boolean isRepositionCellStillValid(CombatMovementController.Env env, double[] posBlockValues, Vec3 vec, Vec3 vec2, AmountConstTime.Spot spot) {
       return canFlag(env, posBlockValues, vec, vec2, spot, false);
    }
 
@@ -185,7 +185,7 @@ public final class CombatMovementController {
       }
    }
 
-   static double traceStraightWalk(CombatMovementController.Env env, Vec3d vec, Vec3d vec2, boolean flooredFlag, double flooredBound, int flooredValue) {
+   static double traceStraightWalk(CombatMovementController.Env env, Vec3 vec, Vec3 vec2, boolean flooredFlag, double flooredBound, int flooredValue) {
       if (env != null && vec != null && vec2 != null && isFiniteVec(vec) && isFiniteVec(vec2)) {
          double deltaX = vec2.x - vec.x;
          double deltaZ = vec2.z - vec.z;
@@ -199,7 +199,7 @@ public final class CombatMovementController {
             double floored = vec.y;
             double x = vec.x;
             double z = vec.z;
-            long long2 = BlockPos.ofFloored(vec.x, vec.y + 0.001, vec.z).asLong();
+            long long2 = BlockPos.containing(vec.x, vec.y + 0.001, vec.z).asLong();
 
             for (int i = 1; i <= flooredLimit; i++) {
                double flooredFactor = minAllowJump * i / flooredLimit / hypot;
@@ -225,7 +225,7 @@ public final class CombatMovementController {
                   }
                }
 
-               BlockPos ofFloored = BlockPos.ofFloored(posBlockValue, flooredValue5 + 0.001, flooredValue4);
+               BlockPos ofFloored = BlockPos.containing(posBlockValue, flooredValue5 + 0.001, flooredValue4);
                long long3 = ofFloored.asLong();
                if (long3 != long2) {
                   long2 = long3;
@@ -253,8 +253,8 @@ public final class CombatMovementController {
       }
    }
 
-   private boolean isCellUnsafe(Vec3d vec, double apiVecValue, double apiVecValue2) {
-      BlockPos floored = BlockPos.ofFloored(apiVecValue, vec.y + 0.001, apiVecValue2);
+   private boolean isCellUnsafe(Vec3 vec, double apiVecValue, double apiVecValue2) {
+      BlockPos floored = BlockPos.containing(apiVecValue, vec.y + 0.001, apiVecValue2);
       if (this.pathfinder.isGapOrDropCell(floored.getX(), floored.getZ())) {
          return false;
       } else {
@@ -271,7 +271,7 @@ public final class CombatMovementController {
       );
    }
 
-   private boolean hasCeilingAbove(Vec3d vec) {
+   private boolean hasCeilingAbove(Vec3 vec) {
       return this.worldEnv.isSolidAt((int)Math.floor(vec.x), (int)Math.floor(vec.y + 0.001) + 2, (int)Math.floor(vec.z));
    }
 
@@ -368,8 +368,8 @@ public final class CombatMovementController {
       return false;
    }
 
-   private PlayerInputOverride.Intent getDirectApproachIntent(AbsorptionPosData absorptionPosData, Vec3d vec, double maskedDodgeValue) {
-      Vec3d pos = absorptionPosData.pos();
+   private PlayerInputOverride.Intent getDirectApproachIntent(AbsorptionPosData absorptionPosData, Vec3 vec, double maskedDodgeValue) {
+      Vec3 pos = absorptionPosData.pos();
       double deltaX = vec.x - pos.x;
       double deltaZ = vec.z - pos.z;
       double hypot = Math.hypot(deltaX, deltaZ);
@@ -397,7 +397,7 @@ public final class CombatMovementController {
    }
 
    private boolean shouldJumpForStep(AbsorptionPosData absorptionPosData, double apiPosValue, double apiPosValue2, boolean apiPosFlag) {
-      Vec3d pos = absorptionPosData.pos();
+      Vec3 pos = absorptionPosData.pos();
       if (this.hasCeilingAbove(pos)) {
          return false;
       } else if (this.worldEnv.hasPendingBlockAboveBody()) {
@@ -427,7 +427,7 @@ public final class CombatMovementController {
       long maskedValue,
       AbsorptionPosData absorptionPosData,
       StandGoalPlanner.Goal goal,
-      Vec3d vec,
+      Vec3 vec,
       CrystalDodgePlanner.Dodge dodge,
       ComboTradeData comboTradeData,
       boolean maskedFlag
@@ -450,7 +450,7 @@ public final class CombatMovementController {
             this.dodgeHoldUntilTick = Long.MIN_VALUE;
          }
 
-         Vec3d pos = absorptionPosData.pos();
+         Vec3 pos = absorptionPosData.pos();
          boolean horizontalCollision = this.worldEnv.isHorizontalCollision();
          this.applyWalkerAdvice(maskedValue, pos, this.walkerAdvisor.getNoneFlag(this.steeredLastTick, pos.x, pos.z, this.lastGoalDistance, horizontalCollision, absorptionPosData.onGround()));
          boolean maskedFlag2 = this.walkerJumpAdvised && (!horizontalCollision || !this.worldEnv.hasPendingBlockBesideBody());
@@ -458,7 +458,7 @@ public final class CombatMovementController {
          float amount = absorptionPosData.swordCharge();
          boolean juggleLaunchFlag = !Float.isNaN(this.previousSwordCharge) && !Float.isNaN(amount) && amount + 0.3F < this.previousSwordCharge;
          this.previousSwordCharge = amount;
-         Vec3d velocity = absorptionPosData.velocity();
+         Vec3 velocity = absorptionPosData.velocity();
          boolean maskedFlag4 = absorptionPosData.onGround() && (velocity == null || Math.abs(velocity.y) < 0.08);
          this.groundedTicks = maskedFlag4 ? Math.min(this.groundedTicks + 1, 10) : 0;
          boolean stanceFeetFlag = this.jumpOnLandingPending && this.groundedTicks >= 2;
@@ -527,7 +527,7 @@ public final class CombatMovementController {
       this.lastMeleeCellSearchTick = Long.MIN_VALUE;
    }
 
-   static double getStoppingDistance(Vec3d vec) {
+   static double getStoppingDistance(Vec3 vec) {
       if (vec == null) {
          return 0.0;
       } else {
@@ -536,7 +536,7 @@ public final class CombatMovementController {
       }
    }
 
-   private double[] findFireEscapeDirection(Vec3d vec, Vec3d vec2) {
+   private double[] findFireEscapeDirection(Vec3 vec, Vec3 vec2) {
       int apiFlooredValue = (int)Math.floor(vec.x);
       int floor2 = (int)Math.floor(vec.z);
       double apiFlooredLimit = Double.POSITIVE_INFINITY;
@@ -550,8 +550,8 @@ public final class CombatMovementController {
                double groundY = getAmount(this.worldEnv, x, z, vec.y, 1);
                if (Double.isFinite(groundY)
                   && !(Math.abs(groundY - vec.y) > 0.601)
-                  && (this.worldEnv.getHazardFlags(BlockPos.ofFloored(x, groundY + 0.001, z)) & 351) == 0
-                  && canWalkStraight(this.worldEnv, vec, new Vec3d(x, vec.y, z), false, 1.5, 1)) {
+                  && (this.worldEnv.getHazardFlags(BlockPos.containing(x, groundY + 0.001, z)) & 351) == 0
+                  && canWalkStraight(this.worldEnv, vec, new Vec3(x, vec.y, z), false, 1.5, 1)) {
                   double apiFlooredValue4 = (i != 0 && j != 0 ? 0.3 : 0.0) + (vec2 != null && isFiniteVec(vec2) ? Math.hypot(x - vec2.x, z - vec2.z) : 0.0);
                   if (apiFlooredValue4 < apiFlooredLimit) {
                      double[] apiFlooredValues = normalizeXZ(x - vec.x, z - vec.z);
@@ -604,10 +604,10 @@ public final class CombatMovementController {
       return Double.NaN;
    }
 
-   private Vec3d findMeleeCell(long time, Vec3d vec, Vec3d vec2, Vec3d vec3, boolean posBlockFlag) {
+   private Vec3 findMeleeCell(long time, Vec3 vec, Vec3 vec2, Vec3 vec3, boolean posBlockFlag) {
       double[] posBlockValues = this.cachedMeleeCell;
       if (posBlockValues != null && isMeleeCellStillValid(this.worldEnv, posBlockValues, vec, vec2, this.threatSpot, posBlockFlag)) {
-         return new Vec3d(posBlockValues[0], posBlockValues[1], posBlockValues[2]);
+         return new Vec3(posBlockValues[0], posBlockValues[1], posBlockValues[2]);
       } else {
          this.cachedMeleeCell = null;
          if (this.lastMeleeCellSearchTick != Long.MIN_VALUE && time >= this.lastMeleeCellSearchTick && time - this.lastMeleeCellSearchTick < 4L) {
@@ -616,7 +616,7 @@ public final class CombatMovementController {
             this.lastMeleeCellSearchTick = time;
             double[] amounts = searchMeleeCell(this.worldEnv, vec, vec2, vec3, this.threatSpot, this.pathfinder.getMaxDrop(), posBlockFlag);
             this.cachedMeleeCell = amounts;
-            return amounts == null ? null : new Vec3d(amounts[0], amounts[1], amounts[2]);
+            return amounts == null ? null : new Vec3(amounts[0], amounts[1], amounts[2]);
          }
       }
    }
@@ -629,7 +629,7 @@ public final class CombatMovementController {
       return this.meleeCellActive;
    }
 
-   static boolean isInterceptCellStillValid(CombatMovementController.Env env, double[] posBlockValues, Vec3d vec, boolean posBlockFlag) {
+   static boolean isInterceptCellStillValid(CombatMovementController.Env env, double[] posBlockValues, Vec3 vec, boolean posBlockFlag) {
       if (env != null && posBlockValues != null && posBlockValues.length >= 3 && vec != null && isFiniteVec(vec)) {
          if (posBlockFlag && posBlockValues[1] > getWaterSurfaceHeight(env, vec) + 1.2 + 0.001) {
             return false;
@@ -648,14 +648,14 @@ public final class CombatMovementController {
       return this.repositionCount;
    }
 
-   private void trackGoalPosition(Vec3d vec3d) {
+   private void trackGoalPosition(Vec3 vec3d) {
       if (this.latchedGoal == null || Math.hypot(this.latchedGoal.x - vec3d.x, this.latchedGoal.z - vec3d.z) > 0.75 || Math.abs(this.latchedGoal.y - vec3d.y) > 1.0) {
          this.latchedGoal = vec3d;
          this.arrivedLatched = false;
       }
    }
 
-   private void updateTargetVelocity(long time, Vec3d vec3d) {
+   private void updateTargetVelocity(long time, Vec3 vec3d) {
       if (vec3d == null || !isFiniteVec(vec3d)) {
          this.lastTargetPos = null;
          this.targetBaseTick = Long.MIN_VALUE;
@@ -697,7 +697,7 @@ public final class CombatMovementController {
       }
    }
 
-   static boolean isVerticalDeltaInReach(Vec3d vec, Vec3d vec2) {
+   static boolean isVerticalDeltaInReach(Vec3 vec, Vec3 vec2) {
       double deltaY = vec.y - vec2.y;
       return deltaY >= -0.25 && deltaY <= 1.5;
    }
@@ -706,7 +706,7 @@ public final class CombatMovementController {
       return preferAnchorData != null && preferAnchorData.kind() == PreferAnchorData.Kind.MELEE_LOW && Double.isFinite(lowMeleeValue) ? lowMeleeValue2 <= lowMeleeValue + 0.6 + 0.001 : true;
    }
 
-   private PlayerInputOverride.Intent getFireEscapeIntent(long time, AbsorptionPosData absorptionPosData, Vec3d vec, ComboTradeData comboTradeData) {
+   private PlayerInputOverride.Intent getFireEscapeIntent(long time, AbsorptionPosData absorptionPosData, Vec3 vec, ComboTradeData comboTradeData) {
       boolean posBlockFlag = this.lastFireCheckTick == Long.MIN_VALUE || time < this.lastFireCheckTick || time - this.lastFireCheckTick > 1L;
       this.lastFireCheckTick = time;
       if (posBlockFlag) {
@@ -717,7 +717,7 @@ public final class CombatMovementController {
       if (comboTradeData != null && comboTradeData.lane() == SurroundKitType.PEARL) {
          return null;
       } else {
-         Vec3d pos = absorptionPosData.pos();
+         Vec3 pos = absorptionPosData.pos();
          if (!this.isStandingInFire(pos)) {
             this.fireEscapeActive = false;
             return null;
@@ -767,11 +767,11 @@ public final class CombatMovementController {
       return this.interceptCellCount;
    }
 
-   static double[] searchRepositionCell(CombatMovementController.Env env, Vec3d vec, Vec3d vec2, Vec3d vec3, AmountConstTime.Spot spot, int posBlockValue) {
+   static double[] searchRepositionCell(CombatMovementController.Env env, Vec3 vec, Vec3 vec2, Vec3 vec3, AmountConstTime.Spot spot, int posBlockValue) {
       return getAmounts(env, vec, vec2, vec3, spot, posBlockValue, false);
    }
 
-   private boolean isStepUpAhead(Vec3d vec, double apiValue, double apiValue2, double apiValue3) {
+   private boolean isStepUpAhead(Vec3 vec, double apiValue, double apiValue2, double apiValue3) {
       return canFlag(this.worldEnv, vec, apiValue, apiValue2, apiValue3);
    }
 
@@ -867,7 +867,7 @@ public final class CombatMovementController {
                   }
                }
 
-               Vec3d velocity = absorptionPosData.velocity();
+               Vec3 velocity = absorptionPosData.velocity();
                return !dirMaskedFlag
                      && velocity != null
                      && Double.isFinite(velocity.x)
@@ -916,8 +916,8 @@ public final class CombatMovementController {
       return dirAmount;
    }
 
-   private CombatMovementController.Approach computeApproach(long maskedValue, AbsorptionPosData absorptionPosData, Vec3d vec, double maskedBound, double hashRegistryBound, PreferAnchorData preferAnchorData) { double var86_u = (double) 0;  boolean var82_u = false;  boolean var80_u = false;  boolean var78_u = false;  double var76_u = (double) 0;  double var74_u = (double) 0;  boolean var72_u = false; 
-      Vec3d pos = absorptionPosData.pos();
+   private CombatMovementController.Approach computeApproach(long maskedValue, AbsorptionPosData absorptionPosData, Vec3 vec, double maskedBound, double hashRegistryBound, PreferAnchorData preferAnchorData) { double var86_u = (double) 0;  boolean var82_u = false;  boolean var80_u = false;  boolean var78_u = false;  double var76_u = (double) 0;  double var74_u = (double) 0;  boolean var72_u = false; 
+      Vec3 pos = absorptionPosData.pos();
       double deltaX = vec.x - pos.x;
       double deltaZ = vec.z - pos.z;
       double hypot = Math.hypot(deltaX, deltaZ);
@@ -949,7 +949,7 @@ public final class CombatMovementController {
             this.goalDistance = hypot;
             double[] maskedValues = normalizeXZ(deltaX, deltaZ);
             this.storeMoveDirection(maskedValues);
-            Vec3d velocity = absorptionPosData.velocity();
+            Vec3 velocity = absorptionPosData.velocity();
             boolean maskedFlag3 = maskedValue < this.sidestepUntilTick;
             boolean maskedFlag4 = isMeleeGoal(preferAnchorData2) && this.getTargetSpeed() >= 0.08;
             if (!maskedFlag3 && !this.leadingTargetActive && !maskedFlag4 && absorptionPosData.onGround() && velocity != null && velocity.x * deltaX + velocity.z * deltaZ > 0.0 && hypot <= getStoppingDistance(velocity)) {
@@ -1077,7 +1077,7 @@ public final class CombatMovementController {
       }
    }
 
-   static boolean canFlag(CombatMovementController.Env env, double[] posBlockValues, Vec3d vec, Vec3d vec2, AmountConstTime.Spot spot, boolean posBlockFlag) {
+   static boolean canFlag(CombatMovementController.Env env, double[] posBlockValues, Vec3 vec, Vec3 vec2, AmountConstTime.Spot spot, boolean posBlockFlag) {
       if (posBlockValues != null && posBlockValues.length >= 3) {
          boolean posBlockFlag2 = posBlockValues.length > 3 && posBlockValues[3] > 0.5;
          boolean posBlockFlag3 = posBlockValues.length > 4 && posBlockValues[4] > 0.5;
@@ -1103,7 +1103,7 @@ public final class CombatMovementController {
       }
    }
 
-   static double getWaterSurfaceHeight(CombatMovementController.Env env, Vec3d vec) {
+   static double getWaterSurfaceHeight(CombatMovementController.Env env, Vec3 vec) {
       int x = (int)Math.floor(vec.x);
       int z = (int)Math.floor(vec.z);
       int posBlockValue = (int)Math.floor(vec.y + 0.001);
@@ -1116,7 +1116,7 @@ public final class CombatMovementController {
       return minValue == Integer.MIN_VALUE ? vec.y : Math.max(vec.y, (double)minValue);
    }
 
-   private CombatMovementController.Edge buildLedgeEdge(Vec3d vec, double posBlockValue, double spotValue, boolean posBlockFlag) {
+   private CombatMovementController.Edge buildLedgeEdge(Vec3 vec, double posBlockValue, double spotValue, boolean posBlockFlag) {
       boolean posBlockFlag2 = Math.abs(posBlockValue) > 1.0E-6 && this.isCellUnsafe(vec, vec.x + posBlockValue, vec.z);
       boolean posBlockFlag3 = Math.abs(spotValue) > 1.0E-6 && this.isCellUnsafe(vec, vec.x, vec.z + spotValue);
       double posBlockValue3;
@@ -1136,7 +1136,7 @@ public final class CombatMovementController {
       return new CombatMovementController.Edge(posBlockFlag, !posBlockFlag, true, posBlockValue3, signum4);
    }
 
-   static int getSideRelativeToSpot(AmountConstTime.Spot spot, Vec3d vec, double posBlockFactor, double posBlockFactor2) {
+   static int getSideRelativeToSpot(AmountConstTime.Spot spot, Vec3 vec, double posBlockFactor, double posBlockFactor2) {
       if (spot != null && vec != null && isFiniteVec(vec)) {
          double deltaX = vec.x - spot.getX();
          double deltaZ = vec.z - spot.getZ();
@@ -1151,7 +1151,7 @@ public final class CombatMovementController {
       }
    }
 
-   static double[] getAmounts(CombatMovementController.Env env, Vec3d vec, Vec3d vec2, Vec3d vec3, AmountConstTime.Spot spot, int posBlockValue, boolean posBlockFlag) {
+   static double[] getAmounts(CombatMovementController.Env env, Vec3 vec, Vec3 vec2, Vec3 vec3, AmountConstTime.Spot spot, int posBlockValue, boolean posBlockFlag) {
       double[] posBlockValues = getAmounts(env, vec, vec2, vec3, spot, posBlockValue, false, false);
       if (posBlockValues == null && posBlockFlag) {
          double[] amounts2 = getAmounts(env, vec, vec2, vec3, spot, posBlockValue, false, true);
@@ -1187,7 +1187,7 @@ public final class CombatMovementController {
       return dodgeMaskedType == null ? "idle" : dodgeMaskedType.name().toLowerCase(Locale.ROOT);
    }
 
-   static double[] getAmounts(CombatMovementController.Env env, Vec3d vec, Vec3d vec2, Vec3d vec3, AmountConstTime.Spot spot, int posBlockBound, boolean posBlockFlag, boolean posBlockFlag2) {
+   static double[] getAmounts(CombatMovementController.Env env, Vec3 vec, Vec3 vec2, Vec3 vec3, AmountConstTime.Spot spot, int posBlockBound, boolean posBlockFlag, boolean posBlockFlag2) {
       if (env != null && vec != null && vec2 != null && vec3 != null && isFiniteVec(vec) && isFiniteVec(vec2) && isFiniteVec(vec3)) {
          HashSet hashSet = new HashSet();
          double posBlockValue = Double.POSITIVE_INFINITY;
@@ -1211,7 +1211,7 @@ public final class CombatMovementController {
                         double posBlockLimit = posBlockFlag2 ? Math.hypot(x - vec.x, z - vec.z) + 0.5 * hypot2 : hypot2;
                         if (!(posBlockLimit >= posBlockValue)) {
                            double y = posBlockFlag ? getVisibleCellHeightLevel(env, floor2, z2, vec2, spot) : getVisibleCellHeightBelow(env, floor2, z2, vec2, spot);
-                           if (Double.isFinite(y) && canFlagForEnvVec3d(env, vec, new Vec3d(x, y, z), true, 10.0, Math.max(0, posBlockBound))) {
+                           if (Double.isFinite(y) && canFlagForEnvVec3d(env, vec, new Vec3(x, y, z), true, 10.0, Math.max(0, posBlockBound))) {
                               posBlockValue = posBlockLimit;
                               posBlockValues = new double[]{x, y, z, posBlockFlag ? 1.0 : 0.0, posBlockFlag2 ? 1.0 : 0.0};
                            }
@@ -1228,8 +1228,8 @@ public final class CombatMovementController {
       }
    }
 
-   private Vec3d findRepositionCell(long time, Vec3d vec, PreferAnchorData preferAnchorData, Vec3d vec2, Vec3d vec3, boolean apiFlag) {
-      Vec3d anchor = preferAnchorData.anchor();
+   private Vec3 findRepositionCell(long time, Vec3 vec, PreferAnchorData preferAnchorData, Vec3 vec2, Vec3 vec3, boolean apiFlag) {
+      Vec3 anchor = preferAnchorData.anchor();
       if (anchor != null
          && vec2 != null
          && vec != null
@@ -1242,7 +1242,7 @@ public final class CombatMovementController {
          boolean higherThanAnchor = isHigherThanAnchor(this.worldEnv, vec, anchor, vec3, apiFlag);
          double[] posBlockValues = this.cachedRepositionCell;
          if (posBlockValues != null && canFlag(this.worldEnv, posBlockValues, anchor, vec3, this.threatSpot, higherThanAnchor)) {
-            return new Vec3d(posBlockValues[0], posBlockValues[1], posBlockValues[2]);
+            return new Vec3(posBlockValues[0], posBlockValues[1], posBlockValues[2]);
          } else {
             this.cachedRepositionCell = null;
             if (this.lastRepositionSearchTick != Long.MIN_VALUE && time >= this.lastRepositionSearchTick && time - this.lastRepositionSearchTick < 4L) {
@@ -1251,7 +1251,7 @@ public final class CombatMovementController {
                this.lastRepositionSearchTick = time;
                double[] amounts = getAmounts(this.worldEnv, vec, anchor, vec3, this.threatSpot, this.pathfinder.getMaxDrop(), higherThanAnchor);
                this.cachedRepositionCell = amounts;
-               return amounts == null ? null : new Vec3d(amounts[0], amounts[1], amounts[2]);
+               return amounts == null ? null : new Vec3(amounts[0], amounts[1], amounts[2]);
             }
          }
       } else {
@@ -1264,11 +1264,11 @@ public final class CombatMovementController {
       return preferAnchorData != null && (preferAnchorData.kind() == PreferAnchorData.Kind.MELEE || preferAnchorData.kind() == PreferAnchorData.Kind.MELEE_LOW);
    }
 
-   static boolean canWalkStraight(CombatMovementController.Env env, Vec3d vec, Vec3d vec2, boolean posBlockFlag, double posBlockValue, int flooredValue) {
+   static boolean canWalkStraight(CombatMovementController.Env env, Vec3 vec, Vec3 vec2, boolean posBlockFlag, double posBlockValue, int flooredValue) {
       return !Double.isNaN(traceStraightWalk(env, vec, vec2, posBlockFlag, posBlockValue, flooredValue));
    }
 
-   static boolean isHigherThanAnchor(CombatMovementController.Env env, Vec3d vec, Vec3d vec2, Vec3d vec3, boolean posBlockFlag) {
+   static boolean isHigherThanAnchor(CombatMovementController.Env env, Vec3 vec, Vec3 vec2, Vec3 vec3, boolean posBlockFlag) {
       if (env != null && vec != null && vec2 != null && vec3 != null && isFiniteVec(vec) && isFiniteVec(vec2) && isFiniteVec(vec3)) {
          if (posBlockFlag && vec.y - vec2.y > 0.501) {
             return true;
@@ -1281,7 +1281,7 @@ public final class CombatMovementController {
       }
    }
 
-   static boolean canFlag(CombatMovementController.Env env, Vec3d vec, Vec3d vec2, boolean posBlockFlag, double posBlockValue) {
+   static boolean canFlag(CombatMovementController.Env env, Vec3 vec, Vec3 vec2, boolean posBlockFlag, double posBlockValue) {
       return canWalkStraight(env, vec, vec2, posBlockFlag, posBlockValue, 3);
    }
 
@@ -1289,11 +1289,11 @@ public final class CombatMovementController {
       return dodge != null || this.activeDodge != null && posBlockValue < this.dodgeHoldUntilTick;
    }
 
-   static boolean isInWater(CombatMovementController.Env env, Vec3d vec) {
-      return env != null && vec != null && isFiniteVec(vec) ? (env.getHazardFlags(BlockPos.ofFloored(vec.x, vec.y + 0.001, vec.z)) & 32) != 0 : false;
+   static boolean isInWater(CombatMovementController.Env env, Vec3 vec) {
+      return env != null && vec != null && isFiniteVec(vec) ? (env.getHazardFlags(BlockPos.containing(vec.x, vec.y + 0.001, vec.z)) & 32) != 0 : false;
    }
 
-   static double getMeleeCellHeight(CombatMovementController.Env env, int x2, int z2, Vec3d vec, AmountConstTime.Spot spot) {
+   static double getMeleeCellHeight(CombatMovementController.Env env, int x2, int z2, Vec3 vec, AmountConstTime.Spot spot) {
       double posBlockBound = getAmount(env, x2 + 0.5, z2 + 0.5, vec.y, 2);
       if (!Double.isFinite(posBlockBound)) {
          return Double.NaN;
@@ -1333,9 +1333,9 @@ public final class CombatMovementController {
       }
    }
 
-   static boolean isNearAnchor(Vec3d vec, PreferAnchorData preferAnchorData) {
+   static boolean isNearAnchor(Vec3 vec, PreferAnchorData preferAnchorData) {
       if (vec != null && preferAnchorData != null && preferAnchorData.anchor() != null && isFiniteVec(vec) && isFiniteVec(preferAnchorData.anchor())) {
-         Vec3d anchor = preferAnchorData.anchor();
+         Vec3 anchor = preferAnchorData.anchor();
          return Math.hypot(vec.x - anchor.x, vec.z - anchor.z) < 1.7 && vec.y - anchor.y <= 0.501;
       } else {
          return false;
@@ -1346,7 +1346,7 @@ public final class CombatMovementController {
       return mode == AnchorRoutePlanner.Mode.UNREACHABLE || mode == AnchorRoutePlanner.Mode.SEARCHING || mode == AnchorRoutePlanner.Mode.PARTIAL;
    }
 
-   static double[] searchInterceptCell(CombatMovementController.Env env, Vec3d vec, Vec3d vec2, double posBlockFactor, double groundY, int posBlockBound, boolean posBlockFlag) {
+   static double[] searchInterceptCell(CombatMovementController.Env env, Vec3 vec, Vec3 vec2, double posBlockFactor, double groundY, int posBlockBound, boolean posBlockFlag) {
       if (env != null && vec != null && vec2 != null && isFiniteVec(vec) && isFiniteVec(vec2)) {
          double posBlockFactor3 = posBlockFlag ? 1.0 : 0.25;
          double posBlockFactor4 = posBlockFlag ? 0.5 : 1.0;
@@ -1373,7 +1373,7 @@ public final class CombatMovementController {
                   if (!(posBlockLimit3 >= positiveInfinity)) {
                      double y = getSafeCellHeight(env, x2, z2, posBlockValue);
                      if (Double.isFinite(y)) {
-                        Vec3d vec3d = new Vec3d(x, y, z);
+                        Vec3 vec3d = new Vec3(x, y, z);
                         if (posBlockFlag ? !(y > posBlockValue + 1.2 + 0.001) : canWalkStraight(env, vec, vec3d, true, 8.0, Math.max(0, posBlockBound))) {
                            positiveInfinity = posBlockLimit3;
                            posBlockValues = new double[]{x, y, z};
@@ -1390,7 +1390,7 @@ public final class CombatMovementController {
       }
    }
 
-   private void startSidestep(long apiValue, Vec3d vec) {
+   private void startSidestep(long apiValue, Vec3 vec) {
       double[] apiValues = normalizeXZ(this.lastMoveDirX, this.lastMoveDirZ);
       if (apiValues == null) {
          apiValues = normalizeXZ(this.lastIntentDirX, this.lastIntentDirZ);
@@ -1400,8 +1400,8 @@ public final class CombatMovementController {
          double apiFactor = -apiValues[1];
          double apiFactor2 = apiValues[0];
          int maxDrop = this.pathfinder.getMaxDrop();
-         boolean apiFlag = canWalkStraight(this.worldEnv, vec, new Vec3d(vec.x + apiFactor * 2.0, vec.y, vec.z + apiFactor2 * 2.0), true, 2.0, maxDrop);
-         boolean canWalkStraight2 = canWalkStraight(this.worldEnv, vec, new Vec3d(vec.x - apiFactor * 2.0, vec.y, vec.z - apiFactor2 * 2.0), true, 2.0, maxDrop);
+         boolean apiFlag = canWalkStraight(this.worldEnv, vec, new Vec3(vec.x + apiFactor * 2.0, vec.y, vec.z + apiFactor2 * 2.0), true, 2.0, maxDrop);
+         boolean canWalkStraight2 = canWalkStraight(this.worldEnv, vec, new Vec3(vec.x - apiFactor * 2.0, vec.y, vec.z - apiFactor2 * 2.0), true, 2.0, maxDrop);
          int apiFactor3 = apiFlag == canWalkStraight2 ? (this.random.nextBoolean() ? 1 : -1) : (apiFlag ? 1 : -1);
          this.sidestepDirX = apiFactor * apiFactor3;
          this.sidestepDirZ = apiFactor2 * apiFactor3;
@@ -1526,7 +1526,7 @@ public final class CombatMovementController {
       return this.pearlSetbackExpected ? 150L : 300L;
    }
 
-   static boolean isPureMeleeEngagement(Vec3d vec, PreferAnchorData preferAnchorData, CenterVecData centerVecData, ComboTradeData comboTradeData, boolean meleeLaneFlag) {
+   static boolean isPureMeleeEngagement(Vec3 vec, PreferAnchorData preferAnchorData, CenterVecData centerVecData, ComboTradeData comboTradeData, boolean meleeLaneFlag) {
       if (!meleeLaneFlag && vec != null && isFiniteVec(vec) && preferAnchorData != null && centerVecData != null && comboTradeData != null) {
          if (preferAnchorData.kind() != PreferAnchorData.Kind.MELEE && preferAnchorData.kind() != PreferAnchorData.Kind.MELEE_LOW) {
             return false;
@@ -1538,11 +1538,11 @@ public final class CombatMovementController {
       }
    }
 
-   private int getValue(Vec3d vec, double posBlockValue, double posBlockValue2) {
+   private int getValue(Vec3 vec, double posBlockValue, double posBlockValue2) {
       return getSideRelativeToSpot(this.threatSpot, vec, posBlockValue, posBlockValue2);
    }
 
-   static double getVisibleCellHeightBelow(CombatMovementController.Env env, int posBlockValue, int z2, Vec3d vec, AmountConstTime.Spot spot) {
+   static double getVisibleCellHeightBelow(CombatMovementController.Env env, int posBlockValue, int z2, Vec3 vec, AmountConstTime.Spot spot) {
       return getVisibleCellHeight(env, posBlockValue, z2, vec, spot, -0.5, -1.5);
    }
 
@@ -1552,13 +1552,13 @@ public final class CombatMovementController {
 
    private boolean canApiVelocity(AbsorptionPosData absorptionPosData, double apiVelocityFactor, double apiVelocityFactor2, double apiVelocityLimit, boolean apiVelocityFlag) {
       if (!this.closeRangeMode && absorptionPosData.onGround() && apiVelocityLimit > (apiVelocityFlag ? 2.5 : 4.0)) {
-         Vec3d velocity = absorptionPosData.velocity();
+         Vec3 velocity = absorptionPosData.velocity();
          if (velocity == null || !(Math.hypot(velocity.x, velocity.z) > (apiVelocityFlag ? 0.15 : 0.2))) {
             return false;
          } else if (this.worldEnv.hasPendingBlockAboveBody()) {
             return false;
          } else {
-            Vec3d pos = absorptionPosData.pos();
+            Vec3 pos = absorptionPosData.pos();
             if (this.hasCeilingAbove(pos)) {
                return false;
             } else {
@@ -1613,7 +1613,7 @@ public final class CombatMovementController {
       this.stuckCheckZ = 0.0;
    }
 
-   private void updateStuckDetection(long time, Vec3d vec, Vec3d vec2, double vecBound) {
+   private void updateStuckDetection(long time, Vec3 vec, Vec3 vec2, double vecBound) {
       boolean vecFlag = this.activeDodge != null && time < this.dodgeHoldUntilTick;
       double vecValue = this.isStandingInFire(vec2) && !this.isStandingInFire(vec) ? Math.max(vecBound, 1.6) : vecBound;
       double hypot = Math.hypot(vec2.x - vec.x, vec2.z - vec.z);
@@ -1643,7 +1643,7 @@ public final class CombatMovementController {
       }
    }
 
-   static boolean canWalkStraightToHeight(CombatMovementController.Env env, Vec3d vec, Vec3d vec2, boolean posBlockFlag, double posBlockValue) {
+   static boolean canWalkStraightToHeight(CombatMovementController.Env env, Vec3 vec, Vec3 vec2, boolean posBlockFlag, double posBlockValue) {
       return canFlagForEnvVec3d(env, vec, vec2, posBlockFlag, posBlockValue, 3);
    }
 
@@ -1662,7 +1662,7 @@ public final class CombatMovementController {
       };
    }
 
-   static boolean canFlag(CombatMovementController.Env env, Vec3d vec, double posBlockFactor, double posBlockFactor2, double posBlockFactor3) {
+   static boolean canFlag(CombatMovementController.Env env, Vec3 vec, double posBlockFactor, double posBlockFactor2, double posBlockFactor3) {
       double posBlockValue = vec.x + posBlockFactor * posBlockFactor3;
       double hashRegistryValue = vec.z + posBlockFactor2 * posBlockFactor3;
       double groundHeight = findGroundHeight(env, posBlockValue, hashRegistryValue, vec.y);
@@ -1690,7 +1690,7 @@ public final class CombatMovementController {
       }
    }
 
-   private static double getVisibleCellHeight(CombatMovementController.Env env, int x2, int z2, Vec3d vec, AmountConstTime.Spot spot, double posBlockValue, double posBlockValue2) {
+   private static double getVisibleCellHeight(CombatMovementController.Env env, int x2, int z2, Vec3 vec, AmountConstTime.Spot spot, double posBlockValue, double posBlockValue2) {
       int floor3 = (int)Math.floor(vec.y + 0.001);
       double groundY = getAmount(env, x2 + 0.5, z2 + 0.5, floor3 - 1.0, 0);
       if (!Double.isFinite(groundY)) {
@@ -1748,12 +1748,12 @@ public final class CombatMovementController {
       }
    }
 
-   static double[] computeTargetLeadOffset(Vec3d vec, PreferAnchorData preferAnchorData, Vec3d vec2, double meleeKindFactor, double groundY) {
+   static double[] computeTargetLeadOffset(Vec3 vec, PreferAnchorData preferAnchorData, Vec3 vec2, double meleeKindFactor, double groundY) {
       if (vec != null && preferAnchorData != null && vec2 != null && preferAnchorData.anchor() != null) {
          if (preferAnchorData.kind() != PreferAnchorData.Kind.MELEE && preferAnchorData.kind() != PreferAnchorData.Kind.MELEE_LOW) {
             return null;
          } else {
-            Vec3d anchor = preferAnchorData.anchor();
+            Vec3 anchor = preferAnchorData.anchor();
             if (isFiniteVec(anchor) && isFiniteVec(vec2) && isFiniteVec(vec) && Double.isFinite(meleeKindFactor) && Double.isFinite(groundY)) {
                if (Math.hypot(anchor.x - vec2.x, anchor.z - vec2.z) > 3.0) {
                   return null;
@@ -1789,15 +1789,15 @@ public final class CombatMovementController {
       }
    }
 
-   static boolean isBelowAnchor(Vec3d vec, PreferAnchorData preferAnchorData) {
+   static boolean isBelowAnchor(Vec3 vec, PreferAnchorData preferAnchorData) {
       return vec != null && preferAnchorData != null && preferAnchorData.anchor() != null && Double.isFinite(vec.y) && Double.isFinite(preferAnchorData.anchor().y)
          ? vec.y - preferAnchorData.anchor().y <= -0.499
          : false;
    }
 
    private CombatMovementController.Edge detectLedgeAhead(AbsorptionPosData absorptionPosData, double velocityPosValue, double velocityPosValue2, boolean velocityPosFlag) {
-      Vec3d pos = absorptionPosData.pos();
-      Vec3d velocity = absorptionPosData.velocity();
+      Vec3 pos = absorptionPosData.pos();
+      Vec3 velocity = absorptionPosData.velocity();
       double velocityPosFactor = velocity != null && Double.isFinite(velocity.x) ? velocity.x : 0.0;
       double deltaZ = velocity != null && Double.isFinite(velocity.z) ? velocity.z : 0.0;
       if (!velocityPosFlag && Math.hypot(velocityPosFactor, deltaZ) < 1.0E-4) {
@@ -1823,7 +1823,7 @@ public final class CombatMovementController {
       }
    }
 
-   static double[] searchMeleeCell(CombatMovementController.Env env, Vec3d vec, Vec3d vec2, Vec3d vec3, AmountConstTime.Spot spot, int posBlockBound, boolean posBlockFlag) {
+   static double[] searchMeleeCell(CombatMovementController.Env env, Vec3 vec, Vec3 vec2, Vec3 vec3, AmountConstTime.Spot spot, int posBlockBound, boolean posBlockFlag) {
       if (env != null && vec != null && vec2 != null && vec3 != null && isFiniteVec(vec) && isFiniteVec(vec2) && isFiniteVec(vec3)) {
          HashSet hashSet = new HashSet();
          double posBlockValue = Double.POSITIVE_INFINITY;
@@ -1848,7 +1848,7 @@ public final class CombatMovementController {
                         if (Double.isFinite(y)) {
                            double posBlockLimit2 = posBlockLimit + 1.0 * Math.max(0.0, y - vec2.y);
                            if (!(posBlockLimit2 >= posBlockValue)) {
-                              Vec3d vec3d = new Vec3d(x, y, z);
+                              Vec3 vec3d = new Vec3(x, y, z);
                               if (posBlockFlag ? !(y > vec.y + 1.2 + 0.001) : canWalkStraight(env, vec, vec3d, true, 8.0, Math.max(0, posBlockBound))) {
                                  posBlockValue = posBlockLimit2;
                                  posBlockValues = new double[]{x, y, z};
@@ -1871,7 +1871,7 @@ public final class CombatMovementController {
       long time,
       AbsorptionPosData absorptionPosData,
       StandGoalPlanner.Goal goal,
-      Vec3d vec,
+      Vec3 vec,
       CrystalDodgePlanner.Dodge maxData,
       ComboTradeData comboTradeData,
       boolean stanceFeetFlag,
@@ -1990,7 +1990,7 @@ public final class CombatMovementController {
       long apiPosValue,
       AbsorptionPosData absorptionPosData,
       CenterVecData.Stand stand,
-      Vec3d vec,
+      Vec3 vec,
       CrystalDodgePlanner.Dodge maxData,
       ComboTradeData comboTradeData,
       boolean apiPosFlag,
@@ -2002,7 +2002,7 @@ public final class CombatMovementController {
       this.critJumpActive = false;
       CenterVecData combo = comboTradeData.combo();
       CenterVecData.StandKind standKind = stand.kind() == null ? CenterVecData.StandKind.HOLD : stand.kind();
-      Vec3d vec3d = stand.feet() != null && isFiniteVec(stand.feet()) ? stand.feet() : absorptionPosData.pos();
+      Vec3 vec3d = stand.feet() != null && isFiniteVec(stand.feet()) ? stand.feet() : absorptionPosData.pos();
       double vecBound = stand.tolerance() > 0.0 && Double.isFinite(stand.tolerance()) ? stand.tolerance() : 0.6;
       boolean noJump = stand.noJump();
       boolean usingItem = absorptionPosData.usingItem();
@@ -2024,7 +2024,7 @@ public final class CombatMovementController {
             && vec != null
             && isFiniteVec(vec)
             && isHigherThanAnchor(this.worldEnv, absorptionPosData.pos(), vec, absorptionPosData.pos(), false)) {
-            Vec3d apiTime = this.findRepositionCell(apiPosValue, absorptionPosData.pos(), new PreferAnchorData(vec, PreferAnchorData.Kind.MELEE_LOW, absorptionPosData.pos()), vec, absorptionPosData.pos(), false);
+            Vec3 apiTime = this.findRepositionCell(apiPosValue, absorptionPosData.pos(), new PreferAnchorData(vec, PreferAnchorData.Kind.MELEE_LOW, absorptionPosData.pos()), vec, absorptionPosData.pos(), false);
             if (apiTime != null) {
                this.repositionCount++;
                return this.applyLedgeSafety(
@@ -2053,15 +2053,15 @@ public final class CombatMovementController {
             boolean nearAnchor = isNearAnchor(vec3d, attackGoal);
             double[] meleeKind = computeTargetLeadOffset(absorptionPosData.pos(), attackGoal, vec, this.targetVelX, this.targetVelZ);
             if (meleeKind != null) {
-               Vec3d anchor3 = attackGoal.anchor();
-               vec3d = new Vec3d(vec3d.x + meleeKind[0], vec3d.y, vec3d.z + meleeKind[1]);
-               attackGoal = new PreferAnchorData(new Vec3d(anchor3.x + meleeKind[0], anchor3.y, anchor3.z + meleeKind[1]), attackGoal.kind(), vec3d);
+               Vec3 anchor3 = attackGoal.anchor();
+               vec3d = new Vec3(vec3d.x + meleeKind[0], vec3d.y, vec3d.z + meleeKind[1]);
+               attackGoal = new PreferAnchorData(new Vec3(anchor3.x + meleeKind[0], anchor3.y, anchor3.z + meleeKind[1]), attackGoal.kind(), vec3d);
                this.leadingTargetActive = true;
                this.leadTargetCount++;
             }
 
             if (!nearAnchor && (this.leadingTargetActive || !anchor)) {
-               Vec3d repositionCell = this.findRepositionCell(apiPosValue, absorptionPosData.pos(), attackGoal, vec, vec3d, absorptionPosData.onGround());
+               Vec3 repositionCell = this.findRepositionCell(apiPosValue, absorptionPosData.pos(), attackGoal, vec, vec3d, absorptionPosData.onGround());
                if (repositionCell != null) {
                   vec3d = repositionCell;
                   attackGoal = new PreferAnchorData(attackGoal.anchor(), attackGoal.kind(), repositionCell);
@@ -2078,7 +2078,7 @@ public final class CombatMovementController {
             && vec != null
             && isFiniteVec(vec)
             && isHigherThanAnchor(this.worldEnv, absorptionPosData.pos(), vec, absorptionPosData.pos(), false)) {
-            Vec3d repositionCell3 = this.findRepositionCell(apiPosValue, absorptionPosData.pos(), new PreferAnchorData(vec, PreferAnchorData.Kind.MELEE_LOW, absorptionPosData.pos()), vec, absorptionPosData.pos(), false);
+            Vec3 repositionCell3 = this.findRepositionCell(apiPosValue, absorptionPosData.pos(), new PreferAnchorData(vec, PreferAnchorData.Kind.MELEE_LOW, absorptionPosData.pos()), vec, absorptionPosData.pos(), false);
             boolean swimmingSprinting = this.worldEnv.isSprintingOutsideWater();
             if (repositionCell3 != null && (!swimmingSprinting || isDirectionInFrontOfYaw(this.worldEnv.getYaw(), repositionCell3.x - absorptionPosData.pos().x, repositionCell3.z - absorptionPosData.pos().z))) {
                this.repositionCount++;
@@ -2093,7 +2093,7 @@ public final class CombatMovementController {
          boolean apiPosFlag6 = false;
          boolean apiPosFlag7 = this.worldEnv.isTouchingWater() && !absorptionPosData.onGround();
          if (standKind == CenterVecData.StandKind.FOLLOW && vec != null && isFiniteVec(vec) && isMeleeGoal(attackGoal) && (apiPosFlag7 || isInWater(this.worldEnv, vec3d))) {
-            Vec3d timeAmounts = this.findMeleeCell(apiPosValue, absorptionPosData.pos(), vec, vec3d, apiPosFlag7);
+            Vec3 timeAmounts = this.findMeleeCell(apiPosValue, absorptionPosData.pos(), vec, vec3d, apiPosFlag7);
             if (timeAmounts != null) {
                vec3d = timeAmounts;
                attackGoal = PreferAnchorData.getCell(timeAmounts);
@@ -2103,7 +2103,7 @@ public final class CombatMovementController {
             }
 
             boolean floored = isInWater(this.worldEnv, vec);
-            Vec3d vec3d2 = timeAmounts != null || !apiPosFlag7 && !floored ? null : this.findInterceptCell(apiPosValue, absorptionPosData.pos(), vec, apiPosFlag7);
+            Vec3 vec3d2 = timeAmounts != null || !apiPosFlag7 && !floored ? null : this.findInterceptCell(apiPosValue, absorptionPosData.pos(), vec, apiPosFlag7);
             if (vec3d2 != null) {
                vec3d = vec3d2;
                attackGoal = PreferAnchorData.getCell(vec3d2);
@@ -2207,10 +2207,10 @@ public final class CombatMovementController {
       }
    }
 
-   static boolean isWithinAnchorRange(PreferAnchorData preferAnchorData, Vec3d vec, Vec3d vec2, double anchorBound) {
+   static boolean isWithinAnchorRange(PreferAnchorData preferAnchorData, Vec3 vec, Vec3 vec2, double anchorBound) {
       double kind = getAnchorMaxRange(preferAnchorData);
       if (Double.isFinite(kind) && preferAnchorData.anchor() != null && isFiniteVec(preferAnchorData.anchor()) && vec != null && isFiniteVec(vec)) {
-         Vec3d anchor = preferAnchorData.anchor();
+         Vec3 anchor = preferAnchorData.anchor();
          if (vec2 != null && isFiniteVec(vec2) && Double.isFinite(anchorBound)) {
             kind = Math.max(kind, Math.hypot(vec2.x - anchor.x, vec2.z - anchor.z) + Math.max(0.0, anchorBound));
          }
@@ -2236,7 +2236,7 @@ public final class CombatMovementController {
       }
    }
 
-   private static double[] getStrikeDirection(Vec3d vec, Vec3d vec2, CenterVecData centerVecData, Vec3d vec3) {
+   private static double[] getStrikeDirection(Vec3 vec, Vec3 vec2, CenterVecData centerVecData, Vec3 vec3) {
       if (vec2 != null && isFiniteVec(vec2)) {
          double[] strikeLaunch = normalizeXZ(vec2.x - vec.x, vec2.z - vec.z);
          if (strikeLaunch != null) {
@@ -2253,11 +2253,11 @@ public final class CombatMovementController {
       }
    }
 
-   private CombatMovementController.DanceStep computeStrafeStepNoPause(long posBlockValue, AbsorptionPosData absorptionPosData, Vec3d vec, Vec3d vec2, double stanceFeetValue, boolean posBlockFlag) {
+   private CombatMovementController.DanceStep computeStrafeStepNoPause(long posBlockValue, AbsorptionPosData absorptionPosData, Vec3 vec, Vec3 vec2, double stanceFeetValue, boolean posBlockFlag) {
       return this.computeStrafeStep(posBlockValue, absorptionPosData, vec, vec2, stanceFeetValue, posBlockFlag, 0.0);
    }
 
-   static boolean isMeleeCellStillValid(CombatMovementController.Env env, double[] posBlockValues, Vec3d vec, Vec3d vec2, AmountConstTime.Spot spot, boolean posBlockFlag) {
+   static boolean isMeleeCellStillValid(CombatMovementController.Env env, double[] posBlockValues, Vec3 vec, Vec3 vec2, AmountConstTime.Spot spot, boolean posBlockFlag) {
       if (posBlockValues != null && posBlockValues.length >= 3 && vec != null && vec2 != null) {
          double hypot = Math.hypot(posBlockValues[0] - vec2.x, posBlockValues[2] - vec2.z);
          if (!(hypot < 0.7) && !(hypot > 3.5)) {
@@ -2280,20 +2280,20 @@ public final class CombatMovementController {
       this.lastInterceptSearchTick = Long.MIN_VALUE;
    }
 
-   private void markBlockedCellAhead(long vecHashValue, Vec3d vec) {
+   private void markBlockedCellAhead(long vecHashValue, Vec3 vec) {
       int[] vecFlag = this.pathfinder.getNextNodeCoords();
       if (vecFlag != null && vecFlag.length >= 3) {
          this.pathfinder.markCellBlocked(vecFlag[0], vecFlag[1], vecFlag[2], vecHashValue);
       } else {
          double[] vecHashValues = normalizeXZ(this.lastMoveDirX, this.lastMoveDirZ);
          if (vecHashValues != null) {
-            BlockPos floored = BlockPos.ofFloored(vec.x + vecHashValues[0] * 0.8, vec.y + 0.001, vec.z + vecHashValues[1] * 0.8);
+            BlockPos floored = BlockPos.containing(vec.x + vecHashValues[0] * 0.8, vec.y + 0.001, vec.z + vecHashValues[1] * 0.8);
             this.pathfinder.markCellBlocked(floored.getX(), floored.getY(), floored.getZ(), vecHashValue);
          }
       }
    }
 
-   public void onKnockbackReceived(Vec3d vec, boolean posBlockFlag) {
+   public void onKnockbackReceived(Vec3 vec, boolean posBlockFlag) {
       this.jumpOnLandingPending = false;
       if (!posBlockFlag && vec != null && Math.hypot(vec.x, vec.z) >= 0.3) {
          this.knockbackPending = true;
@@ -2302,7 +2302,7 @@ public final class CombatMovementController {
       }
    }
 
-   private Vec3d findInterceptCell(long time, Vec3d vec, Vec3d vec2, boolean apiFlag) {
+   private Vec3 findInterceptCell(long time, Vec3 vec, Vec3 vec2, boolean apiFlag) {
       boolean apiFlag2 = this.lastInterceptSearchTick == Long.MIN_VALUE || time < this.lastInterceptSearchTick || time - this.lastInterceptSearchTick >= 10L;
       double[] amounts = this.cachedInterceptCell;
       if (amounts != null && !isInterceptCellStillValid(this.worldEnv, amounts, vec, apiFlag)) {
@@ -2323,7 +2323,7 @@ public final class CombatMovementController {
       }
 
       this.cachedInterceptCell = amounts;
-      return amounts == null ? null : new Vec3d(amounts[0], amounts[1], amounts[2]);
+      return amounts == null ? null : new Vec3(amounts[0], amounts[1], amounts[2]);
    }
 
    public void resetState() {
@@ -2507,8 +2507,8 @@ public final class CombatMovementController {
       return comboTradeData != null && comboTradeData.combo() != null && !comboTradeData.comboYield() ? comboTradeData.combo().stand() : null;
    }
 
-   private CombatMovementController.DanceStep computeStrafeStep(long randomLimit, AbsorptionPosData absorptionPosData, Vec3d vec, Vec3d vec2, double stanceFeetValue, boolean randomFlag, double randomLimit3) {
-      Vec3d pos = absorptionPosData.pos();
+   private CombatMovementController.DanceStep computeStrafeStep(long randomLimit, AbsorptionPosData absorptionPosData, Vec3 vec, Vec3 vec2, double stanceFeetValue, boolean randomFlag, double randomLimit3) {
+      Vec3 pos = absorptionPosData.pos();
       double[] randomValues = vec2 != null && isFiniteVec(vec2) ? normalizeXZ(vec2.x - pos.x, vec2.z - pos.z) : null;
       if (randomValues == null) {
          randomValues = normalizeXZ(vec.x - pos.x, vec.z - pos.z);
@@ -2562,7 +2562,7 @@ public final class CombatMovementController {
       }
    }
 
-   private boolean canStartCritJump(long comboApiValue, AbsorptionPosData absorptionPosData, Vec3d vec, ComboTradeData comboTradeData, DanceChaseType danceChaseType) {
+   private boolean canStartCritJump(long comboApiValue, AbsorptionPosData absorptionPosData, Vec3 vec, ComboTradeData comboTradeData, DanceChaseType danceChaseType) {
       if (this.closeRangeMode || comboTradeData == null || comboTradeData.lane() != SurroundKitType.MELEE || danceChaseType != DanceChaseType.HOLD || comboTradeData.mode() == DefendEngageType.COMBO) {
          return false;
       } else if (comboTradeData.combo() != null && !comboTradeData.comboYield()) {
@@ -2574,12 +2574,12 @@ public final class CombatMovementController {
       } else if (this.critJumpStartTick != Long.MIN_VALUE && comboApiValue - this.critJumpStartTick < 12L) {
          return false;
       } else {
-         Vec3d pos = absorptionPosData.pos();
+         Vec3 pos = absorptionPosData.pos();
          return Math.hypot(vec.x - pos.x, vec.z - pos.z) > 2.8 ? false : !this.hasCeilingAbove(pos);
       }
    }
 
-   private static boolean isFiniteVec(Vec3d vec) {
+   private static boolean isFiniteVec(Vec3 vec) {
       return Double.isFinite(vec.x) && Double.isFinite(vec.y) && Double.isFinite(vec.z);
    }
 
@@ -2591,7 +2591,7 @@ public final class CombatMovementController {
       this(random, new CombatMovementController.McEnv(), vecHash);
    }
 
-   static boolean canFlagForEnvVec3d(CombatMovementController.Env env, Vec3d vec, Vec3d vec2, boolean posBlockFlag, double posBlockValue, int flooredValue) {
+   static boolean canFlagForEnvVec3d(CombatMovementController.Env env, Vec3 vec, Vec3 vec2, boolean posBlockFlag, double posBlockValue, int flooredValue) {
       double floored = traceStraightWalk(env, vec, vec2, posBlockFlag, posBlockValue, flooredValue);
       if (Double.isNaN(floored)) {
          return false;
@@ -2600,15 +2600,15 @@ public final class CombatMovementController {
       }
    }
 
-   static PreferAnchorData getAttackGoal(CenterVecData.Stand stand, Vec3d vec) {
-      Vec3d vec3d = vec != null ? vec : (stand == null ? null : stand.feet());
+   static PreferAnchorData getAttackGoal(CenterVecData.Stand stand, Vec3 vec) {
+      Vec3 vec3d = vec != null ? vec : (stand == null ? null : stand.feet());
       return stand != null && stand.attackAt() != null && stand.goal() != null && isFiniteVec(stand.attackAt())
          ? new PreferAnchorData(stand.attackAt(), stand.goal(), vec3d)
          : PreferAnchorData.getCell(vec3d);
    }
 
-   private boolean isStandingInFire(Vec3d vec) {
-      return vec != null && isFiniteVec(vec) && this.worldEnv.hasFireAt(BlockPos.ofFloored(vec.x, vec.y + 0.001, vec.z));
+   private boolean isStandingInFire(Vec3 vec) {
+      return vec != null && isFiniteVec(vec) && this.worldEnv.hasFireAt(BlockPos.containing(vec.x, vec.y + 0.001, vec.z));
    }
 
    private record Approach(boolean move, double dx, double dz, boolean arrived, double dist, boolean hop, boolean sprint) {
@@ -2689,8 +2689,8 @@ public final class CombatMovementController {
    static final class McEnv implements CombatMovementController.Env {
       @Override
       public boolean hasPendingBlockAboveBody() {
-         ClientPlayerEntity player = getPlayer();
-         return player != null && FloorMathUtilsBlock.canFloorMin(getWorld(), player.getBoundingBox().offset(0.0, 1.0, 0.0).expand(0.01));
+         LocalPlayer player = getPlayer();
+         return player != null && FloorMathUtilsBlock.canFloorMin(getWorld(), player.getBoundingBox().move(0.0, 1.0, 0.0).inflate(0.01));
       }
 
       @Override
@@ -2703,26 +2703,26 @@ public final class CombatMovementController {
          return (BlockHazardFlags.getHazardFlags(getWorld(), pos) & 2) != 0;
       }
 
-      private static World getWorld() {
-         MinecraftClient instance = MinecraftClient.getInstance();
-         return instance == null ? null : instance.world;
+      private static Level getWorld() {
+         Minecraft instance = Minecraft.getInstance();
+         return instance == null ? null : instance.level;
       }
 
       @Override
       public boolean isSprintingOutsideWater() {
-         ClientPlayerEntity player = getPlayer();
+         LocalPlayer player = getPlayer();
          return player != null && player.isSprinting() && !player.isSwimming();
       }
 
       @Override
       public int getPearlLandingTicks() {
-         ClientPlayerEntity player = getPlayer();
-         World world = getWorld();
+         LocalPlayer player = getPlayer();
+         Level world = getWorld();
          if (player != null && world != null) {
             int expandEntities = -1;
 
-            for (EnderPearlEntity enderPearlEntity : world.getEntitiesByClass(
-               EnderPearlEntity.class, player.getBoundingBox().expand(96.0), enderPearlEntity2 -> !enderPearlEntity2.isRemoved() && enderPearlEntity2.getOwner() == player
+            for (ThrownEnderpearl enderPearlEntity : world.getEntitiesOfClass(
+               ThrownEnderpearl.class, player.getBoundingBox().inflate(96.0), enderPearlEntity2 -> !enderPearlEntity2.isRemoved() && enderPearlEntity2.getOwner() == player
             )) {
                FloorMathUtilsDirection.Result touchingOwner = FloorMathUtilsDirection.getTouchingOwner(enderPearlEntity, true, 80);
                int expandEntitiesValue = touchingOwner != null && touchingOwner.directionVecActive && touchingOwner.flightTicks >= 0 ? touchingOwner.flightTicks : 80;
@@ -2739,12 +2739,12 @@ public final class CombatMovementController {
 
       @Override
       public boolean isHorizontalCollision() {
-         ClientPlayerEntity player = getPlayer();
+         LocalPlayer player = getPlayer();
          return player != null && player.horizontalCollision;
       }
 
-      private static ClientPlayerEntity getPlayer() {
-         MinecraftClient instance = MinecraftClient.getInstance();
+      private static LocalPlayer getPlayer() {
+         Minecraft instance = Minecraft.getInstance();
          return instance == null ? null : instance.player;
       }
 
@@ -2755,20 +2755,20 @@ public final class CombatMovementController {
 
       @Override
       public boolean isTouchingWater() {
-         ClientPlayerEntity player = getPlayer();
-         return player != null && player.isTouchingWater();
+         LocalPlayer player = getPlayer();
+         return player != null && player.isInWater();
       }
 
       @Override
       public boolean hasPendingBlockBesideBody() {
-         ClientPlayerEntity player = getPlayer();
-         return player != null && FloorMathUtilsBlock.canFloorMin(getWorld(), player.getBoundingBox().expand(0.1, 0.0, 0.1));
+         LocalPlayer player = getPlayer();
+         return player != null && FloorMathUtilsBlock.canFloorMin(getWorld(), player.getBoundingBox().inflate(0.1, 0.0, 0.1));
       }
 
       @Override
       public float getCooldownProgress() {
-         ClientPlayerEntity player = getPlayer();
-         return player == null ? Float.NaN : player.getAttackCooldownProgress(0.5F);
+         LocalPlayer player = getPlayer();
+         return player == null ? Float.NaN : player.getAttackStrengthScale(0.5F);
       }
 
       @Override
@@ -2783,26 +2783,26 @@ public final class CombatMovementController {
 
       @Override
       public double getSurfaceHeight(int x2, int y2, int z2) {
-         World world = getWorld();
+         Level world = getWorld();
          if (world == null) {
             return Double.NaN;
          } else {
             BlockPos blockPos = new BlockPos(x2, y2, z2);
             BlockState blockState = world.getBlockState(blockPos);
             VoxelShape collisionShape = blockState.getCollisionShape(world, blockPos);
-            return collisionShape.isEmpty() ? Double.NaN : y2 + collisionShape.getMax(Axis.Y);
+            return collisionShape.isEmpty() ? Double.NaN : y2 + collisionShape.max(Axis.Y);
          }
       }
 
       @Override
       public List<BlockPos> findWalkPath(BlockPos pos, BlockPos pos2) {
-         World world = getWorld();
+         Level world = getWorld();
          return world != null && pos != null && pos2 != null ? PosBlockUtilsWorld.getItems(world, pos, pos2, 3) : null;
       }
 
       @Override
       public boolean isSolidAt(int x2, int y2, int z2) {
-         World world = getWorld();
+         Level world = getWorld();
          if (world == null) {
             return false;
          } else {
@@ -2819,11 +2819,11 @@ public final class CombatMovementController {
 
       @Override
       public float getYaw() {
-         ClientPlayerEntity player = getPlayer();
+         LocalPlayer player = getPlayer();
          if (player == null) {
             return Float.NaN;
          } else {
-            return MathClampUtils.isClampSettled() ? MathClampUtils.getYaw() : player.getYaw();
+            return MathClampUtils.isClampSettled() ? MathClampUtils.getYaw() : player.getYRot();
          }
       }
    }

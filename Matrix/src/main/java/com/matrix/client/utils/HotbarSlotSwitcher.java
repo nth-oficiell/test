@@ -3,10 +3,10 @@ package com.matrix.client.utils;
 import com.matrix.client.inventory.InventorySelectedUtils;
 import com.matrix.client.inventory.SelectedInventoryUtils;
 import java.util.function.Predicate;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.ItemStack;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
 import com.matrix.client.categories.combat.AutoInventoryTotem;
 import com.matrix.client.utils.InventoryPlayerUtils;
 import com.matrix.client.utils.TickActionLedger;
@@ -30,7 +30,7 @@ public final class HotbarSlotSwitcher {
    }
 
    public boolean trySelectSlot(int ledgerHandswapLimit, long ledgerHandswapValue) {
-      ClientPlayerEntity player = MinecraftClient.getInstance().player;
+      LocalPlayer player = Minecraft.getInstance().player;
       if (player != null && ledgerHandswapLimit >= 0 && ledgerHandswapLimit < 9) {
          int selectedSlot = player.getInventory().getSelectedSlot();
          if (selectedSlot == ledgerHandswapLimit) {
@@ -70,7 +70,7 @@ public final class HotbarSlotSwitcher {
    }
 
    public boolean requestSlot(int ledgerHandswapLimit, boolean ledgerHandswapFlag) {
-      ClientPlayerEntity player = MinecraftClient.getInstance().player;
+      LocalPlayer player = Minecraft.getInstance().player;
       if (player != null && ledgerHandswapLimit >= 0 && ledgerHandswapLimit < 9) {
          if (player.getInventory().getSelectedSlot() == ledgerHandswapLimit) {
             return this.ledgerHandswap.isSlotSelected(ledgerHandswapLimit);
@@ -84,7 +84,7 @@ public final class HotbarSlotSwitcher {
    }
 
    private boolean performSlotSwitch(int selectedSlotLimit, long time, boolean selectedSlotFlag, boolean selectedSlotFlag2) {
-      ClientPlayerEntity player = MinecraftClient.getInstance().player;
+      LocalPlayer player = Minecraft.getInstance().player;
       if (player != null && selectedSlotLimit >= 0 && selectedSlotLimit < 9) {
          int selectedSlot = player.getInventory().getSelectedSlot();
          if (selectedSlotLimit == selectedSlot) {
@@ -120,7 +120,7 @@ public final class HotbarSlotSwitcher {
    public void flushPendingSlotRequest(long selectedSlotValue) {
       boolean restoreRequested2 = this.restoreRequested;
       this.restoreRequested = false;
-      ClientPlayerEntity player = MinecraftClient.getInstance().player;
+      LocalPlayer player = Minecraft.getInstance().player;
       if (player == null) {
          this.clearRequestedSlot();
       } else {
@@ -146,7 +146,7 @@ public final class HotbarSlotSwitcher {
    }
 
    public void syncSelectedSlot() {
-      ClientPlayerEntity player = MinecraftClient.getInstance().player;
+      LocalPlayer player = Minecraft.getInstance().player;
       if (player != null) {
          this.sprintSneak.setSelectedSlot(player.getInventory().getSelectedSlot());
       }
@@ -175,7 +175,7 @@ public final class HotbarSlotSwitcher {
    }
 
    public void rememberCurrentSlot() {
-      ClientPlayerEntity player = MinecraftClient.getInstance().player;
+      LocalPlayer player = Minecraft.getInstance().player;
       if (player != null) {
          this.slotMemory.invalidateIfStale(player.getInventory().getSelectedSlot(), isInventoryActionActive());
       }
@@ -186,20 +186,20 @@ public final class HotbarSlotSwitcher {
    }
 
    public int getRememberedSlot() {
-      ClientPlayerEntity player = MinecraftClient.getInstance().player;
+      LocalPlayer player = Minecraft.getInstance().player;
       return player == null ? -1 : this.slotMemory.getSavedSlotIfValid(player.getInventory().getSelectedSlot(), isInventoryActionActive());
    }
 
    public int findSlotMatching(Predicate<ItemStack> predicate, boolean selectedSlotFlag) {
-      ClientPlayerEntity player = MinecraftClient.getInstance().player;
+      LocalPlayer player = Minecraft.getInstance().player;
       if (player != null && predicate != null) {
-         PlayerInventory inventory = player.getInventory();
+         Inventory inventory = player.getInventory();
          boolean[] booleans = new boolean[9];
          boolean[] booleans2 = new boolean[9];
          boolean[] selectedShieldFlags = new boolean[9];
 
          for (int i = 0; i < 9; i++) {
-            ItemStack stack = inventory.getStack(i);
+            ItemStack stack = inventory.getItem(i);
             booleans[i] = stack != null && predicate.test(stack);
             booleans2[i] = AutoInventoryTotem.wasTotemSlot(i);
             selectedShieldFlags[i] = AutoInventoryTotem.isSlotInPendingSwap(i);

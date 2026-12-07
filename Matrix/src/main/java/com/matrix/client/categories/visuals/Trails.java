@@ -15,20 +15,20 @@ import com.matrix.client.utils.TrailMesher.Style;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Camera;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import com.matrix.client.categories.movement.Freecam;
 import com.matrix.client.utils.TrailMesher;
 import ai.auth.Module;
 import com.matrix.client.utils.TrailBuffer;
 import com.matrix.client.utils.TrailSink;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.matrix.client.utils.IconsPngType;
 
 public class Trails extends Module {
@@ -36,7 +36,7 @@ public class Trails extends Module {
    private final Style style;
    private long frameCounter;
    private final TrailMesher trailMesher;
-   private PlayerEntity player;
+   private Player player;
    private double x;
    private final TrailBuffer trailBuffer;
    private final ColorSetting colorBase;
@@ -54,14 +54,14 @@ public class Trails extends Module {
    );
    private final ArrayList<TrailBuffer> drawPersonItems;
    private final ArrayDeque<TrailBuffer> arrayDeque;
-   private ClientWorld world;
+   private ClientLevel world;
    private double y;
    private final TrailBuffer[] trailBuffers;
    private final DoubleSetting widthStyleTheme;
    private int trackedPlayerCount;
    private final Trails.QueueSink queueSink;
    private final DoubleSetting length;
-   private final AbstractClientPlayerEntity[] abstractClientPlayerEntis;
+   private final AbstractClientPlayer[] abstractClientPlayerEntis;
    private final double[] entisAbstractTable;
    private static final long lastNanoTime = System.nanoTime();
    private final boolean[] buffersTrailFlags;
@@ -123,18 +123,18 @@ public class Trails extends Module {
    }
 
    private static void handleLerpHeight(TrailBuffer trailBuffer, Entity entity, float lerpHeightValue, double heightValue, double trailBufferBound) {
-      double lerp = MathHelper.lerp((double)lerpHeightValue, entity.lastX, entity.getX());
-      double lerp2 = MathHelper.lerp((double)lerpHeightValue, entity.lastY, entity.getY());
-      double lerp3 = MathHelper.lerp((double)lerpHeightValue, entity.lastZ, entity.getZ());
-      trailBuffer.handleAmountsHeight(heightValue, lerp, lerp2, lerp3, entity.getHeight(), trailBufferBound);
+      double lerp = Mth.lerp((double)lerpHeightValue, entity.xo, entity.getX());
+      double lerp2 = Mth.lerp((double)lerpHeightValue, entity.yo, entity.getY());
+      double lerp3 = Mth.lerp((double)lerpHeightValue, entity.zo, entity.getZ());
+      trailBuffer.handleAmountsHeight(heightValue, lerp, lerp2, lerp3, entity.getBbHeight(), trailBufferBound);
    }
 
    private void updateWorldTrail() {
-      if (mc.world != this.world) {
+      if (mc.level != this.world) {
          this.trailBuffer.updateFlag();
          this.updatePersonDraw();
          this.worldTrailActive = false;
-         this.world = mc.world;
+         this.world = mc.level;
       }
 
       if (mc.player != this.player) {
@@ -146,11 +146,11 @@ public class Trails extends Module {
 
    @Override
    protected void onReset() {
-      if (mc.world == null && this.world != null) {
+      if (mc.level == null && this.world != null) {
          this.updateTrailBuffer();
       }
 
-      if (mc.player != null && mc.world != null) {
+      if (mc.player != null && mc.level != null) {
          this.updateWorldTrail();
          double x = mc.player.getX();
          double y = mc.player.getY();
@@ -188,9 +188,9 @@ public class Trails extends Module {
       int index = 0;
 
       for (int i = players.size(); index < i; index++) {
-         AbstractClientPlayerEntity abstractClientPlayerEntity = (AbstractClientPlayerEntity)players.get(index);
+         AbstractClientPlayer abstractClientPlayerEntity = (AbstractClientPlayer)players.get(index);
          if (abstractClientPlayerEntity != mc.player && !abstractClientPlayerEntity.isSpectator() && !abstractClientPlayerEntity.isInvisibleTo(mc.player)) {
-            double squaredDistanceTo = abstractClientPlayerEntity.squaredDistanceTo(mc.player);
+            double squaredDistanceTo = abstractClientPlayerEntity.distanceToSqr(mc.player);
             if (!(squaredDistanceTo > 9216.0)) {
                int trackedPlayerCount2;
                if (this.trackedPlayerCount < 16) {
@@ -253,21 +253,21 @@ public class Trails extends Module {
 
    @Override
    protected void onRender3D(QueueCommand queueCommand) {
-      if (mc.player != null && mc.world != null) {
+      if (mc.player != null && mc.level != null) {
          this.updateWorldTrail();
-         Camera camera = mc.gameRenderer.getCamera();
+         Camera camera = mc.gameRenderer.getMainCamera();
          if (camera != null) {
-            Vec3d cameraPos = camera.getCameraPos();
+            Vec3 cameraPos = camera.position();
             double seconds = (System.nanoTime() - lastNanoTime) / 1.0E9;
             double trailsValue = this.length.getValue();
             float tickProgress = queueCommand.tickProgress;
             this.frameCounter++;
             this.handleStyleTheme(seconds);
-            this.queueSink.handleConsumerVertex(queueCommand.matrices.peek().getPositionMatrix());
+            this.queueSink.handleConsumerVertex(queueCommand.matrices.last().pose());
             handleLerpHeight(this.trailBuffer, mc.player, tickProgress, seconds, trailsValue);
             this.trailBuffer.handleAmountsFlags(seconds, trailsValue);
             boolean trailsFlag = this.hideInFirstPerson.isEnabled()
-               && mc.options.getPerspective().isFirstPerson()
+               && mc.options.getCameraType().isFirstPerson()
                && !Freecam.isInstanceFlag()
                && !ClampMatrixUtils.isFrameCamera();
             this.style.updateClampAmount();
@@ -294,8 +294,8 @@ public class Trails extends Module {
                }
 
                int trailsDivisor = Math.max(1, this.drawPersonItems.size());
-               int clamp = MathHelper.clamp(3200 / trailsDivisor, 64, this.trailMesher.getSinkValue());
-               int clamp2 = MathHelper.clamp(1600 / trailsDivisor, 24, 400);
+               int clamp = Mth.clamp(3200 / trailsDivisor, 64, this.trailMesher.getSinkValue());
+               int clamp2 = Mth.clamp(1600 / trailsDivisor, 24, 400);
 
                for (int j = this.drawPersonItems.size() - 1; j >= 0; j--) {
                   TrailBuffer drawpersonitem = this.drawPersonItems.get(j);
@@ -312,7 +312,7 @@ public class Trails extends Module {
                      double trailsFactor2 = drawpersonitem.getLerp2LerpHeight() - cameraPos.y;
                      double trailsFactor3 = drawpersonitem.getLerp3LerpHeight() - cameraPos.z;
                      double distance = Math.sqrt(trailsFactor * trailsFactor + trailsFactor2 * trailsFactor2 + trailsFactor3 * trailsFactor3);
-                     this.style.clamp = (float)MathHelper.clamp(distance / 16.0, 1.0, 4.0);
+                     this.style.clamp = (float)Mth.clamp(distance / 16.0, 1.0, 4.0);
                      this.style.clampAmount = TrailMesher.getAmount2(20.0F, 28.0F, (float)distance);
                      this.style.clampSink = clamp;
                      this.style.clamp2Clamp = clamp2;
@@ -360,7 +360,7 @@ public class Trails extends Module {
       this.trailMesher = new TrailMesher();
       this.style = new Style();
       this.queueSink = new Trails.QueueSink();
-      this.abstractClientPlayerEntis = new AbstractClientPlayerEntity[16];
+      this.abstractClientPlayerEntis = new AbstractClientPlayer[16];
       this.entisAbstractTable = new double[16];
       this.trailBuffers = new TrailBuffer[16];
       this.buffersTrailFlags = new boolean[16];

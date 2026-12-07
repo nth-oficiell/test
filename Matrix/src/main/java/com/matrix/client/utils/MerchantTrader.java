@@ -7,18 +7,18 @@ import com.matrix.client.inventory.ProtectionCurseUtils;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.client.gui.screen.ingame.InventoryScreen;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.network.packet.c2s.play.SelectMerchantTradeC2SPacket;
-import net.minecraft.screen.MerchantScreenHandler;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.village.TradeOffer;
-import net.minecraft.village.TradeOfferList;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.network.protocol.game.ServerboundSelectTradePacket;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.MerchantMenu;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.trading.MerchantOffer;
+import net.minecraft.world.item.trading.MerchantOffers;
 import com.matrix.client.utils.TradeEnchantUtils;
 import com.matrix.client.utils.EnchantJsonKeep;
 
@@ -39,7 +39,7 @@ public final class MerchantTrader {
    private final int verifyTimeoutTicks;
    private long tickCounter;
    private OfferTrade currentTrade;
-   private static final MinecraftClient CLIENT = MinecraftClient.getInstance();
+   private static final Minecraft CLIENT = Minecraft.getInstance();
    private int syncId;
    private long lastActionTick;
    private int pendingInventoryBaseline;
@@ -54,16 +54,16 @@ public final class MerchantTrader {
       this.dropFilter = predicate;
    }
 
-   private boolean isOutputReady(MerchantScreenHandler merchantScreenHandler, OfferTrade offerTrade) {
+   private boolean isOutputReady(MerchantMenu merchantScreenHandler, OfferTrade offerTrade) {
       if (merchantScreenHandler.slots.size() <= 2) {
          return false;
       } else {
-         ItemStack stack = merchantScreenHandler.getSlot(2).getStack();
+         ItemStack stack = merchantScreenHandler.getSlot(2).getItem();
          return stack.isEmpty() ? false : this.matchesOfferOutput(stack, offerTrade);
       }
    }
 
-   private MerchantTrader.Result tickTradePhase(MerchantScreenHandler merchantScreenHandler) {
+   private MerchantTrader.Result tickTradePhase(MerchantMenu merchantScreenHandler) {
       switch (this.phase) {
          case WAIT_FILL:
             if (this.isOutputReady(merchantScreenHandler, this.currentTrade)) {
@@ -98,12 +98,12 @@ public final class MerchantTrader {
                return MerchantTrader.Result.RUNNING;
             } else {
                if (this.isCurrentTradeNearTarget()) {
-                  ItemStack itemStack = merchantScreenHandler.slots.size() > 2 ? merchantScreenHandler.getSlot(2).getStack() : ItemStack.EMPTY;
-                  int fullValue = merchantScreenHandler.getCursorStack().isEmpty() && !itemStack.isEmpty() ? this.findInventorySlotFor(merchantScreenHandler, itemStack) : -1;
+                  ItemStack itemStack = merchantScreenHandler.slots.size() > 2 ? merchantScreenHandler.getSlot(2).getItem() : ItemStack.EMPTY;
+                  int fullValue = merchantScreenHandler.getCarried().isEmpty() && !itemStack.isEmpty() ? this.findInventorySlotFor(merchantScreenHandler, itemStack) : -1;
                   if (fullValue < 0) {
                      this.currentTrade = null;
                      this.enterPhase(MerchantTrader.Phase.READY);
-                     if (!itemStack.isEmpty() && merchantScreenHandler.getCursorStack().isEmpty()) {
+                     if (!itemStack.isEmpty() && merchantScreenHandler.getCarried().isEmpty()) {
                         this.statusMessage = "inventory full";
                         return MerchantTrader.Result.INV_FULL;
                      }
@@ -111,14 +111,14 @@ public final class MerchantTrader {
                      return MerchantTrader.Result.RUNNING;
                   }
 
-                  CLIENT.interactionManager.clickSlot(this.syncId, 2, 0, SlotActionType.PICKUP, CLIENT.player);
+                  CLIENT.gameMode.handleInventoryMouseClick(this.syncId, 2, 0, ClickType.PICKUP, CLIENT.player);
                   this.pickupTargetSlot = fullValue;
                   this.lastActionTick = this.tickCounter;
                   this.enterPhase(MerchantTrader.Phase.PLACE);
                   return MerchantTrader.Result.RUNNING;
                }
 
-               CLIENT.interactionManager.clickSlot(this.syncId, 2, 0, SlotActionType.QUICK_MOVE, CLIENT.player);
+               CLIENT.gameMode.handleInventoryMouseClick(this.syncId, 2, 0, ClickType.QUICK_MOVE, CLIENT.player);
                this.lastActionTick = this.tickCounter;
                this.enterPhase(MerchantTrader.Phase.VERIFY);
                return MerchantTrader.Result.RUNNING;
@@ -128,11 +128,11 @@ public final class MerchantTrader {
                return MerchantTrader.Result.RUNNING;
             }
 
-            ItemStack cursorStack = merchantScreenHandler.getCursorStack();
+            ItemStack cursorStack = merchantScreenHandler.getCarried();
             if (!cursorStack.isEmpty() && this.matchesOfferOutput(cursorStack, this.currentTrade)) {
                int unconfirmedReadiedLimit = canStackIntoSlot(merchantScreenHandler, this.pickupTargetSlot, cursorStack) ? this.pickupTargetSlot : this.findInventorySlotFor(merchantScreenHandler, cursorStack);
                if (unconfirmedReadiedLimit >= 0) {
-                  CLIENT.interactionManager.clickSlot(this.syncId, unconfirmedReadiedLimit, 0, SlotActionType.PICKUP, CLIENT.player);
+                  CLIENT.gameMode.handleInventoryMouseClick(this.syncId, unconfirmedReadiedLimit, 0, ClickType.PICKUP, CLIENT.player);
                }
             }
 
@@ -162,10 +162,10 @@ public final class MerchantTrader {
             if (this.tickCounter - this.lastActionTick < 1L) {
                return MerchantTrader.Result.RUNNING;
             } else {
-               if (merchantScreenHandler.getCursorStack().isEmpty() && this.getPhaseElapsedTicks() <= this.verifyTimeoutTicks) {
+               if (merchantScreenHandler.getCarried().isEmpty() && this.getPhaseElapsedTicks() <= this.verifyTimeoutTicks) {
                   int predicateSlots = this.findDropSlot(this.currentTrade);
                   if (predicateSlots >= 0) {
-                     CLIENT.interactionManager.clickSlot(this.syncId, predicateSlots, 1, SlotActionType.THROW, CLIENT.player);
+                     CLIENT.gameMode.handleInventoryMouseClick(this.syncId, predicateSlots, 1, ClickType.THROW, CLIENT.player);
                      this.lastActionTick = this.tickCounter;
                      return MerchantTrader.Result.RUNNING;
                   }
@@ -188,11 +188,11 @@ public final class MerchantTrader {
       this.currentTrade = null;
    }
 
-   private MerchantScreenHandler getMerchantHandler() {
+   private MerchantMenu getMerchantHandler() {
       if (CLIENT.player == null) {
          return null;
-      } else if (CLIENT.currentScreen instanceof HandledScreen && !(CLIENT.currentScreen instanceof InventoryScreen)) {
-         return CLIENT.player.currentScreenHandler instanceof MerchantScreenHandler merchantScreenHandler ? merchantScreenHandler : null;
+      } else if (CLIENT.screen instanceof AbstractContainerScreen && !(CLIENT.screen instanceof InventoryScreen)) {
+         return CLIENT.player.containerMenu instanceof MerchantMenu merchantScreenHandler ? merchantScreenHandler : null;
       } else {
          return null;
       }
@@ -211,7 +211,7 @@ public final class MerchantTrader {
    }
 
    private int findDropSlot(OfferTrade offerTrade) {
-      MerchantScreenHandler instanceScreen = this.getMerchantHandler();
+      MerchantMenu instanceScreen = this.getMerchantHandler();
       if (instanceScreen == null) {
          return -1;
       } else {
@@ -220,7 +220,7 @@ public final class MerchantTrader {
             return -1;
          } else {
             for (int i = predicateSlotsValue; i < instanceScreen.slots.size(); i++) {
-               ItemStack stack = instanceScreen.getSlot(i).getStack();
+               ItemStack stack = instanceScreen.getSlot(i).getItem();
                if (this.matchesOfferOutput(stack, offerTrade) && (this.dropFilter == null || this.dropFilter.test(stack))) {
                   return i;
                }
@@ -251,10 +251,10 @@ public final class MerchantTrader {
       return next;
    }
 
-   private static boolean canStackIntoSlot(MerchantScreenHandler merchantScreenHandler, int slotsEqualLimit, ItemStack itemStack) {
+   private static boolean canStackIntoSlot(MerchantMenu merchantScreenHandler, int slotsEqualLimit, ItemStack itemStack) {
       if (slotsEqualLimit >= merchantScreenHandler.slots.size() - 36 && slotsEqualLimit >= 0 && slotsEqualLimit < merchantScreenHandler.slots.size()) {
-         ItemStack stack = merchantScreenHandler.getSlot(slotsEqualLimit).getStack();
-         return stack.isEmpty() ? true : ItemStack.areItemsAndComponentsEqual(stack, itemStack) && stack.getCount() + itemStack.getCount() <= stack.getMaxCount();
+         ItemStack stack = merchantScreenHandler.getSlot(slotsEqualLimit).getItem();
+         return stack.isEmpty() ? true : ItemStack.isSameItemSameComponents(stack, itemStack) && stack.getCount() + itemStack.getCount() <= stack.getMaxStackSize();
       } else {
          return false;
       }
@@ -385,15 +385,15 @@ public final class MerchantTrader {
    }
 
    private boolean hasRoomForOutput(OfferTrade offerTrade) {
-      PlayerInventory inventory = CLIENT.player.getInventory();
+      Inventory inventory = CLIENT.player.getInventory();
 
       for (int i = 0; i < 36; i++) {
-         ItemStack stack = inventory.getStack(i);
+         ItemStack stack = inventory.getItem(i);
          if (stack.isEmpty()) {
             return true;
          }
 
-         if (stack.isOf(offerTrade.emeraldStackItem) && !offerTrade.emeraldStackActive && stack.getCount() < stack.getMaxCount()) {
+         if (stack.is(offerTrade.emeraldStackItem) && !offerTrade.emeraldStackActive && stack.getCount() < stack.getMaxStackSize()) {
             return true;
          }
       }
@@ -401,12 +401,12 @@ public final class MerchantTrader {
       return false;
    }
 
-   private List<OfferTrade> collectOffers(MerchantScreenHandler merchantScreenHandler) {
+   private List<OfferTrade> collectOffers(MerchantMenu merchantScreenHandler) {
       ArrayList arrayList = new ArrayList();
-      TradeOfferList recipes = merchantScreenHandler.getRecipes();
+      MerchantOffers recipes = merchantScreenHandler.getOffers();
 
       for (int i = 0; i < recipes.size(); i++) {
-         TradeOffer tradeOffer = recipes.get(i);
+         MerchantOffer tradeOffer = recipes.get(i);
          if (tradeOffer != null) {
             arrayList.add(OfferTrade.getDisplayedUses(tradeOffer, i));
          }
@@ -418,16 +418,16 @@ public final class MerchantTrader {
    public MerchantTrader.Result tickTrading() {
       if (this.tradeRule == null) {
          return MerchantTrader.Result.FAILED;
-      } else if (CLIENT.player != null && CLIENT.interactionManager != null) {
-         MerchantScreenHandler instanceScreen = this.getMerchantHandler();
+      } else if (CLIENT.player != null && CLIENT.gameMode != null) {
+         MerchantMenu instanceScreen = this.getMerchantHandler();
          if (instanceScreen == null) {
             return MerchantTrader.Result.CLOSED;
          } else {
             this.tickCounter++;
             if (this.syncId < 0) {
-               this.syncId = instanceScreen.syncId;
-            } else if (this.syncId != instanceScreen.syncId) {
-               this.syncId = instanceScreen.syncId;
+               this.syncId = instanceScreen.containerId;
+            } else if (this.syncId != instanceScreen.containerId) {
+               this.syncId = instanceScreen.containerId;
                this.enterPhase(MerchantTrader.Phase.READY);
                this.currentTrade = null;
             }
@@ -443,7 +443,7 @@ public final class MerchantTrader {
             if (this.phase == MerchantTrader.Phase.DELAY && this.tickCounter - this.delayStartTick < this.phaseDelayTicks) {
                return MerchantTrader.Result.RUNNING;
             } else {
-               ItemStack cursorStack = instanceScreen.getCursorStack();
+               ItemStack cursorStack = instanceScreen.getCarried();
                if (cursorStack.isEmpty()) {
                   this.cursorStashAttempts = 0;
                   if (this.pendingVerifyTrade != null) {
@@ -511,7 +511,7 @@ public final class MerchantTrader {
                } else {
                   int slotsSlot = this.findInventorySlotFor(instanceScreen, cursorStack);
                   if (slotsSlot >= 0 && ++this.cursorStashAttempts <= 3) {
-                     CLIENT.interactionManager.clickSlot(this.syncId, slotsSlot, 0, SlotActionType.PICKUP, CLIENT.player);
+                     CLIENT.gameMode.handleInventoryMouseClick(this.syncId, slotsSlot, 0, ClickType.PICKUP, CLIENT.player);
                      this.delayStartTick = this.tickCounter;
                      this.enterPhase(MerchantTrader.Phase.DELAY);
                      return MerchantTrader.Result.RUNNING;
@@ -527,12 +527,12 @@ public final class MerchantTrader {
       }
    }
 
-   private int countItemInInventoryAndInputs(MerchantScreenHandler merchantScreenHandler, Item item2) {
+   private int countItemInInventoryAndInputs(MerchantMenu merchantScreenHandler, Item item2) {
       int inventoryStack = this.countInventoryItem(item2);
 
       for (int i = 0; i < 2 && i < merchantScreenHandler.slots.size(); i++) {
-         ItemStack stack = merchantScreenHandler.getSlot(i).getStack();
-         if (stack.isOf(item2)) {
+         ItemStack stack = merchantScreenHandler.getSlot(i).getItem();
+         if (stack.is(item2)) {
             inventoryStack += stack.getCount();
          }
       }
@@ -558,9 +558,9 @@ public final class MerchantTrader {
       return stringBuilder.toString();
    }
 
-   private void selectRecipe(MerchantScreenHandler merchantScreenHandler, int recipeIndex) {
-      merchantScreenHandler.setRecipeIndex(recipeIndex);
-      CLIENT.player.networkHandler.sendPacket(new SelectMerchantTradeC2SPacket(recipeIndex));
+   private void selectRecipe(MerchantMenu merchantScreenHandler, int recipeIndex) {
+      merchantScreenHandler.setSelectionHint(recipeIndex);
+      CLIENT.player.connection.send(new ServerboundSelectTradePacket(recipeIndex));
    }
 
    private boolean matchesOfferOutput(ItemStack stack, OfferTrade offerTrade) {
@@ -569,7 +569,7 @@ public final class MerchantTrader {
       } else {
          return offerTrade.emeraldStackActive
             ? EnchantJsonKeep.hasStoredEnchantmentAtLeast(stack, offerTrade.levelText.isEmpty() ? "Any" : ProtectionCurseUtils.getKey(offerTrade.next), Math.max(1, offerTrade.level))
-            : stack.isOf(offerTrade.emeraldStackItem);
+            : stack.is(offerTrade.emeraldStackItem);
       }
    }
 
@@ -588,12 +588,12 @@ public final class MerchantTrader {
    }
 
    private int countInventoryItem(Item item2) {
-      PlayerInventory inventory = CLIENT.player.getInventory();
+      Inventory inventory = CLIENT.player.getInventory();
       int inventoryStack = 0;
 
       for (int i = 0; i <= 35; i++) {
-         ItemStack stack = inventory.getStack(i);
-         if (stack.isOf(item2)) {
+         ItemStack stack = inventory.getItem(i);
+         if (stack.is(item2)) {
             inventoryStack += stack.getCount();
          }
       }
@@ -610,11 +610,11 @@ public final class MerchantTrader {
    }
 
    private int countInventoryOutput(OfferTrade offerTrade) {
-      PlayerInventory inventory = CLIENT.player.getInventory();
+      Inventory inventory = CLIENT.player.getInventory();
       int inventoryStack = 0;
 
       for (int i = 0; i <= 35; i++) {
-         ItemStack stack = inventory.getStack(i);
+         ItemStack stack = inventory.getItem(i);
          if (this.matchesOfferOutput(stack, offerTrade)) {
             inventoryStack += stack.getCount();
          }
@@ -623,7 +623,7 @@ public final class MerchantTrader {
       return inventoryStack;
    }
 
-   private int findInventorySlotFor(MerchantScreenHandler merchantScreenHandler, ItemStack itemStack) {
+   private int findInventorySlotFor(MerchantMenu merchantScreenHandler, ItemStack itemStack) {
       int slotsSlotValue = merchantScreenHandler.slots.size() - 36;
       if (slotsSlotValue < 0) {
          return -1;
@@ -634,13 +634,13 @@ public final class MerchantTrader {
             boolean slotsSlotFlag = i == 1;
 
             for (int j = slotsSlotValue; j < merchantScreenHandler.slots.size(); j++) {
-               if (j >= slotsSlotValue2 == slotsSlotFlag && !merchantScreenHandler.getSlot(j).getStack().isEmpty() && canStackIntoSlot(merchantScreenHandler, j, itemStack)) {
+               if (j >= slotsSlotValue2 == slotsSlotFlag && !merchantScreenHandler.getSlot(j).getItem().isEmpty() && canStackIntoSlot(merchantScreenHandler, j, itemStack)) {
                   return j;
                }
             }
 
             for (int k = slotsSlotValue; k < merchantScreenHandler.slots.size(); k++) {
-               if (k >= slotsSlotValue2 == slotsSlotFlag && merchantScreenHandler.getSlot(k).getStack().isEmpty()) {
+               if (k >= slotsSlotValue2 == slotsSlotFlag && merchantScreenHandler.getSlot(k).getItem().isEmpty()) {
                   return k;
                }
             }

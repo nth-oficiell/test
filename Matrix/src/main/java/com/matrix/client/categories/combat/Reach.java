@@ -8,16 +8,16 @@ import com.matrix.client.config.RangeSetting;
 import com.matrix.client.gui.DisabledEnabled;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.BooleanSupplier;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.projectile.ProjectileUtil;
-import net.minecraft.network.packet.c2s.play.PlayerInteractEntityC2SPacket;
-import net.minecraft.predicate.entity.EntityPredicates;
-import net.minecraft.util.hit.EntityHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.hit.HitResult.Type;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySelector;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.HitResult.Type;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.InventoryPlayer;
 import com.matrix.client.utils.PlayerCrystalUtils;
 import ai.auth.Module;
@@ -66,8 +66,8 @@ public class Reach extends Module {
 
    @Override
    protected void onPacketSend(InventoryPlayer inventoryPlayer) {
-      if (inventoryPlayer.packet instanceof PlayerInteractEntityC2SPacket playerInteractEntityC2SPacke && !inventoryPlayer.isOpenedByClient()) {
-         if (mc != null && mc.isOnThread() && "Advanced".equals(this.chanceModeSetting.getCurrentOption())) {
+      if (inventoryPlayer.packet instanceof ServerboundInteractPacket playerInteractEntityC2SPacke && !inventoryPlayer.isOpenedByClient()) {
+         if (mc != null && mc.isSameThread() && "Advanced".equals(this.chanceModeSetting.getCurrentOption())) {
             if (PlayerCrystalUtils.canHandleFlag(playerInteractEntityC2SPacke)) {
                this.engagement.clearRollResult();
                this.activeReachDistance = 0.0;
@@ -76,8 +76,8 @@ public class Reach extends Module {
       }
    }
 
-   private boolean canApplyReach(ClientPlayerEntity clientPlayerEntity) {
-      return !this.disableInWater.isEnabled() || !clientPlayerEntity.isTouchingWater() && !clientPlayerEntity.isInLava()
+   private boolean canApplyReach(LocalPlayer clientPlayerEntity) {
+      return !this.disableInWater.isEnabled() || !clientPlayerEntity.isInWater() && !clientPlayerEntity.isInLava()
          ? !this.sprintOnlySetting.isEnabled() || clientPlayerEntity.isSprinting()
          : false;
    }
@@ -105,11 +105,11 @@ public class Reach extends Module {
    /** Extra reach a high ping actually needs, never above what the range setting allows. */
    private double effectiveMaxReach() {
       double configured = Math.max(this.range.getMin(), this.range.getMax());
-      if (!this.pingAdaptive.isEnabled() || mc.player == null || mc.getNetworkHandler() == null) {
+      if (!this.pingAdaptive.isEnabled() || mc.player == null || mc.getConnection() == null) {
          return configured;
       }
 
-      var entry = mc.getNetworkHandler().getPlayerListEntry(mc.player.getUuid());
+      var entry = mc.getConnection().getPlayerInfo(mc.player.getUUID());
       int latency = entry == null ? 0 : entry.getLatency();
       if (latency <= 0) {
          return configured;
@@ -125,8 +125,8 @@ public class Reach extends Module {
 
    @Override
    protected void onReset() {
-      ClientPlayerEntity player = mc.player;
-      if (player != null && mc.world != null) {
+      LocalPlayer player = mc.player;
+      if (player != null && mc.level != null) {
          boolean touchingSprinting = this.canApplyReach(player);
          double iIiBound = Math.min(this.range.getMin(), this.range.getMax());
          double reachValue = this.effectiveMaxReach();
@@ -135,7 +135,7 @@ public class Reach extends Module {
             this.activeReachDistance = touchingSprinting && this.rollReachChance() ? randomReachBetween(iIiBound, reachValue) : 0.0;
          } else {
             Object obj = mc.getCameraEntity() != null ? mc.getCameraEntity() : player;
-            Entity posRaycast = raycastTargetEntity((Entity)obj, player.getBlockInteractionRange(), reachValue);
+            Entity posRaycast = raycastTargetEntity((Entity)obj, player.blockInteractionRange(), reachValue);
             if (this.engagement.rollForTarget(posRaycast == null ? Integer.MIN_VALUE : posRaycast.getId(), touchingSprinting, this::rollReachChance)) {
                this.rolledReachDistance = randomReachBetween(iIiBound, reachValue);
             }
@@ -150,20 +150,20 @@ public class Reach extends Module {
    static Entity raycastTargetEntity(Entity entity, double posRaycastBound, double reachValue) {
       double maxCamera = Math.max(posRaycastBound, reachValue);
       double posRaycastValue = maxCamera * maxCamera;
-      Vec3d cameraPosVec = entity.getCameraPosVec(1.0F);
-      HitResult raycast = entity.raycast(maxCamera, 1.0F, false);
-      double squaredDistanceTo = raycast.getPos().squaredDistanceTo(cameraPosVec);
+      Vec3 cameraPosVec = entity.getEyePosition(1.0F);
+      HitResult raycast = entity.pick(maxCamera, 1.0F, false);
+      double squaredDistanceTo = raycast.getLocation().distanceToSqr(cameraPosVec);
       if (raycast.getType() != Type.MISS) {
          posRaycastValue = squaredDistanceTo;
          maxCamera = Math.sqrt(squaredDistanceTo);
       }
 
-      Vec3d rotationVec = entity.getRotationVec(1.0F);
-      Vec3d add = cameraPosVec.add(rotationVec.x * maxCamera, rotationVec.y * maxCamera, rotationVec.z * maxCamera);
-      Box expand = entity.getBoundingBox().stretch(rotationVec.multiply(maxCamera)).expand(1.0, 1.0, 1.0);
-      EntityHitResult raycast2 = ProjectileUtil.raycast(entity, cameraPosVec, add, expand, EntityPredicates.CAN_HIT, posRaycastValue);
-      if (raycast2 != null && !(raycast2.getPos().squaredDistanceTo(cameraPosVec) >= squaredDistanceTo)) {
-         return raycast2.getPos().isInRange(cameraPosVec, reachValue) ? raycast2.getEntity() : null;
+      Vec3 rotationVec = entity.getViewVector(1.0F);
+      Vec3 add = cameraPosVec.add(rotationVec.x * maxCamera, rotationVec.y * maxCamera, rotationVec.z * maxCamera);
+      AABB expand = entity.getBoundingBox().expandTowards(rotationVec.scale(maxCamera)).inflate(1.0, 1.0, 1.0);
+      EntityHitResult raycast2 = ProjectileUtil.getEntityHitResult(entity, cameraPosVec, add, expand, EntitySelector.CAN_BE_PICKED, posRaycastValue);
+      if (raycast2 != null && !(raycast2.getLocation().distanceToSqr(cameraPosVec) >= squaredDistanceTo)) {
+         return raycast2.getLocation().closerThan(cameraPosVec, reachValue) ? raycast2.getEntity() : null;
       } else {
          return null;
       }

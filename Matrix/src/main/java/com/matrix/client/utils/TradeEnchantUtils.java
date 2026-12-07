@@ -8,13 +8,13 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.function.Predicate;
-import net.minecraft.item.Item;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.TrackedVillager;
 
 public final class TradeEnchantUtils {
-   private static double getSquaredDistance(TradeEnchantUtils.Candidate candidate, Vec3d vec) {
-      return candidate.villager().entityPos.squaredDistanceTo(vec == null ? Vec3d.ZERO : vec);
+   private static double getSquaredDistance(TradeEnchantUtils.Candidate candidate, Vec3 vec) {
+      return candidate.villager().entityPos.distanceToSqr(vec == null ? Vec3.ZERO : vec);
    }
 
    public static boolean offerMatchesRule(VillagerTradeRule enchantJsonProfession, OfferTrade offerTrade, boolean enchantStackFlag) {
@@ -53,7 +53,7 @@ public final class TradeEnchantUtils {
    }
 
    public static TradeEnchantUtils.Candidate selectCandidate(
-      List<TradeEnchantUtils.Candidate> list, TradeEnchantUtils.SelectionMode selectionMode, Vec3d vec, int tradeEnchantValue
+      List<TradeEnchantUtils.Candidate> list, TradeEnchantUtils.SelectionMode selectionMode, Vec3 vec, int tradeEnchantValue
    ) {
       if (list != null && !list.isEmpty()) {
          if (list.size() == 1) {
@@ -109,7 +109,7 @@ public final class TradeEnchantUtils {
       return candidate;
    }
 
-   public static double computeScore(TradeEnchantUtils.Candidate candidate, Vec3d vec) {
+   public static double computeScore(TradeEnchantUtils.Candidate candidate, Vec3 vec) {
       OfferTrade trade = candidate.trade();
       double specialPriceValue = trade.count3EnchantJson * 3.0;
       double sqrtScaled = Math.sqrt(getSquaredDistance(candidate, vec)) * 0.8;

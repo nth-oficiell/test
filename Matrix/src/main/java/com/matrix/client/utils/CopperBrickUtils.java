@@ -1,15 +1,15 @@
 package com.matrix.client.utils;
 
 import it.unimi.dsi.fastutil.objects.Reference2ByteOpenHashMap;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.registry.Registries;
-import net.minecraft.state.property.Properties;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction.Axis;
-import net.minecraft.util.shape.VoxelShape;
-import net.minecraft.world.EmptyBlockView;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction.Axis;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import com.matrix.client.utils.ConstCopperUtils;
 
 public final class CopperBrickUtils {
@@ -40,20 +40,20 @@ public final class CopperBrickUtils {
 
          String oakRailText;
          try {
-            oakRailText = Registries.BLOCK.getId(block).getPath();
+            oakRailText = BuiltInRegistries.BLOCK.getKey(block).getPath();
          } catch (Throwable e) {
             oakRailText = "";
          }
 
          VoxelShape voxelShape;
          try {
-            voxelShape = blockState.getCollisionShape(EmptyBlockView.INSTANCE, BlockPos.ORIGIN);
+            voxelShape = blockState.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
          } catch (Throwable e2) {
             voxelShape = null;
          }
 
          boolean oakRailFlag = voxelShape != null && voxelShape.isEmpty();
-         boolean oakRailFlag2 = voxelShape != null && !voxelShape.isEmpty() && voxelShape.getMax(Axis.Y) <= 0.1875;
+         boolean oakRailFlag2 = voxelShape != null && !voxelShape.isEmpty() && voxelShape.max(Axis.Y) <= 0.1875;
          if (block == Blocks.COBWEB) {
             return ConstCopperUtils.getValue(1, 6);
          } else if (oakRailText.endsWith("rail")) {
@@ -122,7 +122,7 @@ public final class CopperBrickUtils {
 
    private static boolean canDeepslateCobblestone(Block block, BlockState blockState, String deepslateCobblestoneText) {
       if (!deepslateCobblestoneText.equals("cobblestone") && !deepslateCobblestoneText.equals("cobbled_deepslate")) {
-         return (block == Blocks.DEEPSLATE || block == Blocks.BASALT) && blockState.contains(Properties.AXIS) ? blockState.get(Properties.AXIS) != Axis.Y : false;
+         return (block == Blocks.DEEPSLATE || block == Blocks.BASALT) && blockState.hasProperty(BlockStateProperties.AXIS) ? blockState.getValue(BlockStateProperties.AXIS) != Axis.Y : false;
       } else {
          return true;
       }

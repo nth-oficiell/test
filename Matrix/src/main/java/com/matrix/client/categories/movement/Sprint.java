@@ -11,8 +11,8 @@ public class Sprint extends Module {
    protected void onReset() {
       if (!AutoBuilder.matrixGapActive) {
          if (!Scaffold.isGodBridgeFlag()) {
-            if (mc.player != null && mc.player.forwardSpeed > 0.0F) {
-               ElytraAutoUtils.handleRawPressed(mc.options.sprintKey, true);
+            if (mc.player != null && mc.player.zza > 0.0F) {
+               ElytraAutoUtils.handleRawPressed(mc.options.keySprint, true);
             }
          }
       }

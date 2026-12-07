@@ -4,22 +4,22 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.CampfireBlock;
-import net.minecraft.block.CandleBlock;
-import net.minecraft.block.LanternBlock;
-import net.minecraft.block.LeavesBlock;
-import net.minecraft.block.PaneBlock;
-import net.minecraft.block.PillarBlock;
-import net.minecraft.block.SlabBlock;
-import net.minecraft.block.SnowBlock;
-import net.minecraft.block.StairsBlock;
-import net.minecraft.block.TrapdoorBlock;
-import net.minecraft.block.enums.BlockHalf;
-import net.minecraft.block.enums.SlabType;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Direction.Axis;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Direction.Axis;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CampfireBlock;
+import net.minecraft.world.level.block.CandleBlock;
+import net.minecraft.world.level.block.IronBarsBlock;
+import net.minecraft.world.level.block.LanternBlock;
+import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.SnowLayerBlock;
+import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.TrapDoorBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.Half;
+import net.minecraft.world.level.block.state.properties.SlabType;
 
 public final class StateDefault {
    public final Map<Long, BlockState> colorsModelsBlockStateMap = new HashMap<>();
@@ -40,14 +40,14 @@ public final class StateDefault {
    public final List<float[]> defaultPoints;
 
    private void updateDefaultSnow() {
-      BlockState defaultState = Blocks.SNOW_BLOCK.getDefaultState();
+      BlockState defaultState = Blocks.SNOW_BLOCK.defaultBlockState();
       this.handle(-17, -1, -16, 16, -1, -2, defaultState);
 
       for (int i = -17; i <= 16; i++) {
          for (int j = -16; j <= -2; j++) {
             float defaultSnowLimit = (float)(Math.sin(i * 0.55 + j * 0.3) + Math.sin(i * 0.21 - j * 0.47));
             if (defaultSnowLimit > 0.9F) {
-               this.handle(i, 0, j, Blocks.SNOW.getDefaultState().with(SnowBlock.LAYERS, defaultSnowLimit > 1.4F ? 4 : 2));
+               this.handle(i, 0, j, Blocks.SNOW.defaultBlockState().setValue(SnowLayerBlock.LAYERS, defaultSnowLimit > 1.4F ? 4 : 2));
             }
          }
       }
@@ -75,35 +75,35 @@ public final class StateDefault {
    }
 
    private void handleSpruceDefault(int spruceDefaultValue, int j) {
-      BlockState with = Blocks.SPRUCE_STAIRS.getDefaultState().with(StairsBlock.FACING, Direction.NORTH);
+      BlockState with = Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.NORTH);
       this.handle(spruceDefaultValue, 0, j, with);
-      this.handle(spruceDefaultValue - 1, 0, j, Blocks.SPRUCE_TRAPDOOR.getDefaultState().with(TrapdoorBlock.OPEN, true).with(TrapdoorBlock.FACING, Direction.WEST));
-      this.handle(spruceDefaultValue + 1, 0, j, Blocks.SPRUCE_TRAPDOOR.getDefaultState().with(TrapdoorBlock.OPEN, true).with(TrapdoorBlock.FACING, Direction.EAST));
+      this.handle(spruceDefaultValue - 1, 0, j, Blocks.SPRUCE_TRAPDOOR.defaultBlockState().setValue(TrapDoorBlock.OPEN, true).setValue(TrapDoorBlock.FACING, Direction.WEST));
+      this.handle(spruceDefaultValue + 1, 0, j, Blocks.SPRUCE_TRAPDOOR.defaultBlockState().setValue(TrapDoorBlock.OPEN, true).setValue(TrapDoorBlock.FACING, Direction.EAST));
    }
 
    private void updateDefaultState() {
-      BlockState defaultState = Blocks.BRICKS.getDefaultState();
+      BlockState defaultState = Blocks.BRICKS.defaultBlockState();
       this.handle(-9, 0, -1, -6, 6, -1, defaultState);
       this.handle(-9, 0, 0, -6, 6, 0, defaultState);
-      this.handle(-8, 0, 0, -7, 0, 0, Blocks.STONE_BRICKS.getDefaultState());
+      this.handle(-8, 0, 0, -7, 0, 0, Blocks.STONE_BRICKS.defaultBlockState());
       this.handle(-8, 1, 0, -7, 2, 0, null);
-      BlockState with = Blocks.CAMPFIRE.getDefaultState().with(CampfireBlock.LIT, true).with(CampfireBlock.FACING, Direction.SOUTH);
+      BlockState with = Blocks.CAMPFIRE.defaultBlockState().setValue(CampfireBlock.LIT, true).setValue(CampfireBlock.FACING, Direction.SOUTH);
       this.handle(-8, 1, 0, with);
       this.handle(-7, 1, 0, with);
-      this.handle(-9, -1, 0, -6, -1, 1, Blocks.STONE_BRICKS.getDefaultState());
+      this.handle(-9, -1, 0, -6, -1, 1, Blocks.STONE_BRICKS.defaultBlockState());
       BlockState with2 = Blocks.SPRUCE_TRAPDOOR
-         .getDefaultState()
-         .with(TrapdoorBlock.HALF, BlockHalf.TOP)
-         .with(TrapdoorBlock.OPEN, false)
-         .with(TrapdoorBlock.FACING, Direction.SOUTH);
+         .defaultBlockState()
+         .setValue(TrapDoorBlock.HALF, Half.TOP)
+         .setValue(TrapDoorBlock.OPEN, false)
+         .setValue(TrapDoorBlock.FACING, Direction.SOUTH);
       this.handle(-9, 3, 1, -6, 3, 1, with2);
       float defaultValue = 4.0F;
-      this.defaultDecorList.add(new StateDefault.Decor(Blocks.RED_CANDLE.getDefaultState().with(CandleBlock.CANDLES, 3).with(CandleBlock.LIT, true), -9.0F, defaultValue, 1.0F));
+      this.defaultDecorList.add(new StateDefault.Decor(Blocks.RED_CANDLE.defaultBlockState().setValue(CandleBlock.CANDLES, 3).setValue(CandleBlock.LIT, true), -9.0F, defaultValue, 1.0F));
       this.ambFloatArrayList.add(new float[]{-8.5F, defaultValue + 0.45F, 1.5F});
-      this.defaultDecorList.add(new StateDefault.Decor(Blocks.POTTED_SPRUCE_SAPLING.getDefaultState(), -8.0F, defaultValue, 1.0F));
-      this.defaultDecorList.add(new StateDefault.Decor(Blocks.WHITE_CANDLE.getDefaultState().with(CandleBlock.CANDLES, 2).with(CandleBlock.LIT, true), -7.0F, defaultValue, 1.0F));
+      this.defaultDecorList.add(new StateDefault.Decor(Blocks.POTTED_SPRUCE_SAPLING.defaultBlockState(), -8.0F, defaultValue, 1.0F));
+      this.defaultDecorList.add(new StateDefault.Decor(Blocks.WHITE_CANDLE.defaultBlockState().setValue(CandleBlock.CANDLES, 2).setValue(CandleBlock.LIT, true), -7.0F, defaultValue, 1.0F));
       this.ambFloatArrayList.add(new float[]{-6.5F, defaultValue + 0.42F, 1.5F});
-      this.defaultDecorList.add(new StateDefault.Decor(Blocks.LANTERN.getDefaultState(), -6.0F, defaultValue, 1.0F));
+      this.defaultDecorList.add(new StateDefault.Decor(Blocks.LANTERN.defaultBlockState(), -6.0F, defaultValue, 1.0F));
       this.defaultFloatArrayList.add(new float[]{-5.5F, defaultValue + 0.3F, 1.5F});
 
       for (int i = 0; i < 4; i++) {
@@ -113,13 +113,13 @@ public final class StateDefault {
 
    public boolean canOpaqueCube(int opaqueCubeValue, int r, int j) {
       BlockState blockState = this.colorsModelsBlockStateMap.get(getTime(opaqueCubeValue, r, j));
-      return blockState != null && blockState.isOpaqueFullCube();
+      return blockState != null && blockState.isSolidRender();
    }
 
    private void handleSpruceDefault(int spruceDefaultValue, int spruceDefaultValue2, int spruceDefaultLimit) {
-      BlockState defaultState = Blocks.SPRUCE_LOG.getDefaultState();
-      BlockState with = Blocks.SPRUCE_LEAVES.getDefaultState().with(LeavesBlock.PERSISTENT, true);
-      BlockState with2 = Blocks.SNOW.getDefaultState().with(SnowBlock.LAYERS, 1);
+      BlockState defaultState = Blocks.SPRUCE_LOG.defaultBlockState();
+      BlockState with = Blocks.SPRUCE_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true);
+      BlockState with2 = Blocks.SNOW.defaultBlockState().setValue(SnowLayerBlock.LAYERS, 1);
 
       for (int i = 0; i < spruceDefaultLimit - 1; i++) {
          this.handle(spruceDefaultValue, i, spruceDefaultValue2, defaultState);
@@ -159,16 +159,16 @@ public final class StateDefault {
    }
 
    private void updateDefaultStateDefaultDecorList() {
-      BlockState defaultState = Blocks.BOOKSHELF.getDefaultState();
+      BlockState defaultState = Blocks.BOOKSHELF.defaultBlockState();
       this.handle(-5, 0, 0, -4, 2, 0, defaultState);
-      this.defaultDecorList.add(new StateDefault.Decor(Blocks.LANTERN.getDefaultState(), -5.0F, 3.0F, 0.0F));
+      this.defaultDecorList.add(new StateDefault.Decor(Blocks.LANTERN.defaultBlockState(), -5.0F, 3.0F, 0.0F));
       this.defaultFloatArrayList.add(new float[]{-4.5F, 3.3F, 0.5F});
-      this.defaultDecorList.add(new StateDefault.Decor(Blocks.POTTED_POPPY.getDefaultState(), -4.0F, 3.0F, 0.0F));
+      this.defaultDecorList.add(new StateDefault.Decor(Blocks.POTTED_POPPY.defaultBlockState(), -4.0F, 3.0F, 0.0F));
       this.handleSpruceDefault((int)Math.floor(entityRenderTable[0]), (int)Math.floor(entityRenderTable[2]));
       this.handleSpruceDefault((int)Math.floor(table[0]), (int)Math.floor(table[2]));
       this.updateCarpetDefault();
-      BlockState with = Blocks.IRON_CHAIN.getDefaultState().with(PillarBlock.AXIS, Axis.Y);
-      BlockState with2 = Blocks.LANTERN.getDefaultState().with(LanternBlock.HANGING, true);
+      BlockState with = Blocks.IRON_CHAIN.defaultBlockState().setValue(RotatedPillarBlock.AXIS, Axis.Y);
+      BlockState with2 = Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true);
 
       for (int defaultValue : new int[]{-3, 2}) {
          this.handle(defaultValue, 6, 4, with);
@@ -208,8 +208,8 @@ public final class StateDefault {
    }
 
    private void updateSpruceDefault() {
-      BlockState defaultState = Blocks.SPRUCE_LOG.getDefaultState();
-      BlockState with = Blocks.SPRUCE_LEAVES.getDefaultState().with(LeavesBlock.PERSISTENT, true);
+      BlockState defaultState = Blocks.SPRUCE_LOG.defaultBlockState();
+      BlockState with = Blocks.SPRUCE_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true);
       this.handle(5, 0, 2, defaultState);
       this.handle(5, 1, 2, defaultState);
       float[] floats = new float[]{0.0F, 2.3F, 1.9F, 1.35F, 0.7F};
@@ -251,13 +251,13 @@ public final class StateDefault {
    }
 
    private void updateDefaultSpruce() {
-      BlockState defaultState = Blocks.SPRUCE_PLANKS.getDefaultState();
-      BlockState with = Blocks.SPRUCE_LOG.getDefaultState().with(PillarBlock.AXIS, Axis.X);
-      BlockState with2 = Blocks.SPRUCE_LOG.getDefaultState().with(PillarBlock.AXIS, Axis.Z);
-      BlockState with3 = Blocks.STRIPPED_SPRUCE_LOG.getDefaultState().with(PillarBlock.AXIS, Axis.Y);
-      BlockState with4 = Blocks.STRIPPED_SPRUCE_LOG.getDefaultState().with(PillarBlock.AXIS, Axis.X);
-      BlockState with5 = Blocks.STRIPPED_SPRUCE_LOG.getDefaultState().with(PillarBlock.AXIS, Axis.Z);
-      BlockState with6 = Blocks.DARK_OAK_LOG.getDefaultState().with(PillarBlock.AXIS, Axis.X);
+      BlockState defaultState = Blocks.SPRUCE_PLANKS.defaultBlockState();
+      BlockState with = Blocks.SPRUCE_LOG.defaultBlockState().setValue(RotatedPillarBlock.AXIS, Axis.X);
+      BlockState with2 = Blocks.SPRUCE_LOG.defaultBlockState().setValue(RotatedPillarBlock.AXIS, Axis.Z);
+      BlockState with3 = Blocks.STRIPPED_SPRUCE_LOG.defaultBlockState().setValue(RotatedPillarBlock.AXIS, Axis.Y);
+      BlockState with4 = Blocks.STRIPPED_SPRUCE_LOG.defaultBlockState().setValue(RotatedPillarBlock.AXIS, Axis.X);
+      BlockState with5 = Blocks.STRIPPED_SPRUCE_LOG.defaultBlockState().setValue(RotatedPillarBlock.AXIS, Axis.Z);
+      BlockState with6 = Blocks.DARK_OAK_LOG.defaultBlockState().setValue(RotatedPillarBlock.AXIS, Axis.X);
       this.handle(-10, -1, -1, 9, -1, 12, defaultState);
       this.handle(-10, 7, -1, 9, 7, 12, defaultState);
       this.handle(-9, 1, -1, 8, 6, -1, with);
@@ -320,19 +320,19 @@ public final class StateDefault {
    }
 
    private void updateDefaultState3() {
-      BlockState with = Blocks.GLASS_PANE.getDefaultState().with(PaneBlock.EAST, true).with(PaneBlock.WEST, true);
-      BlockState with2 = Blocks.STRIPPED_SPRUCE_LOG.getDefaultState().with(PillarBlock.AXIS, Axis.Y);
-      BlockState with3 = Blocks.STRIPPED_SPRUCE_LOG.getDefaultState().with(PillarBlock.AXIS, Axis.X);
+      BlockState with = Blocks.GLASS_PANE.defaultBlockState().setValue(IronBarsBlock.EAST, true).setValue(IronBarsBlock.WEST, true);
+      BlockState with2 = Blocks.STRIPPED_SPRUCE_LOG.defaultBlockState().setValue(RotatedPillarBlock.AXIS, Axis.Y);
+      BlockState with3 = Blocks.STRIPPED_SPRUCE_LOG.defaultBlockState().setValue(RotatedPillarBlock.AXIS, Axis.X);
       this.handle(-3, 1, -1, 2, 4, -1, with);
       this.handle(-4, 1, -1, -4, 4, -1, with2);
       this.handle(3, 1, -1, 3, 4, -1, with2);
       this.handle(-4, 5, -1, 3, 5, -1, with3);
-      BlockState with4 = Blocks.SPRUCE_SLAB.getDefaultState().with(SlabBlock.TYPE, SlabType.TOP);
+      BlockState with4 = Blocks.SPRUCE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP);
       this.handle(-3, 0, 0, 2, 0, 0, with4);
-      BlockState defaultState = Blocks.RED_CARPET.getDefaultState();
+      BlockState defaultState = Blocks.RED_CARPET.defaultBlockState();
 
       for (int i = -3; i <= 2; i++) {
-         this.handle(i, 1, 0, (i & 1) == 0 ? defaultState : Blocks.WHITE_CARPET.getDefaultState());
+         this.handle(i, 1, 0, (i & 1) == 0 ? defaultState : Blocks.WHITE_CARPET.defaultBlockState());
       }
    }
 
@@ -357,9 +357,9 @@ public final class StateDefault {
    }
 
    private void updateCarpetDefault() {
-      BlockState defaultState = Blocks.RED_CARPET.getDefaultState();
-      BlockState defaultState2 = Blocks.WHITE_CARPET.getDefaultState();
-      BlockState defaultState3 = Blocks.GREEN_CARPET.getDefaultState();
+      BlockState defaultState = Blocks.RED_CARPET.defaultBlockState();
+      BlockState defaultState2 = Blocks.WHITE_CARPET.defaultBlockState();
+      BlockState defaultState3 = Blocks.GREEN_CARPET.defaultBlockState();
       BlockState[] blockStates = new BlockState[]{defaultState, defaultState3, defaultState2, defaultState, defaultState, defaultState2, defaultState3, defaultState};
 
       for (int i = -4; i <= 3; i++) {

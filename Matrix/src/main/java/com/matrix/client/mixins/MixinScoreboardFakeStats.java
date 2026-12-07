@@ -1,11 +1,5 @@
 package com.matrix.client.mixins;
 
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.hud.InGameHud;
-import net.minecraft.scoreboard.ScoreboardObjective;
-import net.minecraft.text.StringVisitable;
-import net.minecraft.text.Text;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -13,9 +7,15 @@ import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import com.matrix.client.categories.donutsmp.FakeStats;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.Gui;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
+import net.minecraft.world.scores.Objective;
 import ai.auth.ModuleRegistry;
 
-@Mixin({InGameHud.class})
+@Mixin({Gui.class})
 public class MixinScoreboardFakeStats {
    private static final String SIDEBAR = "renderScoreboardSidebar(Lnet/minecraft/client/gui/DrawContext;Lnet/minecraft/scoreboard/ScoreboardObjective;)V";
 
@@ -23,7 +23,7 @@ public class MixinScoreboardFakeStats {
       method = {"method_1757(Lnet/minecraft/class_332;Lnet/minecraft/class_266;)V"},
       at = {@At("HEAD")}
    )
-   private void matrix_beginSidebar(DrawContext drawContext, ScoreboardObjective scoreboardObjective, CallbackInfo callbackInfo) {
+   private void matrix_beginSidebar(GuiGraphics drawContext, Objective scoreboardObjective, CallbackInfo callbackInfo) {
       FakeStats fs = fakeStats();
       if (fs != null) {
          fs.resetLineCounters();
@@ -39,16 +39,16 @@ public class MixinScoreboardFakeStats {
       ),
       require = 0
    )
-   private int matrix_lineWidth(TextRenderer textRenderer, StringVisitable stringVisitable) {
+   private int matrix_lineWidth(Font textRenderer, FormattedText stringVisitable) {
       FakeStats fs = fakeStats();
-      if (fs != null && stringVisitable instanceof Text t) {
+      if (fs != null && stringVisitable instanceof Component t) {
          try {
-            return textRenderer.getWidth(fs.rewriteLineFirstPass(t));
+            return textRenderer.width(fs.rewriteLineFirstPass(t));
          } catch (Exception e) {
          }
       }
 
-      return textRenderer.getWidth(stringVisitable);
+      return textRenderer.width(stringVisitable);
    }
 
    @ModifyArg(
@@ -61,7 +61,7 @@ public class MixinScoreboardFakeStats {
       index = 1,
       require = 0
    )
-   private Text matrix_lineText(Text matrix_lineText) {
+   private Component matrix_lineText(Component matrix_lineText) {
       FakeStats fs = fakeStats();
       if (fs != null) {
          try {

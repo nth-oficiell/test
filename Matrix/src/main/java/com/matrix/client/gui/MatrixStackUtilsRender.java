@@ -3,15 +3,15 @@ package com.matrix.client.gui;
 import com.matrix.client.render.MatrixRoundedUtils;
 import com.matrix.client.render.MatrixStackUtilsAmount;
 import com.matrix.client.render.VertexConsumerUtilsAmounts;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.util.math.MatrixStack;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.gui.GuiGraphics;
 
 public final class MatrixStackUtilsRender {
 
    private MatrixStackUtilsRender() {
    }
 
-   public static void renderTranslatePop(DrawContext context, String translatePopText, float x, float y, float translatePopFactor, float translatePopValue, boolean translatePopFlag, float x2) {
+   public static void renderTranslatePop(GuiGraphics context, String translatePopText, float x, float y, float translatePopFactor, float translatePopValue, boolean translatePopFlag, float x2) {
       if (!(translatePopValue <= 0.01F) && translatePopText != null && !translatePopText.isEmpty()) {
          float translatePopValue2 = MatrixStackUtilsAmount.getAmount(translatePopText, translatePopFactor);
          float translatePopValue3 = MatrixStackUtilsAmount.getFontRenderer().getAbcdefghijklmnopqrstuvwxyzBrown() * translatePopFactor;
@@ -22,8 +22,8 @@ public final class MatrixStackUtilsRender {
          float translatePopValue8 = translatePopValue3 + translatePopValue5 * 2.0F;
          float matrixPeekValue = translatePopFlag ? x - 7.0F : x - materialFactor + 7.0F;
          float matrixStackValue = y - translatePopValue8 - translatePopValue6;
-         MatrixStack matrixStack = MatrixPeekUtilsRender.getMatrixStack();
-         matrixStack.push();
+         PoseStack matrixStack = MatrixPeekUtilsRender.getMatrixStack();
+         matrixStack.pushPose();
          matrixStack.translate(x, y, 0.0F);
          matrixStack.scale(x2, x2, 1.0F);
          matrixStack.translate(-x, -y, 0.0F);
@@ -47,7 +47,7 @@ public final class MatrixStackUtilsRender {
             MatrixStackUtilsAmount.handlePushScale(translatePopText, matrixPeekValue + translatePopValue4, MatrixStackUtilsAmount.getAmount(matrixStackValue, translatePopValue8, translatePopFactor), translatePopFactor, -12966890);
          } finally {
             MatrixRoundedUtils.handlePanelOverlay(panelOverlay);
-            matrixStack.pop();
+            matrixStack.popPose();
          }
       }
    }

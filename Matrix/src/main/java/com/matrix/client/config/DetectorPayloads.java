@@ -4,25 +4,25 @@ import com.matrix.client.categories.misc.UpdateChecker;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.network.RegistryByteBuf;
-import net.minecraft.network.codec.PacketCodec;
-import net.minecraft.network.packet.CustomPayload;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
 
 public final class DetectorPayloads {
-   public record DetectPayload(String username, String version) implements CustomPayload {
-      public static final CustomPayload.Id<DetectPayload> ID = new CustomPayload.Id<>(Identifier.of("matrixclient", "detect"));
-      public static final PacketCodec<RegistryByteBuf, DetectPayload> CODEC = PacketCodec.of(
+   public record DetectPayload(String username, String version) implements CustomPacketPayload {
+      public static final CustomPacketPayload.Type<DetectPayload> ID = new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath("matrixclient", "detect"));
+      public static final StreamCodec<RegistryFriendlyByteBuf, DetectPayload> CODEC = StreamCodec.ofMember(
          (value, buf) -> {
-            buf.writeString(value.username);
-            buf.writeString(value.version);
+            buf.writeUtf(value.username);
+            buf.writeUtf(value.version);
          },
-         buf -> new DetectPayload(buf.readString(256), buf.readString(64))
+         buf -> new DetectPayload(buf.readUtf(256), buf.readUtf(64))
       );
 
       @Override
-      public CustomPayload.Id<? extends CustomPayload> getId() {
+      public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
          return ID;
       }
    }
@@ -32,22 +32,22 @@ public final class DetectorPayloads {
     * detection only after it received this hello, so a server without the detector sees no payload
     * from the client (it only sees the channel list from Fabric's c:register).
     */
-   public record HelloPayload(String plugin) implements CustomPayload {
-      public static final CustomPayload.Id<HelloPayload> ID = new CustomPayload.Id<>(Identifier.of("matrixclient", "detect"));
-      public static final PacketCodec<RegistryByteBuf, HelloPayload> CODEC = PacketCodec.of(
-         (value, buf) -> buf.writeString(value.plugin),
-         buf -> new HelloPayload(buf.readString(256))
+   public record HelloPayload(String plugin) implements CustomPacketPayload {
+      public static final CustomPacketPayload.Type<HelloPayload> ID = new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath("matrixclient", "detect"));
+      public static final StreamCodec<RegistryFriendlyByteBuf, HelloPayload> CODEC = StreamCodec.ofMember(
+         (value, buf) -> buf.writeUtf(value.plugin),
+         buf -> new HelloPayload(buf.readUtf(256))
       );
 
       @Override
-      public CustomPayload.Id<? extends CustomPayload> getId() {
+      public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
          return ID;
       }
    }
 
-   public record PastePayload(byte[] data) implements CustomPayload {
-      public static final CustomPayload.Id<PastePayload> ID = new CustomPayload.Id<>(Identifier.of("matrixclient", "paste"));
-      public static final PacketCodec<RegistryByteBuf, PastePayload> CODEC = PacketCodec.of(
+   public record PastePayload(byte[] data) implements CustomPacketPayload {
+      public static final CustomPacketPayload.Type<PastePayload> ID = new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath("matrixclient", "paste"));
+      public static final StreamCodec<RegistryFriendlyByteBuf, PastePayload> CODEC = StreamCodec.ofMember(
          (value, buf) -> buf.writeBytes(value.data),
          buf -> {
             byte[] data = new byte[buf.readableBytes()];
@@ -57,28 +57,28 @@ public final class DetectorPayloads {
       );
 
       @Override
-      public CustomPayload.Id<? extends CustomPayload> getId() {
+      public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
          return ID;
       }
    }
 
    /** Asked by the client on join and by the FPS diagnosis: the plugin answers TPS and MSPT. */
-   public record StatsPayload(byte kind) implements CustomPayload {
-      public static final CustomPayload.Id<StatsPayload> ID = new CustomPayload.Id<>(Identifier.of("matrixclient", "stats"));
-      public static final PacketCodec<RegistryByteBuf, StatsPayload> CODEC = PacketCodec.of(
+   public record StatsPayload(byte kind) implements CustomPacketPayload {
+      public static final CustomPacketPayload.Type<StatsPayload> ID = new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath("matrixclient", "stats"));
+      public static final StreamCodec<RegistryFriendlyByteBuf, StatsPayload> CODEC = StreamCodec.ofMember(
          (value, buf) -> buf.writeByte(value.kind),
          buf -> new StatsPayload(buf.readByte())
       );
 
       @Override
-      public CustomPayload.Id<? extends CustomPayload> getId() {
+      public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
          return ID;
       }
    }
 
-   public record StatsResponsePayload(float tps, float mspt) implements CustomPayload {
-      public static final CustomPayload.Id<StatsResponsePayload> ID = new CustomPayload.Id<>(Identifier.of("matrixclient", "stats"));
-      public static final PacketCodec<RegistryByteBuf, StatsResponsePayload> CODEC = PacketCodec.of(
+   public record StatsResponsePayload(float tps, float mspt) implements CustomPacketPayload {
+      public static final CustomPacketPayload.Type<StatsResponsePayload> ID = new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath("matrixclient", "stats"));
+      public static final StreamCodec<RegistryFriendlyByteBuf, StatsResponsePayload> CODEC = StreamCodec.ofMember(
          (value, buf) -> {
             buf.writeFloat(value.tps);
             buf.writeFloat(value.mspt);
@@ -87,23 +87,23 @@ public final class DetectorPayloads {
       );
 
       @Override
-      public CustomPayload.Id<? extends CustomPayload> getId() {
+      public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
          return ID;
       }
    }
 
-   public record PasteStatusPayload(boolean allowed, String reason) implements CustomPayload {
-      public static final CustomPayload.Id<PasteStatusPayload> ID = new CustomPayload.Id<>(Identifier.of("matrixclient", "paste"));
-      public static final PacketCodec<RegistryByteBuf, PasteStatusPayload> CODEC = PacketCodec.of(
+   public record PasteStatusPayload(boolean allowed, String reason) implements CustomPacketPayload {
+      public static final CustomPacketPayload.Type<PasteStatusPayload> ID = new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath("matrixclient", "paste"));
+      public static final StreamCodec<RegistryFriendlyByteBuf, PasteStatusPayload> CODEC = StreamCodec.ofMember(
          (value, buf) -> {
             buf.writeBoolean(value.allowed);
-            buf.writeString(value.reason);
+            buf.writeUtf(value.reason);
          },
-         buf -> new PasteStatusPayload(buf.readBoolean(), buf.readString(256))
+         buf -> new PasteStatusPayload(buf.readBoolean(), buf.readUtf(256))
       );
 
       @Override
-      public CustomPayload.Id<? extends CustomPayload> getId() {
+      public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
          return ID;
       }
    }
@@ -159,8 +159,8 @@ public final class DetectorPayloads {
       }
 
       try {
-         MinecraftClient mc = MinecraftClient.getInstance();
-         String username = mc.getSession().getUsername();
+         Minecraft mc = Minecraft.getInstance();
+         String username = mc.getUser().getName();
          if (username == null || username.isBlank()) {
             return;
          }
@@ -193,8 +193,8 @@ public final class DetectorPayloads {
          return;
       }
 
-      MinecraftClient instance = MinecraftClient.getInstance();
-      if (instance == null || instance.player == null || instance.getNetworkHandler() == null || instance.isInSingleplayer()) {
+      Minecraft instance = Minecraft.getInstance();
+      if (instance == null || instance.player == null || instance.getConnection() == null || instance.isLocalServer()) {
          return;
       }
 
@@ -224,8 +224,8 @@ public final class DetectorPayloads {
       }
 
       pasteAllowed = false;
-      MinecraftClient instance = MinecraftClient.getInstance();
-      if (instance == null || instance.player == null || instance.getNetworkHandler() == null || instance.isInSingleplayer()) {
+      Minecraft instance = Minecraft.getInstance();
+      if (instance == null || instance.player == null || instance.getConnection() == null || instance.isLocalServer()) {
          return;
       }
 

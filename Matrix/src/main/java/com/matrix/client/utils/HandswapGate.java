@@ -2,11 +2,11 @@ package com.matrix.client.utils;
 
 import com.matrix.client.entity.ClientThreadUtils;
 import com.matrix.client.inventory.SelectedInventoryUtils;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
 import com.matrix.client.categories.combat.AutoInventoryTotem;
 import com.matrix.client.utils.ConnectionTimeUtils;
 import com.matrix.client.utils.TrackFlick;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
 import com.matrix.client.utils.BotRunSupervisor;
 import com.matrix.client.utils.TickActionLedger;
 
@@ -33,9 +33,9 @@ public final class HandswapGate {
       } else if (this.level >= this.pauseTime) {
          return "paused";
       } else {
-         MinecraftClient instance = MinecraftClient.getInstance();
-         ClientPlayerEntity player = instance.player;
-         if (player == null || instance.interactionManager == null) {
+         Minecraft instance = Minecraft.getInstance();
+         LocalPlayer player = instance.player;
+         if (player == null || instance.gameMode == null) {
             return "player";
          } else if (!this.player.hasNoInteractThisTick()) {
             return "ledger";
@@ -45,11 +45,11 @@ public final class HandswapGate {
             return "handswap";
          } else if (player.isUsingItem()) {
             return "using";
-         } else if (instance.currentScreen != null) {
+         } else if (instance.screen != null) {
             return "screen";
          } else if (instance.getOverlay() != null) {
             return "overlay";
-         } else if (instance.interactionManager.isBreakingBlock()) {
+         } else if (instance.gameMode.isDestroying()) {
             return "breaking";
          } else if (ConnectionTimeUtils.Outbound.isFlag()) {
             return "held";
@@ -70,7 +70,7 @@ public final class HandswapGate {
    }
 
    public boolean isSlotSelected(int playerSelectedValue) {
-      ClientPlayerEntity player = MinecraftClient.getInstance().player;
+      LocalPlayer player = Minecraft.getInstance().player;
       return player == null ? false : player.getInventory().getSelectedSlot() == playerSelectedValue && this.player.getSelectedSlot() == playerSelectedValue && !this.player.hasUnmanagedSlotChange();
    }
 
@@ -84,10 +84,10 @@ public final class HandswapGate {
    }
 
    public boolean isRotationSynced() {
-      ClientPlayerEntity player = MinecraftClient.getInstance().player;
+      LocalPlayer player = Minecraft.getInstance().player;
       return player != null && this.player.hasSentLookPacket()
-         ? Math.abs(player.getYaw() - this.player.getLastSentYaw()) < 1.0E-4F
-            && Math.abs(player.getPitch() - this.player.getLastSentPitch()) < 1.0E-4F
+         ? Math.abs(player.getYRot() - this.player.getLastSentYaw()) < 1.0E-4F
+            && Math.abs(player.getXRot() - this.player.getLastSentPitch()) < 1.0E-4F
             && ConnectionTimeUtils.getTimeTimeMillis() - ConnectionTimeUtils.getTime() > 100L
          : false;
    }
@@ -96,8 +96,8 @@ public final class HandswapGate {
       if (this.runLevel != BotRunSupervisor.Level.RUN) {
          return "level";
       } else {
-         MinecraftClient instance = MinecraftClient.getInstance();
-         ClientPlayerEntity player = instance.player;
+         Minecraft instance = Minecraft.getInstance();
+         LocalPlayer player = instance.player;
          if (player == null) {
             return "player";
          } else if (!this.player.hasNoInteractOrSlotChange()) {
@@ -106,7 +106,7 @@ public final class HandswapGate {
             return "handswap";
          } else if (player.isUsingItem()) {
             return "using";
-         } else if (instance.currentScreen != null) {
+         } else if (instance.screen != null) {
             return "screen";
          } else if (instance.getOverlay() != null) {
             return "overlay";

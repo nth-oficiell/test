@@ -1,7 +1,7 @@
 package com.matrix.client.utils;
 
 import com.matrix.client.world.ElseBuilder;
-import net.minecraft.block.BlockState;
+import net.minecraft.world.level.block.state.BlockState;
 import com.matrix.client.utils.Time;
 
 public final class ElseContextUtils {

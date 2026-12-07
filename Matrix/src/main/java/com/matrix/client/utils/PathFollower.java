@@ -1,14 +1,14 @@
 package com.matrix.client.utils;
 
 import java.util.List;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.AStarPathfinder;
 
 public final class PathFollower {
    private int currentNodeIndex = -1;
    private List<AStarPathfinder.Node> currentPath;
 
-   private static int findStartIndex(List<AStarPathfinder.Node> list, Vec3d vec) {
+   private static int findStartIndex(List<AStarPathfinder.Node> list, Vec3 vec) {
       int pathSize = list.size();
       if (pathSize < 2) {
          return pathSize;
@@ -36,7 +36,7 @@ public final class PathFollower {
       return Math.hypot(gapFeetValue - (gapFeetValue3 + gapFeetFactor * gapFeetFactor3), gapFeetValue2 - (gapFeetValue4 + gapFeetFactor2 * gapFeetFactor3));
    }
 
-   public static boolean isTraceable(AStarPathfinder.World world, Vec3d vec, Vec3d vec2, boolean gapFeetFlag, double gapFeetValue, int gapFeetValue2) {
+   public static boolean isTraceable(AStarPathfinder.World world, Vec3 vec, Vec3 vec2, boolean gapFeetFlag, double gapFeetValue, int gapFeetValue2) {
       return !Double.isNaN(traceGroundHeight(world, vec, vec2, gapFeetFlag, gapFeetValue, gapFeetValue2));
    }
 
@@ -49,7 +49,7 @@ public final class PathFollower {
       this.currentNodeIndex = -1;
    }
 
-   public static double traceGroundHeight(AStarPathfinder.World world, Vec3d vec, Vec3d vec2, boolean gapFeetFlag, double gapFeetBound, int gapFeetValue) {
+   public static double traceGroundHeight(AStarPathfinder.World world, Vec3 vec, Vec3 vec2, boolean gapFeetFlag, double gapFeetBound, int gapFeetValue) {
       if (world != null && vec != null && vec2 != null && isFinitePosition(vec) && isFinitePosition(vec2)) {
          double deltaX = vec2.x - vec.x;
          double deltaZ = vec2.z - vec.z;
@@ -115,8 +115,8 @@ public final class PathFollower {
    private boolean shouldJump(
       AStarPathfinder.Node node,
       AStarPathfinder.Node node2,
-      Vec3d vec,
-      Vec3d vec2,
+      Vec3 vec,
+      Vec3 vec2,
       boolean gapFeetFlag,
       boolean gapFeetFlag2,
       boolean gapFeetFlag3,
@@ -142,7 +142,7 @@ public final class PathFollower {
       }
    }
 
-   static double getDistanceToExitEdge(Vec3d vec, AStarPathfinder.Node node, int gapFeetLimit, int gapFeetLimit2) {
+   static double getDistanceToExitEdge(Vec3 vec, AStarPathfinder.Node node, int gapFeetLimit, int gapFeetLimit2) {
       if (gapFeetLimit > 0) {
          return node.x() + 1.0 - vec.x;
       } else if (gapFeetLimit < 0) {
@@ -154,7 +154,7 @@ public final class PathFollower {
       }
    }
 
-   private static boolean hasReachedNode(AStarPathfinder.Node node, Vec3d vec, boolean feetDropFlag) {
+   private static boolean hasReachedNode(AStarPathfinder.Node node, Vec3 vec, boolean feetDropFlag) {
       double hypot = Math.hypot(node.centerX() - vec.x, node.centerZ() - vec.z);
       return hypot <= 0.35 && vec.y >= node.feetY() - 0.6
          ? true
@@ -165,7 +165,7 @@ public final class PathFollower {
       return this.currentPath;
    }
 
-   private void advanceNodeIndex(List<AStarPathfinder.Node> list, Vec3d vec, boolean gapFeetFlag) {
+   private void advanceNodeIndex(List<AStarPathfinder.Node> list, Vec3 vec, boolean gapFeetFlag) {
       int ongroundSize = list.size();
 
       while (this.currentNodeIndex < ongroundSize) {
@@ -193,11 +193,11 @@ public final class PathFollower {
       }
    }
 
-   private static boolean isFinitePosition(Vec3d vec) {
+   private static boolean isFinitePosition(Vec3 vec) {
       return Double.isFinite(vec.x) && Double.isFinite(vec.y) && Double.isFinite(vec.z);
    }
 
-   static double getDistanceToEntryEdge(Vec3d vec, AStarPathfinder.Node node, AStarPathfinder.Node node2) {
+   static double getDistanceToEntryEdge(Vec3 vec, AStarPathfinder.Node node, AStarPathfinder.Node node2) {
       int signum = Integer.signum(node2.x() - node.x());
       int signum2 = Integer.signum(node2.z() - node.z());
       if (signum > 0) {
@@ -211,7 +211,7 @@ public final class PathFollower {
       }
    }
 
-   public static boolean canWalkStraightTo(AStarPathfinder.World world, Vec3d vec, Vec3d vec2, boolean gapFeetFlag, double gapFeetValue, int gapFeetValue2) {
+   public static boolean canWalkStraightTo(AStarPathfinder.World world, Vec3 vec, Vec3 vec2, boolean gapFeetFlag, double gapFeetValue, int gapFeetValue2) {
       double vecHashValue = traceGroundHeight(world, vec, vec2, gapFeetFlag, gapFeetValue, gapFeetValue2);
       if (Double.isNaN(vecHashValue)) {
          return false;
@@ -228,14 +228,14 @@ public final class PathFollower {
       return this.currentNodeIndex;
    }
 
-   private static double getSegmentCost(List<AStarPathfinder.Node> list, int index, Vec3d vec) {
+   private static double getSegmentCost(List<AStarPathfinder.Node> list, int index, Vec3 vec) {
       AStarPathfinder.Node node = (AStarPathfinder.Node)list.get(index - 1);
       AStarPathfinder.Node aStarPathfinderNode = (AStarPathfinder.Node)list.get(index);
       return distanceToSegment(vec.x, vec.z, node.centerX(), node.centerZ(), aStarPathfinderNode.centerX(), aStarPathfinderNode.centerZ())
          + 0.5 * Math.min(Math.abs(vec.y - node.feetY()), Math.abs(vec.y - aStarPathfinderNode.feetY()));
    }
 
-   private int getLookaheadIndex(List<AStarPathfinder.Node> list, Vec3d vec, AStarPathfinder.World world, int feetBound) {
+   private int getLookaheadIndex(List<AStarPathfinder.Node> list, Vec3 vec, AStarPathfinder.World world, int feetBound) {
       int pathSize = list.size();
       if (isPreciseMove(((AStarPathfinder.Node)list.get(this.currentNodeIndex)).move())) {
          return this.currentNodeIndex;
@@ -251,7 +251,7 @@ public final class PathFollower {
 
          for (int i = feetValue; i > this.currentNodeIndex; i--) {
             AStarPathfinder.Node aStarPathfinderNode = (AStarPathfinder.Node)list.get(i);
-            if (canWalkStraightTo(world, vec, new Vec3d(aStarPathfinderNode.centerX(), aStarPathfinderNode.feetY(), aStarPathfinderNode.centerZ()), true, 16.0, gapFeetValue)) {
+            if (canWalkStraightTo(world, vec, new Vec3(aStarPathfinderNode.centerX(), aStarPathfinderNode.feetY(), aStarPathfinderNode.centerZ()), true, 16.0, gapFeetValue)) {
                return i;
             }
          }
@@ -260,12 +260,12 @@ public final class PathFollower {
       }
    }
 
-   private static boolean hasCollisionAboveHead(AStarPathfinder.World world, Vec3d vec) {
+   private static boolean hasCollisionAboveHead(AStarPathfinder.World world, Vec3 vec) {
       return world == null ? false : world.hasCollision((int)Math.floor(vec.x), AStarPathfinder.toBlockY(vec.y) + 2, (int)Math.floor(vec.z));
    }
 
    public PathFollower.Cmd computeCommand(
-      List<AStarPathfinder.Node> items, Vec3d vec, Vec3d vec2, boolean gapFlag, boolean gapFlag2, boolean gapFlag3, AStarPathfinder.World world, int gapValue
+      List<AStarPathfinder.Node> items, Vec3 vec, Vec3 vec2, boolean gapFlag, boolean gapFlag2, boolean gapFlag3, AStarPathfinder.World world, int gapValue
    ) {
       if (items != null && !items.isEmpty() && vec != null) {
          int collidedSize = items.size();

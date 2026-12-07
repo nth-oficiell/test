@@ -1,21 +1,21 @@
 package com.matrix.client.utils;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.item.Items;
-import net.minecraft.util.math.Vec3d;
 import com.matrix.client.utils.PathFollower;
 import com.matrix.client.utils.PlayerCombatState;
 import com.matrix.client.utils.PreferAnchorData;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.PathfindingWorldAdapter;
 import com.matrix.client.utils.AnchorRoutePlanner;
 import com.matrix.client.utils.HunterBody;
 
 public final class SurfaceWalker {
-   private final MinecraftClient client = MinecraftClient.getInstance();
+   private final Minecraft client = Minecraft.getInstance();
    private final HunterBody hunterBody;
    private int unreachableTickCount;
-   private Vec3d currentTarget;
+   private Vec3 currentTarget;
    private final WalkerSurface stuckDetector;
    private int strafeDirection;
    private AnchorRoutePlanner pathfinder;
@@ -27,25 +27,25 @@ public final class SurfaceWalker {
       this.hunterBody = hunterBody;
    }
 
-   public SurfaceWalker.Walk walkToward(long vecHashValue, Vec3d vec3d, boolean vecHashFlag) {
-      ClientPlayerEntity player = this.client.player;
+   public SurfaceWalker.Walk walkToward(long vecHashValue, Vec3 vec3d, boolean vecHashFlag) {
+      LocalPlayer player = this.client.player;
       if (player != null && vec3d != null) {
          if (this.pathfinder == null) {
             this.pathfinder = AnchorRoutePlanner.create(null, null);
          }
 
-         if (this.currentTarget == null || this.currentTarget.squaredDistanceTo(vec3d) > 4.0) {
+         if (this.currentTarget == null || this.currentTarget.distanceToSqr(vec3d) > 4.0) {
             this.currentTarget = vec3d;
             this.stuckDetector.updateFlagWalkerSurfaceActive();
             this.unreachableTickCount = 0;
          }
 
-         Vec3d entityPos = player.getEntityPos();
+         Vec3 entityPos = player.position();
          double hypot = Math.hypot(vec3d.x - entityPos.x, vec3d.z - entityPos.z);
          if (hypot <= 1.2 && Math.abs(vec3d.y - entityPos.y) <= 1.5) {
             return SurfaceWalker.Walk.ARRIVED;
          } else {
-            boolean vecHashFlag2 = player.getOffHandStack().isOf(Items.TOTEM_OF_UNDYING) || player.getMainHandStack().isOf(Items.TOTEM_OF_UNDYING);
+            boolean vecHashFlag2 = player.getOffhandItem().is(Items.TOTEM_OF_UNDYING) || player.getMainHandItem().is(Items.TOTEM_OF_UNDYING);
             this.pathfinder
                .setImmuneFireData(
                   new PlayerCombatState(
@@ -53,8 +53,8 @@ public final class SurfaceWalker {
                      vecHashFlag2,
                      PathfindingWorldAdapter.getArmorProtectionScore(player),
                      -1,
-                     player.isFireImmune(),
-                     player.getHungerManager().getFoodLevel(),
+                     player.fireImmune(),
+                     player.getFoodData().getFoodLevel(),
                      player.isUsingItem(),
                      0,
                      2
@@ -70,7 +70,7 @@ public final class SurfaceWalker {
                x = vec3d.z - entityPos.z;
             } else {
                PathFollower.Cmd searchingRouted = this.pathfinder
-                  .computeWalkCommand(vecHashValue, entityPos, player.getVelocity(), player.isOnGround(), player.horizontalCollision, player.isTouchingWater(), cell);
+                  .computeWalkCommand(vecHashValue, entityPos, player.getDeltaMovement(), player.onGround(), player.horizontalCollision, player.isInWater(), cell);
                if (searchingRouted == null) {
                   return SurfaceWalker.Walk.STUCK;
                }
@@ -93,7 +93,7 @@ public final class SurfaceWalker {
                hungerTouchingFlag = vecHashFlag || searchingRouted.sprint();
             }
 
-            WalkerSurface.Advice noneFlag = this.stuckDetector.getNoneFlag(true, entityPos.x, entityPos.z, hypot, player.horizontalCollision, player.isOnGround());
+            WalkerSurface.Advice noneFlag = this.stuckDetector.getNoneFlag(true, entityPos.x, entityPos.z, hypot, player.horizontalCollision, player.onGround());
             switch (noneFlag) {
                case JUMP:
                   jump3 = true;
@@ -130,7 +130,7 @@ public final class SurfaceWalker {
                this.strafeTicksLeft = 0;
             }
 
-            if (player.isTouchingWater()) {
+            if (player.isInWater()) {
                jump3 = true;
             }
 
@@ -146,15 +146,15 @@ public final class SurfaceWalker {
       return this.pathfinder == null ? "-" : this.pathfinder.getRouteMode().name();
    }
 
-   private boolean canStrafeSideways(ClientPlayerEntity player, Vec3d vec, int hashYawFactor) {
-      double angle = Math.toRadians(player.getYaw());
+   private boolean canStrafeSideways(LocalPlayer player, Vec3 vec, int hashYawFactor) {
+      double angle = Math.toRadians(player.getYRot());
       double hashYawValue = Math.cos(angle) * hashYawFactor;
       double hashYawValue2 = Math.sin(angle) * hashYawFactor;
-      Vec3d vec3d = new Vec3d(vec.x + hashYawValue * 2.0, vec.y, vec.z + hashYawValue2 * 2.0);
+      Vec3 vec3d = new Vec3(vec.x + hashYawValue * 2.0, vec.y, vec.z + hashYawValue2 * 2.0);
       return PathFollower.isTraceable(this.registryHash, vec, vec3d, true, 2.0, Math.min(this.pathfinder.getMaxDrop(), 3));
    }
 
-   private int chooseStrafeDirection(ClientPlayerEntity player, Vec3d vec) {
+   private int chooseStrafeDirection(LocalPlayer player, Vec3 vec) {
       if (this.canStrafeSideways(player, vec, 1)) {
          return 4;
       } else {

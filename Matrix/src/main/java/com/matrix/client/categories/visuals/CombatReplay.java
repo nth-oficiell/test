@@ -14,9 +14,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.client.network.OtherClientPlayerEntity;
-import net.minecraft.entity.Entity.RemovalReason;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.player.RemotePlayer;
+import net.minecraft.world.entity.Entity.RemovalReason;
 
 /**
  * Records the last minute of combat around you (positions and rotations of the players you
@@ -34,7 +34,7 @@ public class CombatReplay extends Module {
    private final ButtonBase replay = new ButtonBase("Replay", "Replay the recorded minute", "Play", this::replayRecording);
    private final List<Frame> frames = new ArrayList<>();
    private final List<Frame> clip = new ArrayList<>();
-   private final Map<String, OtherClientPlayerEntity> ghosts = new HashMap<>();
+   private final Map<String, RemotePlayer> ghosts = new HashMap<>();
    private double cursor;
    private boolean playing;
    private boolean wasDead;
@@ -60,21 +60,21 @@ public class CombatReplay extends Module {
 
    @Override
    protected void onReset() {
-      if (mc.player == null || mc.world == null) {
+      if (mc.player == null || mc.level == null) {
          this.stop();
          this.frames.clear();
          this.clip.clear();
          return;
       }
 
-      if (this.world != mc.world) {
-         this.world = mc.world;
+      if (this.world != mc.level) {
+         this.world = mc.level;
          this.frames.clear();
          this.clip.clear();
          this.stop();
       }
 
-      boolean dead = mc.player.isDead() || mc.player.getHealth() <= 0.0F;
+      boolean dead = mc.player.isDeadOrDying() || mc.player.getHealth() <= 0.0F;
 
       if (this.playing) {
          this.step();
@@ -99,12 +99,12 @@ public class CombatReplay extends Module {
       List<State> states = new ArrayList<>();
       int tracked = 0;
 
-      for (AbstractClientPlayerEntity player : mc.world.getPlayers()) {
+      for (AbstractClientPlayer player : mc.level.players()) {
          if (player == mc.player || tracked >= MAX_TRACKED) {
             continue;
          }
 
-         if (player.squaredDistanceTo(mc.player) > TRACK_RANGE * TRACK_RANGE) {
+         if (player.distanceToSqr(mc.player) > TRACK_RANGE * TRACK_RANGE) {
             continue;
          }
 
@@ -114,9 +114,9 @@ public class CombatReplay extends Module {
                player.getX(),
                player.getY(),
                player.getZ(),
-               player.getYaw(),
-               player.getPitch(),
-               player.isSneaking()
+               player.getYRot(),
+               player.getXRot(),
+               player.isShiftKeyDown()
             )
          );
          tracked++;
@@ -126,7 +126,7 @@ public class CombatReplay extends Module {
    }
 
    private void replayRecording() {
-      if (mc.world == null) {
+      if (mc.level == null) {
          return;
       }
 
@@ -134,7 +134,7 @@ public class CombatReplay extends Module {
    }
 
    private void startPlayback(List<Frame> source) {
-      if (mc.world == null || source.size() < 10) {
+      if (mc.level == null || source.size() < 10) {
          return;
       }
 
@@ -166,31 +166,31 @@ public class CombatReplay extends Module {
    }
 
    private void applyFrame(Frame frame) {
-      if (mc.world == null) {
+      if (mc.level == null) {
          return;
       }
 
       Set<String> present = new HashSet<>();
-      boolean hidden = this.hideFirstPerson.isEnabled() && mc.options.getPerspective().isFirstPerson();
+      boolean hidden = this.hideFirstPerson.isEnabled() && mc.options.getCameraType().isFirstPerson();
 
       for (State state : frame.states) {
          present.add(state.name);
-         OtherClientPlayerEntity ghost = this.ghosts.get(state.name);
+         RemotePlayer ghost = this.ghosts.get(state.name);
          if (ghost == null) {
-            ghost = new OtherClientPlayerEntity(mc.world, new GameProfile(UUID.randomUUID(), state.name));
-            mc.world.addEntity(ghost);
+            ghost = new RemotePlayer(mc.level, new GameProfile(UUID.randomUUID(), state.name));
+            mc.level.addEntity(ghost);
             this.ghosts.put(state.name, ghost);
          }
 
-         ghost.setPosition(state.x, state.y, state.z);
-         ghost.setYaw(state.yaw);
-         ghost.setPitch(state.pitch);
-         ghost.setHeadYaw(state.yaw);
-         ghost.setSneaking(state.sneaking);
+         ghost.setPos(state.x, state.y, state.z);
+         ghost.setYRot(state.yaw);
+         ghost.setXRot(state.pitch);
+         ghost.setYHeadRot(state.yaw);
+         ghost.setShiftKeyDown(state.sneaking);
          ghost.setInvisible(hidden);
       }
 
-      for (Map.Entry<String, OtherClientPlayerEntity> entry : this.ghosts.entrySet()) {
+      for (Map.Entry<String, RemotePlayer> entry : this.ghosts.entrySet()) {
          if (!present.contains(entry.getKey())) {
             entry.getValue().setInvisible(true);
          }
@@ -198,9 +198,9 @@ public class CombatReplay extends Module {
    }
 
    private void stop() {
-      if (mc.world != null) {
-         for (OtherClientPlayerEntity ghost : this.ghosts.values()) {
-            mc.world.removeEntity(ghost.getId(), RemovalReason.DISCARDED);
+      if (mc.level != null) {
+         for (RemotePlayer ghost : this.ghosts.values()) {
+            mc.level.removeEntity(ghost.getId(), RemovalReason.DISCARDED);
          }
       }
 

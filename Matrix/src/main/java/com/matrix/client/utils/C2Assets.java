@@ -8,13 +8,13 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.Identifier;
 import com.matrix.client.utils.C2Knife;
 import com.matrix.client.utils.C2PackAudio;
 import com.matrix.client.utils.C2Model;
 
 final class C2Assets {
-   static final Identifier identifier = Identifier.of("matrixclient", "c2visuals/butterfly/texture.png");
+   static final Identifier identifier = Identifier.fromNamespaceAndPath("matrixclient", "c2visuals/butterfly/texture.png");
    private static final ExecutorService threadExecutor = Executors.newSingleThreadExecutor(runnable -> {
       Thread thread = new Thread(runnable, "Matrix C2 knife loader");
       thread.setDaemon(true);
@@ -128,12 +128,12 @@ final class C2Assets {
          if (!C2Model.canFlag(animationJson.texture())) {
             throw new IOException("Missing knife texture " + animationJson.texture());
          } else {
-            Identifier of = Identifier.of("matrixclient", animationJson.texture());
+            Identifier of = Identifier.fromNamespaceAndPath("matrixclient", animationJson.texture());
             Identifier of2 = null;
             if (c2Knife.isAnnihilatorYellowFlag()) {
                String substringOffset = animationJson.texture().substring(0, animationJson.texture().length() - 4) + "_s.png";
                if (C2Model.canFlag(substringOffset)) {
-                  of2 = Identifier.of("matrixclient", substringOffset);
+                  of2 = Identifier.fromNamespaceAndPath("matrixclient", substringOffset);
                }
             }
 

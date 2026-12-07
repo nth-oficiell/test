@@ -2,18 +2,18 @@ package com.matrix.client.entity;
 
 import com.matrix.client.world.BlockStateUtilsDirections;
 import com.matrix.client.world.PosBlockUtilsBonus;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.BowGappleType;
 
 public record VecBlockingData(
    int id,
    String name,
    LivingEntity entity,
-   Vec3d pos,
-   Vec3d serverPos,
-   Vec3d velocity,
-   Vec3d eye,
+   Vec3 pos,
+   Vec3 serverPos,
+   Vec3 velocity,
+   Vec3 eye,
    boolean onGround,
    double distance,
    boolean visible,
@@ -39,7 +39,7 @@ public record VecBlockingData(
    BlockStateUtilsDirections.Hole hole,
    double strafeRate,
    double sigma,
-   Vec3d lateral,
+   Vec3 lateral,
    boolean immune
 ) {
    public boolean isHoleSides() {

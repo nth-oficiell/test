@@ -2,12 +2,12 @@ package com.matrix.client.utils;
 
 import java.util.Arrays;
 import java.util.List;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.Arm;
-import net.minecraft.util.Hand;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
 import com.matrix.client.utils.C2Assets;
 import com.matrix.client.utils.C2Model;
 import com.matrix.client.utils.C2Knife;
@@ -20,10 +20,10 @@ import com.matrix.client.utils.C2Butterfly;
 public final class C2Animator {
    private static C2Assets.Loaded loaded;
    private static C2Model.Clip clip2StaticIdle;
-   private static AbstractClientPlayerEntity player;
+   private static AbstractClientPlayer player;
    private static float[] clone;
    private static float[] staticIdleAmounts;
-   private static Arm mainArm;
+   private static HumanoidArm mainArm;
    private static ItemStack empty = ItemStack.EMPTY;
    private static int staticIdleCount;
    private static long lastNanoTime;
@@ -48,15 +48,15 @@ public final class C2Animator {
       return loaded == null ? null : loaded.knife();
    }
 
-   public static boolean canStaticLoaded(LivingEntity livingEntity, Hand hand) {
-      MinecraftClient instance = MinecraftClient.getInstance();
+   public static boolean canStaticLoaded(LivingEntity livingEntity, InteractionHand hand) {
+      Minecraft instance = Minecraft.getInstance();
       return livingEntity == instance.player
-            && instance.currentScreen == null
-            && instance.isWindowFocused()
-            && hand == Hand.MAIN_HAND
-            && C2Renderer.canRiptidePerspective(instance.player, hand, instance.player.getStackInHand(hand))
+            && instance.screen == null
+            && instance.isWindowActive()
+            && hand == InteractionHand.MAIN_HAND
+            && C2Renderer.canRiptidePerspective(instance.player, hand, instance.player.getItemInHand(hand))
             && isPlayerArm()
-         ? canStaticIdle(C2Clips.formatMeleeUnmodifiable(loaded.knife(), loaded.model(), instance.options.useKey.isPressed(), staticLoadedCount++))
+         ? canStaticIdle(C2Clips.formatMeleeUnmodifiable(loaded.knife(), loaded.model(), instance.options.keyUse.isDown(), staticLoadedCount++))
          : false;
    }
 
@@ -138,10 +138,10 @@ public final class C2Animator {
       return clip2StaticIdle != null && clip2StaticIdle.name().startsWith("inspect");
    }
 
-   public static void handleHandFocused(MinecraftClient client, boolean handFocusedFlag) {
-      if (client.player != null && C2Renderer.canRiptidePerspective(client.player, Hand.MAIN_HAND, client.player.getMainHandStack())) {
+   public static void handleHandFocused(Minecraft client, boolean handFocusedFlag) {
+      if (client.player != null && C2Renderer.canRiptidePerspective(client.player, InteractionHand.MAIN_HAND, client.player.getMainHandItem())) {
          isPlayerArm();
-         if (client.currentScreen == null && client.isWindowFocused()) {
+         if (client.screen == null && client.isWindowActive()) {
             if (handFocusedFlag) {
                updateStaticLoaded();
             }
@@ -195,7 +195,7 @@ public final class C2Animator {
    }
 
    private static boolean isPlayerArm() {
-      MinecraftClient instance = MinecraftClient.getInstance();
+      Minecraft instance = Minecraft.getInstance();
       if (instance.player == null) {
          return false;
       } else {
@@ -207,13 +207,13 @@ public final class C2Animator {
                || player != instance.player
                || selectedSlot != instance.player.getInventory().getSelectedSlot()
                || mainArm != instance.player.getMainArm()
-               || !ItemStack.areItemsEqual(empty, instance.player.getMainHandStack())) {
+               || !ItemStack.isSameItem(empty, instance.player.getMainHandItem())) {
                updateStaticIdleLoaded();
                loaded = supplyAsync;
                player = instance.player;
                selectedSlot = player.getInventory().getSelectedSlot();
                mainArm = player.getMainArm();
-               empty = player.getMainHandStack().copy();
+               empty = player.getMainHandItem().copy();
                staticIdleText = C2Clips.formatStaticIdle(supplyAsync.knife(), supplyAsync.model());
                staticIdleAmounts = loaded.model().getBonesMeshMeshModelBones();
                clone = (float[])staticIdleAmounts.clone();
@@ -228,9 +228,9 @@ public final class C2Animator {
    }
 
    public static void updateStaticLoaded() {
-      MinecraftClient instance = MinecraftClient.getInstance();
+      Minecraft instance = Minecraft.getInstance();
       if (instance.player != null
-         && C2Renderer.canRiptidePerspective(instance.player, Hand.MAIN_HAND, instance.player.getMainHandStack())
+         && C2Renderer.canRiptidePerspective(instance.player, InteractionHand.MAIN_HAND, instance.player.getMainHandItem())
          && isPlayerArm()
          && !isInspectClip()) {
          List unmodifiable = C2Clips.getUnmodifiable(loaded.knife(), loaded.model());

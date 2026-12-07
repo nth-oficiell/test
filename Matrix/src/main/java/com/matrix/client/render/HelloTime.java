@@ -7,11 +7,11 @@ import com.matrix.client.gui.VertexGuiUtils;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Objects;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.render.VertexConsumer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 import com.matrix.client.categories.misc.NameProtect;
 import com.matrix.client.utils.IconsPngType;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 
 public class HelloTime {
    private IconsPngType iconsPngType;
@@ -83,7 +83,7 @@ public class HelloTime {
       }
    }
 
-   public void renderAmountTime(DrawContext context, int helloValue, int heightValue, float modulesClearValue) {
+   public void renderAmountTime(GuiGraphics context, int helloValue, int heightValue, float modulesClearValue) {
       if (this.helloActive) {
          VertexTextureFont fontRenderer = MatrixClient.fontRenderer();
          long nanoTime = System.nanoTime();
@@ -185,7 +185,7 @@ public class HelloTime {
       int helloValue = value + value3 - 150 - 8;
       int helloValue2 = value2 + 5;
       this.clearIcons = new ClearIcons(helloValue, helloValue2, 150, 18);
-      int identityHashCode = System.identityHashCode(MinecraftClient.getInstance().currentScreen);
+      int identityHashCode = System.identityHashCode(Minecraft.getInstance().screen);
       boolean timeFlag = ENTRANCE.isTimeFlag();
       if (identityHashCode != hashCode || timeFlag) {
          hashCode = identityHashCode;
@@ -355,7 +355,7 @@ public class HelloTime {
 
       this.helloPngActive = this.resultsModuleActive;
       int value = this.resultsModuleActive ? 2 : (this.iconsPngTypeHelloPng != null && nanoTime < this.nanoTimeHelloPng ? 1 : 0);
-      String helloText = value == 0 ? NameProtect.getString(MinecraftClient.getInstance().getSession().getUsername()) : null;
+      String helloText = value == 0 ? NameProtect.getString(Minecraft.getInstance().getUser().getName()) : null;
       int helloValue = value == 1 && this.iconsPngTypeHelloPng == IconsPngType.SOCIALS ? FriendNameStore.getFriendCount() : 0;
       if (value != this.helloPngValue
          || this.iconsPngTypeHelloPng != this.helloPngIconsPngType

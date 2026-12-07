@@ -19,22 +19,22 @@ import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.item.Items;
-import net.minecraft.text.Text;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.chunk.ChunkSection;
-import net.minecraft.world.chunk.WorldChunk;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import ai.auth.Module;
 import com.matrix.client.utils.IconsPngType;
+import com.mojang.blaze3d.vertex.PoseStack;
 
 public class NetheriteFinder extends Module {
    static final String VIEW_MODE_BOX = "Box";
@@ -71,7 +71,7 @@ public class NetheriteFinder extends Module {
                      + (int)((debrisBox.minY() + debrisBox.maxY()) / 2.0)
                      + " "
                      + (int)((debrisBox.minZ() + debrisBox.maxZ()) / 2.0);
-               mc.player.sendMessage(Text.literal("\u00a7aAncient Debris found! \u00a7f" + debrisAncientText), false);
+               mc.player.displayClientMessage(Component.literal("\u00a7aAncient Debris found! \u00a7f" + debrisAncientText), false);
                debrisAncientCounter++;
             }
          }
@@ -84,17 +84,17 @@ public class NetheriteFinder extends Module {
 
    @Override
    protected void onRender3D(QueueCommand queueCommand) {
-      if (mc.world != null && mc.player != null) {
+      if (mc.level != null && mc.player != null) {
          String formatText = this.viewMode.getCurrentOption();
          boolean block = shouldDrawBoxes(formatText);
-         Vec3d cameraPos = mc.gameRenderer.getCamera().getCameraPos();
+         Vec3 cameraPos = mc.gameRenderer.getMainCamera().position();
          double x = mc.player.getX();
          double y = mc.player.getY();
          double z = mc.player.getZ();
-         MatrixStack matrices = queueCommand.matrices;
-         matrices.push();
+         PoseStack matrices = queueCommand.matrices;
+         matrices.pushPose();
          matrices.translate(-cameraPos.x, -cameraPos.y, -cameraPos.z);
-         Matrix4f positionMatrix = matrices.peek().getPositionMatrix();
+         Matrix4f positionMatrix = matrices.last().pose();
          int netheriteFinderValue = packColor(255, 60, 255, 90);
          int packColor2 = packColor(235, 80, 220, 255);
          int packColor3 = packColor(150, 60, 150, 200);
@@ -142,8 +142,8 @@ public class NetheriteFinder extends Module {
          }
 
          for (Entity entity : FrameSnapshot.entities()) {
-            if (entity instanceof ItemEntity itemEntity && itemEntity.getStack().isOf(Items.ANCIENT_DEBRIS)) {
-               Box boundingBox = itemEntity.getBoundingBox();
+            if (entity instanceof ItemEntity itemEntity && itemEntity.getItem().is(Items.ANCIENT_DEBRIS)) {
+               AABB boundingBox = itemEntity.getBoundingBox();
                VertexBuilderUtils.handle(
                   positionMatrix, (float)boundingBox.minX, (float)boundingBox.minY, (float)boundingBox.minZ, (float)boundingBox.maxX, (float)boundingBox.maxY, (float)boundingBox.maxZ, netheriteFinderValue, 3.0F
                );
@@ -153,7 +153,7 @@ public class NetheriteFinder extends Module {
             }
          }
 
-         matrices.pop();
+         matrices.popPose();
          VertexBuilderUtils.updateDrawImmediate();
       }
    }
@@ -223,8 +223,8 @@ public class NetheriteFinder extends Module {
 
    @Override
    protected void onReset() {
-      if (mc.world != null && mc.player != null) {
-         int hashCode = System.identityHashCode(mc.world);
+      if (mc.level != null && mc.player != null) {
+         int hashCode = System.identityHashCode(mc.level);
          if (hashCode != this.worldIdentityHash) {
             this.worldIdentityHash = hashCode;
             this.debrisBoxes = List.of();
@@ -246,13 +246,13 @@ public class NetheriteFinder extends Module {
                   double y = mc.player.getY();
                   double z = mc.player.getZ();
                   var arrayList = new ArrayList();
-                  int iIiValue = mc.options.getViewDistance().getValue();
-                  ChunkPos chunkPos = mc.player.getChunkPos();
+                  int iIiValue = mc.options.renderDistance().get();
+                  ChunkPos chunkPos = mc.player.chunkPosition();
 
                   for (int i = chunkPos.x - iIiValue; i <= chunkPos.x + iIiValue; i++) {
                      for (int j = chunkPos.z - iIiValue; j <= chunkPos.z + iIiValue; j++) {
-                        if (mc.world.isChunkLoaded(i, j)) {
-                           arrayList.add(mc.world.getChunk(i, j));
+                        if (mc.level.hasChunk(i, j)) {
+                           arrayList.add(mc.level.getChunk(i, j));
                         }
                      }
                   }
@@ -292,11 +292,11 @@ public class NetheriteFinder extends Module {
    }
 
    private static NetheriteFinder.ScanResult scanChunks(
-      List<WorldChunk> list, boolean sectionFlag, int sectionBound, double sectionValue, double y, double z
+      List<LevelChunk> list, boolean sectionFlag, int sectionBound, double sectionValue, double y, double z
    ) {
       var hashMap = new HashMap();
 
-      for (WorldChunk worldChunk : list) {
+      for (LevelChunk worldChunk : list) {
          hashMap.put(worldChunk.getPos().toLong(), worldChunk);
       }
 
@@ -306,26 +306,26 @@ public class NetheriteFinder extends Module {
       int sectionTotal = 0;
       int sectionTotal2 = 0;
 
-      for (WorldChunk worldChunk2 : list) {
-         ChunkSection[] sectionArray = worldChunk2.getSectionArray();
-         int bottomSectionCoord = worldChunk2.getBottomSectionCoord();
+      for (LevelChunk worldChunk2 : list) {
+         LevelChunkSection[] sectionArray = worldChunk2.getSections();
+         int bottomSectionCoord = worldChunk2.getMinSectionY();
          ChunkPos pos2 = worldChunk2.getPos();
 
          for (int i = 0; i < sectionArray.length; i++) {
-            ChunkSection chunkSection = sectionArray[i];
-            if (chunkSection != null && !chunkSection.isEmpty() && chunkSection.hasAny(state -> state.isOf(Blocks.ANCIENT_DEBRIS))) {
+            LevelChunkSection chunkSection = sectionArray[i];
+            if (chunkSection != null && !chunkSection.hasOnlyAir() && chunkSection.maybeHas(state -> state.is(Blocks.ANCIENT_DEBRIS))) {
                int sectionValue4 = bottomSectionCoord + i << 4;
-               var debrisAncient = collectDebrisInSection(chunkSection, pos2.getStartX(), sectionValue4, pos2.getStartZ());
+               var debrisAncient = collectDebrisInSection(chunkSection, pos2.getMinBlockX(), sectionValue4, pos2.getMinBlockZ());
                sectionTotal += debrisAncient.size();
                if (debrisAncient.isEmpty()) {
                   arrayList2.add(
                      new NetheriteFinder.DebrisBox(
-                        (double)pos2.getStartX(),
+                        (double)pos2.getMinBlockX(),
                         (double)sectionValue4,
-                        (double)pos2.getStartZ(),
-                        (double)(pos2.getStartX() + 16),
+                        (double)pos2.getMinBlockZ(),
+                        (double)(pos2.getMinBlockX() + 16),
                         (double)(sectionValue4 + 16),
-                        (double)(pos2.getStartZ() + 16),
+                        (double)(pos2.getMinBlockZ() + 16),
                         false
                      )
                   );
@@ -366,13 +366,13 @@ public class NetheriteFinder extends Module {
       return new NetheriteFinder.ScanResult(List.copyOf(arrayList4), copyOf, sectionTotal, sectionTotal2, arrayList2.size());
    }
 
-   private static List<BlockPos> collectDebrisInSection(ChunkSection chunkSection, int debrisAncientValue, int debrisAncientValue2, int debrisAncientValue3) {
+   private static List<BlockPos> collectDebrisInSection(LevelChunkSection chunkSection, int debrisAncientValue, int debrisAncientValue2, int debrisAncientValue3) {
       var arrayList = new ArrayList();
 
       for (int i = 0; i < 16; i++) {
          for (int j = 0; j < 16; j++) {
             for (int k = 0; k < 16; k++) {
-               if (chunkSection.getBlockState(k, i, j).isOf(Blocks.ANCIENT_DEBRIS)) {
+               if (chunkSection.getBlockState(k, i, j).is(Blocks.ANCIENT_DEBRIS)) {
                   arrayList.add(new BlockPos(debrisAncientValue + k, debrisAncientValue2 + i, debrisAncientValue3 + j));
                }
             }
@@ -386,7 +386,7 @@ public class NetheriteFinder extends Module {
       return !"Block".equals(blockText);
    }
 
-   private static boolean isExposedToAirOrLava(Map<Long, WorldChunk> map, int netheriteFinderValue, int y2, int z2) {
+   private static boolean isExposedToAirOrLava(Map<Long, LevelChunk> map, int netheriteFinderValue, int y2, int z2) {
       return isAirOrLava(map, netheriteFinderValue + 1, y2, z2)
          || isAirOrLava(map, netheriteFinderValue - 1, y2, z2)
          || isAirOrLava(map, netheriteFinderValue, y2 + 1, z2)
@@ -399,13 +399,13 @@ public class NetheriteFinder extends Module {
       return this.debrisBoxes.size();
    }
 
-   private static boolean isAirOrLava(Map<Long, WorldChunk> map, int x2, int y2, int z2) {
-      WorldChunk worldChunk = (WorldChunk)map.get(ChunkPos.toLong(x2 >> 4, z2 >> 4));
+   private static boolean isAirOrLava(Map<Long, LevelChunk> map, int x2, int y2, int z2) {
+      LevelChunk worldChunk = (LevelChunk)map.get(ChunkPos.asLong(x2 >> 4, z2 >> 4));
       if (worldChunk == null) {
          return false;
       } else {
          BlockState blockState = worldChunk.getBlockState(new BlockPos(x2, y2, z2));
-         return blockState.isAir() || blockState.isOf(Blocks.LAVA);
+         return blockState.isAir() || blockState.is(Blocks.LAVA);
       }
    }
 

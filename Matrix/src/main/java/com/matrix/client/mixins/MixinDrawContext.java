@@ -1,8 +1,8 @@
 package com.matrix.client.mixins;
 
 import com.matrix.client.render.MatrixWindowUtils;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import com.matrix.client.categories.misc.NameProtect;
 
-@Mixin({DrawContext.class})
+@Mixin({GuiGraphics.class})
 public class MixinDrawContext {
    @Inject(
       method = {"method_44379(IIII)V"},
@@ -34,7 +34,7 @@ public class MixinDrawContext {
       argsOnly = true,
       index = 2
    )
-   private Text matrix_maskDrawnName(Text displayName) {
+   private Component matrix_maskDrawnName(Component displayName) {
       return NameProtect.getDisplayName(displayName);
    }
 }

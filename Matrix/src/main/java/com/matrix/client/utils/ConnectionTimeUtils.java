@@ -11,23 +11,23 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Predicate;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayNetworkHandler;
-import net.minecraft.network.ClientConnection;
-import net.minecraft.network.NetworkSide;
-import net.minecraft.network.OffThreadException;
-import net.minecraft.network.listener.PacketListener;
-import net.minecraft.network.packet.BundlePacket;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.c2s.common.KeepAliveC2SPacket;
-import net.minecraft.network.packet.c2s.play.AcknowledgeReconfigurationC2SPacket;
-import net.minecraft.network.packet.c2s.play.TeleportConfirmC2SPacket;
-import net.minecraft.network.packet.s2c.common.DisconnectS2CPacket;
-import net.minecraft.network.packet.s2c.play.EnterReconfigurationS2CPacket;
-import net.minecraft.network.packet.s2c.play.GameJoinS2CPacket;
-import net.minecraft.network.packet.s2c.play.PlayerPositionLookS2CPacket;
-import net.minecraft.network.packet.s2c.play.PlayerRespawnS2CPacket;
-import net.minecraft.text.Text;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.network.Connection;
+import net.minecraft.network.PacketListener;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.BundlePacket;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.common.ClientboundDisconnectPacket;
+import net.minecraft.network.protocol.common.ServerboundKeepAlivePacket;
+import net.minecraft.network.protocol.game.ClientboundLoginPacket;
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
+import net.minecraft.network.protocol.game.ClientboundRespawnPacket;
+import net.minecraft.network.protocol.game.ClientboundStartConfigurationPacket;
+import net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket;
+import net.minecraft.network.protocol.game.ServerboundConfigurationAcknowledgedPacket;
+import net.minecraft.server.RunningOnDifferentThreadException;
 import ai.auth.Module;
 import ai.auth.ModuleRegistry;
 import com.matrix.client.utils.EntityDamageUtils;
@@ -39,13 +39,13 @@ public final class ConnectionTimeUtils {
    private static final long connectionValue = System.nanoTime();
    private static volatile long lastClientboundTimeMs = -1L;
 
-   static boolean canListenerPacket(ClientConnection clientConnection) {
-      return clientConnection != null && clientConnection.getPacketListener() instanceof ClientPlayNetworkHandler;
+   static boolean canListenerPacket(Connection clientConnection) {
+      return clientConnection != null && clientConnection.getPacketListener() instanceof ClientPacketListener;
    }
 
    public static boolean canPackets(Packet<?> packet, Predicate<Packet<?>> predicate) {
       if (packet instanceof BundlePacket bundlePacket) {
-         for (Packet center : (Iterable<net.minecraft.network.packet.Packet>) (bundlePacket.getPackets())) {
+         for (Packet center : (Iterable<net.minecraft.network.protocol.Packet>) (bundlePacket.subPackets())) {
             if (predicate.test(center)) {
                return true;
             }
@@ -57,7 +57,7 @@ public final class ConnectionTimeUtils {
       }
    }
 
-   static Channel getMatrixChannel(ClientConnection clientConnection) {
+   static Channel getMatrixChannel(Connection clientConnection) {
       return clientConnection == null ? null : ((AccessorClientConnection)clientConnection).matrixChannel();
    }
 
@@ -79,16 +79,16 @@ public final class ConnectionTimeUtils {
       return lastClientboundTimeMs;
    }
 
-   static boolean canOpen(ClientConnection clientConnection) {
-      return canClientboundSide(clientConnection) && clientConnection.isOpen() && canListenerPacket(clientConnection);
+   static boolean canOpen(Connection clientConnection) {
+      return canClientboundSide(clientConnection) && clientConnection.isConnected() && canListenerPacket(clientConnection);
    }
 
    public static long getTimeTimeMillis() {
       return getTime(timeMillis, connectionValue, System.nanoTime());
    }
 
-   static boolean canClientboundSide(ClientConnection clientConnection) {
-      return clientConnection != null && clientConnection.getSide() == NetworkSide.CLIENTBOUND;
+   static boolean canClientboundSide(Connection clientConnection) {
+      return clientConnection != null && clientConnection.getReceiving() == PacketFlow.CLIENTBOUND;
    }
 
    private ConnectionTimeUtils() {
@@ -133,14 +133,14 @@ public final class ConnectionTimeUtils {
       private static final DequeArray<Packet<?>> INBOUND_PACKET_QUEUE = new DequeArray<>(1000L);
       private static final AtomicBoolean ATOMIC_BOOLEAN = new AtomicBoolean();
       private static final ConnectionTimeUtils.ClaimFences FENCE_TRACKER = new ConnectionTimeUtils.ClaimFences();
-      private static ClientConnection clientConnection;
+      private static Connection clientConnection;
 
       private static boolean canFlag(Packet<?> packet) {
-         return packet instanceof PlayerPositionLookS2CPacket
-            || packet instanceof EnterReconfigurationS2CPacket
-            || packet instanceof DisconnectS2CPacket
-            || packet instanceof GameJoinS2CPacket
-            || packet instanceof PlayerRespawnS2CPacket;
+         return packet instanceof ClientboundPlayerPositionPacket
+            || packet instanceof ClientboundStartConfigurationPacket
+            || packet instanceof ClientboundDisconnectPacket
+            || packet instanceof ClientboundLoginPacket
+            || packet instanceof ClientboundRespawnPacket;
       }
 
       public static void update() {
@@ -148,7 +148,7 @@ public final class ConnectionTimeUtils {
       }
 
       private static void handleAtomicEvent(boolean atomicEventFlag) {
-         ClientConnection clientConnection2;
+         Connection clientConnection2;
          synchronized (QUEUE_LOCK) {
             if (INBOUND_PACKET_QUEUE.isEmpty()) {
                return;
@@ -187,22 +187,22 @@ public final class ConnectionTimeUtils {
          }
       }
 
-      private static void handleDisconnectMultiplayer(ClientConnection clientConnection, List<Packet<?>> list) {
+      private static void handleDisconnectMultiplayer(Connection clientConnection, List<Packet<?>> list) {
          for (Packet packet : list) {
-            if (!clientConnection.isOpen()) {
+            if (!clientConnection.isConnected()) {
                return;
             }
 
             PacketListener packetListener = clientConnection.getPacketListener();
-            if (packetListener instanceof ClientPlayNetworkHandler && packetListener.accepts(packet)) {
+            if (packetListener instanceof ClientPacketListener && packetListener.shouldHandleMessage(packet)) {
                try {
                   AccessorClientConnection.matrixHandlePacket(packet, packetListener);
-               } catch (OffThreadException e) {
+               } catch (RunningOnDifferentThreadException e) {
                } catch (RejectedExecutionException e2) {
-                  clientConnection.disconnect(Text.translatable("multiplayer.disconnect.server_shutdown"));
+                  clientConnection.disconnect(Component.translatable("multiplayer.disconnect.server_shutdown"));
                   return;
                } catch (ClassCastException e3) {
-                  clientConnection.disconnect(Text.translatable("multiplayer.disconnect.invalid_packet"));
+                  clientConnection.disconnect(Component.translatable("multiplayer.disconnect.invalid_packet"));
                   return;
                }
             }
@@ -215,12 +215,12 @@ public final class ConnectionTimeUtils {
          }
       }
 
-      public static boolean canConnectionClient(ClientConnection clientConnection2, Packet<?> packet) {
+      public static boolean canConnectionClient(Connection clientConnection2, Packet<?> packet) {
          if (!ConnectionTimeUtils.canClientboundSide(clientConnection2)) {
             return false;
          } else {
             PacketListener packetListener = clientConnection2.getPacketListener();
-            if (!(packetListener instanceof ClientPlayNetworkHandler)) {
+            if (!(packetListener instanceof ClientPacketListener)) {
                updateQUEUE_LOCK();
                return false;
             } else {
@@ -239,7 +239,7 @@ public final class ConnectionTimeUtils {
                }
 
                handleDisconnectMultiplayer(clientConnection2, list);
-               if (packet instanceof PlayerPositionLookS2CPacket) {
+               if (packet instanceof ClientboundPlayerPositionPacket) {
                   ConnectionTimeUtils.lastClientboundTimeMs = time;
                }
 
@@ -316,7 +316,7 @@ public final class ConnectionTimeUtils {
                   }
 
                   handleDisconnectMultiplayer(clientConnection2, dequeArrayArrayDeque2);
-                  if (packet instanceof PlayerPositionLookS2CPacket || packet instanceof EnterReconfigurationS2CPacket || packet instanceof DisconnectS2CPacket) {
+                  if (packet instanceof ClientboundPlayerPositionPacket || packet instanceof ClientboundStartConfigurationPacket || packet instanceof ClientboundDisconnectPacket) {
                      ConnectionTimeUtils.Outbound.update3();
                   }
 
@@ -404,7 +404,7 @@ public final class ConnectionTimeUtils {
 
    public static final class Outbound {
       private static final Object QUEUE_LOCK = new Object();
-      private static ClientConnection clientConnection;
+      private static Connection clientConnection;
       private static final DequeArray<ConnectionTimeUtils.Outbound.Held> HELD_PACKET_QUEUE = new DequeArray<>(60000L);
       private static final ThreadLocal<Boolean> withInitial = ThreadLocal.withInitial(() -> Boolean.FALSE);
       private static final AtomicInteger ATOMIC_INTEGER = new AtomicInteger();
@@ -434,7 +434,7 @@ public final class ConnectionTimeUtils {
 
       private static void handleConnectionClient(long connectionClientValue) {
          if (!HELD_PACKET_QUEUE.isEmpty()) {
-            ClientConnection clientConnection2 = clientConnection;
+            Connection clientConnection2 = clientConnection;
             var dequeArray = HELD_PACKET_QUEUE.getDequeArray(connectionClientValue);
             updateConnectionClient();
 
@@ -467,9 +467,9 @@ public final class ConnectionTimeUtils {
          }
       }
 
-      private static void handleAtomicEvent(ClientConnection clientConnection, ConnectionTimeUtils.Outbound.Held held) {
+      private static void handleAtomicEvent(Connection clientConnection, ConnectionTimeUtils.Outbound.Held held) {
          Channel matrixChannel = ConnectionTimeUtils.getMatrixChannel(clientConnection);
-         if (matrixChannel != null && clientConnection.isOpen()) {
+         if (matrixChannel != null && clientConnection.isConnected()) {
             ATOMIC_INTEGER.incrementAndGet();
 
             try {
@@ -499,9 +499,9 @@ public final class ConnectionTimeUtils {
       }
 
       public static boolean canConnectionSend(Packet<?> packet) {
-         ClientPlayNetworkHandler networkHandler = MinecraftClient.getInstance().getNetworkHandler();
+         ClientPacketListener networkHandler = Minecraft.getInstance().getConnection();
          if (packet != null && networkHandler != null) {
-            ClientConnection connection = networkHandler.getConnection();
+            Connection connection = networkHandler.getConnection();
             if (!ConnectionTimeUtils.canOpen(connection)) {
                return false;
             } else {
@@ -520,7 +520,7 @@ public final class ConnectionTimeUtils {
          }
       }
 
-      private static void handleConnectionClient(ClientConnection clientConnection2) {
+      private static void handleConnectionClient(Connection clientConnection2) {
          if (clientConnection != clientConnection2) {
             HELD_PACKET_QUEUE.updateDequeArray();
             clientConnection = clientConnection2;
@@ -533,17 +533,17 @@ public final class ConnectionTimeUtils {
          }
       }
 
-      public static boolean canEventLoop(ClientConnection clientConnection2, Packet<?> packet, ChannelFutureListener channelFutureListener, boolean eventLoopFlag) {
+      public static boolean canEventLoop(Connection clientConnection2, Packet<?> packet, ChannelFutureListener channelFutureListener, boolean eventLoopFlag) {
          if (!withInitial.get() && ConnectionTimeUtils.canClientboundSide(clientConnection2)) {
             Channel matrixChannel = ConnectionTimeUtils.getMatrixChannel(clientConnection2);
             boolean eventLoopFlag2 = matrixChannel != null && matrixChannel.eventLoop().inEventLoop();
-            boolean isKeepAliveC2SPacket = packet instanceof KeepAliveC2SPacket;
+            boolean isKeepAliveC2SPacket = packet instanceof ServerboundKeepAlivePacket;
             synchronized (QUEUE_LOCK) {
                if (clientConnection != clientConnection2 && !HELD_PACKET_QUEUE.isEmpty()) {
                   updateConnectionClientHELD_PACKET_QUEUE();
                }
 
-               if (DirExtractionUtils.isFlag() || packet instanceof TeleportConfirmC2SPacket || packet instanceof AcknowledgeReconfigurationC2SPacket) {
+               if (DirExtractionUtils.isFlag() || packet instanceof ServerboundAcceptTeleportationPacket || packet instanceof ServerboundConfigurationAcknowledgedPacket) {
                   updateConnectionClient4();
                } else if (!isKeepAliveC2SPacket && !HELD_PACKET_QUEUE.isEmpty()) {
                   if (!ConnectionTimeUtils.canListenerPacket(clientConnection2)) {
@@ -583,14 +583,14 @@ public final class ConnectionTimeUtils {
          } else if (DirExtractionUtils.isFlag()) {
             return false;
          } else {
-            ClientConnection clientConnection = inventoryPlayer.getClientConnection();
+            Connection clientConnection = inventoryPlayer.getClientConnection();
             if (!ConnectionTimeUtils.canOpen(clientConnection)) {
                return false;
             } else {
                var packet = inventoryPlayer.packet;
-               if (!(packet instanceof KeepAliveC2SPacket)
-                  && !(packet instanceof TeleportConfirmC2SPacket)
-                  && !(packet instanceof AcknowledgeReconfigurationC2SPacket)) {
+               if (!(packet instanceof ServerboundKeepAlivePacket)
+                  && !(packet instanceof ServerboundAcceptTeleportationPacket)
+                  && !(packet instanceof ServerboundConfigurationAcknowledgedPacket)) {
                   synchronized (QUEUE_LOCK) {
                      if (obj instanceof Module ilIllIiIll2 && !ilIllIiIll2.isEnabled()) {
                         return false;
@@ -636,7 +636,7 @@ public final class ConnectionTimeUtils {
 
       private static void updateConnectionClient4() {
          if (!HELD_PACKET_QUEUE.isEmpty()) {
-            ClientConnection clientConnection2 = clientConnection;
+            Connection clientConnection2 = clientConnection;
             var dequeArray = HELD_PACKET_QUEUE.getDequeArrayArrayDeque();
             updateConnectionClient();
 

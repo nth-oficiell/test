@@ -6,9 +6,9 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonPrimitive;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.item.Item;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.Identifier;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.Item;
 import com.matrix.client.utils.MinmaxEnumType;
 
 public class ItemList extends ConfigSetting {
@@ -19,7 +19,7 @@ public class ItemList extends ConfigSetting {
       StringBuilder stringBuilder = new StringBuilder();
 
       for (int i = 0; i < this.containsItemList.size(); i++) {
-         stringBuilder.append(Registries.ITEM.getId(this.containsItemList.get(i)).toString());
+         stringBuilder.append(BuiltInRegistries.ITEM.getKey(this.containsItemList.get(i)).toString());
          if (i < this.containsItemList.size() - 1) {
             stringBuilder.append(",");
          }
@@ -56,7 +56,7 @@ public class ItemList extends ConfigSetting {
          for (String text2 : text.split(",")) {
             String trim = text2.trim();
             if (!trim.isEmpty()) {
-               Item item = Registries.ITEM.get(Identifier.of(trim));
+               Item item = BuiltInRegistries.ITEM.getValue(Identifier.parse(trim));
                if (item != null) {
                   this.containsItemList.add(item);
                }

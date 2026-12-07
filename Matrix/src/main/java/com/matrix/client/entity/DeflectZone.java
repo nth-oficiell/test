@@ -9,19 +9,19 @@ import com.matrix.client.world.CenterVecData.PearlShot;
 import com.matrix.client.world.HuntDeflect.ComboGoal;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.block.ShapeContext;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.decoration.EndCrystalEntity;
-import net.minecraft.util.hit.HitResult.Type;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.RaycastContext;
-import net.minecraft.world.RaycastContext.FluidHandling;
-import net.minecraft.world.RaycastContext.ShapeType;
-import net.minecraft.world.World;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.ClipContext.Block;
+import net.minecraft.world.level.ClipContext.Fluid;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult.Type;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 import com.matrix.client.utils.HeightDeltaMath;
 import com.matrix.client.utils.BlockHazardFlags;
 import com.matrix.client.utils.AmountConstTime;
@@ -48,7 +48,7 @@ public final class DeflectZone {
    private int deflectZoneCount;
    public static final double[] RADIUS_STEPS_ALT = new double[]{1.0, 1.3};
    public static final String ZONE = "zone";
-   private Vec3d vec3dDeflectFlight;
+   private Vec3 vec3dDeflectFlight;
    private int deflect;
    public static final int[] DROP_OFFSETS_ALT = new int[]{-1, 0, -2};
 
@@ -61,8 +61,8 @@ public final class DeflectZone {
    }
 
    public PearlShot getInstance(
-      Vec3d vec,
-      Vec3d vec2,
+      Vec3 vec,
+      Vec3 vec2,
       int deflectZoneValue,
       long deflectFlightValue,
       WorldCollisionHelper blockPosHelperSolid,
@@ -75,23 +75,23 @@ public final class DeflectZone {
       return this.getShot(vec, vec2, deflectZoneValue, deflectFlightValue, blockPosHelperSolid, vecBlock, list, absorptionPosData, vecDistanceValue, deflectZoneText, DeflectZone.Spec.INSTANCE, null);
    }
 
-   public void setVec3d(Vec3d vec3d) {
+   public void setVec3d(Vec3 vec3d) {
       this.vec3dDeflectFlight = vec3d;
    }
 
-   static Box getBox(Vec3d vec) {
-      return new Box(vec.x - 0.3, vec.y, vec.z - 0.3, vec.x + 0.3, vec.y + 1.8, vec.z + 0.3);
+   static AABB getBox(Vec3 vec) {
+      return new AABB(vec.x - 0.3, vec.y, vec.z - 0.3, vec.x + 0.3, vec.y + 1.8, vec.z + 0.3);
    }
 
    static boolean canFlag(double deflectZoneValue, double vec3d2, double vec) {
       return canFlag(deflectZoneValue, vec3d2, vec, vec);
    }
 
-   private static BlockPos getFloored(World world, Vec3d vec, int[] flooredValues) {
-      BlockPos floored = BlockPos.ofFloored(vec.x, vec.y + 0.01, vec.z);
+   private static BlockPos getFloored(Level world, Vec3 vec, int[] flooredValues) {
+      BlockPos floored = BlockPos.containing(vec.x, vec.y + 0.01, vec.z);
 
       for (int flooredValue : flooredValues) {
-         BlockPos flooredAbove = floored.up(flooredValue);
+         BlockPos flooredAbove = floored.above(flooredValue);
          if (BlockHazardFlags.isSafeToStand(world, flooredAbove)) {
             return flooredAbove;
          }
@@ -105,7 +105,7 @@ public final class DeflectZone {
          return null;
       } else {
          double[] shotValues = this.deflectZoneSpot == null ? null : getInstancePlayer();
-         ClientWorld world = MinecraftClient.getInstance().world;
+         ClientLevel world = Minecraft.getInstance().level;
          this.remainingAttempts = 16;
 
          for (DeflectZone.Held held : this.deflectFlightHeldList) {
@@ -121,7 +121,7 @@ public final class DeflectZone {
       }
    }
 
-   public PearlShot getInstanceWorld(Vec3d vec, int worldValue, double vecDistanceValue, long hunterLandingValue, String worldText, double worldValue4, double groundY) {
+   public PearlShot getInstanceWorld(Vec3 vec, int worldValue, double vecDistanceValue, long hunterLandingValue, String worldText, double worldValue4, double groundY) {
       double worldLimit = Double.isFinite(worldValue4) ? worldValue4 : -38.0;
       double worldValue6 = Double.isFinite(groundY) ? groundY : 30.0;
       if (worldLimit > worldValue6) {
@@ -130,9 +130,9 @@ public final class DeflectZone {
          worldValue6 = worldLimit7;
       }
 
-      ClientPlayerEntity player = MinecraftClient.getInstance().player;
-      if (player != null && vec != null && MinecraftClient.getInstance().world != null) {
-         Vec3d eye = FloorMathUtilsDirection.getEye(player);
+      LocalPlayer player = Minecraft.getInstance().player;
+      if (player != null && vec != null && Minecraft.getInstance().level != null) {
+         Vec3 eye = FloorMathUtilsDirection.getEye(player);
          float long2floatopenhashmap = FloorMathUtilsDirection.getAmount(eye, vec, 1.5, 0.03);
          return getVecDistance(eye, getGround(player), vec, worldValue, vecDistanceValue, hunterLandingValue, worldText, worldLimit, worldValue6, long2floatopenhashmap);
       } else {
@@ -140,15 +140,15 @@ public final class DeflectZone {
       }
    }
 
-   static boolean canIntersects(Box box, Box box2, Box box3) {
+   static boolean canIntersects(AABB box, AABB box2, AABB box3) {
       return box == null ? true : box2 != null && box.intersects(box2) || box3 != null && box.intersects(box3);
    }
 
-   private static double[] getGround(ClientPlayerEntity clientPlayerEntity) {
-      double groundValue = clientPlayerEntity.getX() - clientPlayerEntity.lastX;
-      double groundValue2 = clientPlayerEntity.getZ() - clientPlayerEntity.lastZ;
-      double groundValue3 = clientPlayerEntity.isOnGround() ? 0.0 : clientPlayerEntity.getY() - clientPlayerEntity.lastY;
-      if (clientPlayerEntity.isOnGround()) {
+   private static double[] getGround(LocalPlayer clientPlayerEntity) {
+      double groundValue = clientPlayerEntity.getX() - clientPlayerEntity.xo;
+      double groundValue2 = clientPlayerEntity.getZ() - clientPlayerEntity.zo;
+      double groundValue3 = clientPlayerEntity.onGround() ? 0.0 : clientPlayerEntity.getY() - clientPlayerEntity.yo;
+      if (clientPlayerEntity.onGround()) {
          double groundValue4 = groundValue * 0.29811600000000005;
          double groundValue5 = groundValue2 * 0.29811600000000005;
          return new double[]{groundValue4, groundValue3, groundValue5};
@@ -166,10 +166,10 @@ public final class DeflectZone {
       }
    }
 
-   private static boolean canAbsentRaycast(World world, Vec3d vec, Vec3d vec2) {
-      return vec.squaredDistanceTo(vec2) < 1.0E-8
+   private static boolean canAbsentRaycast(Level world, Vec3 vec, Vec3 vec2) {
+      return vec.distanceToSqr(vec2) < 1.0E-8
          ? true
-         : world.raycast(new RaycastContext(vec, vec2, ShapeType.COLLIDER, FluidHandling.NONE, ShapeContext.absent())).getType() == Type.MISS;
+         : world.clip(new ClipContext(vec, vec2, Block.COLLIDER, Fluid.NONE, CollisionContext.empty())).getType() == Type.MISS;
    }
 
    public boolean canInstanceWorld(PearlShot pearlShot) {
@@ -179,14 +179,14 @@ public final class DeflectZone {
             return false;
          } else {
             this.remainingAttempts = 16;
-            return ZoneEscapeUtilsFlag.canFlag(this.getLandingFlight(pearlShot, instancePlayer, MinecraftClient.getInstance().world));
+            return ZoneEscapeUtilsFlag.canFlag(this.getLandingFlight(pearlShot, instancePlayer, Minecraft.getInstance().level));
          }
       } else {
          return false;
       }
    }
 
-   private boolean canFlag(Vec3d vec) {
+   private boolean canFlag(Vec3 vec) {
       Spot deflectZoneSpot35 = this.deflectZoneSpot;
       if (deflectZoneSpot35 != null && vec != null) {
          double deflectZoneFactor = vec.x - deflectZoneSpot35.getX();
@@ -203,7 +203,7 @@ public final class DeflectZone {
       return compare != 0 ? compare : Double.compare(pick.angle(), pick2.angle());
    }
 
-   private double getLandingFlight(PearlShot pearlShot, double[] landingFlightValues, World world) {
+   private double getLandingFlight(PearlShot pearlShot, double[] landingFlightValues, Level world) {
       Spot deflectZoneSpot35 = this.deflectZoneSpot;
       if (deflectZoneSpot35 != null && pearlShot != null && landingFlightValues != null && pearlShot.landing() != null) {
          int[] zoneEscapeValues = ZoneEscapeUtilsFlag.getValues(this.deflectZoneValue, this.zoneIntervalTicks, pearlShot.flightTicks());
@@ -216,7 +216,7 @@ public final class DeflectZone {
                   return true;
                } else {
                   this.remainingAttempts--;
-                  return canAbsentRaycast(world, new Vec3d(x, y, z), new Vec3d(x2, y2, worldx));
+                  return canAbsentRaycast(world, new Vec3(x, y, z), new Vec3(x2, y2, worldx));
                }
             };
             return ZoneEscapeUtilsFlag.getInstance(
@@ -237,8 +237,8 @@ public final class DeflectZone {
    }
 
    private DeflectZone.ComboShot getDeflectFlight(
-      Vec3d vec,
-      Vec3d vec2,
+      Vec3 vec,
+      Vec3 vec2,
       int deflectFlightLimit,
       long deflectFlightValue,
       WorldCollisionHelper blockPosHelperSolid,
@@ -248,13 +248,13 @@ public final class DeflectZone {
       double vecDistanceValue,
       String deflectFlightText,
       DeflectZone.Spec spec,
-      Vec3d vec3,
+      Vec3 vec3,
       ComboGoal comboGoal
    ) {
       if (vec != null && blockPosHelperSolid != null && blockPosHelperSolid.getWorld() != null && absorptionPosData != null && deflectFlightLimit > 0) {
          DeflectZone.Spec spec3 = spec == null ? DeflectZone.Spec.INSTANCE : spec;
-         World world = blockPosHelperSolid.getWorld();
-         Vec3d vec3d = vec2 == null ? absorptionPosData.pos() : vec2;
+         Level world = blockPosHelperSolid.getWorld();
+         Vec3 vec3d = vec2 == null ? absorptionPosData.pos() : vec2;
          double angle = Math.atan2(vec3d.z - vec.z, vec3d.x - vec.x);
          double[] clone = spec3.getClone();
          int angles = spec3.angles();
@@ -266,13 +266,13 @@ public final class DeflectZone {
                double x2 = vec.x + Math.cos(angle2) * deflectFlightFactor;
                double z = vec.z + Math.sin(angle2) * deflectFlightFactor;
                double abs3 = Math.abs(getAmount(angle2 - angle));
-               arrayList.add(new DeflectZone.Goal(new Vec3d(x2, vec.y, z), abs3 + deflectFlightFactor * 0.001));
+               arrayList.add(new DeflectZone.Goal(new Vec3(x2, vec.y, z), abs3 + deflectFlightFactor * 0.001));
             }
          }
 
          arrayList.sort((goal2, goal3) -> Double.compare(goal2.angle(), goal3.angle()));
-         Box box = getBox(vec);
-         Box box2 = this.vec3dDeflectFlight == null ? null : getBox(this.vec3dDeflectFlight);
+         AABB box = getBox(vec);
+         AABB box2 = this.vec3dDeflectFlight == null ? null : getBox(this.vec3dDeflectFlight);
          int solveGoals = spec3.solveGoals();
          boolean lowFirst = spec3.lowFirst();
          int deflectFlightValue4 = lowFirst ? solveGoals * 2 : solveGoals;
@@ -287,7 +287,7 @@ public final class DeflectZone {
          var arrayList3 = new ArrayList(deflectFlightValue4);
          float absorptionHealth = absorptionPosData.getAbsorptionHealth();
          boolean deflectFlightFlag = spec3.los() && vec3 != null;
-         Vec3d pos = absorptionPosData.pos();
+         Vec3 pos = absorptionPosData.pos();
          boolean deflectFlightFlag2 = pos != null && vec2 != null && Math.hypot(vec2.x - pos.x, vec2.z - pos.z) > 2.0;
 
          for (DeflectZone.Goal goal4 : (Iterable<com.matrix.client.entity.DeflectZone.Goal>) (arrayList)) {
@@ -297,9 +297,9 @@ public final class DeflectZone {
 
             BlockPos floored = getFloored(world, goal4.feet(), levels);
             if (floored != null && !arrayList3.contains(floored)) {
-               Vec3d vec3d2 = new Vec3d(floored.getX() + 0.5, floored.getY(), floored.getZ() + 0.5);
+               Vec3 vec3d2 = new Vec3(floored.getX() + 0.5, floored.getY(), floored.getZ() + 0.5);
                if (canFlag(vec3d2.y, vec.y, maxAbove, spec3.maxBelow()) && (!deflectFlightFlag2 || !canFlag(pos, vec3d2, vec))) {
-                  Box box3 = getBox(vec3d2);
+                  AABB box3 = getBox(vec3d2);
                   if (!canIntersects(box3, box, box2) && BlockHazardFlags.countOpenBlocksBelow(world, floored, 4) <= 3) {
                      int stateBlock = BlockHazardFlags.getExtendedHazardFlags(world, floored);
                      if ((stateBlock & 351) == 0 && (!lowFirst || (stateBlock & 1024) == 0) && !canEntityPos(blockPosHelperSolid, vec3d2)) {
@@ -368,7 +368,7 @@ public final class DeflectZone {
       return HeightDeltaMath.getHeightDeltaScore(deflectZoneValue, true) - 0.05 * Math.max(0, deflectZoneBound);
    }
 
-   static boolean canFlag(Vec3d vec, Vec3d vec2, Vec3d vec3) {
+   static boolean canFlag(Vec3 vec, Vec3 vec2, Vec3 vec3) {
       if (vec != null && vec2 != null && vec3 != null) {
          double deltaX = vec2.x - vec.x;
          double deltaZ = vec2.z - vec.z;
@@ -395,9 +395,9 @@ public final class DeflectZone {
       }
    }
 
-   private static boolean canEntityPos(WorldCollisionHelper blockPosHelperSolid, Vec3d vec) {
-      for (EndCrystalEntity endCrystalEntity : blockPosHelperSolid.getCrystalsInRadius(vec, 2.5)) {
-         Vec3d entityPos = endCrystalEntity.getEntityPos();
+   private static boolean canEntityPos(WorldCollisionHelper blockPosHelperSolid, Vec3 vec) {
+      for (EndCrystal endCrystalEntity : blockPosHelperSolid.getCrystalsInRadius(vec, 2.5)) {
+         Vec3 entityPos = endCrystalEntity.position();
          double deltaX = entityPos.x - vec.x;
          double deltaZ = entityPos.z - vec.z;
          double deltaY = entityPos.y - vec.y;
@@ -422,8 +422,8 @@ public final class DeflectZone {
    }
 
    public DeflectZone.ComboShot getPosBlockDataForVec3dInt(
-      Vec3d vec,
-      Vec3d vec2,
+      Vec3 vec,
+      Vec3 vec2,
       int posBlockValue,
       long deflectFlightValue,
       WorldCollisionHelper blockPosHelperSolid,
@@ -433,14 +433,14 @@ public final class DeflectZone {
       double vecDistanceValue,
       String posBlockText,
       DeflectZone.Spec spec,
-      Vec3d vec3,
+      Vec3 vec3,
       ComboGoal comboGoal
    ) {
       return comboGoal == null ? null : this.getDeflectFlight(vec, vec2, posBlockValue, deflectFlightValue, blockPosHelperSolid, vecBlock, list, absorptionPosData, vecDistanceValue, posBlockText, spec, vec3, comboGoal);
    }
 
    public static PearlShot getVecDistance(
-      Vec3d vec, double[] vecDistanceValues, Vec3d vec2, int vecDistanceLimit, double vecDistanceValue, long hunterLandingValue, String vecDistanceText, double worldLimit, double groundY, float long2floatopenhashmap
+      Vec3 vec, double[] vecDistanceValues, Vec3 vec2, int vecDistanceLimit, double vecDistanceValue, long hunterLandingValue, String vecDistanceText, double worldLimit, double groundY, float long2floatopenhashmap
    ) {
       if (vec != null && vecDistanceValues != null && vecDistanceValues.length >= 3 && vec2 != null) {
          double deflectZoneLimit = Double.isFinite(worldLimit) ? worldLimit : -38.0;
@@ -468,7 +468,7 @@ public final class DeflectZone {
                Miss miss = spawnx -> {
                   Result directionVec = sim.getDirectionVec(vec, directionVecValue, spawnx, vecDistanceValues);
                   if (directionVec != null && directionVec.directionVecActive && directionVec.vec3d3VecMoved != null) {
-                     Vec3d vec3d = directionVec.vec3d3VecMoved;
+                     Vec3 vec3d = directionVec.vec3d3VecMoved;
                      return (vec3d.x - vec.x) * vecDistanceFactor + (vec3d.z - vec.z) * vecDistanceFactor2 - distance;
                   } else {
                      return Double.POSITIVE_INFINITY;
@@ -481,7 +481,7 @@ public final class DeflectZone {
                   if (!Double.isNaN(vecHashValue)) {
                      Result directionVec2 = sim.getDirectionVec(vec, directionVecValue, vecHashValue, vecDistanceValues);
                      if (directionVec2 != null && directionVec2.directionVecActive && directionVec2.vec3d3VecMoved != null) {
-                        Vec3d vec3d2 = directionVec2.vec3d3VecMoved;
+                        Vec3 vec3d2 = directionVec2.vec3d3VecMoved;
                         double deflectValue = vec3d2.x - vec.x;
                         double x = vec3d2.z - vec.z;
                         double degrees = DeflectAmountsUtils.getAmount(deltaX, deltaZ, deflectValue, x);
@@ -519,7 +519,7 @@ public final class DeflectZone {
       this.deflectZoneCount = 0;
    }
 
-   private static boolean canFeet(World world, List<DeflectZone.Goal> list, int[] feetValues) {
+   private static boolean canFeet(Level world, List<DeflectZone.Goal> list, int[] feetValues) {
       for (DeflectZone.Goal goal : list) {
          if (getFloored(world, goal.feet(), feetValues) != null) {
             return true;
@@ -543,8 +543,8 @@ public final class DeflectZone {
    }
 
    public PearlShot getShot(
-      Vec3d vec,
-      Vec3d vec2,
+      Vec3 vec,
+      Vec3 vec2,
       int shotValue,
       long deflectFlightValue,
       WorldCollisionHelper blockPosHelperSolid,
@@ -554,7 +554,7 @@ public final class DeflectZone {
       double vecDistanceValue,
       String shotText,
       DeflectZone.Spec spec,
-      Vec3d vec3
+      Vec3 vec3
    ) {
       DeflectZone.ComboShot deflectFlight = this.getDeflectFlight(vec, vec2, shotValue, deflectFlightValue, blockPosHelperSolid, vecBlock, list, absorptionPosData, vecDistanceValue, shotText, spec, vec3, null);
       return deflectFlight == null ? null : deflectFlight.shot();
@@ -572,16 +572,16 @@ public final class DeflectZone {
       }
    }
 
-   public PearlShot getVecDataForVec3dInt(Vec3d vec, int vecValue, double vecDistanceValue, long hunterLandingValue, String vecText) {
+   public PearlShot getVecDataForVec3dInt(Vec3 vec, int vecValue, double vecDistanceValue, long hunterLandingValue, String vecText) {
       return this.getInstanceWorld(vec, vecValue, vecDistanceValue, hunterLandingValue, vecText, -38.0, 30.0);
    }
 
    private static double[] getInstancePlayer() {
-      ClientPlayerEntity player = MinecraftClient.getInstance().player;
+      LocalPlayer player = Minecraft.getInstance().player;
       if (player == null) {
          return null;
       } else {
-         Vec3d eye = FloorMathUtilsDirection.getEye(player);
+         Vec3 eye = FloorMathUtilsDirection.getEye(player);
          double[] ground = getGround(player);
          return new double[]{eye.x, eye.y, eye.z, ground[0], ground[1], ground[2]};
       }
@@ -590,25 +590,25 @@ public final class DeflectZone {
    public record ComboShot(PearlShot shot, BlockPos base) {
    }
 
-   private record Goal(Vec3d feet, double angle) {
+   private record Goal(Vec3 feet, double angle) {
    }
 
    private record Held(PearlShot shot, BlockPos base, double score) {
    }
 
-   private record Pick(Vec3d feet, BlockPos base, double rel, double angle) {
+   private record Pick(Vec3 feet, BlockPos base, double rel, double angle) {
    }
 
    private static final class Sim {
       Result vecDirection;
       double cachedInputAmount = Double.NaN;
 
-      Result getDirectionVec(Vec3d vec, float directionVecValue, double amount, double[] directionVecValues) {
+      Result getDirectionVec(Vec3 vec, float directionVecValue, double amount, double[] directionVecValues) {
          if (amount == this.cachedInputAmount && this.vecDirection != null) {
             return this.vecDirection;
          } else {
             double[] amounts2 = DeflectAmountsUtils.getAmounts(directionVecValue, (float)amount, directionVecValues[0], directionVecValues[1], directionVecValues[2]);
-            this.vecDirection = FloorMathUtilsDirection.getVecDirection(vec, new Vec3d(amounts2[0], amounts2[1], amounts2[2]), 200);
+            this.vecDirection = FloorMathUtilsDirection.getVecDirection(vec, new Vec3(amounts2[0], amounts2[1], amounts2[2]), 200);
             this.cachedInputAmount = amount;
             return this.vecDirection;
          }

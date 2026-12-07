@@ -4,10 +4,10 @@ import com.matrix.client.entity.ClientThreadUtils;
 import com.matrix.client.gui.DisabledEnabled;
 import java.util.HashMap;
 import java.util.Map;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.chat.Component;
 import com.matrix.client.categories.combat.AnchorMacro;
 import com.matrix.client.categories.combat.SafeAnchor;
 import ai.auth.Module;
@@ -29,9 +29,9 @@ public final class CrystalBotModuleMonitor {
          if (crystalbotmap == null || botCrystalValue < crystalbotmap || botCrystalValue - crystalbotmap >= 60000L) {
             this.lastNoticeMsByKey.put(botCrystalText, botCrystalValue);
             DisabledEnabled.getInstance().handleDisabledEnabled(botCrystalText2 == null ? "Crystal PvP Bot" : botCrystalText2, substringText, false);
-            ClientPlayerEntity player = MinecraftClient.getInstance().player;
+            LocalPlayer player = Minecraft.getInstance().player;
             if (player != null) {
-               player.sendMessage(Text.literal("[C").formatted(Formatting.RED).append(Text.literal(substringText).formatted(Formatting.WHITE)), false);
+               player.displayClientMessage(Component.literal("[C").withStyle(ChatFormatting.RED).append(Component.literal(substringText).withStyle(ChatFormatting.WHITE)), false);
             }
          }
       }

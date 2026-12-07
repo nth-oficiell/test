@@ -4,16 +4,16 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.ShapeContext;
-import net.minecraft.util.hit.HitResult.Type;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.BlockPos.Mutable;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.RaycastContext;
-import net.minecraft.world.RaycastContext.FluidHandling;
-import net.minecraft.world.RaycastContext.ShapeType;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.BlockPos.MutableBlockPos;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.ClipContext.Block;
+import net.minecraft.world.level.ClipContext.Fluid;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.HitResult.Type;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 import com.matrix.client.utils.HeightDeltaMath;
 import com.matrix.client.utils.BlockHazardFlags;
 import com.matrix.client.utils.AmountConstTime;
@@ -390,7 +390,7 @@ public final class EmptyLvl {
       return this.emptyTickCount;
    }
 
-   public static EmptyLvl.Cells getApiForWorld(World world) {
+   public static EmptyLvl.Cells getApiForWorld(Level world) {
       return world == null ? null : new EmptyLvl.Mc(world);
    }
 
@@ -560,11 +560,11 @@ public final class EmptyLvl {
 
    private static final class Mc implements EmptyLvl.Cells {
       private int cachedBlockState;
-      private final Mutable mutable = new Mutable();
+      private final MutableBlockPos mutable = new MutableBlockPos();
       private long lastQueryTimeMs = Long.MIN_VALUE;
-      private final World world;
+      private final Level world;
 
-      Mc(World world2) {
+      Mc(Level world2) {
          this.world = world2;
       }
 
@@ -572,7 +572,7 @@ public final class EmptyLvl {
       public boolean canMutableState(int mutableValue, int mutableValue2, int mutableValue3) {
          this.mutable.set(mutableValue, mutableValue2, mutableValue3);
          BlockState blockState = this.world.getBlockState(this.mutable);
-         if ((blockState.isAir() || blockState.isReplaceable()) && blockState.getFluidState().isEmpty()) {
+         if ((blockState.isAir() || blockState.canBeReplaced()) && blockState.getFluidState().isEmpty()) {
             this.mutable.set(mutableValue, mutableValue2 - 1, mutableValue3);
             return !this.world.getBlockState(this.mutable).isAir();
          } else {
@@ -582,11 +582,11 @@ public final class EmptyLvl {
 
       @Override
       public boolean canAbsentRaycast(double x, double y, double z, double x2, double y2, double z2) {
-         Vec3d vec3d = new Vec3d(x, y, z);
-         Vec3d vec3d2 = new Vec3d(x2, y2, z2);
-         return vec3d.squaredDistanceTo(vec3d2) < 1.0E-8
+         Vec3 vec3d = new Vec3(x, y, z);
+         Vec3 vec3d2 = new Vec3(x2, y2, z2);
+         return vec3d.distanceToSqr(vec3d2) < 1.0E-8
             ? true
-            : this.world.raycast(new RaycastContext(vec3d, vec3d2, ShapeType.COLLIDER, FluidHandling.NONE, ShapeContext.absent())).getType() == Type.MISS;
+            : this.world.clip(new ClipContext(vec3d, vec3d2, Block.COLLIDER, Fluid.NONE, CollisionContext.empty())).getType() == Type.MISS;
       }
 
       @Override

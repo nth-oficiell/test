@@ -4,8 +4,8 @@ import com.matrix.client.inventory.BlockEntityUtils;
 import com.matrix.client.world.ForcedFaceData;
 import com.matrix.client.world.PosBlockUtilsBonus;
 import java.util.function.Predicate;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.BonusLevelData;
 
 public record TargetSelfDataTarget(
@@ -15,13 +15,13 @@ public record TargetSelfDataTarget(
    boolean allowTotemTrade,
    boolean autoObsidian,
    int predictTicks,
-   Vec3d spread,
+   Vec3 spread,
    BlockEntityUtils.Predicted self,
    PosBlockUtilsBonus.Window targetWindow,
    PosBlockUtilsBonus.Window selfWindow,
    float targetEhp,
    boolean targetTotem,
-   Predicate<Vec3d> veto,
+   Predicate<Vec3> veto,
    ForcedFaceData directive
 ) {
    public TargetSelfDataTarget getSelfTarget(ForcedFaceData d) {
@@ -50,13 +50,13 @@ public record TargetSelfDataTarget(
       boolean targetWindow,
       boolean selfWindow,
       int autoObsidian,
-      Vec3d self,
+      Vec3 self,
       BlockEntityUtils.Predicted tuning,
       PosBlockUtilsBonus.Window targetTotem,
       PosBlockUtilsBonus.Window allowTotemTrade,
       float spread,
       boolean maxSelfDamage,
-      Predicate<Vec3d> veto
+      Predicate<Vec3> veto
    ) {
       this(
          predictTicks, targetEhp, target, targetWindow, selfWindow, autoObsidian, self, tuning, targetTotem, allowTotemTrade, spread, maxSelfDamage, veto, null

@@ -1,12 +1,12 @@
 package com.matrix.client.render;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix4f;
 import org.joml.Vector3fc;
 import com.matrix.client.utils.FovOptionsUtils;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.phys.Vec3;
 
 public final class VectorPlaneUtils {
    private static float diagonalPlaneNegY;
@@ -36,9 +36,9 @@ public final class VectorPlaneUtils {
    ) {
       if (planeLimit >= 2 && !(planeValue <= 0.0F)) {
          handleAmounts(planeLimit + 2);
-         Vector3fc horizontalPlane = camera.getHorizontalPlane();
-         Vector3fc verticalPlane = camera.getVerticalPlane();
-         Vector3fc diagonalPlane = camera.getDiagonalPlane();
+         Vector3fc horizontalPlane = camera.forwardVector();
+         Vector3fc verticalPlane = camera.upVector();
+         Vector3fc diagonalPlane = camera.leftVector();
          vectorPlaneAmount = horizontalPlane.x();
          y = horizontalPlane.y();
          horizontalPlaneZ = horizontalPlane.z();
@@ -51,7 +51,7 @@ public final class VectorPlaneUtils {
          framebufferHeight = getFramebufferHeight();
          vertexConsumer = buffer;
          positionMatrix = matrix4f;
-         Vec3d cameraPos = camera.getCameraPos();
+         Vec3 cameraPos = camera.position();
 
          for (int i = 0; i < planeLimit; i++) {
             float planeFactor = (float)(planeValues[i * 3] - cameraPos.x);
@@ -208,7 +208,7 @@ public final class VectorPlaneUtils {
    }
 
    public static float getFramebufferHeight() {
-      return MinecraftClient.getInstance().getWindow().getFramebufferHeight() * 0.5F / (float)Math.tan(Math.toRadians(FovOptionsUtils.getValue()) * 0.5);
+      return Minecraft.getInstance().getWindow().getHeight() * 0.5F / (float)Math.tan(Math.toRadians(FovOptionsUtils.getValue()) * 0.5);
    }
 
    private static void handleAmountsVertex(int index, float vertexFactor, float vertexFactor2, int vertexValue) {
@@ -216,8 +216,8 @@ public final class VectorPlaneUtils {
       float vertexFactor4 = vertexTable[index] + vertexFactor * vertexFactor3;
       float vertexFactor5 = vertexClipY[index] + vertexFactor2 * vertexFactor3;
       float vertexFactor6 = vertexClipW[index];
-      vertexConsumer.vertex(positionMatrix, vertexAmount * vertexFactor4 + x * vertexFactor5 + vectorPlaneAmount * vertexFactor6, diagonalPlaneNegY * vertexFactor4 + verticalPlaneY * vertexFactor5 + y * vertexFactor6, planeAmount * vertexFactor4 + z * vertexFactor5 + horizontalPlaneZ * vertexFactor6)
-         .color(vertexValue);
+      vertexConsumer.addVertex(positionMatrix, vertexAmount * vertexFactor4 + x * vertexFactor5 + vectorPlaneAmount * vertexFactor6, diagonalPlaneNegY * vertexFactor4 + verticalPlaneY * vertexFactor5 + y * vertexFactor6, planeAmount * vertexFactor4 + z * vertexFactor5 + horizontalPlaneZ * vertexFactor6)
+         .setColor(vertexValue);
    }
 
    private static void handleAmounts(int index, float vectorPlaneValue, float vectorPlaneValue2, float vectorPlaneValue3, int vectorPlaneValue4, float vectorPlaneLimit) {

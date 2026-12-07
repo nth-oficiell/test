@@ -11,16 +11,16 @@ import com.matrix.client.inventory.SelectedInventoryUtils;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.decoration.ArmorStandEntity;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.network.packet.c2s.play.PlayerInteractEntityC2SPacket;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.EntityHitResult;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.EntityHitResult;
 import com.matrix.client.categories.combat.AutoInventoryTotem;
 import com.matrix.client.categories.combat.SilentAim;
 import ai.auth.Module;
@@ -30,9 +30,9 @@ import com.matrix.client.utils.PlayerCrystalUtils;
 
 public final class InventoryPlayerUtils {
    private static final Object FALLBACK_OBJECT = new Object();
-   private static ClientPlayerEntity player;
+   private static LocalPlayer player;
    private static boolean attackSelectedActive;
-   private static final MinecraftClient inventoryPlayerMinecraftClie = MinecraftClient.getInstance();
+   private static final Minecraft inventoryPlayerMinecraftClie = Minecraft.getInstance();
    private static int refreshCooldownTicks;
    private static PlayerInventoryApi apiSelectedPlayerInventoryAp;
    private static long lastCheckedTimeMs = Long.MIN_VALUE;
@@ -91,14 +91,14 @@ public final class InventoryPlayerUtils {
    }
 
    private static boolean canMinimumBelow(LivingEntity entity, int minimumBelowValue, int minimumBelowValue2, long inventoryLimit, boolean minimumBelowFlag) {
-      if (!PlayerInventory.isValidHotbarIndex(minimumBelowValue)) {
+      if (!Inventory.isHotbarSlot(minimumBelowValue)) {
          return false;
       } else {
          ItemStack empty = InventoryStackUtilsEmpty.getEmpty(minimumBelowValue);
          if (!EntityPlayerUtilsGliding.canVectorRotation(entity, empty)) {
             return false;
          } else {
-            return minimumBelowFlag && inventoryPlayerMinecraftClie.player.isBelowMinimumAttackCharge(empty, 0) ? false : minimumBelowValue == minimumBelowValue2 || FlagInventoryUtils.canFlag(inventoryLimit, lastSwapTimeMs);
+            return minimumBelowFlag && inventoryPlayerMinecraftClie.player.cannotAttackWithItem(empty, 0) ? false : minimumBelowValue == minimumBelowValue2 || FlagInventoryUtils.canFlag(inventoryLimit, lastSwapTimeMs);
          }
       }
    }
@@ -119,7 +119,7 @@ public final class InventoryPlayerUtils {
    }
 
    private static boolean isSelectedSlot() {
-      ClientPlayerEntity player2 = inventoryPlayerMinecraftClie.player;
+      LocalPlayer player2 = inventoryPlayerMinecraftClie.player;
       if (player2 != player) {
          updateTimeSelected();
          player = player2;
@@ -169,7 +169,7 @@ public final class InventoryPlayerUtils {
                apiSelectedPlayerInventoryAp = getApiPlayerInventoryApi();
             }
 
-            if (!inventoryPlayerMinecraftClie.player.isDead() && inventoryPlayerMinecraftClie.interactionManager != null) {
+            if (!inventoryPlayerMinecraftClie.player.isDeadOrDying() && inventoryPlayerMinecraftClie.gameMode != null) {
                handleLivingEntity(livingEntityLimit);
                handleSelectedSlot(livingEntityLimit);
             } else {
@@ -231,7 +231,7 @@ public final class InventoryPlayerUtils {
    }
 
    private static boolean canAttackSelected(PlayerInventoryApi playerInventoryApi, LivingEntity entity, int attackSelectedValue, boolean attackSelectedFlag) {
-      ClientPlayerEntity player = inventoryPlayerMinecraftClie.player;
+      LocalPlayer player = inventoryPlayerMinecraftClie.player;
       long inventoryLimit = ClientThreadUtils.getTime();
       if (!EntityPlayerUtilsGliding.canInstancePlayer(entity, InventoryStackUtilsEmpty.getEmpty(attackSelectedValue))) {
          return false;
@@ -259,9 +259,9 @@ public final class InventoryPlayerUtils {
                handleSelectedSlotForLong(inventoryLimit);
             }
 
-            inventoryPlayerMinecraftClie.interactionManager.attackEntity(player, entity);
-            player.swingHand(Hand.MAIN_HAND);
-            player.resetTicksSinceLastAttack();
+            inventoryPlayerMinecraftClie.gameMode.attack(player, entity);
+            player.swing(InteractionHand.MAIN_HAND);
+            player.resetOnlyAttackStrengthTicker();
             return true;
          } else {
             return false;
@@ -311,14 +311,14 @@ public final class InventoryPlayerUtils {
       if (ridingFlag && SilentAim.getLockedHitTarget() == entity) {
          return true;
       } else {
-         return inventoryPlayerMinecraftClie.attackCooldown <= 0 && !inventoryPlayerMinecraftClie.player.isRiding()
-            ? inventoryPlayerMinecraftClie.crosshairTarget instanceof EntityHitResult entityHitResult && entityHitResult.getEntity() == entity
+         return inventoryPlayerMinecraftClie.missTime <= 0 && !inventoryPlayerMinecraftClie.player.isHandsBusy()
+            ? inventoryPlayerMinecraftClie.hitResult instanceof EntityHitResult entityHitResult && entityHitResult.getEntity() == entity
             : false;
       }
    }
 
    public static boolean canValidHotbar(PlayerInventoryApi playerInventoryApi, LivingEntity entity, int validHotbarValue, boolean validHotbarFlag) {
-      if (playerInventoryApi == null || entity == null || !PlayerInventory.isValidHotbarIndex(validHotbarValue)) {
+      if (playerInventoryApi == null || entity == null || !Inventory.isHotbarSlot(validHotbarValue)) {
          return false;
       } else {
          return !isLivingEntity() ? false : canAttackSelected(playerInventoryApi, entity, validHotbarValue, validHotbarFlag);
@@ -402,10 +402,10 @@ public final class InventoryPlayerUtils {
    }
 
    private static boolean isInstanceSpectator() {
-      ClientPlayerEntity player = inventoryPlayerMinecraftClie.player;
+      LocalPlayer player = inventoryPlayerMinecraftClie.player;
       return player != null
-         && inventoryPlayerMinecraftClie.interactionManager != null
-         && inventoryPlayerMinecraftClie.currentScreen == null
+         && inventoryPlayerMinecraftClie.gameMode != null
+         && inventoryPlayerMinecraftClie.screen == null
          && !player.isUsingItem()
          && !player.isSpectator()
          && !isFlag()
@@ -416,10 +416,10 @@ public final class InventoryPlayerUtils {
    private static void handleSelectedSlot(long inventoryLimit) {
       if (selectedSlotApiSelected >= 0) {
          if (FlagInventoryUtils.canFlag(inventoryLimit, apiSelectedValue, lastSwapTimeMs)) {
-            if (livingEntity == null && inventoryPlayerMinecraftClie.currentScreen == null) {
+            if (livingEntity == null && inventoryPlayerMinecraftClie.screen == null) {
                if (!ClientThreadUtils.isOptionsPressed() && !ClientThreadUtils.isEntityActive() && !isFlag()) {
                   if (!ClientThreadUtils.isFlag6() && !isFlag2()) {
-                     ClientPlayerEntity player = inventoryPlayerMinecraftClie.player;
+                     LocalPlayer player = inventoryPlayerMinecraftClie.player;
                      if (player.getInventory().getSelectedSlot() != selectedSlot4SelectedSlot) {
                         updateApiSelected();
                      } else {
@@ -452,7 +452,7 @@ public final class InventoryPlayerUtils {
       if (livingEntity == null || densityBreachActive || !FlagInventoryUtils.canFlagForLong(entityLivingValue, densityBreachValue, inventoryPlayerValue)) {
          return false;
       } else if (ownerDensityBreach != null && ownerDensityBreach.isBreachOwnerActive()) {
-         return livingEntity.isAlive() && !livingEntity.isRemoved() && livingEntity.getEntityWorld() == inventoryPlayerMinecraftClie.world
+         return livingEntity.isAlive() && !livingEntity.isRemoved() && livingEntity.level() == inventoryPlayerMinecraftClie.level
             ? EntityPlayerUtilsGliding.canGlidingGround(minFallDistance)
             : false;
       } else {
@@ -490,10 +490,10 @@ public final class InventoryPlayerUtils {
       if (!isSelectedSlot()) {
          return null;
       } else {
-         ClientPlayerEntity player = inventoryPlayerMinecraftClie.player;
-         if (!(entity instanceof LivingEntity livingEntity2 && livingEntity2 != player && livingEntity2.isAlive() && !(livingEntity2 instanceof ArmorStandEntity))) {
+         LocalPlayer player = inventoryPlayerMinecraftClie.player;
+         if (!(entity instanceof LivingEntity livingEntity2 && livingEntity2 != player && livingEntity2.isAlive() && !(livingEntity2 instanceof ArmorStand))) {
             return null;
-         } else if (inventoryPlayerMinecraftClie.interactionManager == null || player.isUsingItem() || player.isSpectator() || isFlag()) {
+         } else if (inventoryPlayerMinecraftClie.gameMode == null || player.isUsingItem() || player.isSpectator() || isFlag()) {
             return null;
          } else if (slotLivingFlag && !canRidingInstance(livingEntity2, ridingFlag)) {
             return null;
@@ -536,8 +536,8 @@ public final class InventoryPlayerUtils {
 
    private static boolean isSelectedSlotSelectedSlotApiSelected() {
       if (selectedSlotApiSelected >= 0 && apiSelectedPlayerInventoryAp == null) {
-         ClientPlayerEntity player2 = inventoryPlayerMinecraftClie.player;
-         if (player2 == null || player2 != player || inventoryPlayerMinecraftClie.interactionManager == null) {
+         LocalPlayer player2 = inventoryPlayerMinecraftClie.player;
+         if (player2 == null || player2 != player || inventoryPlayerMinecraftClie.gameMode == null) {
             updateApiSelected();
             return true;
          } else if (isFlag()) {
@@ -578,8 +578,8 @@ public final class InventoryPlayerUtils {
    }
 
    public static void handleTimeLiving(InventoryPlayer inventoryPlayer) {
-      if (inventoryPlayer != null && !inventoryPlayer.isOpenedByClient() && inventoryPlayerMinecraftClie.player != null && inventoryPlayerMinecraftClie.isOnThread()) {
-         if (inventoryPlayer.packet instanceof PlayerInteractEntityC2SPacket playerInteractEntityC2SPacke && PlayerCrystalUtils.canHandleFlag(playerInteractEntityC2SPacke)) {
+      if (inventoryPlayer != null && !inventoryPlayer.isOpenedByClient() && inventoryPlayerMinecraftClie.player != null && inventoryPlayerMinecraftClie.isSameThread()) {
+         if (inventoryPlayer.packet instanceof ServerboundInteractPacket playerInteractEntityC2SPacke && PlayerCrystalUtils.canHandleFlag(playerInteractEntityC2SPacke)) {
             long time = ClientThreadUtils.getTime();
             int value = PlayerCrystalUtils.getEntityId(playerInteractEntityC2SPacke);
             if (livingValue != time || selectedValue != value) {
@@ -589,7 +589,7 @@ public final class InventoryPlayerUtils {
                   densityBreachActive = false;
                }
 
-               if (InventoryStackUtilsEmpty.canEmpty(inventoryPlayerMinecraftClie.player.getMainHandStack()) && EntityPlayerUtilsGliding.isGlidingGround()) {
+               if (InventoryStackUtilsEmpty.canEmpty(inventoryPlayerMinecraftClie.player.getMainHandItem()) && EntityPlayerUtilsGliding.isGlidingGround()) {
                   lastTargetTimeMs = time;
                   lastTargetId = value;
                }
@@ -600,7 +600,7 @@ public final class InventoryPlayerUtils {
 
    private static void handleLivingEntity(long livingEntityLimit) {
       if (livingEntity != null && livingEntityLimit > densityBreachValue) {
-         if (inventoryPlayerMinecraftClie.currentScreen == null && canEntityLiving(livingEntityLimit)) {
+         if (inventoryPlayerMinecraftClie.screen == null && canEntityLiving(livingEntityLimit)) {
             int densityInstance = InventoryStackUtilsEmpty.getDensityInstance(densityBreachType);
             if (densityInstance < 0) {
                updateDensityBreach();

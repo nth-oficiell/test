@@ -4,11 +4,13 @@ import com.matrix.client.world.BlockStateType;
 import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.systems.RenderSystem.ShapeIndexBuffer;
+import com.mojang.blaze3d.systems.RenderSystem.AutoStorageIndexBuffer;
 import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.blaze3d.textures.GpuSampler;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
@@ -23,21 +25,19 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
-import net.minecraft.block.BlockState;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.Framebuffer;
-import net.minecraft.client.gl.GpuSampler;
-import net.minecraft.client.render.BlockRenderLayer;
-import net.minecraft.client.render.Frustum;
-import net.minecraft.client.render.TexturedRenderLayers;
-import net.minecraft.client.render.command.OrderedRenderCommandQueue;
-import net.minecraft.client.texture.AbstractTexture;
-import net.minecraft.client.texture.SpriteAtlasTexture;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.BlockPos.Mutable;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.chunk.ChunkStatus;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.Sheets;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
+import net.minecraft.client.renderer.culling.Frustum;
+import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.BlockPos.MutableBlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
@@ -49,7 +49,7 @@ public final class HashOpenSchem implements AutoCloseable {
    private final List<SchemMatrix> samplerGhostItems;
    private final Long2ObjectOpenHashMap<SchemMatrix> long2ObjectOpenHashMap = new Long2ObjectOpenHashMap();
    private ByteBuffer memAlloc;
-   private static final BlockRenderLayer[] ghostSamplerBlockRenderLayer = BlockRenderLayer.values();
+   private static final ChunkSectionLayer[] ghostSamplerBlockRenderLayer = ChunkSectionLayer.values();
    private final LongOpenHashSet arrayHashLongOpenHashSet;
    private final List<GpuBufferSlice> transformsDynamicItems;
    private final List<GpuBufferSlice> transformsDynamicGpuBufferSl;
@@ -71,15 +71,15 @@ public final class HashOpenSchem implements AutoCloseable {
    private long fmsRebuildValue;
    private final List<int[]> arrayHashIntArrayList;
 
-   private void handleArrayHash(SchemMatrix schemMatrix, MinecraftClient client) {
-      boolean hasChunk = client.world.getChunkManager().getChunk(schemMatrix.schemMatrixValue >> 4, schemMatrix.arrayHashValue >> 4, ChunkStatus.FULL, false) != null;
+   private void handleArrayHash(SchemMatrix schemMatrix, Minecraft client) {
+      boolean hasChunk = client.level.getChunkSource().getChunk(schemMatrix.schemMatrixValue >> 4, schemMatrix.arrayHashValue >> 4, ChunkStatus.FULL, false) != null;
       if (!hasChunk) {
          schemMatrix.chunkArrayCount++;
       } else {
          this.longArrayList.clear();
          this.arrayHashLongOpenHashSet.clear();
          boolean arrayHashFlag = this.arrayHashIntArrayList.size() != 1;
-         Mutable mutable = new Mutable();
+         MutableBlockPos mutable = new MutableBlockPos();
 
          for (int i = 0; i < this.arrayHashIntArrayList.size(); i++) {
             int[] arrayHashValues = this.arrayHashIntArrayList.get(i);
@@ -96,7 +96,7 @@ public final class HashOpenSchem implements AutoCloseable {
                         long long2 = BlockPos.asLong(m, j, k);
                         if (!this.blockStatesByPos.containsKey(long2) && (!arrayHashFlag || !this.arrayHashLongOpenHashSet.contains(long2))) {
                            mutable.set(m, j, k);
-                           if (!client.world.getBlockState(mutable).isAir()) {
+                           if (!client.level.getBlockState(mutable).isAir()) {
                               this.longArrayList.add(long2);
                               if (arrayHashFlag) {
                                  this.arrayHashLongOpenHashSet.add(long2);
@@ -117,11 +117,11 @@ public final class HashOpenSchem implements AutoCloseable {
    }
 
    public boolean canFmsRebuild(
-      OpacityColorData opacityColorData, Vec3d vec, List<BlockPos> list, List<BlockState> list2, int fmsRebuildValue, OrderedRenderCommandQueue orderedRenderCommandQueue, float tickProgress
+      OpacityColorData opacityColorData, Vec3 vec, List<BlockPos> list, List<BlockState> list2, int fmsRebuildValue, SubmitNodeCollector orderedRenderCommandQueue, float tickProgress
    ) {
       if (this.fmsRebuildActive && !this.long2ObjectOpenHashMap.isEmpty()) {
-         MinecraftClient instance = MinecraftClient.getInstance();
-         if (instance.world == null) {
+         Minecraft instance = Minecraft.getInstance();
+         if (instance.level == null) {
             return false;
          } else {
             long time = opacityColorData.getOpacityClarity();
@@ -189,15 +189,15 @@ public final class HashOpenSchem implements AutoCloseable {
       }
    }
 
-   private void handleRebuildFms(OpacityColorData opacityColorData, List<BlockPos> list, List<BlockState> list2, int rebuildFmsValue, Vec3d vec) {
+   private void handleRebuildFms(OpacityColorData opacityColorData, List<BlockPos> list, List<BlockState> list2, int rebuildFmsValue, Vec3 vec) {
       if (!this.longOpenHashSet.isEmpty() || !this.rebuildFmsLongOpenHashSet.isEmpty()) {
-         MinecraftClient instance = MinecraftClient.getInstance();
+         Minecraft instance = Minecraft.getInstance();
          ArrayList arrayList = new ArrayList();
 
          for (SchemMatrix schemMatrix : this.samplerGhostItems) {
             boolean contains = this.longOpenHashSet.contains(schemMatrix.longValue);
             if ((contains || this.rebuildFmsLongOpenHashSet.contains(schemMatrix.longValue))
-               && (contains || !schemMatrix.chunkArrayActive || instance.world.getChunkManager().getChunk(schemMatrix.schemMatrixValue >> 4, schemMatrix.arrayHashValue >> 4, ChunkStatus.FULL, false) != null)) {
+               && (contains || !schemMatrix.chunkArrayActive || instance.level.getChunkSource().getChunk(schemMatrix.schemMatrixValue >> 4, schemMatrix.arrayHashValue >> 4, ChunkStatus.FULL, false) != null)) {
                arrayList.add(schemMatrix);
             }
          }
@@ -217,7 +217,7 @@ public final class HashOpenSchem implements AutoCloseable {
 
          if (!arrayList.isEmpty()) {
             arrayList.sort((obj, obj2) -> Double.compare(((com.matrix.client.render.SchemMatrix) obj).distanceSq, ((com.matrix.client.render.SchemMatrix) obj2).distanceSq));
-            BlockRenderViewHelper blockRenderViewHelper = new BlockRenderViewHelper(instance.world, this.blockStatesByPos, opacityColorData);
+            BlockRenderViewHelper blockRenderViewHelper = new BlockRenderViewHelper(instance.level, this.blockStatesByPos, opacityColorData);
             BlockBuffer.Context context = new BlockBuffer.Context(
                list,
                list2,
@@ -260,7 +260,7 @@ public final class HashOpenSchem implements AutoCloseable {
       }
    }
 
-   private Frustum getFrustum(Vec3d vec) {
+   private Frustum getFrustum(Vec3 vec) {
       return FrustumUtils.getFrustum();
    }
 
@@ -286,9 +286,9 @@ public final class HashOpenSchem implements AutoCloseable {
 
    private void handleGhostSampler(
       CommandEncoder commandEncoder,
-      Framebuffer framebuffer,
+      RenderTarget framebuffer,
       OpacityColorData opacityColorData,
-      Vec3d vec,
+      Vec3 vec,
       RenderPipeline renderPipeline,
       GpuTextureView gpuTextureView,
       GpuSampler gpuSampler,
@@ -301,21 +301,21 @@ public final class HashOpenSchem implements AutoCloseable {
          GpuBuffer gpuBuffer = ghostSamplerFlag ? this.bufferBufferAlloc : this.buffer;
          if (gpuBuffer != null) {
             try (RenderPass renderPass = commandEncoder.createRenderPass(
-                  () -> "matrix:schem_ghost", framebuffer.getColorAttachmentView(), OptionalInt.empty(), framebuffer.getDepthAttachmentView(), OptionalDouble.empty()
+                  () -> "matrix:schem_ghost", framebuffer.getColorTextureView(), OptionalInt.empty(), framebuffer.getDepthTextureView(), OptionalDouble.empty()
                )) {
                renderPass.setPipeline(renderPipeline);
                RenderSystem.bindDefaultUniforms(renderPass);
                renderPass.bindTexture("Sampler0", gpuTextureView, gpuSampler);
                renderPass.setUniform("MatrixGhostData", gpuBuffer);
 
-               for (BlockRenderLayer blockRenderLayer : ghostSamplerBlockRenderLayer) {
-                  if (!blockRenderLayer.isTranslucent()) {
+               for (ChunkSectionLayer blockRenderLayer : ghostSamplerBlockRenderLayer) {
+                  if (!blockRenderLayer.sortOnUpload()) {
                      this.handleGhostSampler(renderPass, blockRenderLayer);
                   }
                }
 
-               for (BlockRenderLayer ghostSamplerBlockRenderLayerItem : ghostSamplerBlockRenderLayer) {
-                  if (ghostSamplerBlockRenderLayerItem.isTranslucent()) {
+               for (ChunkSectionLayer ghostSamplerBlockRenderLayerItem : ghostSamplerBlockRenderLayer) {
+                  if (ghostSamplerBlockRenderLayerItem.sortOnUpload()) {
                      this.handleGhostSampler(renderPass, ghostSamplerBlockRenderLayerItem);
                   }
                }
@@ -496,7 +496,7 @@ public final class HashOpenSchem implements AutoCloseable {
             SchemMatrix long2objectopenhashmap2 = (SchemMatrix)this.long2ObjectOpenHashMap
                .get(
                   SchemMatrix.getTime(
-                     long2objectopenhashmap.schemMatrixValue + direction.getOffsetX() * 16 + 8, long2objectopenhashmap.matrixStackValue + direction.getOffsetY() * 16 + 8, long2objectopenhashmap.arrayHashValue + direction.getOffsetZ() * 16 + 8
+                     long2objectopenhashmap.schemMatrixValue + direction.getStepX() * 16 + 8, long2objectopenhashmap.matrixStackValue + direction.getStepY() * 16 + 8, long2objectopenhashmap.arrayHashValue + direction.getStepZ() * 16 + 8
                   )
                );
             if (long2objectopenhashmap2 != null) {
@@ -510,7 +510,7 @@ public final class HashOpenSchem implements AutoCloseable {
       }
    }
 
-   private void handleGhostSampler(RenderPass renderPass, BlockRenderLayer blockRenderLayer) {
+   private void handleGhostSampler(RenderPass renderPass, ChunkSectionLayer blockRenderLayer) {
       for (int i = 0; i < this.samplerGhostItems.size(); i++) {
          BufferGpu bufferGpu = this.samplerGhostItems.get(i).transformsDynamicBufferGpus[blockRenderLayer.ordinal()];
          if (bufferGpu != null && !bufferGpu.isBuffer()) {
@@ -522,8 +522,8 @@ public final class HashOpenSchem implements AutoCloseable {
 
    private void handleBufferFms(RenderPass renderPass, BufferGpu bufferGpu) {
       renderPass.setVertexBuffer(0, bufferGpu.getBuffer());
-      ShapeIndexBuffer sequentialBuffer = RenderSystem.getSequentialBuffer(bufferGpu.mode);
-      renderPass.setIndexBuffer(sequentialBuffer.getIndexBuffer(bufferGpu.indexCount), sequentialBuffer.getIndexType());
+      AutoStorageIndexBuffer sequentialBuffer = RenderSystem.getSequentialBuffer(bufferGpu.mode);
+      renderPass.setIndexBuffer(sequentialBuffer.getBuffer(bufferGpu.indexCount), sequentialBuffer.type());
       renderPass.drawIndexed(0, 0, bufferGpu.indexCount, 1);
       this.rebuildFms.bufferFmsCount++;
    }
@@ -536,7 +536,7 @@ public final class HashOpenSchem implements AutoCloseable {
       commandEncoder.writeToBuffer(gpuBuffer.slice(0L, 32L), this.memAlloc);
    }
 
-   private static RenderPipeline getRegister(BlockRenderLayer blockRenderLayer) {
+   private static RenderPipeline getRegister(ChunkSectionLayer blockRenderLayer) {
       return switch (blockRenderLayer) {
          case SOLID -> BuilderSchemUtils.registerSamplerTransforms;
          case CUTOUT -> BuilderSchemUtils.builderSchemRenderPipeline;
@@ -546,9 +546,9 @@ public final class HashOpenSchem implements AutoCloseable {
 
    private void handleSamplerTransforms(
       CommandEncoder commandEncoder,
-      Framebuffer framebuffer,
+      RenderTarget framebuffer,
       OpacityColorData opacityColorData,
-      MinecraftClient client,
+      Minecraft client,
       GpuTextureView gpuTextureView,
       GpuSampler gpuSampler,
       GpuTextureView gpuTextureView2,
@@ -572,17 +572,17 @@ public final class HashOpenSchem implements AutoCloseable {
 
       boolean litematicaTranslucent = opacityColorData.litematicaTranslucent();
       if (samplerTransformsFlag && opacityColorData.ghostOpacity() > 0.003F) {
-         GpuTextureView glTextureView = client.gameRenderer.getLightmapTextureManager().getGlTextureView();
-         GpuSampler samplercache = RenderSystem.getSamplerCache().get(FilterMode.LINEAR);
+         GpuTextureView glTextureView = client.gameRenderer.lightTexture().getTextureView();
+         GpuSampler samplercache = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
 
          try (RenderPass renderPass = commandEncoder.createRenderPass(
-               () -> "matrix:schem_lit", framebuffer.getColorAttachmentView(), OptionalInt.empty(), framebuffer.getDepthAttachmentView(), OptionalDouble.empty()
+               () -> "matrix:schem_lit", framebuffer.getColorTextureView(), OptionalInt.empty(), framebuffer.getDepthTextureView(), OptionalDouble.empty()
             )) {
             RenderSystem.bindDefaultUniforms(renderPass);
             renderPass.bindTexture("Sampler2", glTextureView, samplercache);
             renderPass.bindTexture("Sampler0", gpuTextureView, gpuSampler);
 
-            for (BlockRenderLayer blockRenderLayer : ghostSamplerBlockRenderLayer) {
+            for (ChunkSectionLayer blockRenderLayer : ghostSamplerBlockRenderLayer) {
                renderPass.setPipeline(litematicaTranslucent ? BuilderSchemUtils.samplerTransformsRenderPipel : getRegister(blockRenderLayer));
 
                for (int i = 0; i < this.samplerGhostItems.size(); i++) {
@@ -659,10 +659,10 @@ public final class HashOpenSchem implements AutoCloseable {
       this.handleHashOpen(list, list2, List.of());
    }
 
-   private void handleDynamicTexture(OpacityColorData opacityColorData, Vec3d vec) {
-      MinecraftClient instance = MinecraftClient.getInstance();
+   private void handleDynamicTexture(OpacityColorData opacityColorData, Vec3 vec) {
+      Minecraft instance = Minecraft.getInstance();
       CommandEncoder commandEncoder = RenderSystem.getDevice().createCommandEncoder();
-      Framebuffer framebuffer = instance.getFramebuffer();
+      RenderTarget framebuffer = instance.getMainRenderTarget();
       this.samplerGhostItems.removeIf(SchemMatrix::isSchemMatrix);
       this.rebuildFms.samplerghostitemsSize = this.samplerGhostItems.size();
       this.dynamicTextureGpuBufferSlice.clear();
@@ -677,28 +677,28 @@ public final class HashOpenSchem implements AutoCloseable {
       for (SchemMatrix schemMatrix : this.samplerGhostItems) {
          Matrix4f matrix4f = new Matrix4f(RenderSystem.getModelViewMatrix());
          matrix4f.translate((float)(schemMatrix.schemMatrixValue - vec.x), (float)(schemMatrix.matrixStackValue - vec.y), (float)(schemMatrix.arrayHashValue - vec.z));
-         this.dynamicTextureGpuBufferSlice.add(RenderSystem.getDynamicUniforms().write(matrix4f, VECTOR4F, VECTOR3F, MATRIX4F));
+         this.dynamicTextureGpuBufferSlice.add(RenderSystem.getDynamicUniforms().writeTransform(matrix4f, VECTOR4F, VECTOR3F, MATRIX4F));
          if (missingThroughWalls) {
-            this.transformsDynamicGpuBufferSl.add(RenderSystem.getDynamicUniforms().write(matrix4f, vector4f2, VECTOR3F, MATRIX4F));
+            this.transformsDynamicGpuBufferSl.add(RenderSystem.getDynamicUniforms().writeTransform(matrix4f, vector4f2, VECTOR3F, MATRIX4F));
          }
 
          if (litematicaStyle) {
             vector3f.set((float)(schemMatrix.schemMatrixValue - vec.x), (float)(schemMatrix.matrixStackValue - vec.y), (float)(schemMatrix.arrayHashValue - vec.z));
-            this.transformsDynamicItems.add(RenderSystem.getDynamicUniforms().write(RenderSystem.getModelViewMatrix(), vector4f, vector3f, MATRIX4F));
+            this.transformsDynamicItems.add(RenderSystem.getDynamicUniforms().writeTransform(RenderSystem.getModelViewMatrix(), vector4f, vector3f, MATRIX4F));
          }
       }
 
       this.handleBufferAlloc(commandEncoder, opacityColorData);
-      AbstractTexture texture = instance.getTextureManager().getTexture(SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE);
-      GpuTextureView glTextureView = texture.getGlTextureView();
+      AbstractTexture texture = instance.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
+      GpuTextureView glTextureView = texture.getTextureView();
       GpuSampler sampler = texture.getSampler();
       GpuTextureView gpuTextureView = null;
       GpuSampler gpuSampler = null;
 
       try {
-         AbstractTexture texture2 = instance.getTextureManager().getTexture(TexturedRenderLayers.CHEST_ATLAS_TEXTURE);
+         AbstractTexture texture2 = instance.getTextureManager().getTexture(Sheets.CHEST_SHEET);
          if (texture2 != null) {
-            gpuTextureView = texture2.getGlTextureView();
+            gpuTextureView = texture2.getTextureView();
             gpuSampler = texture2.getSampler();
          }
       } catch (Throwable e) {
@@ -724,17 +724,17 @@ public final class HashOpenSchem implements AutoCloseable {
       }
    }
 
-   private void handleChunkArray(SchemMatrix schemMatrix, List<BlockPos> list, List<BlockState> list2, MinecraftClient client, OpacityColorData opacityColorData) {
+   private void handleChunkArray(SchemMatrix schemMatrix, List<BlockPos> list, List<BlockState> list2, Minecraft client, OpacityColorData opacityColorData) {
       schemMatrix.fmsRebuildCount = schemMatrix.chunkArrayRebuiltCount = schemMatrix.schemMatrixCount = schemMatrix.visitedChunkCount = schemMatrix.arrayHashCount = schemMatrix.chunkArrayCount = 0;
       boolean litematicaStyle = opacityColorData.isLitematicaStyle();
-      boolean hasChunk = client.world.getChunkManager().getChunk(schemMatrix.schemMatrixValue >> 4, schemMatrix.arrayHashValue >> 4, ChunkStatus.FULL, false) != null;
+      boolean hasChunk = client.level.getChunkSource().getChunk(schemMatrix.schemMatrixValue >> 4, schemMatrix.arrayHashValue >> 4, ChunkStatus.FULL, false) != null;
       schemMatrix.chunkArrayActive = !hasChunk;
 
       for (int i = 0; i < schemMatrix.hashOpenTable.length; i++) {
          int index = schemMatrix.hashOpenTable[i];
          BlockPos blockPos = (BlockPos)list.get(index);
          BlockState cfg2 = (BlockState)list2.get(index);
-         BlockState blockState = hasChunk ? client.world.getBlockState(blockPos) : null;
+         BlockState blockState = hasChunk ? client.level.getBlockState(blockPos) : null;
          BlockStateType blockStateType = litematicaStyle ? BlockStateType.getCorrectAir(cfg2, blockState, hasChunk) : BlockStateType.getCorrectReplaceable(cfg2, blockState, hasChunk);
          schemMatrix.unpackExtraTable[i] = (byte)blockStateType.ordinal();
          this.long2ByteOpenHashMap.put(blockPos.asLong(), (byte)blockStateType.ordinal());
@@ -766,7 +766,7 @@ public final class HashOpenSchem implements AutoCloseable {
    }
 
    private void handleGhostMatrix(
-      CommandEncoder commandEncoder, Framebuffer framebuffer, OpacityColorData opacityColorData, Vec3d vec, RenderPipeline renderPipeline, boolean ghostMatrixFlag, boolean ghostMatrixFlag2
+      CommandEncoder commandEncoder, RenderTarget framebuffer, OpacityColorData opacityColorData, Vec3 vec, RenderPipeline renderPipeline, boolean ghostMatrixFlag, boolean ghostMatrixFlag2
    ) {
       boolean ghostMatrixFlag3 = false;
 
@@ -780,7 +780,7 @@ public final class HashOpenSchem implements AutoCloseable {
 
       if (ghostMatrixFlag3) {
          try (RenderPass renderPass = commandEncoder.createRenderPass(
-               () -> "matrix:schem_overlay", framebuffer.getColorAttachmentView(), OptionalInt.empty(), framebuffer.getDepthAttachmentView(), OptionalDouble.empty()
+               () -> "matrix:schem_overlay", framebuffer.getColorTextureView(), OptionalInt.empty(), framebuffer.getDepthTextureView(), OptionalDouble.empty()
             )) {
             renderPass.setPipeline(renderPipeline);
             RenderSystem.bindDefaultUniforms(renderPass);

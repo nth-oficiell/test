@@ -11,12 +11,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.ConcurrentLinkedQueue;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.network.PlayerListEntry;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.world.World;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 import com.matrix.client.categories.bots.AutoElytraPilot;
 import com.matrix.client.utils.RtpClock;
 import com.matrix.client.utils.RtpRegions;
@@ -35,7 +35,7 @@ public final class HuntDriver {
    private long nextRtpAnswerTimeMs;
    private double rtpStartZ;
    private HuntDriver.Phase phase;
-   private ClientWorld world;
+   private ClientLevel world;
    private final RtpClock rtpClock = new RtpClock();
    private HuntDriver.Mode mode;
    private int stoppedPilotValue;
@@ -73,7 +73,7 @@ public final class HuntDriver {
       return ModuleRegistry.getModule(AutoElytraPilot.class) instanceof AutoElytraPilot autoElytraPilot ? autoElytraPilot : null;
    }
 
-   private void handleElytraSky(MinecraftClient client, Site site) {
+   private void handleElytraSky(Minecraft client, Site site) {
       String formatText = Places.formatText(site.getJoinAmount(), site.getAmount(), site.getClueJoinAmount());
       if (this.mode == HuntDriver.Mode.ELYTRA) {
          boolean destinationPlayer = canDestinationPlayer(client, site.getJoinAmount(), site.getClueJoinAmount());
@@ -89,12 +89,12 @@ public final class HuntDriver {
       }
    }
 
-   private static Set<String> getNetworkHandler(MinecraftClient client) {
+   private static Set<String> getNetworkHandler(Minecraft client) {
       var hashSet = new HashSet();
-      if (client.getNetworkHandler() == null) {
+      if (client.getConnection() == null) {
          return hashSet;
       } else {
-         for (PlayerListEntry playerListEntry : client.getNetworkHandler().getPlayerList()) {
+         for (PlayerInfo playerListEntry : client.getConnection().getOnlinePlayers()) {
             hashSet.add(playerListEntry.getProfile().name().toLowerCase(Locale.ROOT));
          }
 
@@ -108,7 +108,7 @@ public final class HuntDriver {
       }
    }
 
-   private boolean canStoppedPilot(MinecraftClient client) {
+   private boolean canStoppedPilot(Minecraft client) {
       int[] stoppedPilotValues = stoppedLandedValues[this.stoppedPilotValue % 4];
       long stoppedPilotValue = this.spiralSpacingBlocks * (this.stoppedPilotValue / 2 + 1);
       return canDestinationPlayer(client, this.rtpStartX + stoppedPilotValues[0] * (stoppedPilotValue + 6000.0), this.rtpStartZ + stoppedPilotValues[1] * (stoppedPilotValue + 6000.0));
@@ -126,7 +126,7 @@ public final class HuntDriver {
       return this.mode != HuntDriver.Mode.OFF && this.phase != HuntDriver.Phase.DONE && this.phase != HuntDriver.Phase.IDLE;
    }
 
-   private void handleStoppedTurning(MinecraftClient client, ClientPlayerEntity player) {
+   private void handleStoppedTurning(Minecraft client, LocalPlayer player) {
       AutoElytraPilot autoElytraPilot = getAutoElytraPilot();
       if (autoElytraPilot != null && autoElytraPilot.isEnabled()) {
          int[] stoppedTurningValues = stoppedLandedValues[this.stoppedPilotValue % 4];
@@ -135,7 +135,7 @@ public final class HuntDriver {
          this.turningLandText = "Flying leg " + (this.stoppedPilotValue + 1) + " \u00b7 " + Places.getFormat(Math.max(0.0, stoppedTurningFactor - stoppedTurningValue)) + " to turn";
          if (!(stoppedTurningValue < stoppedTurningFactor)) {
             if (this.turningLegsCount + 1 >= 40) {
-               double angle = Math.toRadians(player.getYaw());
+               double angle = Math.toRadians(player.getYRot());
                canDestinationPlayer(client, player.getX() - Math.sin(angle) * 200.0, player.getZ() + Math.cos(angle) * 200.0);
                this.handleSiteTurning("Hunt finished 40 legs without a sure base. Landing.");
             } else {
@@ -170,7 +170,7 @@ public final class HuntDriver {
       this.host = host2;
    }
 
-   private Site getNext(ClientPlayerEntity player) {
+   private Site getNext(LocalPlayer player) {
       Site next = null;
       int bloodhound = this.host.getSureBaseThreshold();
       double huntDriverFactor = this.mode == HuntDriver.Mode.ELYTRA ? 640.0 : 320.0;
@@ -192,9 +192,9 @@ public final class HuntDriver {
       return this.mode;
    }
 
-   private static boolean canSpectatorPlayers(MinecraftClient client, ClientPlayerEntity player) {
-      for (PlayerEntity playerEntity : FrameSnapshot.players()) {
-         if (playerEntity != player && !playerEntity.isSpectator() && !FriendNameStore.canFlag(playerEntity) && playerEntity.squaredDistanceTo(player) <= 576.0) {
+   private static boolean canSpectatorPlayers(Minecraft client, LocalPlayer player) {
+      for (Player playerEntity : FrameSnapshot.players()) {
+         if (playerEntity != player && !playerEntity.isSpectator() && !FriendNameStore.canFlag(playerEntity) && playerEntity.distanceToSqr(player) <= 576.0) {
             return true;
          }
       }
@@ -206,27 +206,27 @@ public final class HuntDriver {
       return this.turningLandText;
    }
 
-   private void handleEastNetwork(MinecraftClient client, ClientPlayerEntity player, long eastHuntTime) {
-      if (client.getNetworkHandler() != null) {
+   private void handleEastNetwork(Minecraft client, LocalPlayer player, long eastHuntTime) {
+      if (client.getConnection() != null) {
          String east = this.rtpRegions.pickRegion(this.host.getRtpRegionName());
          if (!RtpRegions.isKnownRegion(east)) {
             east = "east";
          }
 
          this.east = east;
-         client.getNetworkHandler().sendChatCommand("rtp " + east);
+         client.getConnection().sendCommand("rtp " + east);
          this.rtpClock.onRequestSent(eastHuntTime);
          this.eastHuntTime = eastHuntTime;
          this.modeSiteAmount = player.getX();
          this.eastNetworkAmount = player.getZ();
-         this.world = client.world;
+         this.world = client.level;
          this.nextRtpAnswerTimeMs = eastHuntTime + 30000L;
          this.phase = HuntDriver.Phase.WAIT_TP;
          this.turningLandText = "Teleporting (/rtp " + east + ")";
       }
    }
 
-   private void handleRtpClock(MinecraftClient client, long rtpClockValue) {
+   private void handleRtpClock(Minecraft client, long rtpClockValue) {
       Set set = null;
 
       String rtpClockText;
@@ -290,14 +290,14 @@ public final class HuntDriver {
       }
    }
 
-   public void handleElytraRtp(HuntDriver.Mode mode, MinecraftClient client, int elytraRtpValue, long huntStoppedValue) {
+   public void handleElytraRtp(HuntDriver.Mode mode, Minecraft client, int elytraRtpValue, long huntStoppedValue) {
       boolean elytraRtpFlag = this.mode == HuntDriver.Mode.ELYTRA;
       this.handleModeSite(null);
       if (elytraRtpFlag && mode != HuntDriver.Mode.ELYTRA) {
          handlePlayerGliding(client);
       }
 
-      if (mode != HuntDriver.Mode.OFF && client.player != null && client.world != null) {
+      if (mode != HuntDriver.Mode.OFF && client.player != null && client.level != null) {
          this.mode = mode;
          this.sniffSpotCount = 0;
          this.turningLegsCount = 0;
@@ -312,7 +312,7 @@ public final class HuntDriver {
          this.rtpRegions.reset();
          this.concurrentLinkedQueue.clear();
          if (mode == HuntDriver.Mode.RTP) {
-            if (client.world.getRegistryKey() != World.OVERWORLD) {
+            if (client.level.dimension() != Level.OVERWORLD) {
                this.handleSiteTurning("Hunt with /rtp works in the overworld.");
                return;
             }
@@ -338,7 +338,7 @@ public final class HuntDriver {
       }
    }
 
-   public static boolean canDestinationPlayer(MinecraftClient client, double destinationPlayerValue, double pilotRenderLimit) {
+   public static boolean canDestinationPlayer(Minecraft client, double destinationPlayerValue, double pilotRenderLimit) {
       AutoElytraPilot autoElytraPilot = getAutoElytraPilot();
       if (autoElytraPilot != null && client.player != null) {
          int destinationAdjustingValue = (int)Math.round(destinationPlayerValue);
@@ -413,16 +413,16 @@ public final class HuntDriver {
       }
    }
 
-   private static void handlePlayerGliding(MinecraftClient client) {
+   private static void handlePlayerGliding(Minecraft client) {
       AutoElytraPilot autoElytraPilot = getAutoElytraPilot();
       if (autoElytraPilot != null && autoElytraPilot.isEnabled() && client.player != null) {
-         if (!client.player.isGliding()) {
+         if (!client.player.isFallFlying()) {
             handle(() -> autoElytraPilot.setEnabled(false));
          } else {
             autoElytraPilot.setSuppressArrivalLogOff(true);
             autoElytraPilot.retargetToCurrentPosition();
             if (!autoElytraPilot.isInLandingPhase()) {
-               double angle = Math.toRadians(client.player.getYaw());
+               double angle = Math.toRadians(client.player.getYRot());
                int playerGlidingValue = (int)Math.round(client.player.getX() - Math.sin(angle) * 200.0);
                int pilotRenderLimit = (int)Math.round(client.player.getZ() + Math.cos(angle) * 200.0);
                if (!autoElytraPilot.changeDestination(playerGlidingValue, pilotRenderLimit)) {
@@ -446,7 +446,7 @@ public final class HuntDriver {
       this.modeSiteAmount = 0.0;
       this.eastNetworkAmount = 0.0;
       if (mode == HuntDriver.Mode.ELYTRA && modeSiteText != null) {
-         handlePlayerGliding(MinecraftClient.getInstance());
+         handlePlayerGliding(Minecraft.getInstance());
       }
 
       if (modeSiteFlag && modeSiteText != null) {
@@ -454,11 +454,11 @@ public final class HuntDriver {
       }
    }
 
-   private void handleRtpAnswer(MinecraftClient client, ClientPlayerEntity player, long answerTimesTime) {
+   private void handleRtpAnswer(Minecraft client, LocalPlayer player, long answerTimesTime) {
       this.handleRtpClock(client, answerTimesTime);
       if (this.mode != HuntDriver.Mode.OFF && this.phase != HuntDriver.Phase.DONE) {
          if (this.phase != HuntDriver.Phase.SNIFF && this.world != null && answerTimesTime <= this.nextRtpAnswerTimeMs) {
-            boolean rtpAnswerFlag = client.world != this.world;
+            boolean rtpAnswerFlag = client.level != this.world;
             double deltaX = player.getX() - this.modeSiteAmount;
             double deltaZ = player.getZ() - this.eastNetworkAmount;
             if (rtpAnswerFlag || deltaX * deltaX + deltaZ * deltaZ > 4096.0) {
@@ -546,9 +546,9 @@ public final class HuntDriver {
       }
    }
 
-   public void handleHealthHunt(MinecraftClient client, long healthHuntValue) {
-      if (this.mode != HuntDriver.Mode.OFF && this.phase != HuntDriver.Phase.DONE && client.player != null && client.world != null) {
-         ClientPlayerEntity player = client.player;
+   public void handleHealthHunt(Minecraft client, long healthHuntValue) {
+      if (this.mode != HuntDriver.Mode.OFF && this.phase != HuntDriver.Phase.DONE && client.player != null && client.level != null) {
+         LocalPlayer player = client.player;
          if (player.getHealth() > 0.0F && player.getHealth() < 8.0F) {
             this.handleModeSite("Hunt stopped: low health.");
          } else {

@@ -1,13 +1,13 @@
 package com.matrix.client.inventory;
 
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.PotionContentsComponent;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.Identifier;
 import com.matrix.client.utils.CpxVillagerData;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.PotionContents;
 
 public final class StackRegistryUtils {
    private StackRegistryUtils() {
@@ -37,15 +37,15 @@ public final class StackRegistryUtils {
       if (id == null) {
          return ItemStack.EMPTY;
       } else {
-         Item item2 = Registries.ITEM.get(id);
+         Item item2 = BuiltInRegistries.ITEM.getValue(id);
          if (item2 != null && item2 != Items.AIR) {
-            ItemStack defaultStack = item2.getDefaultStack();
-            if (id2 != null && defaultStack.contains(DataComponentTypes.POTION_CONTENTS)) {
-               Registries.POTION.getEntry(id2).ifPresent(reference -> defaultStack.set(DataComponentTypes.POTION_CONTENTS, new PotionContentsComponent(reference)));
+            ItemStack defaultStack = item2.getDefaultInstance();
+            if (id2 != null && defaultStack.has(DataComponents.POTION_CONTENTS)) {
+               BuiltInRegistries.POTION.get(id2).ifPresent(reference -> defaultStack.set(DataComponents.POTION_CONTENTS, new PotionContents(reference)));
             }
 
             if (potionGlintFlag) {
-               defaultStack.set(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true);
+               defaultStack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
             }
 
             return defaultStack;

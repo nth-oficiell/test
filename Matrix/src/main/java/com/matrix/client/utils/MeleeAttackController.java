@@ -10,21 +10,21 @@ import com.matrix.client.world.CenterVecData;
 import com.matrix.client.world.MathClampUtils;
 import com.matrix.client.world.PosBlockUtilsBonus;
 import java.util.Optional;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.enchantment.Enchantments;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.attribute.EntityAttribute;
-import net.minecraft.entity.attribute.EntityAttributeModifier.Operation;
-import net.minecraft.entity.attribute.EntityAttributes;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.util.Hand;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.Holder;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.BotActionType;
 import com.matrix.client.utils.HotbarSlotSwitcher;
 import com.matrix.client.utils.HandswapGate;
@@ -42,7 +42,7 @@ public final class MeleeAttackController {
    private float expectedDamage;
    public static final String DASH_PLACEHOLDER = "-";
    private final Object gates;
-   private Vec3d settlePlayerPos;
+   private Vec3 settlePlayerPos;
    private float rawAttackDamage;
    private long lastSettleTick;
    private final HandswapGate ledgerHandswap;
@@ -55,19 +55,19 @@ public final class MeleeAttackController {
    public static final String LOS = "los";
    private boolean sprintAttack;
    private final AuditOwn auditOwn;
-   private Vec3d settleTargetPos;
+   private Vec3 settleTargetPos;
 
-   private int chooseStrikeSlot(ClientPlayerEntity player, LivingEntity entity, CenterVecData.Strike strike, boolean inventoryStackFlag) {
+   private int chooseStrikeSlot(LocalPlayer player, LivingEntity entity, CenterVecData.Strike strike, boolean inventoryStackFlag) {
       int weaponSlot = strike.weaponSlot();
-      return !inventoryStackFlag && weaponSlot >= 0 && weaponSlot < 9 && isSlotAllowedForWeapon(weaponSlot) && InventoryStackUtilsEmpty.canSwordsEmpty(player.getInventory().getStack(weaponSlot))
+      return !inventoryStackFlag && weaponSlot >= 0 && weaponSlot < 9 && isSlotAllowedForWeapon(weaponSlot) && InventoryStackUtilsEmpty.canSwordsEmpty(player.getInventory().getItem(weaponSlot))
          ? weaponSlot
          : this.findBestWeaponSlot(entity);
    }
 
    public boolean tryAttackWithStrike(VecBlockingData vecBlockingData, CenterVecData.Strike strike, int reachWeaponLimit) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      ClientPlayerEntity player = instance.player;
-      if (player != null && instance.world != null && instance.interactionManager != null) {
+      Minecraft instance = Minecraft.getInstance();
+      LocalPlayer player = instance.player;
+      if (player != null && instance.level != null && instance.gameMode != null) {
          LivingEntity livingEntity = vecBlockingData == null ? null : vecBlockingData.entity();
          if (strike != null && livingEntity != null && livingEntity.isAlive() && !livingEntity.isRemoved()) {
             long reachWeaponValue = ClientThreadUtils.getTime();
@@ -80,19 +80,19 @@ public final class MeleeAttackController {
                if (inventoryStack < 0) {
                   return this.failWithReason(entityBlocking ? "shield" : "weapon");
                } else {
-                  ItemStack stack = player.getInventory().getStack(inventoryStack);
+                  ItemStack stack = player.getInventory().getItem(inventoryStack);
                   if (stack.isEmpty()) {
                      return this.failWithReason("weapon");
                   } else if (entityBlocking && !InventoryStackUtilsEmpty.canSecondsDisable(stack)) {
                      return this.failWithReason("shield");
                   } else {
-                     Vec3d eyePos = player.getEyePos();
-                     Box boundingBox = livingEntity.getBoundingBox();
+                     Vec3 eyePos = player.getEyePosition();
+                     AABB boundingBox = livingEntity.getBoundingBox();
                      double minMax = BlockEntityUtils.getMinMax(eyePos, boundingBox);
-                     Vec3d squaredDistance = chooseAimPoint(eyePos, boundingBox, livingEntity, strike.aimPoint());
+                     Vec3 squaredDistance = chooseAimPoint(eyePos, boundingBox, livingEntity, strike.aimPoint());
                      float[] wrapDegrees = MathClampUtils.getWrapDegrees(eyePos, applyRelativeMotion(squaredDistance, getMovementDelta(livingEntity), getMovementDelta(player)));
                      TrackFlick.Speed speed = minMax < 2.5 ? TrackFlick.Speed.FLICK : TrackFlick.Speed.ACTION;
-                     float attackCooldownProgress = player.getAttackCooldownProgress(0.5F);
+                     float attackCooldownProgress = player.getAttackStrengthScale(0.5F);
                      float entityShieldValue = getAttackAttribute(player, stack) + getSharpnessBonus(stack);
                      if (reachWeaponLimit > 0 && !canDamageThroughIframes(entityShieldValue, vecBlockingData.lastScaledTaken(), attackCooldownProgress)) {
                         this.reach.requestSmoothedRotation(BotActionType.MELEE, wrapDegrees[0], wrapDegrees[1], speed, 70);
@@ -105,7 +105,7 @@ public final class MeleeAttackController {
                         float currentPitch = this.reach.getCurrentPitch();
                         if (!isRotationHittable(eyePos, currentYaw, currentPitch, livingEntity)) {
                            float[] amountTrack = this.reach.lockTrackRotation(BotActionType.MELEE, wrapDegrees[0], wrapDegrees[1], speed, 70, 8.0F);
-                           return this.recordSettleTick(livingEntity, player.getEntityPos(), currentYaw, currentPitch, reachWeaponValue, amountTrack == null ? "ray" : "settle");
+                           return this.recordSettleTick(livingEntity, player.position(), currentYaw, currentPitch, reachWeaponValue, amountTrack == null ? "ray" : "settle");
                         } else {
                            this.settleStreakCount = 0;
                            this.reach.requestSmoothedRotation(BotActionType.MELEE, wrapDegrees[0], wrapDegrees[1], speed, 70);
@@ -135,8 +135,8 @@ public final class MeleeAttackController {
       }
    }
 
-   private boolean isSlotUsableWeapon(ClientPlayerEntity player, int inventoryStackLimit) {
-      return inventoryStackLimit >= 0 && inventoryStackLimit < 9 && isSlotAllowedForWeapon(inventoryStackLimit) ? isMeleeWeapon(player.getInventory().getStack(inventoryStackLimit)) : false;
+   private boolean isSlotUsableWeapon(LocalPlayer player, int inventoryStackLimit) {
+      return inventoryStackLimit >= 0 && inventoryStackLimit < 9 && isSlotAllowedForWeapon(inventoryStackLimit) ? isMeleeWeapon(player.getInventory().getItem(inventoryStackLimit)) : false;
    }
 
    private static boolean isTargetBlocking(VecBlockingData vecBlockingData) {
@@ -151,7 +151,7 @@ public final class MeleeAttackController {
       return this.expectedDamage;
    }
 
-   private boolean recordSettleTick(LivingEntity entity, Vec3d vec3d, float amount, float currentPitch, long time, String gatesSettleText) {
+   private boolean recordSettleTick(LivingEntity entity, Vec3 vec3d, float amount, float currentPitch, long time, String gatesSettleText) {
       boolean gatesSettleFlag = entity.getId() == this.trackedEntityId
          && isAimStationary(this.lastSettleTick != Long.MIN_VALUE && time == this.lastSettleTick + 1L, BoxLengthUtils.getAmount(this.lastSettleYaw, this.lastSettlePitch, amount, currentPitch));
       this.settleStreakCount = gatesSettleFlag ? this.settleStreakCount + 1 : 1;
@@ -160,7 +160,7 @@ public final class MeleeAttackController {
       this.lastSettleYaw = amount;
       this.lastSettlePitch = currentPitch;
       if (this.settleStreakCount >= 8 && this.settleTargetPos == null) {
-         this.settleTargetPos = entity.getEntityPos();
+         this.settleTargetPos = entity.position();
          this.settlePlayerPos = vec3d;
          this.settleStartTick = time;
       }
@@ -179,9 +179,9 @@ public final class MeleeAttackController {
       return PosBlockUtilsBonus.getToughnessEpf(toughnessAmpValue, new PosBlockUtilsBonus.Armor(armor3.armor(), armor3.toughness(), armor3.resistanceAmp(), entityShieldValue, -1));
    }
 
-   private boolean isSettleStalled(LivingEntity entity, Vec3d vec, long entityDistanceValue) {
+   private boolean isSettleStalled(LivingEntity entity, Vec3 vec, long entityDistanceValue) {
       if (this.settleTargetPos != null && this.settlePlayerPos != null) {
-         if (entity.getId() == this.trackedEntityId && !hasMovedOrTimedOut(entity.getEntityPos().distanceTo(this.settleTargetPos), vec.distanceTo(this.settlePlayerPos), entityDistanceValue - this.settleStartTick)) {
+         if (entity.getId() == this.trackedEntityId && !hasMovedOrTimedOut(entity.position().distanceTo(this.settleTargetPos), vec.distanceTo(this.settlePlayerPos), entityDistanceValue - this.settleStartTick)) {
             return true;
          } else {
             this.resetSettle();
@@ -193,16 +193,16 @@ public final class MeleeAttackController {
    }
 
    public CaseMaxData evaluateMelee(SelfPopData selfPopData) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      ClientPlayerEntity player = instance.player;
+      Minecraft instance = Minecraft.getInstance();
+      LocalPlayer player = instance.player;
       VecBlockingData vecBlockingData = selfPopData == null ? null : selfPopData.target();
-      if (player != null && instance.world != null && vecBlockingData != null && vecBlockingData.entity() != null) {
+      if (player != null && instance.level != null && vecBlockingData != null && vecBlockingData.entity() != null) {
          LivingEntity entity = vecBlockingData.entity();
-         Vec3d eyePos = player.getEyePos();
+         Vec3 eyePos = player.getEyePosition();
          double minMax = BlockEntityUtils.getMinMax(eyePos, entity.getBoundingBox());
          if (minMax > 3.4) {
             return CaseMaxData.getCaseMaxData(SurroundKitType.MELEE, "far");
-         } else if (this.isSettleStalled(entity, player.getEntityPos(), ClientThreadUtils.getTime())) {
+         } else if (this.isSettleStalled(entity, player.position(), ClientThreadUtils.getTime())) {
             return CaseMaxData.getCaseMaxData(SurroundKitType.MELEE, "los");
          } else {
             boolean entityBlocking = isTargetBlocking(vecBlockingData);
@@ -210,7 +210,7 @@ public final class MeleeAttackController {
             if (selectedInventory < 0) {
                return CaseMaxData.getCaseMaxData(SurroundKitType.MELEE, entityBlocking ? "shield" : "no weapon");
             } else {
-               ItemStack stack = player.getInventory().getStack(selectedInventory);
+               ItemStack stack = player.getInventory().getItem(selectedInventory);
                boolean shieldMeleeFlag = player.getInventory().getSelectedSlot() == selectedInventory;
                int attackProgress = getTicksUntilAttackReady(player, stack, shieldMeleeFlag);
                if (!entityBlocking) {
@@ -246,15 +246,15 @@ public final class MeleeAttackController {
       }
    }
 
-   static float getAttackAttribute(ClientPlayerEntity player, ItemStack stack) {
-      double attributeBaseValue = player.getAttributeBaseValue(EntityAttributes.ATTACK_DAMAGE);
-      double attackAttributeValue = player.getAttributeValue(EntityAttributes.ATTACK_DAMAGE) - attributeBaseValue - sumAddModifiers(player.getMainHandStack(), EntityAttributes.ATTACK_DAMAGE);
-      return (float)Math.max(0.0, attributeBaseValue + sumAddModifiers(stack, EntityAttributes.ATTACK_DAMAGE) + attackAttributeValue);
+   static float getAttackAttribute(LocalPlayer player, ItemStack stack) {
+      double attributeBaseValue = player.getAttributeBaseValue(Attributes.ATTACK_DAMAGE);
+      double attackAttributeValue = player.getAttributeValue(Attributes.ATTACK_DAMAGE) - attributeBaseValue - sumAddModifiers(player.getMainHandItem(), Attributes.ATTACK_DAMAGE);
+      return (float)Math.max(0.0, attributeBaseValue + sumAddModifiers(stack, Attributes.ATTACK_DAMAGE) + attackAttributeValue);
    }
 
    public int findBestWeaponSlot(LivingEntity entity) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      ClientPlayerEntity player = instance.player;
+      Minecraft instance = Minecraft.getInstance();
+      LocalPlayer player = instance.player;
       if (player == null) {
          return -1;
       } else {
@@ -271,20 +271,20 @@ public final class MeleeAttackController {
    }
 
    public boolean tryAttackEntity(LivingEntity entity, boolean reachAttackFlag) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      ClientPlayerEntity player = instance.player;
-      if (player != null && instance.world != null && instance.interactionManager != null && entity != null && entity.isAlive()) {
+      Minecraft instance = Minecraft.getInstance();
+      LocalPlayer player = instance.player;
+      if (player != null && instance.level != null && instance.gameMode != null && entity != null && entity.isAlive()) {
          int selectedInventory = this.findBestWeaponSlot(entity);
          if (selectedInventory < 0) {
             return false;
          } else {
-            Vec3d eyePos = player.getEyePos();
-            Box boundingBox = entity.getBoundingBox();
+            Vec3 eyePos = player.getEyePosition();
+            AABB boundingBox = entity.getBoundingBox();
             if (!this.inventorySelected.requestSlot(selectedInventory, false)) {
                this.aimMeleeToward(eyePos, getTorsoPoint(boundingBox), TrackFlick.Speed.ACTION);
                return false;
             } else {
-               Vec3d pointVector = BlockEntityUtils.getPointVector(boundingBox, entity, eyePos, this.reach.getCurrentYaw(), this.reach.getCurrentPitch(), 2.95, 0.1);
+               Vec3 pointVector = BlockEntityUtils.getPointVector(boundingBox, entity, eyePos, this.reach.getCurrentYaw(), this.reach.getCurrentPitch(), 2.95, 0.1);
                if (pointVector == null) {
                   pointVector = getTorsoPoint(boundingBox);
                }
@@ -295,7 +295,7 @@ public final class MeleeAttackController {
                );
                if (!this.ledgerHandswap.isSwitchAllowed()) {
                   return false;
-               } else if (player.getAttackCooldownProgress(0.5F) < 0.95F) {
+               } else if (player.getAttackStrengthScale(0.5F) < 0.95F) {
                   return false;
                } else if (reachAttackFlag && !isCritFalling(player)) {
                   return false;
@@ -304,8 +304,8 @@ public final class MeleeAttackController {
                } else if (!ClientThreadUtils.canFlag(this.gates, entity)) {
                   return false;
                } else {
-                  ItemStack stack = player.getInventory().getStack(selectedInventory);
-                  float attackCooldownProgress = player.getAttackCooldownProgress(0.5F);
+                  ItemStack stack = player.getInventory().getItem(selectedInventory);
+                  float attackCooldownProgress = player.getAttackStrengthScale(0.5F);
                   this.recordAttackDamage(
                      getAttackAttribute(player, stack) + getSharpnessBonus(stack),
                      BlockEntityUtils.getAttributeArmor(entity),
@@ -321,35 +321,35 @@ public final class MeleeAttackController {
       }
    }
 
-   private static Vec3d getMovementDelta(Entity entity) {
-      return entity == null ? Vec3d.ZERO : getZero(entity.getX(), entity.getY(), entity.getZ(), entity.lastX, entity.lastY, entity.lastZ);
+   private static Vec3 getMovementDelta(Entity entity) {
+      return entity == null ? Vec3.ZERO : getZero(entity.getX(), entity.getY(), entity.getZ(), entity.xo, entity.yo, entity.zo);
    }
 
-   private static boolean isPointHittable(Vec3d vec, Vec3d vec2, LivingEntity entity) {
+   private static boolean isPointHittable(Vec3 vec, Vec3 vec2, LivingEntity entity) {
       float[] wrapDegrees = MathClampUtils.getWrapDegrees(vec, vec2);
       return isRotationHittable(vec, wrapDegrees[0], wrapDegrees[1], entity);
    }
 
-   public static boolean isBoxOnProjectedPath(Box box, Vec3d vec, Vec3d vec2, double multiplyBound) {
-      return box != null && vec != null && vec2 != null ? BoxLengthUtils.canLengthContract(box, vec, vec.add(vec2.multiply(Math.max(0.0, multiplyBound))), 0.1) : false;
+   public static boolean isBoxOnProjectedPath(AABB box, Vec3 vec, Vec3 vec2, double multiplyBound) {
+      return box != null && vec != null && vec2 != null ? BoxLengthUtils.canLengthContract(box, vec, vec.add(vec2.scale(Math.max(0.0, multiplyBound))), 0.1) : false;
    }
 
    public long getLastAttackTick() {
       return this.lastAttackTick;
    }
 
-   static Vec3d getLowBodyPoint(Box box) {
-      Vec3d center = box.getCenter();
-      return new Vec3d(center.x, Math.min(box.maxY - 0.1, box.minY + 0.45), center.z);
+   static Vec3 getLowBodyPoint(AABB box) {
+      Vec3 center = box.getCenter();
+      return new Vec3(center.x, Math.min(box.maxY - 0.1, box.minY + 0.45), center.z);
    }
 
-   private boolean performAttack(MinecraftClient client, ClientPlayerEntity player, LivingEntity entity, Vec3d vec, float fistHandValue, float currentPitch) {
-      if (!isMeleeWeapon(player.getMainHandStack())) {
+   private boolean performAttack(Minecraft client, LocalPlayer player, LivingEntity entity, Vec3 vec, float fistHandValue, float currentPitch) {
+      if (!isMeleeWeapon(player.getMainHandItem())) {
          return this.failWithReason("fist");
       } else {
          double raycastVector = this.getAimRayDistance(player, entity, vec, fistHandValue, currentPitch);
-         client.interactionManager.attackEntity(player, entity);
-         player.swingHand(Hand.MAIN_HAND);
+         client.gameMode.attack(player, entity);
+         player.swing(InteractionHand.MAIN_HAND);
          if (this.auditOwn != null) {
             this.auditOwn.checkReach(raycastVector, 3.0, true);
          }
@@ -361,7 +361,7 @@ public final class MeleeAttackController {
       }
    }
 
-   private int pickUsableSlot(ClientPlayerEntity player, int entityShieldValue, int inventoryStackLimit) {
+   private int pickUsableSlot(LocalPlayer player, int entityShieldValue, int inventoryStackLimit) {
       if (this.isSlotUsableWeapon(player, entityShieldValue)) {
          return entityShieldValue;
       } else {
@@ -373,12 +373,12 @@ public final class MeleeAttackController {
       return IframeComboUtils.canFlagForFloat(entityShieldValue, routedPartialValue) && entityShieldLimit >= 0.9F;
    }
 
-   static Vec3d getZero(double zeroValue, double zeroValue2, double zeroValue3, double zeroValue4, double zeroValue5, double zeroValue6) {
+   static Vec3 getZero(double zeroValue, double zeroValue2, double zeroValue3, double zeroValue4, double zeroValue5, double zeroValue6) {
       double x2 = zeroValue - zeroValue4;
       double y2 = zeroValue2 - zeroValue5;
       double z2 = zeroValue3 - zeroValue6;
       double zeroLimit = x2 * x2 + y2 * y2 + z2 * z2;
-      return Double.isFinite(zeroLimit) && !(zeroLimit > 4.0) ? new Vec3d(x2, y2, z2) : Vec3d.ZERO;
+      return Double.isFinite(zeroLimit) && !(zeroLimit > 4.0) ? new Vec3(x2, y2, z2) : Vec3.ZERO;
    }
 
    private static int getSelfLoopTicks(SelfPopData selfPopData) {
@@ -390,16 +390,16 @@ public final class MeleeAttackController {
       return (entityShieldValue % 360.0 + 540.0) % 360.0 - 180.0;
    }
 
-   private static boolean isSameAttribute(RegistryEntry<EntityAttribute> registryEntry, RegistryEntry<EntityAttribute> registryEntry2) {
+   private static boolean isSameAttribute(Holder<Attribute> registryEntry, Holder<Attribute> registryEntry2) {
       if (registryEntry == registryEntry2) {
          return true;
       } else {
-         var optional = registryEntry2.getKey();
-         return optional.isPresent() && registryEntry.matchesKey((RegistryKey)optional.get());
+         var optional = registryEntry2.unwrapKey();
+         return optional.isPresent() && registryEntry.is((ResourceKey)optional.get());
       }
    }
 
-   private void aimMeleeToward(Vec3d vec, Vec3d vec2, TrackFlick.Speed speed) {
+   private void aimMeleeToward(Vec3 vec, Vec3 vec2, TrackFlick.Speed speed) {
       float[] wrapDegrees = MathClampUtils.getWrapDegrees(vec, vec2);
       this.reach.requestSmoothedRotation(BotActionType.MELEE, wrapDegrees[0], wrapDegrees[1], speed, 70);
    }
@@ -448,14 +448,14 @@ public final class MeleeAttackController {
       return this.statusReason;
    }
 
-   private static boolean isCritFalling(ClientPlayerEntity player) {
-      return !player.isOnGround()
+   private static boolean isCritFalling(LocalPlayer player) {
+      return !player.onGround()
          && player.fallDistance > 0.0
-         && player.getVelocity().y < 0.0
+         && player.getDeltaMovement().y < 0.0
          && !player.isSprinting()
-         && !player.isTouchingWater()
-         && !player.isClimbing()
-         && !player.hasVehicle();
+         && !player.isInWater()
+         && !player.onClimbable()
+         && !player.isPassenger();
    }
 
    public MeleeAttackController(Object gates2, TrackFlick reach, HandswapGate ledgerHandswap, HotbarSlotSwitcher inventorySelected, AuditOwn auditOwn) {
@@ -480,12 +480,12 @@ public final class MeleeAttackController {
       return stack != null && !stack.isEmpty() && (InventoryStackUtilsEmpty.canSwordsEmpty(stack) || InventoryStackUtilsEmpty.canSecondsDisable(stack));
    }
 
-   private static double sumAddModifiers(ItemStack stack, RegistryEntry<EntityAttribute> registryEntry) {
+   private static double sumAddModifiers(ItemStack stack, Holder<Attribute> registryEntry) {
       if (stack != null && !stack.isEmpty()) {
          double[] doubles = new double[1];
-         stack.applyAttributeModifiers(EquipmentSlot.MAINHAND, (mod, attributex) -> {
+         stack.forEachModifier(EquipmentSlot.MAINHAND, (mod, attributex) -> {
             if (isSameAttribute(mod, registryEntry) && attributex.operation() == Operation.ADD_VALUE) {
-               doubles[0] += attributex.value();
+               doubles[0] += attributex.amount();
             }
          });
          return doubles[0];
@@ -499,12 +499,12 @@ public final class MeleeAttackController {
       return false;
    }
 
-   static Vec3d applyRelativeMotion(Vec3d vec, Vec3d vec2, Vec3d vec3) {
+   static Vec3 applyRelativeMotion(Vec3 vec, Vec3 vec2, Vec3 vec3) {
       if (vec == null) {
          return null;
       } else {
-         Vec3d vec3d = vec2 == null ? Vec3d.ZERO : vec2;
-         Vec3d vec3d2 = vec3 == null ? Vec3d.ZERO : vec3;
+         Vec3 vec3d = vec2 == null ? Vec3.ZERO : vec2;
+         Vec3 vec3d2 = vec3 == null ? Vec3.ZERO : vec3;
          return vec.add(vec3d.subtract(vec3d2));
       }
    }
@@ -521,37 +521,37 @@ public final class MeleeAttackController {
       return !HotbarSlotRules.isSlotUnavailable(entityShieldValue, AutoInventoryTotem.getReserveSlotIfEnabled(), booleans, booleans2, false);
    }
 
-   public static boolean isRotationHittable(Vec3d vec, float entityShieldValue, float currentPitch, LivingEntity entity) {
+   public static boolean isRotationHittable(Vec3 vec, float entityShieldValue, float currentPitch, LivingEntity entity) {
       return BlockEntityUtils.canVectorMultiply(vec, entityShieldValue, currentPitch, entity, 2.95, 2.95);
    }
 
-   private double getAimRayDistance(ClientPlayerEntity player, LivingEntity entity, Vec3d vec, float raycastVectorValue, float currentPitch) {
-      Box boundingBox = entity.getBoundingBox();
+   private double getAimRayDistance(LocalPlayer player, LivingEntity entity, Vec3 vec, float raycastVectorValue, float currentPitch) {
+      AABB boundingBox = entity.getBoundingBox();
       if (boundingBox.contains(vec)) {
          return 0.0;
       } else {
-         Vec3d rotationVector = player.getRotationVector(currentPitch, raycastVectorValue);
-         var raycast = boundingBox.raycast(vec, vec.add(rotationVector.multiply(4.0)));
+         Vec3 rotationVector = player.calculateViewVector(currentPitch, raycastVectorValue);
+         var raycast = boundingBox.clip(vec, vec.add(rotationVector.scale(4.0)));
          return raycast.map(vec::distanceTo).orElseGet(() -> BlockEntityUtils.getMinMax(vec, boundingBox));
       }
    }
 
-   private static Vec3d chooseAimPoint(Vec3d vec, Box box, LivingEntity entity, Vec3d squaredDistance) {
+   private static Vec3 chooseAimPoint(Vec3 vec, AABB box, LivingEntity entity, Vec3 squaredDistance) {
       boolean squaredDistanceFlag = BlockEntityUtils.getMinMax(vec, box) <= 2.95;
       if (squaredDistanceFlag && squaredDistance != null && isPointHittable(vec, squaredDistance, entity)) {
          return squaredDistance;
       } else {
-         Vec3d center = box.getCenter();
+         Vec3 center = box.getCenter();
          double[][] doubles = IframeComboUtils.getAmounts(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ, center.x - vec.x, center.z - vec.z);
-         Vec3d vec3d = null;
+         Vec3 vec3d = null;
 
          for (double[] squaredDistanceValues : doubles) {
-            Vec3d vec3d2 = new Vec3d(squaredDistanceValues[0], squaredDistanceValues[1], squaredDistanceValues[2]);
+            Vec3 vec3d2 = new Vec3(squaredDistanceValues[0], squaredDistanceValues[1], squaredDistanceValues[2]);
             if (squaredDistanceFlag && isPointHittable(vec, vec3d2, entity)) {
                return vec3d2;
             }
 
-            if (vec3d == null || vec.squaredDistanceTo(vec3d2) < vec.squaredDistanceTo(vec3d)) {
+            if (vec3d == null || vec.distanceToSqr(vec3d2) < vec.distanceToSqr(vec3d)) {
                vec3d = vec3d2;
             }
          }
@@ -560,29 +560,29 @@ public final class MeleeAttackController {
       }
    }
 
-   private static int getTicksUntilAttackReady(ClientPlayerEntity player, ItemStack stack, boolean attackProgressFlag) {
-      double attackProgressLimit = 4.0 + sumAddModifiers(stack, EntityAttributes.ATTACK_SPEED);
+   private static int getTicksUntilAttackReady(LocalPlayer player, ItemStack stack, boolean attackProgressFlag) {
+      double attackProgressLimit = 4.0 + sumAddModifiers(stack, Attributes.ATTACK_SPEED);
       double attackProgressFactor = attackProgressLimit > 0.0 ? 20.0 / attackProgressLimit : 20.0;
       if (!attackProgressFlag) {
          return 1 + (int)Math.ceil(0.95F * attackProgressFactor);
       } else {
-         float attackCooldownProgress = player.getAttackCooldownProgress(0.5F);
+         float attackCooldownProgress = player.getAttackStrengthScale(0.5F);
          return attackCooldownProgress >= 0.95F ? 0 : (int)Math.ceil((0.95F - attackCooldownProgress) * attackProgressFactor);
       }
    }
 
    public boolean preAimAtTarget(VecBlockingData vecBlockingData, int reachAliveValue) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      ClientPlayerEntity player = instance.player;
+      Minecraft instance = Minecraft.getInstance();
+      LocalPlayer player = instance.player;
       LivingEntity livingEntity = vecBlockingData == null ? null : vecBlockingData.entity();
-      if (player == null || instance.world == null || livingEntity == null || !livingEntity.isAlive() || livingEntity.isRemoved()) {
+      if (player == null || instance.level == null || livingEntity == null || !livingEntity.isAlive() || livingEntity.isRemoved()) {
          return false;
       } else if (reachAliveValue <= 2 && !this.reach.hasPendingRequest()) {
-         Vec3d eyePos = player.getEyePos();
-         Box boundingBox = livingEntity.getBoundingBox();
+         Vec3 eyePos = player.getEyePosition();
+         AABB boundingBox = livingEntity.getBoundingBox();
          double minMax = BlockEntityUtils.getMinMax(eyePos, boundingBox);
          if (minMax <= 3.4 && this.findBestWeaponSlot(livingEntity) >= 0) {
-            Vec3d squaredDistance = chooseAimPoint(eyePos, boundingBox, livingEntity, null);
+            Vec3 squaredDistance = chooseAimPoint(eyePos, boundingBox, livingEntity, null);
             float[] wrapDegrees = MathClampUtils.getWrapDegrees(eyePos, applyRelativeMotion(squaredDistance, getMovementDelta(livingEntity), getMovementDelta(player)));
             this.reach.requestSmoothedRotation(BotActionType.MELEE, wrapDegrees[0], wrapDegrees[1], minMax < 2.5 ? TrackFlick.Speed.FLICK : TrackFlick.Speed.ACTION, 30);
             return true;
@@ -599,9 +599,9 @@ public final class MeleeAttackController {
    }
 
    public boolean tryAttackWithYawLimit(VecBlockingData vecBlockingData, CenterVecData.Strike strike, SprintResetTracker timePlayer, int reachFistValue) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      ClientPlayerEntity player = instance.player;
-      if (player != null && instance.world != null && instance.interactionManager != null && vecBlockingData != null && strike != null) {
+      Minecraft instance = Minecraft.getInstance();
+      LocalPlayer player = instance.player;
+      if (player != null && instance.level != null && instance.gameMode != null && vecBlockingData != null && strike != null) {
          LivingEntity entity = vecBlockingData.entity();
          if (entity == null || !entity.isAlive() || entity.isRemoved()) {
             return false;
@@ -610,21 +610,21 @@ public final class MeleeAttackController {
             return false;
          } else {
             int ledgerHandswapLimit = this.pickUsableSlot(player, strike.weaponSlot(), this.findBestWeaponSlot(entity));
-            Vec3d eyePos = player.getEyePos();
-            Box boundingBox = entity.getBoundingBox();
+            Vec3 eyePos = player.getEyePosition();
+            AABB boundingBox = entity.getBoundingBox();
             if (ledgerHandswapLimit < 0) {
                this.aimMeleeToward(eyePos, getTorsoPoint(boundingBox), TrackFlick.Speed.ACTION);
                return this.failWithReason("fist");
             } else {
-               Vec3d center = boundingBox.getCenter();
+               Vec3 center = boundingBox.getCenter();
                double deltaX = center.x - eyePos.x;
                double deltaZ = center.z - eyePos.z;
                double distance = Math.sqrt(deltaX * deltaX + deltaZ * deltaZ);
                float reachFistValue3 = VecShieldUtilsAmounts.getAmount(deltaX, deltaZ);
-               double reachFistBound = getAimYawTolerance(distance, Math.min(boundingBox.getLengthX(), boundingBox.getLengthZ()));
+               double reachFistBound = getAimYawTolerance(distance, Math.min(boundingBox.getXsize(), boundingBox.getZsize()));
                double max4 = Math.max(-reachFistBound, Math.min(reachFistBound, normalizeAngle(strike.launchYaw() - reachFistValue3)));
                float flickValue = (float)(reachFistValue3 + max4);
-               Vec3d centerMin = getTorsoPoint(boundingBox);
+               Vec3 centerMin = getTorsoPoint(boundingBox);
                float routedPartialValue = MathClampUtils.getWrapDegrees(eyePos, centerMin)[1];
                TrackFlick.Speed speed = distance < 2.5 ? TrackFlick.Speed.FLICK : TrackFlick.Speed.ACTION;
                if (!this.inventorySelected.requestSlot(ledgerHandswapLimit, false)) {
@@ -632,7 +632,7 @@ public final class MeleeAttackController {
                   return false;
                } else {
                   this.reach.requestSmoothedRotation(BotActionType.MELEE, flickValue, routedPartialValue, speed, 70);
-                  float attackCooldownProgress = player.getAttackCooldownProgress(0.5F);
+                  float attackCooldownProgress = player.getAttackStrengthScale(0.5F);
                   boolean reachFistFlag = timePlayer != null && timePlayer.isSprinting();
                   double abs7 = Math.abs(normalizeAngle(this.reach.getCurrentYaw() - strike.launchYaw()));
                   boolean playerSelected = this.ledgerHandswap.isSlotSelected(ledgerHandswapLimit);
@@ -647,7 +647,7 @@ public final class MeleeAttackController {
                      } else if (!ClientThreadUtils.canFlag(this.gates, entity)) {
                         return false;
                      } else {
-                        ItemStack stack = player.getInventory().getStack(ledgerHandswapLimit);
+                        ItemStack stack = player.getInventory().getItem(ledgerHandswapLimit);
                         this.recordAttackDamage(getAttackAttribute(player, stack) + getSharpnessBonus(stack), vecBlockingData.armor(), vecBlockingData.meleeEpf(), reachFistFlag && attackCooldownProgress > 0.9F);
                         return this.performAttack(instance, player, entity, eyePos, this.reach.getCurrentYaw(), this.reach.getCurrentPitch());
                      }
@@ -664,8 +664,8 @@ public final class MeleeAttackController {
       this.statusReason = "-";
    }
 
-   private static Vec3d getTorsoPoint(Box box) {
-      Vec3d center = box.getCenter();
-      return new Vec3d(center.x, Math.min(box.maxY - 0.1, box.minY + 1.2), center.z);
+   private static Vec3 getTorsoPoint(AABB box) {
+      Vec3 center = box.getCenter();
+      return new Vec3(center.x, Math.min(box.maxY - 0.1, box.minY + 1.2), center.z);
    }
 }

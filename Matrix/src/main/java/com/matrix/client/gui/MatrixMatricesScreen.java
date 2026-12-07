@@ -17,20 +17,20 @@ import com.matrix.client.render.MatrixIdentifierUtils;
 import com.matrix.client.render.RenderMatrixUtilsAmount;
 import com.matrix.client.render.RenderMatrixUtilsRelease;
 import com.matrix.client.render.SnowVertexUtils;
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.textures.GpuTextureView;
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
-import net.minecraft.client.gl.Framebuffer;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.input.CharInput;
-import net.minecraft.client.input.KeyInput;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 import com.matrix.client.categories.theme.ThemeCustomizer;
 import ai.auth.Module;
@@ -47,7 +47,7 @@ import com.matrix.client.utils.QuintScissor;
 public class MatrixMatricesScreen extends Screen implements ScreenGuiApi, GuiClickApi {
    private double animatedScrollOffset;
    private String lowerCase;
-   private final MatrixStack matrixStack;
+   private final PoseStack matrixStack;
    private int mouseScrolledCount;
    private double scrollbarFadeProgress;
    private int cachedWidth;
@@ -94,7 +94,7 @@ public class MatrixMatricesScreen extends Screen implements ScreenGuiApi, GuiCli
    }
 
    @Override
-   public boolean mouseClicked(Click click, boolean mouseClickedFlag) {
+   public boolean mouseClicked(MouseButtonEvent click, boolean mouseClickedFlag) {
       if (!this.matrixMatrixActive && !this.matrixMatrix.isFlag() && RenderMatrixUtilsAmount.isFlag()) {
          return true;
       } else if (this.isMatrixMatrix()) {
@@ -207,11 +207,11 @@ public class MatrixMatricesScreen extends Screen implements ScreenGuiApi, GuiCli
    }
 
    @Override
-   public boolean keyPressed(KeyInput keyInput) {
+   public boolean keyPressed(KeyEvent keyInput) {
       if (!this.matrixMatrixActive && !this.matrixMatrix.isFlag()) {
          int pressedValue = RenderMatrixUtilsAmount.getValue(keyInput.key());
          if (pressedValue == 2) {
-            this.close();
+            this.onClose();
             return true;
          }
 
@@ -260,7 +260,7 @@ public class MatrixMatricesScreen extends Screen implements ScreenGuiApi, GuiCli
                if (this.isTgtBots() && !clearModulesFlag && this.botTgt.canMaxScissor(iconsClearValue, modifiers)) {
                   return true;
                } else if (iconsClearValue == 256) {
-                  this.close();
+                  this.onClose();
                   return true;
                } else {
                   return false;
@@ -270,7 +270,7 @@ public class MatrixMatricesScreen extends Screen implements ScreenGuiApi, GuiCli
       }
    }
 
-   private void renderClientMatrix(DrawContext context, int clientMatrixValue, int randomValue, float peekFactor) {
+   private void renderClientMatrix(GuiGraphics context, int clientMatrixValue, int randomValue, float peekFactor) {
       int peekValue = clientMatrixValue + this.clientMatrixValue + 12;
       int peekBound = 620 - this.clientMatrixValue - 18;
       int matrixStackValue = randomValue + 6 + TOPBAR_FULL;
@@ -304,7 +304,7 @@ public class MatrixMatricesScreen extends Screen implements ScreenGuiApi, GuiCli
    }
 
    @Override
-   public void renderBackground(DrawContext context, int backgroundValue, int backgroundValue2, float backgroundValue3) {
+   public void renderBackground(GuiGraphics context, int backgroundValue, int backgroundValue2, float backgroundValue3) {
    }
 
    private void updateMax() {
@@ -350,8 +350,8 @@ public class MatrixMatricesScreen extends Screen implements ScreenGuiApi, GuiCli
    }
 
    private void updateResolutionChanged() {
-      super.close();
-      Module.mc.onResolutionChanged();
+      super.onClose();
+      Module.mc.resizeDisplay();
    }
 
    private int[] getAmountMax(int matrixMatricesValue, int matrixMatricesValue2, int constValue, int matrixMatricesValue4) {
@@ -373,7 +373,7 @@ public class MatrixMatricesScreen extends Screen implements ScreenGuiApi, GuiCli
    }
 
    @Override
-   public boolean charTyped(CharInput charInput) {
+   public boolean charTyped(CharacterEvent charInput) {
       RenderMatrixUtilsAmount.update();
       if (this.isMatrixMatrix()) {
          return true;
@@ -409,7 +409,7 @@ public class MatrixMatricesScreen extends Screen implements ScreenGuiApi, GuiCli
    }
 
    @Override
-   public void close() {
+   public void onClose() {
       if (!this.matrixMatrixActive) {
          this.matrixMatrixActive = true;
          matrixMatricesActive = true;
@@ -419,7 +419,7 @@ public class MatrixMatricesScreen extends Screen implements ScreenGuiApi, GuiCli
       }
    }
 
-   private void renderAmountMax(DrawContext context, int matrixMatricesValue, int matrixMatricesValue2, int constValue, int matrixMatricesValue4, int matrixMatricesLimit, int heightValue) {
+   private void renderAmountMax(GuiGraphics context, int matrixMatricesValue, int matrixMatricesValue2, int constValue, int matrixMatricesValue4, int matrixMatricesLimit, int heightValue) {
       int[] amountMax = this.getAmountMax(matrixMatricesValue, matrixMatricesValue2, constValue, matrixMatricesValue4);
       if (amountMax == null) {
          this.scrollbarFadeProgress = 0.0;
@@ -468,7 +468,7 @@ public class MatrixMatricesScreen extends Screen implements ScreenGuiApi, GuiCli
    }
 
    @Override
-   public boolean mouseReleased(Click click) {
+   public boolean mouseReleased(MouseButtonEvent click) {
       RenderMatrixUtilsAmount.update();
       if (ClampMatrixUtils.canPanelsButton(click.button())) {
          return true;
@@ -544,7 +544,7 @@ public class MatrixMatricesScreen extends Screen implements ScreenGuiApi, GuiCli
    }
 
    @Override
-   public boolean shouldPause() {
+   public boolean isPauseScreen() {
       return false;
    }
 
@@ -625,11 +625,11 @@ public class MatrixMatricesScreen extends Screen implements ScreenGuiApi, GuiCli
       }
    }
 
-   private void renderMatricesTranslate(DrawContext context, float y) {
-      this.matrixStack.push();
+   private void renderMatricesTranslate(GuiGraphics context, float y) {
+      this.matrixStack.pushPose();
       this.matrixStack.translate(0.0F, y, 0.0F);
-      context.getMatrices().pushMatrix();
-      context.getMatrices().translate(0.0F, y);
+      context.pose().pushMatrix();
+      context.pose().translate(0.0F, y);
    }
 
    private boolean canClientMatrix(double clientMatrixLimit, double heightAmount) {
@@ -647,11 +647,11 @@ public class MatrixMatricesScreen extends Screen implements ScreenGuiApi, GuiCli
          kawaseGpu = new KawaseGpu();
       }
 
-      Framebuffer framebuffer = Module.mc.getFramebuffer();
-      if (framebuffer != null && framebuffer.getColorAttachment() != null) {
-         int framebufferWidth = Module.mc.getWindow().getFramebufferWidth();
-         int framebufferHeight = Module.mc.getWindow().getFramebufferHeight();
-         return framebufferWidth > 0 && framebufferHeight > 0 ? kawaseGpu.getKawaseFinal(framebuffer.getColorAttachment(), framebuffer.getColorAttachmentView(), framebufferWidth, framebufferHeight, 4, 2.5F) : null;
+      RenderTarget framebuffer = Module.mc.getMainRenderTarget();
+      if (framebuffer != null && framebuffer.getColorTexture() != null) {
+         int framebufferWidth = Module.mc.getWindow().getWidth();
+         int framebufferHeight = Module.mc.getWindow().getHeight();
+         return framebufferWidth > 0 && framebufferHeight > 0 ? kawaseGpu.getKawaseFinal(framebuffer.getColorTexture(), framebuffer.getColorTextureView(), framebufferWidth, framebufferHeight, 4, 2.5F) : null;
       } else {
          return null;
       }
@@ -661,7 +661,7 @@ public class MatrixMatricesScreen extends Screen implements ScreenGuiApi, GuiCli
    protected void init() {
       if (!this.clientMatrixFlag) {
          this.clientMatrixFlag = true;
-         Module.mc.onResolutionChanged();
+         Module.mc.resizeDisplay();
       } else {
          boolean pendingRelayout7 = this.pendingRelayout;
          this.pendingRelayout = false;
@@ -870,7 +870,7 @@ public class MatrixMatricesScreen extends Screen implements ScreenGuiApi, GuiCli
    }
 
    @Override
-   public void render(DrawContext context, int matrixMatricesValue, int heightValue, float modulesClearValue) {
+   public void render(GuiGraphics context, int matrixMatricesValue, int heightValue, float modulesClearValue) {
       MatrixRoundedUtils.update();
 
       try {
@@ -969,7 +969,7 @@ public class MatrixMatricesScreen extends Screen implements ScreenGuiApi, GuiCli
          }
 
          if (this.bindPill == null || !this.bindPill.isListen() && !this.bindPill.isIconsClear()) {
-            long handle = Module.mc.getWindow().getHandle();
+            long handle = Module.mc.getWindow().handle();
 
             for (int i = 0; i < 3; i++) {
                if (GLFW.glfwGetMouseButton(handle, i) == 1) {
@@ -1006,7 +1006,7 @@ public class MatrixMatricesScreen extends Screen implements ScreenGuiApi, GuiCli
       }));
    }
 
-   private void renderMatrixMatrices(DrawContext context, int matrixMatricesValue, int heightValue, float modulesClearValue) {
+   private void renderMatrixMatrices(GuiGraphics context, int matrixMatricesValue, int heightValue, float modulesClearValue) {
       long nanoTime = System.nanoTime();
       int samplerMatrixCount = DynMappableUtils.samplerMatrixCount;
       MatrixClearUtils.updateTimeAmount();
@@ -1079,7 +1079,7 @@ public class MatrixMatricesScreen extends Screen implements ScreenGuiApi, GuiCli
                matrixMatricesValue,
                heightValue,
                !matrixMatricesFlag,
-               Module.mc.currentScreen == this,
+               Module.mc.screen == this,
                this.isPillBindHelloTime(),
                !this.isPillLock(),
                scissorMatrixValue,
@@ -1107,14 +1107,14 @@ public class MatrixMatricesScreen extends Screen implements ScreenGuiApi, GuiCli
 
             float widthScaled = super.width / 2.0F;
             float heightScaled = super.height / 2.0F;
-            this.matrixStack.push();
+            this.matrixStack.pushPose();
             this.matrixStack.translate(widthScaled, heightScaled, 0.0F);
             this.matrixStack.scale(amount, amount, 1.0F);
             this.matrixStack.translate(-widthScaled, -heightScaled, 0.0F);
-            context.getMatrices().pushMatrix();
-            context.getMatrices().translate(widthScaled, heightScaled);
-            context.getMatrices().scale(amount, amount);
-            context.getMatrices().translate(-widthScaled, -heightScaled);
+            context.pose().pushMatrix();
+            context.pose().translate(widthScaled, heightScaled);
+            context.pose().scale(amount, amount);
+            context.pose().translate(-widthScaled, -heightScaled);
             int botTgtValue = scissorMatrixValue + this.clientMatrixValue + 12;
             int matrixMatricesValue13 = randomValue + 6 + TOPBAR_FULL + 28 + 4;
             int constValue = 620 - this.clientMatrixValue - 18;
@@ -1133,7 +1133,7 @@ public class MatrixMatricesScreen extends Screen implements ScreenGuiApi, GuiCli
                         float matrixMatricesValue18 = 1.0F - randomValue / height;
                         float matrixMatricesValue19 = 1.0F - (randomValue + 360) / height;
                         MatrixRoundedUtils.handleTextureColor(
-                           this.matrixStack.peek().getPositionMatrix(), scissorMatrixValue, randomValue, scissorMatrixValue + 620, randomValue + 360, matrixMatricesValue16, matrixMatricesValue18, matrixMatricesValue17, matrixMatricesValue19, gpuTextureView, 12.0F, 1.0F
+                           this.matrixStack.last().pose(), scissorMatrixValue, randomValue, scissorMatrixValue + 620, randomValue + 360, matrixMatricesValue16, matrixMatricesValue18, matrixMatricesValue17, matrixMatricesValue19, gpuTextureView, 12.0F, 1.0F
                         );
                      } catch (Throwable e2) {
                         introTriggered = true;
@@ -1245,9 +1245,9 @@ public class MatrixMatricesScreen extends Screen implements ScreenGuiApi, GuiCli
                                              this.matrixStack.translate(x2, y, 0.0F);
                                              this.matrixStack.scale(x, x, 1.0F);
                                              this.matrixStack.translate(-x2, -y, 0.0F);
-                                             context.getMatrices().translate(x2, y);
-                                             context.getMatrices().scale(x, x);
-                                             context.getMatrices().translate(-x2, -y);
+                                             context.pose().translate(x2, y);
+                                             context.pose().scale(x, x);
+                                             context.pose().translate(-x2, -y);
                                           }
 
                                           if (matrixMatricesLimit2 > 0.004F) {
@@ -1349,8 +1349,8 @@ public class MatrixMatricesScreen extends Screen implements ScreenGuiApi, GuiCli
                   MatrixRoundedUtils.handlePanelOverlay(panelOverlay2);
                }
             } finally {
-               context.getMatrices().popMatrix();
-               this.matrixStack.pop();
+               context.pose().popMatrix();
+               this.matrixStack.popPose();
             }
 
             if (!matrixMatricesFlag) {
@@ -1376,9 +1376,9 @@ public class MatrixMatricesScreen extends Screen implements ScreenGuiApi, GuiCli
       }
    }
 
-   private void renderPopMatrix(DrawContext context) {
-      context.getMatrices().popMatrix();
-      this.matrixStack.pop();
+   private void renderPopMatrix(GuiGraphics context) {
+      context.pose().popMatrix();
+      this.matrixStack.popPose();
    }
 
    private static void handleTimeSampler(long samplerValue, int samplerMatrixCount) {
@@ -1444,7 +1444,7 @@ public class MatrixMatricesScreen extends Screen implements ScreenGuiApi, GuiCli
    }
 
    public MatrixMatricesScreen() {
-      super(Text.literal("MatrixClient"));
+      super(Component.literal("MatrixClient"));
       this.clientMatrixValue = -6;
       this.mouseScrolledCount = 0;
       this.animatedScrollOffset = 0.0;
@@ -1457,7 +1457,7 @@ public class MatrixMatricesScreen extends Screen implements ScreenGuiApi, GuiCli
       this.scrollbarFadeProgress = 0.0;
       this.tgtBotValue = System.nanoTime();
       this.matrixMatrix = new MatrixMatrix();
-      this.matrixStack = new MatrixStack();
+      this.matrixStack = new PoseStack();
       this.matrixMatricesQuintScissor = new QuintScissor(QuintBounceType.CUBIC_OUT, 220, 0.0);
       this.matrixMatrixActive = false;
       this.panelHovered = false;
@@ -1475,7 +1475,7 @@ public class MatrixMatricesScreen extends Screen implements ScreenGuiApi, GuiCli
    }
 
    @Override
-   public boolean mouseDragged(Click click, double mouseDraggedValue, double mouseDraggedValue2) {
+   public boolean mouseDragged(MouseButtonEvent click, double mouseDraggedValue, double mouseDraggedValue2) {
       RenderMatrixUtilsAmount.update();
       if (this.isMatrixMatrix()) {
          return true;

@@ -1,32 +1,32 @@
 package com.matrix.client.render;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.fluid.FluidState;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.world.BlockRenderView;
-import net.minecraft.world.LightType;
-import net.minecraft.world.biome.ColorResolver;
-import net.minecraft.world.chunk.light.LightingProvider;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.BlockAndTintGetter;
+import net.minecraft.world.level.ColorResolver;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.lighting.LevelLightEngine;
+import net.minecraft.world.level.material.FluidState;
 
-final class BlockRenderViewHelper implements BlockRenderView {
+final class BlockRenderViewHelper implements BlockAndTintGetter {
    private final Long2ObjectOpenHashMap<BlockState> long2ObjectOpenHashMap;
    private final OpacityColorData maxData;
-   private final BlockRenderView world;
+   private final BlockAndTintGetter world;
 
    @Override
-   public int getBottomY() {
-      return this.world.getBottomY();
+   public int getMinY() {
+      return this.world.getMinY();
    }
 
    @Override
-   public int getColor(BlockPos pos2, ColorResolver colorResolver) {
-      return this.world.getColor(pos2, colorResolver);
+   public int getBlockTint(BlockPos pos2, ColorResolver colorResolver) {
+      return this.world.getBlockTint(pos2, colorResolver);
    }
 
-   BlockRenderViewHelper(BlockRenderView world, Long2ObjectOpenHashMap<BlockState> long2ObjectOpenHashMap, OpacityColorData maxData) {
+   BlockRenderViewHelper(BlockAndTintGetter world, Long2ObjectOpenHashMap<BlockState> long2ObjectOpenHashMap, OpacityColorData maxData) {
       this.world = world;
       this.long2ObjectOpenHashMap = long2ObjectOpenHashMap;
       this.maxData = maxData;
@@ -44,8 +44,8 @@ final class BlockRenderViewHelper implements BlockRenderView {
    }
 
    @Override
-   public LightingProvider getLightingProvider() {
-      return this.world.getLightingProvider();
+   public LevelLightEngine getLightEngine() {
+      return this.world.getLightEngine();
    }
 
    @Override
@@ -54,18 +54,18 @@ final class BlockRenderViewHelper implements BlockRenderView {
    }
 
    @Override
-   public int getLightLevel(LightType lightType, BlockPos pos2) {
+   public int getBrightness(LightLayer lightType, BlockPos pos2) {
       return 15;
    }
 
    @Override
-   public int getBaseLightLevel(BlockPos pos2, int lightLevelValue) {
+   public int getRawBrightness(BlockPos pos2, int lightLevelValue) {
       return 15;
    }
 
    @Override
-   public float getBrightness(Direction direction, boolean brightnessFlag) {
-      return this.world.getBrightness(direction, brightnessFlag);
+   public float getShade(Direction direction, boolean brightnessFlag) {
+      return this.world.getShade(direction, brightnessFlag);
    }
 
    @Override

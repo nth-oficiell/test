@@ -1,11 +1,11 @@
 package com.matrix.client.world;
 
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
 import com.matrix.client.utils.PreferAnchorData;
 import com.matrix.client.utils.SurroundKitType;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 public record CenterVecData(
    CenterVecData.State state,
@@ -18,7 +18,7 @@ public record CenterVecData(
    CenterVecData.PearlShot pearl,
    CenterVecData.AnchorStep anchor,
    CenterVecData.Stand stand,
-   Vec3d aimPoint,
+   Vec3 aimPoint,
    int killInTicks,
    int yields,
    String status,
@@ -62,7 +62,7 @@ public record CenterVecData(
       EPISODE_CAP;
    }
 
-   public record AnchorStep(BlockPos cell, boolean release, Vec3d feetAt, Box boxAt) {
+   public record AnchorStep(BlockPos cell, boolean release, Vec3 feetAt, AABB boxAt) {
       public AnchorStep(BlockPos cell, boolean release) {
          this(cell, release, null, null);
       }
@@ -75,19 +75,19 @@ public record CenterVecData(
       boolean hold,
       boolean breakNow,
       boolean trustObsidian,
-      Vec3d targetFeetAt,
-      Box targetBoxAt,
+      Vec3 targetFeetAt,
+      AABB targetBoxAt,
       BlockPos support,
       Direction supportFace
    ) {
       public CrystalStep(
-         BlockPos targetFeetAt, BlockPos base, Direction obsidianCell, boolean trustObsidian, boolean face, boolean breakNow, Vec3d hold, Box targetBoxAt
+         BlockPos targetFeetAt, BlockPos base, Direction obsidianCell, boolean trustObsidian, boolean face, boolean breakNow, Vec3 hold, AABB targetBoxAt
       ) {
          this(targetFeetAt, base, obsidianCell, trustObsidian, face, breakNow, hold, targetBoxAt, null, null);
       }
    }
 
-   public record PearlShot(float yaw, float pitch, Vec3d landing, int flightTicks, double acceptRadius, long validUntil, String why) {
+   public record PearlShot(float yaw, float pitch, Vec3 landing, int flightTicks, double acceptRadius, long validUntil, String why) {
    }
 
    public static enum Proposal {
@@ -98,9 +98,9 @@ public record CenterVecData(
    }
 
    public record Stand(
-      CenterVecData.StandKind kind, Vec3d feet, double tolerance, boolean sprint, boolean noJump, long wtapTick, Vec3d attackAt, PreferAnchorData.Kind goal
+      CenterVecData.StandKind kind, Vec3 feet, double tolerance, boolean sprint, boolean noJump, long wtapTick, Vec3 attackAt, PreferAnchorData.Kind goal
    ) {
-      public Stand(CenterVecData.StandKind kind, Vec3d sprint, double feet, boolean noJump, boolean tolerance, long wtapTick) {
+      public Stand(CenterVecData.StandKind kind, Vec3 sprint, double feet, boolean noJump, boolean tolerance, long wtapTick) {
          this(kind, sprint, feet, noJump, tolerance, wtapTick, null, null);
       }
    }
@@ -126,7 +126,7 @@ public record CenterVecData(
       HIT_LOOP;
    }
 
-   public record Strike(int weaponSlot, boolean sprintHit, float launchYaw, float yawTolerance, boolean requireGrounded, boolean tempo, Vec3d aimPoint) {
+   public record Strike(int weaponSlot, boolean sprintHit, float launchYaw, float yawTolerance, boolean requireGrounded, boolean tempo, Vec3 aimPoint) {
       public Strike(int sprintHit, boolean yawTolerance, float weaponSlot, float launchYaw, boolean requireGrounded) {
          this(sprintHit, yawTolerance, weaponSlot, launchYaw, requireGrounded, false, null);
       }

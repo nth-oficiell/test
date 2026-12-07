@@ -1,15 +1,15 @@
 package com.matrix.client.utils;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.DeathScreen;
-import net.minecraft.client.gui.screen.Overlay;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.network.ClientPlayerEntity;
 import com.matrix.client.categories.movement.Freecam;
 import com.matrix.client.utils.ConnectionTimeUtils;
 import com.matrix.client.utils.BotRunSupervisor;
 import com.matrix.client.utils.ServerTpsEstimator;
 import com.matrix.client.utils.UserOverrideTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.DeathScreen;
+import net.minecraft.client.gui.screens.Overlay;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.player.LocalPlayer;
 import com.matrix.client.utils.CrystalBotModuleMonitor;
 import com.matrix.client.utils.TrackFlick;
 
@@ -19,17 +19,17 @@ public final class BotProbeFactory {
    }
 
    public static BotRunSupervisor.Probe buildBotProbe(long vehicleCreativeValue, long entityBudgetValue, ServerTpsEstimator playerTime, UserOverrideTracker playerFlag, CrystalBotModuleMonitor botCrystal, TrackFlick trackFlick) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      ClientPlayerEntity player = instance.player;
-      boolean vehicleCreativeFlag = player != null && player.isAlive() && !player.isDead() && !(instance.currentScreen instanceof DeathScreen);
+      Minecraft instance = Minecraft.getInstance();
+      LocalPlayer player = instance.player;
+      boolean vehicleCreativeFlag = player != null && player.isAlive() && !player.isDeadOrDying() && !(instance.screen instanceof DeathScreen);
       return new BotRunSupervisor.Probe(
          vehicleCreativeValue,
          entityBudgetValue,
-         instance.getNetworkHandler(),
-         instance.world,
+         instance.getConnection(),
+         instance.level,
          player,
          vehicleCreativeFlag,
-         isScreenOrOverlayOpen(instance.currentScreen, instance.getOverlay()),
+         isScreenOrOverlayOpen(instance.screen, instance.getOverlay()),
          Freecam.isInstanceFlag(),
          ConnectionTimeUtils.getTime(),
          ConnectionTimeUtils.Outbound.isFlag(),
@@ -42,7 +42,7 @@ public final class BotProbeFactory {
          botCrystal == null ? null : botCrystal.getBlockingModulesText(),
          player != null && player.isCreative(),
          player != null && player.isSpectator(),
-         player != null && player.hasVehicle(),
+         player != null && player.isPassenger(),
          trackFlick == null ? 0 : trackFlick.getCommitMismatchStreak()
       );
    }

@@ -8,8 +8,8 @@ import com.matrix.client.utils.AutoVanish;
 import com.matrix.client.utils.IconsPngType;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import net.minecraft.network.packet.s2c.play.GameMessageS2CPacket;
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 
 /**
  * AutoAccept - answers an incoming teleport request with {@code /tpaccept <player>}.
@@ -50,7 +50,7 @@ public class AutoAccept extends Module {
 
    @Override
    protected void onPacketReceive(AutoVanish event) {
-      if (event == null || event.packet == null || !(event.packet instanceof GameMessageS2CPacket message) || message.content() == null) {
+      if (event == null || event.packet == null || !(event.packet instanceof ClientboundSystemChatPacket message) || message.content() == null) {
          return;
       }
 
@@ -65,7 +65,7 @@ public class AutoAccept extends Module {
 
    @Override
    public void onReset() {
-      if (this.pendingName == null || mc.player == null || mc.player.networkHandler == null) {
+      if (this.pendingName == null || mc.player == null || mc.player.connection == null) {
          return;
       }
       if (System.currentTimeMillis() < this.acceptAtMs) {
@@ -74,7 +74,7 @@ public class AutoAccept extends Module {
 
       String name = this.pendingName;
       this.pendingName = null;
-      mc.player.networkHandler.sendChatCommand("tpaccept " + name);
+      mc.player.connection.sendCommand("tpaccept " + name);
       if (this.notifications.isEnabled()) {
          this.notifyPlayer("accepted the teleport request from " + name + ".");
       }
@@ -82,7 +82,7 @@ public class AutoAccept extends Module {
 
    private void notifyPlayer(String text) {
       if (mc.player != null) {
-         mc.player.sendMessage(Text.literal("\u00a7b[AutoAccept]\u00a7r " + text), false);
+         mc.player.displayClientMessage(Component.literal("\u00a7b[AutoAccept]\u00a7r " + text), false);
       }
    }
 }

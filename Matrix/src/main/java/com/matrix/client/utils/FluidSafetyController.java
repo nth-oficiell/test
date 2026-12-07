@@ -8,23 +8,23 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
-import net.minecraft.block.Blocks;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.ItemStack;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.BlockStateUtilsFluid;
 import com.matrix.client.utils.AreaMinerController;
 import com.matrix.client.utils.MinerPathNavigator;
@@ -66,17 +66,17 @@ public final class FluidSafetyController {
    private boolean eatingActive;
    private final Map<BlockPos, Integer> skippedCellCooldowns = new HashMap<>();
    private final ArrayDeque<BlockPos> recentSafePositions;
-   private final MinecraftClient minecraftClient;
+   private final Minecraft minecraftClient;
    private int eatWaitTicks;
 
-   static boolean hasInventoryStackMatching(ClientPlayerEntity player, Predicate<ItemStack> predicate) {
+   static boolean hasInventoryStackMatching(LocalPlayer player, Predicate<ItemStack> predicate) {
       if (player == null) {
          return false;
       } else {
-         PlayerInventory inventory = player.getInventory();
+         Inventory inventory = player.getInventory();
 
          for (int i = 0; i < 36; i++) {
-            ItemStack stack = inventory.getStack(i);
+            ItemStack stack = inventory.getItem(i);
             if (!stack.isEmpty() && predicate.test(stack)) {
                return true;
             }
@@ -86,19 +86,19 @@ public final class FluidSafetyController {
       }
    }
 
-   public boolean isInLavaOrDrowning(ClientPlayerEntity player, World world) {
+   public boolean isInLavaOrDrowning(LocalPlayer player, Level world) {
       if (player != null && world != null) {
-         BlockPos blockPos = player.getBlockPos();
-         return !player.isInLava() && !StateBlockUtilsCenter.canStateBlock(world, blockPos) && !StateBlockUtilsCenter.canStateBlock(world, blockPos.up())
-            ? player.isSubmergedInWater() && player.getAir() < player.getMaxAir() / 3
+         BlockPos blockPos = player.blockPosition();
+         return !player.isInLava() && !StateBlockUtilsCenter.canStateBlock(world, blockPos) && !StateBlockUtilsCenter.canStateBlock(world, blockPos.above())
+            ? player.isUnderWater() && player.getAirSupply() < player.getMaxAirSupply() / 3
             : true;
       } else {
          return false;
       }
    }
 
-   private BlockPos findNearestSafeStandPos(ClientPlayerEntity player, World world) {
-      BlockPos blockPos = player.getBlockPos();
+   private BlockPos findNearestSafeStandPos(LocalPlayer player, Level world) {
+      BlockPos blockPos = player.blockPosition();
       BlockPos dequeArray = null;
       double dequeArrayLimit = Double.MAX_VALUE;
 
@@ -124,7 +124,7 @@ public final class FluidSafetyController {
                for (int k = -i; k <= i; k++) {
                   if (Math.max(Math.abs(j), Math.abs(k)) == i) {
                      for (int m = 1; m >= -1; m--) {
-                        BlockPos add = blockPos.add(j, m, k);
+                        BlockPos add = blockPos.offset(j, m, k);
                         if (isSafeStandPos(world, add)) {
                            double dequeArrayValue2 = MinerPathNavigator.horizontalDistanceSq(player, add) + Math.abs(m) * 2.0 + countSolidNeighbors(world, add) * 6.0;
                            if (dequeArrayValue2 < dequeArrayLimit) {
@@ -146,7 +146,7 @@ public final class FluidSafetyController {
       }
    }
 
-   FluidSafetyController(AreaMinerController water, MinecraftClient minecraftClient) {
+   FluidSafetyController(AreaMinerController water, Minecraft minecraftClient) {
       this.plugAttemptCounts = new HashMap<>();
       this.triedPlugFaceKeys = new HashSet<>();
       this.recentSafePositions = new ArrayDeque<>();
@@ -171,38 +171,38 @@ public final class FluidSafetyController {
       }
    }
 
-   private boolean isTargetStillPluggable(ClientPlayerEntity player, World world, Vec3d vec, double oppositeFactor) {
+   private boolean isTargetStillPluggable(LocalPlayer player, Level world, Vec3 vec, double oppositeFactor) {
       BlockPos cell = this.currentTarget.cell();
       if (this.skippedCellCooldowns.containsKey(cell)) {
          return false;
       } else if (!BlockStateUtilsFluid.isLavaOrWater(world.getFluidState(this.currentTarget.fluid()))) {
          return false;
-      } else if (!world.getBlockState(cell).isReplaceable()) {
+      } else if (!world.getBlockState(cell).canBeReplaced()) {
          return false;
-      } else if (player.getBoundingBox().intersects(new Box(cell))) {
+      } else if (player.getBoundingBox().intersects(new AABB(cell))) {
          return false;
       } else {
-         return vec.squaredDistanceTo(this.currentPlacement.aim()) > oppositeFactor * oppositeFactor
+         return vec.distanceToSqr(this.currentPlacement.aim()) > oppositeFactor * oppositeFactor
             ? false
             : BlockStateUtilsFluid.isSolidPlaceableBlock(world, this.currentPlacement.anchor());
       }
    }
 
-   int findOrFetchHotbarSlot(ClientPlayerEntity player, Predicate<ItemStack> predicate) {
+   int findOrFetchHotbarSlot(LocalPlayer player, Predicate<ItemStack> predicate) {
       if (player == null) {
          return -1;
       } else {
-         PlayerInventory inventory = player.getInventory();
+         Inventory inventory = player.getInventory();
 
          for (int i = 0; i < 9; i++) {
-            ItemStack stack = inventory.getStack(i);
+            ItemStack stack = inventory.getItem(i);
             if (!stack.isEmpty() && predicate.test(stack)) {
                return i;
             }
          }
 
          for (int j = 9; j < 36; j++) {
-            ItemStack center = inventory.getStack(j);
+            ItemStack center = inventory.getItem(j);
             if (!center.isEmpty() && predicate.test(center)) {
                if (!ExtUtils.isAction()) {
                   ExtUtils.handleExt(() -> this.swapMatchingStackToHotbar(predicate), true);
@@ -216,7 +216,7 @@ public final class FluidSafetyController {
       }
    }
 
-   private boolean tickPlugCurrentTarget(ClientPlayerEntity player, World world, Vec3d vec, double waterShortValue) {
+   private boolean tickPlugCurrentTarget(LocalPlayer player, Level world, Vec3 vec, double waterShortValue) {
       BlockStateUtilsFluid.Target next = this.currentTarget;
       BlockStateUtilsFluid.Placement oppositeOffsetData = this.currentPlacement;
       BlockPos cell = next.cell();
@@ -224,16 +224,16 @@ public final class FluidSafetyController {
       this.water.getSyntheticInput().clearInput();
       this.lockInput();
       this.water.releaseAimTargets();
-      Hand handSelected = this.selectPlugItemHand(player, world, next);
-      HitResult raycast = player.raycast(waterShortValue, 0.0F, false);
+      InteractionHand handSelected = this.selectPlugItemHand(player, world, next);
+      HitResult raycast = player.pick(waterShortValue, 0.0F, false);
       if (handSelected != null && this.placeCooldownTicks <= 0 && BlockStateUtilsFluid.hitMatchesPlacement(raycast, oppositeOffsetData.anchor(), oppositeOffsetData.face(), cell)) {
          BlockHitResult blockHitResult = (BlockHitResult)raycast;
-         BlockPos immutable = blockHitResult.getBlockPos().offset(blockHitResult.getSide()).toImmutable();
-         if (immutable.equals(cell) && !player.getBoundingBox().intersects(new Box(immutable)) && BlockStateUtilsFluid.isSolidPlaceableBlock(world, blockHitResult.getBlockPos())) {
-            boolean still = world.getFluidState(immutable).isStill();
-            ActionResult interactBlock = this.minecraftClient.interactionManager.interactBlock(player, handSelected, blockHitResult);
-            if (interactBlock.isAccepted()) {
-               player.swingHand(handSelected);
+         BlockPos immutable = blockHitResult.getBlockPos().relative(blockHitResult.getDirection()).immutable();
+         if (immutable.equals(cell) && !player.getBoundingBox().intersects(new AABB(immutable)) && BlockStateUtilsFluid.isSolidPlaceableBlock(world, blockHitResult.getBlockPos())) {
+            boolean still = world.getFluidState(immutable).isSource();
+            InteractionResult interactBlock = this.minecraftClient.gameMode.useItemOn(player, handSelected, blockHitResult);
+            if (interactBlock.consumesAction()) {
+               player.swing(handSelected);
             }
 
             this.placeCooldownTicks = 2;
@@ -253,8 +253,8 @@ public final class FluidSafetyController {
       }
 
       float[] clamp = computeYawPitchToward(vec, oppositeOffsetData.aim());
-      float absWrapDegrees = Math.abs(MathHelper.wrapDegrees(clamp[0] - player.getYaw()));
-      float abs2 = Math.abs(clamp[1] - player.getPitch());
+      float absWrapDegrees = Math.abs(Mth.wrapDegrees(clamp[0] - player.getYRot()));
+      float abs2 = Math.abs(clamp[1] - player.getXRot());
       rotateTowardAngles(player, clamp);
       if (handSelected == null) {
          this.water.setStatusText("waiting for a block to reach the hotbar to stop the " + waterShortText);
@@ -277,21 +277,21 @@ public final class FluidSafetyController {
    }
 
    private void swapMatchingStackToHotbar(Predicate<ItemStack> predicate) {
-      ClientPlayerEntity player = this.minecraftClient.player;
-      if (player != null && this.minecraftClient.interactionManager != null && player.currentScreenHandler == player.playerScreenHandler) {
-         PlayerInventory inventory = player.getInventory();
+      LocalPlayer player = this.minecraftClient.player;
+      if (player != null && this.minecraftClient.gameMode != null && player.containerMenu == player.inventoryMenu) {
+         Inventory inventory = player.getInventory();
 
          for (int i = 0; i < 9; i++) {
-            ItemStack stack = inventory.getStack(i);
+            ItemStack stack = inventory.getItem(i);
             if (!stack.isEmpty() && predicate.test(stack)) {
                return;
             }
          }
 
          for (int j = 9; j < 36; j++) {
-            ItemStack center = inventory.getStack(j);
+            ItemStack center = inventory.getItem(j);
             if (!center.isEmpty() && predicate.test(center)) {
-               this.minecraftClient.interactionManager.clickSlot(player.playerScreenHandler.syncId, j, getHotbarSwapSlot(inventory), SlotActionType.SWAP, player);
+               this.minecraftClient.gameMode.handleInventoryMouseClick(player.inventoryMenu.containerId, j, getHotbarSwapSlot(inventory), ClickType.SWAP, player);
                return;
             }
          }
@@ -305,11 +305,11 @@ public final class FluidSafetyController {
       }
    }
 
-   private static int countSolidNeighbors(World world, BlockPos pos) {
+   private static int countSolidNeighbors(Level world, BlockPos pos) {
       int southNorth = 0;
 
       for (int i = 0; i <= 1; i++) {
-         BlockPos up = pos.up(i);
+         BlockPos up = pos.above(i);
          if (StateBlockUtilsCenter.canStateBlock(world, up.north())) {
             southNorth++;
          }
@@ -327,7 +327,7 @@ public final class FluidSafetyController {
          }
       }
 
-      if (StateBlockUtilsCenter.canStateBlock(world, pos.up(2))) {
+      if (StateBlockUtilsCenter.canStateBlock(world, pos.above(2))) {
          southNorth++;
       }
 
@@ -341,17 +341,17 @@ public final class FluidSafetyController {
       this.aimSettledTicks = 0;
    }
 
-   private Hand selectPlugItemHand(ClientPlayerEntity player, World world, BlockStateUtilsFluid.Target target) {
-      PlayerInventory inventory = player.getInventory();
+   private InteractionHand selectPlugItemHand(LocalPlayer player, Level world, BlockStateUtilsFluid.Target target) {
+      Inventory inventory = player.getInventory();
       if (!target.lava()) {
-         if (isSponge(player.getOffHandStack())) {
-            return Hand.OFF_HAND;
+         if (isSponge(player.getOffhandItem())) {
+            return InteractionHand.OFF_HAND;
          }
 
          int stackEmpty = this.findOrFetchHotbarSlot(player, FluidSafetyController::isSponge);
          if (stackEmpty >= 0) {
             inventory.setSelectedSlot(stackEmpty);
-            return Hand.MAIN_HAND;
+            return InteractionHand.MAIN_HAND;
          }
 
          if (stackEmpty == -2) {
@@ -361,13 +361,13 @@ public final class FluidSafetyController {
 
       int stackInventory = this.findBestPlugSlot(player, target.lava(), this.hazardActive);
       if (stackInventory < 0) {
-         return stackInventory == -1 && BlockStateUtilsFluid.getBlockPlacementPriority(player.getOffHandStack(), target.lava()) >= 0 ? Hand.OFF_HAND : null;
+         return stackInventory == -1 && BlockStateUtilsFluid.getBlockPlacementPriority(player.getOffhandItem(), target.lava()) >= 0 ? InteractionHand.OFF_HAND : null;
       } else {
          if (inventory.getSelectedSlot() != stackInventory) {
             inventory.setSelectedSlot(stackInventory);
          }
 
-         return Hand.MAIN_HAND;
+         return InteractionHand.MAIN_HAND;
       }
    }
 
@@ -381,7 +381,7 @@ public final class FluidSafetyController {
       this.inputLockActive = false;
       this.clearCurrentTarget();
       if (this.eatingActive && this.minecraftClient.options != null) {
-         this.minecraftClient.options.useKey.setPressed(false);
+         this.minecraftClient.options.keyUse.setDown(false);
       }
 
       this.eatingActive = false;
@@ -396,19 +396,19 @@ public final class FluidSafetyController {
       }
    }
 
-   private static float[] computeYawPitchToward(Vec3d vec, Vec3d vec2) {
+   private static float[] computeYawPitchToward(Vec3 vec, Vec3 vec2) {
       double deltaX = vec2.x - vec.x;
       double deltaY = vec2.y - vec.y;
       double deltaZ = vec2.z - vec.z;
       double distance = Math.sqrt(deltaX * deltaX + deltaZ * deltaZ);
       float clampValue = (float)(Math.toDegrees(Math.atan2(deltaZ, deltaX)) - 90.0);
-      float clamp = MathHelper.clamp((float)(-Math.toDegrees(Math.atan2(deltaY, distance))), -90.0F, 90.0F);
+      float clamp = Mth.clamp((float)(-Math.toDegrees(Math.atan2(deltaY, distance))), -90.0F, 90.0F);
       return new float[]{clampValue, clamp};
    }
 
-   private void recordSafePosition(ClientPlayerEntity player, World world) {
-      if (player.isOnGround() && !player.isInLava() && !player.isSubmergedInWater()) {
-         BlockPos immutable = player.getBlockPos().toImmutable();
+   private void recordSafePosition(LocalPlayer player, Level world) {
+      if (player.onGround() && !player.isInLava() && !player.isUnderWater()) {
+         BlockPos immutable = player.blockPosition().immutable();
          if (isSafeStandPos(world, immutable)) {
             if (!immutable.equals(this.recentSafePositions.peekFirst())) {
                this.recentSafePositions.remove(immutable);
@@ -426,15 +426,15 @@ public final class FluidSafetyController {
       return stack != null && !stack.isEmpty() && stack.getItem() == Blocks.SPONGE.asItem();
    }
 
-   private boolean tickFluidPlugging(ClientPlayerEntity player, World world) {
-      double blockInteractionRange = player.getBlockInteractionRange();
-      Vec3d eyePos = player.getEyePos();
+   private boolean tickFluidPlugging(LocalPlayer player, Level world) {
+      double blockInteractionRange = player.blockInteractionRange();
+      Vec3 eyePos = player.getEyePosition();
       if (this.currentTarget != null && !this.isTargetStillPluggable(player, world, eyePos, blockInteractionRange)) {
          this.clearCurrentTarget();
       }
 
       if (this.currentTarget == null) {
-         List fluidState = BlockStateUtilsFluid.findFluidTargets(world, player.getBlockPos(), player.getBoundingBox(), eyePos, player.getRotationVec(1.0F));
+         List fluidState = BlockStateUtilsFluid.findFluidTargets(world, player.blockPosition(), player.getBoundingBox(), eyePos, player.getViewVector(1.0F));
          if (fluidState.isEmpty()) {
             return false;
          }
@@ -442,15 +442,15 @@ public final class FluidSafetyController {
          boolean handStack = this.hasPlugItem(player, true);
          boolean plugItem2 = this.hasPlugItem(player, false);
          double boundingBoxValue = (blockInteractionRange + 1.0) * (blockInteractionRange + 1.0);
-         Box expand = player.getBoundingBox().expand(3.0);
+         AABB expand = player.getBoundingBox().inflate(3.0);
          int boundingBoxCounter = 0;
 
          for (BlockStateUtilsFluid.Target next : (Iterable<com.matrix.client.utils.BlockStateUtilsFluid.Target>) (fluidState)) {
             if (!this.skippedCellCooldowns.containsKey(next.cell())
                && (next.lava() ? handStack : plugItem2)
-               && !(eyePos.squaredDistanceTo(Vec3d.ofCenter(next.cell())) > boundingBoxValue)
+               && !(eyePos.distanceToSqr(Vec3.atCenterOf(next.cell())) > boundingBoxValue)
                && (next.lava() || next.kind() != BlockStateUtilsFluid.Kind.RECEDING)
-               && (next.lava() || next.kind() != BlockStateUtilsFluid.Kind.FLOW || expand.intersects(new Box(next.cell())))) {
+               && (next.lava() || next.kind() != BlockStateUtilsFluid.Kind.FLOW || expand.intersects(new AABB(next.cell())))) {
                if (++boundingBoxCounter > 24) {
                   break;
                }
@@ -476,7 +476,7 @@ public final class FluidSafetyController {
       return this.tickPlugCurrentTarget(player, world, eyePos, blockInteractionRange);
    }
 
-   private void warnIfNoPlugBlocks(ClientPlayerEntity player, List<BlockStateUtilsFluid.Target> list) {
+   private void warnIfNoPlugBlocks(LocalPlayer player, List<BlockStateUtilsFluid.Target> list) {
       boolean plugCobblestoneFlag = false;
 
       for (BlockStateUtilsFluid.Target target : list) {
@@ -495,22 +495,22 @@ public final class FluidSafetyController {
       }
    }
 
-   private static void rotateTowardAngles(ClientPlayerEntity player, float[] clampPitchValues) {
-      float yaw = player.getYaw();
-      float wrapDegrees = MathHelper.wrapDegrees(clampPitchValues[0] - yaw);
-      float clampPitchValue = Math.abs(wrapDegrees) <= 2.0F ? wrapDegrees : MathHelper.clamp(wrapDegrees * 0.6F, -32.0F, 32.0F);
-      player.setYaw(yaw + clampPitchValue);
-      float pitch = player.getPitch();
+   private static void rotateTowardAngles(LocalPlayer player, float[] clampPitchValues) {
+      float yaw = player.getYRot();
+      float wrapDegrees = Mth.wrapDegrees(clampPitchValues[0] - yaw);
+      float clampPitchValue = Math.abs(wrapDegrees) <= 2.0F ? wrapDegrees : Mth.clamp(wrapDegrees * 0.6F, -32.0F, 32.0F);
+      player.setYRot(yaw + clampPitchValue);
+      float pitch = player.getXRot();
       float planValuesItem = clampPitchValues[1] - pitch;
-      float clampPitchValue3 = Math.abs(planValuesItem) <= 2.0F ? planValuesItem : MathHelper.clamp(planValuesItem * 0.6F, -32.0F, 32.0F);
-      player.setPitch(MathHelper.clamp(pitch + clampPitchValue3, -90.0F, 90.0F));
+      float clampPitchValue3 = Math.abs(planValuesItem) <= 2.0F ? planValuesItem : Mth.clamp(planValuesItem * 0.6F, -32.0F, 32.0F);
+      player.setXRot(Mth.clamp(pitch + clampPitchValue3, -90.0F, 90.0F));
    }
 
-   boolean hasPlugItem(ClientPlayerEntity player, boolean handStackFlag) {
+   boolean hasPlugItem(LocalPlayer player, boolean handStackFlag) {
       if (player == null) {
          return false;
-      } else if (handStackFlag || !isSponge(player.getOffHandStack()) && !hasInventoryStackMatching(player, FluidSafetyController::isSponge)) {
-         return BlockStateUtilsFluid.getBlockPlacementPriority(player.getOffHandStack(), handStackFlag) >= 0
+      } else if (handStackFlag || !isSponge(player.getOffhandItem()) && !hasInventoryStackMatching(player, FluidSafetyController::isSponge)) {
+         return BlockStateUtilsFluid.getBlockPlacementPriority(player.getOffhandItem(), handStackFlag) >= 0
             ? true
             : hasInventoryStackMatching(player, lavax -> BlockStateUtilsFluid.getBlockPlacementPriority(lavax, handStackFlag) >= 0);
       } else {
@@ -530,23 +530,23 @@ public final class FluidSafetyController {
       this.clearCurrentTarget();
    }
 
-   private static int getHotbarSwapSlot(PlayerInventory playerInventory) {
+   private static int getHotbarSwapSlot(Inventory playerInventory) {
       for (int i = 0; i < 9; i++) {
-         if (playerInventory.getStack(i).isEmpty()) {
+         if (playerInventory.getItem(i).isEmpty()) {
             return i;
          }
       }
 
       for (int j = 8; j >= 0; j--) {
-         ItemStack stack = playerInventory.getStack(j);
+         ItemStack stack = playerInventory.getItem(j);
          if (stack.getItem() instanceof BlockItem && !isSponge(stack)) {
             return j;
          }
       }
 
       for (int k = 8; k >= 0; k--) {
-         ItemStack stack2 = playerInventory.getStack(k);
-         if (!stack2.isDamageable() && !isFoodItem(stack2) && k != playerInventory.getSelectedSlot()) {
+         ItemStack stack2 = playerInventory.getItem(k);
+         if (!stack2.isDamageableItem() && !isFoodItem(stack2) && k != playerInventory.getSelectedSlot()) {
             return k;
          }
       }
@@ -554,13 +554,13 @@ public final class FluidSafetyController {
       return 8;
    }
 
-   private int findBestPlugSlot(ClientPlayerEntity player, boolean stackInventoryFlag, boolean stackInventoryFlag2) {
-      PlayerInventory inventory = player.getInventory();
+   private int findBestPlugSlot(LocalPlayer player, boolean stackInventoryFlag, boolean stackInventoryFlag2) {
+      Inventory inventory = player.getInventory();
       int stackInventory = -1;
       int stackInventoryLimit = -1;
 
       for (int i = 0; i < 9; i++) {
-         int oreBurnable = BlockStateUtilsFluid.getBlockPlacementPriority(inventory.getStack(i), stackInventoryFlag);
+         int oreBurnable = BlockStateUtilsFluid.getBlockPlacementPriority(inventory.getItem(i), stackInventoryFlag);
          if (oreBurnable > stackInventoryLimit) {
             stackInventoryLimit = oreBurnable;
             stackInventory = i;
@@ -573,7 +573,7 @@ public final class FluidSafetyController {
          int stackInventoryBound = -1;
 
          for (int j = 9; j < 36; j++) {
-            stackInventoryBound = Math.max(stackInventoryBound, BlockStateUtilsFluid.getBlockPlacementPriority(inventory.getStack(j), stackInventoryFlag));
+            stackInventoryBound = Math.max(stackInventoryBound, BlockStateUtilsFluid.getBlockPlacementPriority(inventory.getItem(j), stackInventoryFlag));
          }
 
          if (stackInventoryBound > stackInventoryLimit && (!stackInventoryFlag2 || stackInventory < 0)) {
@@ -599,7 +599,7 @@ public final class FluidSafetyController {
 
    static boolean isFoodItem(ItemStack stack) {
       if (stack != null && !stack.isEmpty()) {
-         String lowerCase = stack.getItem().getTranslationKey().toLowerCase();
+         String lowerCase = stack.getItem().getDescriptionId().toLowerCase();
 
          for (String translationSalmonText : FOOD_NAME_FRAGMENTS) {
             if (lowerCase.contains(translationSalmonText)) {
@@ -614,8 +614,8 @@ public final class FluidSafetyController {
    }
 
    public boolean runSafetyTick() {
-      ClientPlayerEntity player = this.minecraftClient.player;
-      ClientWorld world = this.minecraftClient.world;
+      LocalPlayer player = this.minecraftClient.player;
+      ClientLevel world = this.minecraftClient.level;
       if (player != null && world != null) {
          this.tickCooldowns();
          this.recordSafePosition(player, world);
@@ -641,20 +641,20 @@ public final class FluidSafetyController {
       }
    }
 
-   private static boolean isSafeStandPos(World world, BlockPos pos) {
-      return !StateBlockUtilsCenter.canDown(world, pos) ? false : !StateBlockUtilsCenter.canStateFluid(world, pos.up());
+   private static boolean isSafeStandPos(Level world, BlockPos pos) {
+      return !StateBlockUtilsCenter.canDown(world, pos) ? false : !StateBlockUtilsCenter.canStateFluid(world, pos.above());
    }
 
-   private boolean tickAutoEatFood(ClientPlayerEntity player) {
+   private boolean tickAutoEatFood(LocalPlayer player) {
       if (!this.water.getDrillSettings().autoEatEnabled) {
          if (this.eatingActive) {
             this.eatingActive = false;
-            this.minecraftClient.options.useKey.setPressed(false);
+            this.minecraftClient.options.keyUse.setDown(false);
          }
 
          return false;
       } else {
-         int foodLevel = player.getHungerManager().getFoodLevel();
+         int foodLevel = player.getFoodData().getFoodLevel();
          if (!this.eatingActive && foodLevel <= 10 && this.findOrFetchHotbarSlot(player, FluidSafetyController::isFoodItem) >= 0) {
             this.eatingActive = true;
          }
@@ -663,12 +663,12 @@ public final class FluidSafetyController {
             return false;
          } else if (foodLevel >= 20) {
             this.eatingActive = false;
-            this.minecraftClient.options.useKey.setPressed(false);
+            this.minecraftClient.options.keyUse.setDown(false);
             return false;
          } else {
             int stackEmpty = this.findOrFetchHotbarSlot(player, FluidSafetyController::isFoodItem);
             if (stackEmpty == -2 && ++this.eatWaitTicks <= 100) {
-               this.minecraftClient.options.useKey.setPressed(false);
+               this.minecraftClient.options.keyUse.setDown(false);
                this.water.getSyntheticInput().clearInput();
                this.water.setStatusText("waiting for food to reach the hotbar (" + foodLevel + "/20)...");
                return true;
@@ -676,11 +676,11 @@ public final class FluidSafetyController {
                this.eatWaitTicks = 0;
                if (stackEmpty < 0) {
                   this.eatingActive = false;
-                  this.minecraftClient.options.useKey.setPressed(false);
+                  this.minecraftClient.options.keyUse.setDown(false);
                   return false;
                } else {
                   player.getInventory().setSelectedSlot(stackEmpty);
-                  this.minecraftClient.options.useKey.setPressed(true);
+                  this.minecraftClient.options.keyUse.setDown(true);
                   this.water.getSyntheticInput().clearInput();
                   this.water.setStatusText("eating (" + foodLevel + "/20)...");
                   return true;
@@ -690,7 +690,7 @@ public final class FluidSafetyController {
       }
    }
 
-   private boolean tickEscapeHazard(ClientPlayerEntity player, World world) {
+   private boolean tickEscapeHazard(LocalPlayer player, Level world) {
       BlockPos dequeArray = this.findNearestSafeStandPos(player, world);
       if (dequeArray == null) {
          return false;
@@ -698,7 +698,7 @@ public final class FluidSafetyController {
          this.water.releaseAimTargets();
          double lavaGettingFactor = dequeArray.getX() + 0.5 - player.getX();
          double lavaGettingFactor2 = dequeArray.getZ() + 0.5 - player.getZ();
-         double angle = Math.toRadians(player.getYaw());
+         double angle = Math.toRadians(player.getYRot());
          double sin = Math.sin(angle);
          double cos = Math.cos(angle);
          double lavaGettingValue = lavaGettingFactor2 * cos - lavaGettingFactor * sin;
@@ -706,7 +706,7 @@ public final class FluidSafetyController {
          this.inputLockActive = false;
          this.water.getSyntheticInput().jumpBlocked = false;
          this.water.getSyntheticInput().setMovementInput(signWithDeadzone(lavaGettingValue), signWithDeadzone(playerEntityLimit), true, false);
-         boolean lavaGettingFlag = player.isInLava() || StateBlockUtilsCenter.canStateBlock(world, player.getBlockPos());
+         boolean lavaGettingFlag = player.isInLava() || StateBlockUtilsCenter.canStateBlock(world, player.blockPosition());
          this.water.setStatusText((lavaGettingFlag ? "in lava" : "running out of air") + " \u2014 getting out to " + dequeArray.toShortString());
          return true;
       }
@@ -717,7 +717,7 @@ public final class FluidSafetyController {
          this.eatingActive = false;
          this.eatWaitTicks = 0;
          if (this.minecraftClient.options != null) {
-            this.minecraftClient.options.useKey.setPressed(false);
+            this.minecraftClient.options.keyUse.setDown(false);
          }
       }
    }

@@ -6,10 +6,10 @@ import com.matrix.client.config.DoubleSetting;
 import com.matrix.client.config.IntegerSetting;
 import com.matrix.client.gui.DisabledEnabled;
 import com.matrix.client.inventory.SelectedInventoryUtils;
-import net.minecraft.item.Items;
-import net.minecraft.util.Hand;
-import net.minecraft.util.math.MathHelper;
 import com.matrix.client.utils.WrapDegreesUtils;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.Items;
 import ai.auth.Module;
 import com.matrix.client.utils.DeltaAngle;
 import com.matrix.client.utils.IconsPngType;
@@ -50,31 +50,31 @@ public class PearlCatchAssist extends Module {
    protected void onCameraAngle(DeltaAngle deltaAngle) {
       if (this.hotbarPearlActive && mc.player != null) {
          float tickDelta = deltaAngle.getTickDelta();
-         deltaAngle.setAngleDegrees(MathHelper.lerpAngleDegrees(tickDelta, this.yaw, this.wrapDegrees));
-         deltaAngle.setLerp(MathHelper.lerp(tickDelta, this.pitch, this.clamp));
+         deltaAngle.setAngleDegrees(Mth.rotLerp(tickDelta, this.yaw, this.wrapDegrees));
+         deltaAngle.setLerp(Mth.lerp(tickDelta, this.pitch, this.clamp));
          deltaAngle.updateFlag();
       }
    }
 
    private void handleHandPlayer(int selectedSlot) {
       mc.player.getInventory().setSelectedSlot(selectedSlot);
-      mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
-      mc.player.swingHand(Hand.MAIN_HAND);
+      mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
+      mc.player.swing(InteractionHand.MAIN_HAND);
    }
 
    @Override
    public void onReset() {
       if (mc.player != null
-         && mc.interactionManager != null
-         && mc.world != null
-         && mc.player.networkHandler != null) {
-         if (mc.currentScreen != null) {
+         && mc.gameMode != null
+         && mc.level != null
+         && mc.player.connection != null) {
+         if (mc.screen != null) {
             this.setEnabled(false);
          } else {
             boolean iIiFlag = true;
             if (this.booleanBase.isEnabled()) {
                if (!this.iIiActive) {
-                  this.iIiAmount = mc.player.getYaw();
+                  this.iIiAmount = mc.player.getYRot();
                   this.pearlCatchAmount = (float)this.doubleHelper.getValue();
                   this.iIiActive = true;
                }
@@ -92,7 +92,7 @@ public class PearlCatchAssist extends Module {
                   return;
                }
 
-               if (mc.player.getItemCooldownManager().isCoolingDown(mc.player.getInventory().getStack(iIiValue))) {
+               if (mc.player.getCooldowns().isOnCooldown(mc.player.getInventory().getItem(iIiValue))) {
                   this.setEnabled(false);
                   return;
                }
@@ -134,16 +134,16 @@ public class PearlCatchAssist extends Module {
    }
 
    private boolean isYawWrap() {
-      this.yaw = mc.player.getYaw();
-      this.pitch = mc.player.getPitch();
+      this.yaw = mc.player.getYRot();
+      this.pitch = mc.player.getXRot();
       this.hotbarPearlActive = true;
-      float wrapDegrees = MathHelper.wrapDegrees(WrapDegreesUtils.stepAngleProportional(this.yaw, this.iIiAmount, 0.5F, 60.0F, 8.0F));
-      float clamp = MathHelper.clamp(WrapDegreesUtils.stepAngleProportional(this.pitch, this.pearlCatchAmount, 0.5F, 60.0F, 8.0F), -90.0F, 90.0F);
-      mc.player.setYaw(wrapDegrees);
-      mc.player.setPitch(clamp);
+      float wrapDegrees = Mth.wrapDegrees(WrapDegreesUtils.stepAngleProportional(this.yaw, this.iIiAmount, 0.5F, 60.0F, 8.0F));
+      float clamp = Mth.clamp(WrapDegreesUtils.stepAngleProportional(this.pitch, this.pearlCatchAmount, 0.5F, 60.0F, 8.0F), -90.0F, 90.0F);
+      mc.player.setYRot(wrapDegrees);
+      mc.player.setXRot(clamp);
       this.wrapDegrees = wrapDegrees;
       this.clamp = clamp;
-      return Math.abs(MathHelper.wrapDegrees(this.iIiAmount - wrapDegrees)) <= 0.8F && Math.abs(this.pearlCatchAmount - clamp) <= 0.8F;
+      return Math.abs(Mth.wrapDegrees(this.iIiAmount - wrapDegrees)) <= 0.8F && Math.abs(this.pearlCatchAmount - clamp) <= 0.8F;
    }
 
    @Override

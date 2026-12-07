@@ -7,29 +7,29 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockRenderType;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.color.block.BlockColors;
-import net.minecraft.client.render.BlockRenderLayer;
-import net.minecraft.client.render.BlockRenderLayers;
-import net.minecraft.client.render.block.BlockModels;
-import net.minecraft.client.render.model.BakedQuad;
-import net.minecraft.client.render.model.BlockModelPart;
-import net.minecraft.client.render.model.BlockStateModel;
-import net.minecraft.client.texture.Sprite;
-import net.minecraft.client.util.math.Vector2f;
-import net.minecraft.fluid.FluidState;
-import net.minecraft.registry.tag.FluidTags;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.BlockPos.Mutable;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.random.Random;
-import net.minecraft.util.shape.VoxelShape;
-import net.minecraft.world.EmptyBlockView;
+import net.minecraft.client.model.geom.builders.UVPair;
+import net.minecraft.client.renderer.ItemBlockRenderTypes;
+import net.minecraft.client.renderer.block.BlockModelShaper;
+import net.minecraft.client.renderer.block.model.BakedQuad;
+import net.minecraft.client.renderer.block.model.BlockModelPart;
+import net.minecraft.client.renderer.block.model.BlockStateModel;
+import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.BlockPos.MutableBlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.joml.Vector3fc;
 import com.matrix.client.utils.ModelQuadUtils;
 import com.matrix.client.utils.SpriteFrameUtils;
@@ -101,9 +101,9 @@ public final class BakedQuadUtils {
             }
          } else {
             LayeredQuadBuffer unfinishedSink4 = info2.seedQuadsActive ? layeredQuadBuffer : unfinishedSink;
-            scratch.random.setSeed(info2.defaultState.getRenderingSeed(scratch.mutable.set(seedQuadsValue, seedQuadsValue2, seedQuadsValue3)));
+            scratch.random.setSeed(info2.defaultState.getSeed(scratch.mutable.set(seedQuadsValue, seedQuadsValue2, seedQuadsValue3)));
             scratch.seedQuadsBlockModelPartList.clear();
-            info2.model.addParts(scratch.random, scratch.seedQuadsBlockModelPartList);
+            info2.model.collectParts(scratch.random, scratch.seedQuadsBlockModelPartList);
 
             for (int i = 0; i < scratch.seedQuadsBlockModelPartList.size(); i++) {
                BlockModelPart blockModelPart = scratch.seedQuadsBlockModelPartList.get(i);
@@ -114,7 +114,7 @@ public final class BakedQuadUtils {
                   if (!quads.isEmpty()) {
                      int[] seedQuadsValues = SpriteFrameUtils.seedQuadsInts[j];
                      BakedQuadUtils.Info arrayInstance = prepared.getArrayInstance(seedQuadsValue + seedQuadsValues[0], seedQuadsValue2 + seedQuadsValues[1], seedQuadsValue3 + seedQuadsValues[2]);
-                     if (Block.shouldDrawSide(info2.defaultState, arrayInstance.defaultState, directions[j])) {
+                     if (Block.shouldRenderFace(info2.defaultState, arrayInstance.defaultState, directions[j])) {
                         for (int k = 0; k < quads.size(); k++) {
                            handleAmountsShade(prepared, info2, (BakedQuad)quads.get(k), seedQuadsValue, seedQuadsValue2, seedQuadsValue3, seedQuadsFlag, unfinishedSink4, scratch);
                         }
@@ -137,14 +137,14 @@ public final class BakedQuadUtils {
    }
 
    private static void handleMinMax(
-      float[] bakedQuadValues, int bakedQuadValue, Sprite sprite, int modelQuadValue, int colorsModelsValue, int bakedQuadValue4, int bakedQuadValue5, BakedQuadUtils.Prepared prepared, LayeredQuadBuffer unfinishedSink, BakedQuadUtils.Scratch scratch
+      float[] bakedQuadValues, int bakedQuadValue, TextureAtlasSprite sprite, int modelQuadValue, int colorsModelsValue, int bakedQuadValue4, int bakedQuadValue5, BakedQuadUtils.Prepared prepared, LayeredQuadBuffer unfinishedSink, BakedQuadUtils.Scratch scratch
    ) {
       int valueForIntFloat = ModelQuadUtils.getValueForIntFloat(modelQuadValue, ModelQuadUtils.getAmounts(bakedQuadValue));
       int packOpaqueColor = LayeredQuadBuffer.packOpaqueColor(valueForIntFloat);
-      float minU = sprite.getMinU();
-      float maxU = sprite.getMaxU();
-      float minV = sprite.getMinV();
-      float maxV = sprite.getMaxV();
+      float minU = sprite.getU0();
+      float maxU = sprite.getU1();
+      float minV = sprite.getV0();
+      float maxV = sprite.getV1();
       float bakedQuadValue8 = colorsModelsValue - prepared.seedQuadsValue;
       float bakedQuadValue9 = bakedQuadValue4 - prepared.elseArrayValue;
       float bakedQuadValue10 = bakedQuadValue5 - prepared.originZ;
@@ -170,7 +170,7 @@ public final class BakedQuadUtils {
       boolean colorsModelsFlag
    ) {
       boolean colorsModelsFlag2 = info2.fluidKind == 1;
-      Sprite sprite = colorsModelsFlag2 ? prepared.modelsColorsData.water() : prepared.modelsColorsData.lava();
+      TextureAtlasSprite sprite = colorsModelsFlag2 ? prepared.modelsColorsData.water() : prepared.modelsColorsData.lava();
       if (sprite != null) {
          LayeredQuadBuffer unfinishedSink3 = colorsModelsFlag2 ? layeredQuadBuffer : unfinishedSink;
          BakedQuadUtils.Info arrayInstance = prepared.getArrayInstance(colorsModelsValue, colorsModelsValue2 + 1, colorsModelsValue3);
@@ -340,10 +340,10 @@ public final class BakedQuadUtils {
             }
          } else {
             LayeredQuadBuffer unfinishedSink3 = info2.seedQuadsActive ? layeredQuadBuffer : unfinishedSink;
-            if (!Block.shouldDrawSide(info2.defaultState, arrayInstance.defaultState, Direction.UP)) {
-               scratch.random.setSeed(info2.defaultState.getRenderingSeed(scratch.mutable.set(seedDefaultValue, seedDefaultValue2, seedDefaultValue3)));
+            if (!Block.shouldRenderFace(info2.defaultState, arrayInstance.defaultState, Direction.UP)) {
+               scratch.random.setSeed(info2.defaultState.getSeed(scratch.mutable.set(seedDefaultValue, seedDefaultValue2, seedDefaultValue3)));
                scratch.seedQuadsBlockModelPartList.clear();
-               info2.model.addParts(scratch.random, scratch.seedQuadsBlockModelPartList);
+               info2.model.collectParts(scratch.random, scratch.seedQuadsBlockModelPartList);
 
                for (int i = 0; i < scratch.seedQuadsBlockModelPartList.size(); i++) {
                   List quads = scratch.seedQuadsBlockModelPartList.get(i).getQuads(Direction.UP);
@@ -408,17 +408,17 @@ public final class BakedQuadUtils {
    private static void handleAmountsShade(
       BakedQuadUtils.Prepared prepared, BakedQuadUtils.Info info2, BakedQuad bakedQuad, int shadeValue, int shadeValue2, int shadeValue3, boolean shadeFlag, LayeredQuadBuffer unfinishedSink, BakedQuadUtils.Scratch scratch
    ) {
-      Direction face = bakedQuad.face();
+      Direction face = bakedQuad.direction();
       int index = face == null ? 1 : face.ordinal();
 
       for (int i = 0; i < 4; i++) {
-         Vector3fc position = bakedQuad.getPosition(i);
+         Vector3fc position = bakedQuad.position(i);
          scratch.scratchFloats[i][0] = position.x();
          scratch.scratchFloats[i][1] = position.y();
          scratch.scratchFloats[i][2] = position.z();
-         long texcoords = bakedQuad.getTexcoords(i);
-         scratch.shadeFloats[i][0] = Vector2f.getX(texcoords);
-         scratch.shadeFloats[i][1] = Vector2f.getY(texcoords);
+         long texcoords = bakedQuad.packedUV(i);
+         scratch.shadeFloats[i][0] = UVPair.unpackU(texcoords);
+         scratch.shadeFloats[i][1] = UVPair.unpackV(texcoords);
       }
 
       int[] shadeValues = SpriteFrameUtils.seedQuadsInts[index];
@@ -427,7 +427,7 @@ public final class BakedQuadUtils {
          handle(scratch.shadeFloats, 1, 3);
       }
 
-      int modelQuadValue = bakedQuad.hasTint() ? info2.getColorDefault(bakedQuad.tintIndex(), prepared.modelsColorsData.colors()) : 16777215;
+      int modelQuadValue = bakedQuad.isTinted() ? info2.getColorDefault(bakedQuad.tintIndex(), prepared.modelsColorsData.colors()) : 16777215;
       float shadeFactor = bakedQuad.shade() ? ModelQuadUtils.getAmounts(index) : 1.0F;
       if (shadeFlag && bakedQuad.shade()) {
          handleAmounts(prepared, index, shadeValue, shadeValue2, shadeValue3, scratch);
@@ -533,18 +533,18 @@ public final class BakedQuadUtils {
       }
    }
 
-   public record Env(BlockModels models, BlockColors colors, Sprite water, Sprite lava, ModelChest chests) {
-      private static Sprite getSpriteParticle(BlockModels state, BlockState models) {
+   public record Env(BlockModelShaper models, BlockColors colors, TextureAtlasSprite water, TextureAtlasSprite lava, ModelChest chests) {
+      private static TextureAtlasSprite getSpriteParticle(BlockModelShaper state, BlockState models) {
          try {
-            return state.getModelParticleSprite(models);
+            return state.getParticleIcon(models);
          } catch (Throwable e) {
             return null;
          }
       }
 
       public static BakedQuadUtils.Env getDefaultColors() {
-         MinecraftClient instance = MinecraftClient.getInstance();
-         BlockModels models = instance.getBlockRenderManager().getModels();
+         Minecraft instance = Minecraft.getInstance();
+         BlockModelShaper models = instance.getBlockRenderer().getBlockModelShaper();
 
          ModelChest modelChest;
          try {
@@ -554,7 +554,7 @@ public final class BakedQuadUtils {
          }
 
          return new BakedQuadUtils.Env(
-            models, instance.getBlockColors(), getSpriteParticle(models, Blocks.WATER.getDefaultState()), getSpriteParticle(models, Blocks.LAVA.getDefaultState()), modelChest
+            models, instance.getBlockColors(), getSpriteParticle(models, Blocks.WATER.defaultBlockState()), getSpriteParticle(models, Blocks.LAVA.defaultBlockState()), modelChest
          );
       }
    }
@@ -573,17 +573,17 @@ public final class BakedQuadUtils {
       final boolean hasModel;
       final boolean fullCube;
       final BlockState defaultState;
-      final Sprite sprite;
+      final TextureAtlasSprite sprite;
 
       private static float getMaxX(double bakedQuadLimit) {
          return (float)(bakedQuadLimit < 0.0 ? 0.0 : (bakedQuadLimit > 1.0 ? 1.0 : bakedQuadLimit));
       }
 
-      private static boolean canQuadsParts(BlockStateModel blockStateModel, Random random) {
+      private static boolean canQuadsParts(BlockStateModel blockStateModel, RandomSource random) {
          try {
             random.setSeed(42L);
 
-            for (BlockModelPart blockModelPart : blockStateModel.getParts(random)) {
+            for (BlockModelPart blockModelPart : blockStateModel.collectParts(random)) {
                if (!blockModelPart.getQuads(null).isEmpty()) {
                   return true;
                }
@@ -600,9 +600,9 @@ public final class BakedQuadUtils {
          return false;
       }
 
-      private static Sprite getSpriteParticle(BlockStateModel blockStateModel, BlockState state, BakedQuadUtils.Env env) {
+      private static TextureAtlasSprite getSpriteParticle(BlockStateModel blockStateModel, BlockState state, BakedQuadUtils.Env env) {
          try {
-            Sprite particleSprite = blockStateModel.particleSprite();
+            TextureAtlasSprite particleSprite = blockStateModel.particleIcon();
             if (particleSprite != null) {
                return particleSprite;
             }
@@ -610,7 +610,7 @@ public final class BakedQuadUtils {
          }
 
          try {
-            return env.models().getModelParticleSprite(state);
+            return env.models().getParticleIcon(state);
          } catch (Throwable e2) {
             return null;
          }
@@ -643,11 +643,11 @@ public final class BakedQuadUtils {
                return 0;
             }
 
-            if (fluidState.isIn(FluidTags.WATER)) {
+            if (fluidState.is(FluidTags.WATER)) {
                return 1;
             }
 
-            if (fluidState.isIn(FluidTags.LAVA)) {
+            if (fluidState.is(FluidTags.LAVA)) {
                return 2;
             }
          } catch (Throwable e) {
@@ -658,9 +658,9 @@ public final class BakedQuadUtils {
 
       private static float[] getMinMax(BlockState state) {
          try {
-            VoxelShape outlineShape = state.getOutlineShape(EmptyBlockView.INSTANCE, BlockPos.ORIGIN);
+            VoxelShape outlineShape = state.getShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
             if (outlineShape != null && !outlineShape.isEmpty()) {
-               Box boundingBox = outlineShape.getBoundingBox();
+               AABB boundingBox = outlineShape.bounds();
                float[] floats = new float[]{
                   getMaxX(boundingBox.minX), getMaxX(boundingBox.minY), getMaxX(boundingBox.minZ), getMaxX(boundingBox.maxX), getMaxX(boundingBox.maxY), getMaxX(boundingBox.maxZ)
                };
@@ -682,17 +682,17 @@ public final class BakedQuadUtils {
          }
       }
 
-      Info(BlockState defaultState, BakedQuadUtils.Env env, Random random) {
+      Info(BlockState defaultState, BakedQuadUtils.Env env, RandomSource random) {
          this.defaultState = defaultState;
          this.elseArrayActive = false;
-         this.fullCube = defaultState.isOpaqueFullCube();
-         this.luminance = defaultState.getLuminance();
+         this.fullCube = defaultState.isSolidRender();
+         this.luminance = defaultState.getLightEmission();
          this.fluidKind = getFluidLava(defaultState);
-         boolean bakedQuadFlag = defaultState.getRenderType() != BlockRenderType.INVISIBLE;
+         boolean bakedQuadFlag = defaultState.getRenderShape() != RenderShape.INVISIBLE;
          BlockStateModel model = null;
          if (bakedQuadFlag) {
             try {
-               model = env.models().getModel(defaultState);
+               model = env.models().getBlockModel(defaultState);
             } catch (Throwable e) {
             }
          }
@@ -700,14 +700,14 @@ public final class BakedQuadUtils {
          this.model = model;
          this.hasModel = model != null;
 
-         BlockRenderLayer blockRenderLayer;
+         ChunkSectionLayer blockRenderLayer;
          try {
-            blockRenderLayer = BlockRenderLayers.getBlockLayer(defaultState);
+            blockRenderLayer = ItemBlockRenderTypes.getChunkRenderType(defaultState);
          } catch (Throwable e2) {
-            blockRenderLayer = BlockRenderLayer.SOLID;
+            blockRenderLayer = ChunkSectionLayer.SOLID;
          }
 
-         this.seedQuadsActive = blockRenderLayer == BlockRenderLayer.TRANSLUCENT || blockRenderLayer == BlockRenderLayer.TRIPWIRE;
+         this.seedQuadsActive = blockRenderLayer == ChunkSectionLayer.TRANSLUCENT || blockRenderLayer == ChunkSectionLayer.TRIPWIRE;
          boolean flag = model != null && !canQuadsParts(model, random);
          this.seedDefaultActive = flag;
          this.spriteTable = flag ? getMinMax(defaultState) : BakedQuadUtils.bakedQuadTable;
@@ -716,7 +716,7 @@ public final class BakedQuadUtils {
       }
 
       private Info() {
-         this.defaultState = Blocks.AIR.getDefaultState();
+         this.defaultState = Blocks.AIR.defaultBlockState();
          this.elseArrayActive = true;
          this.fullCube = false;
          this.hasModel = false;
@@ -804,7 +804,7 @@ public final class BakedQuadUtils {
          return BakedQuadUtils.Info.INSTANCE;
       }
 
-      Prepared(ElseBuilder elseBuilder, BakedQuadUtils.Env modelsColorsData, Random random) {
+      Prepared(ElseBuilder elseBuilder, BakedQuadUtils.Env modelsColorsData, RandomSource random) {
          this.modelsColorsData = modelsColorsData;
          int itemsSize = elseBuilder.elseRegionList.size();
          this.array = elseBuilder.elseRegionList.toArray(new ElseBuilder.Region[0]);
@@ -969,16 +969,16 @@ public final class BakedQuadUtils {
 
    private static final class Scratch {
       final float[][] shadeFloats;
-      final Mutable mutable;
+      final MutableBlockPos mutable;
       final int[] shadeTable;
-      final Random random = Random.create(42L);
+      final RandomSource random = RandomSource.create(42L);
       final float[][] scratchFloats;
       int invocationCount;
       final float[] scratchTable;
       final List<BlockModelPart> seedQuadsBlockModelPartList = new ArrayList<>();
 
       private Scratch() {
-         this.mutable = new Mutable();
+         this.mutable = new MutableBlockPos();
          this.scratchFloats = new float[4][3];
          this.shadeFloats = new float[4][2];
          this.shadeTable = new int[4];

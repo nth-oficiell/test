@@ -25,14 +25,14 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.function.Predicate;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.decoration.EndCrystalEntity;
-import net.minecraft.item.Items;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import com.matrix.client.utils.BotActionType;
 import com.matrix.client.utils.HotbarSlotSwitcher;
 import com.matrix.client.utils.HandswapGate;
@@ -60,7 +60,7 @@ public final class DenyCrystals implements CrystalSelectedApi {
    private long lastTuningTime;
    private Candidate immutablePosData;
    private CaseMaxData caseMaxData;
-   private Vec3d vec3dTuningKind;
+   private Vec3 vec3dTuningKind;
    private final PendingEntityHitTracker entityLivingMaxPlayer;
    private int blockingEntityId;
    private boolean tuningKindActive;
@@ -127,7 +127,7 @@ public final class DenyCrystals implements CrystalSelectedApi {
    }
 
    private boolean isSelectedInventory() {
-      return this.inventorySelected.findSlotMatching(stack -> stack.isOf(Items.END_CRYSTAL), false) >= 0;
+      return this.inventorySelected.findSlotMatching(stack -> stack.is(Items.END_CRYSTAL), false) >= 0;
    }
 
    @Override
@@ -135,7 +135,7 @@ public final class DenyCrystals implements CrystalSelectedApi {
       return this.trackFlick.computeHumanizedRotation(actionValue, pitch, actionValue3, routedPartialValue, actionFlag ? Speed.TRACK : Speed.ACTION);
    }
 
-   private void handleEntityLiving(VecBlockingData vecBlockingData, EndCrystalEntity endCrystalEntity, long entityLivingValue, float[] entityLivingValues) {
+   private void handleEntityLiving(VecBlockingData vecBlockingData, EndCrystal endCrystalEntity, long entityLivingValue, float[] entityLivingValues) {
       LivingEntity entity = vecBlockingData.entity();
       float toughnessEpfLimit;
       float entityLivingValue3;
@@ -144,7 +144,7 @@ public final class DenyCrystals implements CrystalSelectedApi {
          entityLivingValue3 = entityLivingValues[1];
       } else {
          Predicted interpolatorInstance = BlockEntityUtils.getInterpolatorInstance(entity, 1, false, true);
-         toughnessEpfLimit = BlockEntityUtils.getCreativeSpectator(entity, endCrystalEntity.getEntityPos(), interpolatorInstance.feet(), interpolatorInstance.box(), null, null, 6.0F);
+         toughnessEpfLimit = BlockEntityUtils.getCreativeSpectator(entity, endCrystalEntity.position(), interpolatorInstance.feet(), interpolatorInstance.box(), null, null, 6.0F);
          entityLivingValue3 = PosBlockUtilsBonus.getToughnessEpf(toughnessEpfLimit, vecBlockingData.armor());
       }
 
@@ -207,10 +207,10 @@ public final class DenyCrystals implements CrystalSelectedApi {
    }
 
    private static Predicted getBoxPos(AbsorptionPosData absorptionPosData) {
-      Vec3d vec3d = absorptionPosData.velocity() == null ? Vec3d.ZERO : absorptionPosData.velocity();
-      Vec3d vec3d2 = new Vec3d(vec3d.x * 2.0, 0.0, vec3d.z * 2.0);
-      if (!(vec3d2.lengthSquared() < 1.0E-6) && absorptionPosData.pos() != null && absorptionPosData.box() != null) {
-         return new Predicted(absorptionPosData.pos().add(vec3d2), absorptionPosData.box().offset(vec3d2));
+      Vec3 vec3d = absorptionPosData.velocity() == null ? Vec3.ZERO : absorptionPosData.velocity();
+      Vec3 vec3d2 = new Vec3(vec3d.x * 2.0, 0.0, vec3d.z * 2.0);
+      if (!(vec3d2.lengthSqr() < 1.0E-6) && absorptionPosData.pos() != null && absorptionPosData.box() != null) {
+         return new Predicted(absorptionPosData.pos().add(vec3d2), absorptionPosData.box().move(vec3d2));
       } else {
          return absorptionPosData.pos() != null && absorptionPosData.box() != null ? new Predicted(absorptionPosData.pos(), absorptionPosData.box()) : null;
       }
@@ -231,12 +231,12 @@ public final class DenyCrystals implements CrystalSelectedApi {
       }
    }
 
-   private static long getExpandEntities(MinecraftClient client, LivingEntity entity) {
-      Box expand = entity.getBoundingBox().expand(6.0);
+   private static long getExpandEntities(Minecraft client, LivingEntity entity) {
+      AABB expand = entity.getBoundingBox().inflate(6.0);
       long expandEntitiesTotal = 1469598103934665603L;
       int expandEntitiesCounter = 0;
 
-      for (EndCrystalEntity endCrystalEntity : client.world.getEntitiesByClass(EndCrystalEntity.class, expand, endCrystalEntity2 -> endCrystalEntity2.isAlive() && !endCrystalEntity2.isRemoved())) {
+      for (EndCrystal endCrystalEntity : client.level.getEntitiesOfClass(EndCrystal.class, expand, endCrystalEntity2 -> endCrystalEntity2.isAlive() && !endCrystalEntity2.isRemoved())) {
          expandEntitiesTotal += endCrystalEntity.getId() * 1099511628211L;
          expandEntitiesCounter++;
       }
@@ -276,7 +276,7 @@ public final class DenyCrystals implements CrystalSelectedApi {
       }
    }
 
-   public TargetSelfDataTarget getFlagCfg(SelfPopData selfPopData, ComboTradeData comboTradeData, Predicate<Vec3d> predicate) {
+   public TargetSelfDataTarget getFlagCfg(SelfPopData selfPopData, ComboTradeData comboTradeData, Predicate<Vec3> predicate) {
       if (selfPopData == null) {
          return null;
       } else {
@@ -331,7 +331,7 @@ public final class DenyCrystals implements CrystalSelectedApi {
                bonusMin = getBonusLevel(bonusMin);
             }
 
-            Vec3d vec3d = target.lateral() == null ? Vec3d.ZERO : target.lateral();
+            Vec3 vec3d = target.lateral() == null ? Vec3.ZERO : target.lateral();
             float cfgDivisor = target.calibration() > 0.0F && Float.isFinite(target.calibration()) ? target.calibration() : 1.0F;
             boolean selectedInventory = this.isSelectedInventory();
             if (!selectedInventory) {
@@ -418,7 +418,7 @@ public final class DenyCrystals implements CrystalSelectedApi {
       boolean ledgerHandswapFlag = immutablePos != null && immutablePos.getBreakObsidianTypeKind() != Kind.BREAK;
       if (ledgerHandswapFlag ? this.ledgerHandswap.isSwitchAllowedWithTeleport() : this.ledgerHandswap.isSwitchAllowed()) {
          if (immutablePos != null && immutablePos.getBreakObsidianTypeKind() == Kind.BREAK) {
-            EndCrystalEntity endCrystalEntity = immutablePos.getEndCrystalEntity();
+            EndCrystal endCrystalEntity = immutablePos.getEndCrystalEntity();
             if (endCrystalEntity == null) {
                return false;
             } else {
@@ -479,9 +479,9 @@ public final class DenyCrystals implements CrystalSelectedApi {
       if (!this.isFlag4()) {
          return CaseMaxData.getCaseMaxData(SurroundKitType.CRYSTAL, "idle");
       } else {
-         MinecraftClient instance = MinecraftClient.getInstance();
-         ClientPlayerEntity player = instance.player;
-         if (player == null || instance.world == null) {
+         Minecraft instance = Minecraft.getInstance();
+         LocalPlayer player = instance.player;
+         if (player == null || instance.level == null) {
             return CaseMaxData.getCaseMaxData(SurroundKitType.CRYSTAL, "idle");
          } else if (!BlockEntityUtils.isAmplifierEffect()) {
             return CaseMaxData.getCaseMaxData(SurroundKitType.CRYSTAL, "weakness");
@@ -489,7 +489,7 @@ public final class DenyCrystals implements CrystalSelectedApi {
             VecBlockingData vecBlockingData = selfPopData == null ? null : selfPopData.target();
             if (vecBlockingData != null && vecBlockingData.entity() != null && targetSelfDataTarget != null) {
                boolean flag = this.isSelectedInventory();
-               boolean tuningKindFlag = this.inventorySelected.findSlotMatching(stack -> stack.isOf(Items.OBSIDIAN), false) >= 0;
+               boolean tuningKindFlag = this.inventorySelected.findSlotMatching(stack -> stack.is(Items.OBSIDIAN), false) >= 0;
                CrystalAura crystalAura = getCrystalAura();
                TickStatusData tickStatusData = crystalAura == null ? TickStatusData.INSTANCE : crystalAura.getStatusSnapshot();
                long time = selfPopData.tick();
@@ -534,7 +534,7 @@ public final class DenyCrystals implements CrystalSelectedApi {
                      busyOwner
                   );
                } else {
-                  Vec3d vec3d = vecBlockingData.serverPos() != null ? vecBlockingData.serverPos() : vecBlockingData.pos();
+                  Vec3 vec3d = vecBlockingData.serverPos() != null ? vecBlockingData.serverPos() : vecBlockingData.pos();
                   long expandEntities = getExpandEntities(instance, vecBlockingData.entity());
                   boolean flag2 = targetSelfDataTarget.tuning() == null || targetSelfDataTarget.tuning().maxEvaluations() > 0;
                   boolean flag3 = targetSelfDataTarget.tuning() != null && targetSelfDataTarget.tuning().levelGate();
@@ -599,7 +599,7 @@ public final class DenyCrystals implements CrystalSelectedApi {
       }
    }
 
-   static boolean canFlag(boolean denyCrystalsFlag, Vec3d vec) {
+   static boolean canFlag(boolean denyCrystalsFlag, Vec3 vec) {
       return denyCrystalsFlag && vec != null && Math.abs(vec.y) < 0.1;
    }
 
@@ -612,12 +612,12 @@ public final class DenyCrystals implements CrystalSelectedApi {
       return Math.max(1, Math.min(8, spotBound));
    }
 
-   private boolean canLivingEntity(Box box) {
+   private boolean canLivingEntity(AABB box) {
       if (this.livingEntityHelper != null && box != null) {
          for (VecBlockingData vecBlockingData : this.livingEntityHelper.getUnmodifiableList()) {
-            Vec3d vec3d = vecBlockingData.serverPos() != null ? vecBlockingData.serverPos() : vecBlockingData.pos();
+            Vec3 vec3d = vecBlockingData.serverPos() != null ? vecBlockingData.serverPos() : vecBlockingData.pos();
             if (vec3d != null) {
-               Vec3d add = vec3d.add(0.0, 1.62, 0.0);
+               Vec3 add = vec3d.add(0.0, 1.62, 0.0);
                if (BlockEntityUtils.getMinMax(add, box) <= 3.2) {
                   return true;
                }
@@ -640,7 +640,7 @@ public final class DenyCrystals implements CrystalSelectedApi {
          : caseMaxData;
    }
 
-   private boolean canEntityLiving(EndCrystalEntity endCrystalEntity, long entityLivingValue) {
+   private boolean canEntityLiving(EndCrystal endCrystalEntity, long entityLivingValue) {
       int id = endCrystalEntity.getId();
       VecBlockingData vecBlockingData = this.vecBlockingData;
       LivingEntity livingEntity = vecBlockingData == null ? null : vecBlockingData.entity();
@@ -654,7 +654,7 @@ public final class DenyCrystals implements CrystalSelectedApi {
          } else if (entityLivingFlag && this.livingEntityHelper != null) {
             Predicted interpolatorInstance = BlockEntityUtils.getInterpolatorInstance(livingEntity, 1, false, true);
             this.livingEntityHelper
-               .handleAmount(vecBlockingData.id(), entityLivingValue, BlockEntityUtils.getCreativeSpectator(livingEntity, endCrystalEntity.getEntityPos(), interpolatorInstance.feet(), interpolatorInstance.box(), null, null, 6.0F));
+               .handleAmount(vecBlockingData.id(), entityLivingValue, BlockEntityUtils.getCreativeSpectator(livingEntity, endCrystalEntity.position(), interpolatorInstance.feet(), interpolatorInstance.box(), null, null, 6.0F));
          }
 
          this.entityLivingIntArrayMap.remove(id);
@@ -663,7 +663,7 @@ public final class DenyCrystals implements CrystalSelectedApi {
          this.entityLivingIntArrayMap.remove(id);
          return true;
       } else {
-         Vec3d entityPos = endCrystalEntity.getEntityPos();
+         Vec3 entityPos = endCrystalEntity.position();
          Predicted interpolatorInstance2 = BlockEntityUtils.getInterpolatorInstance(livingEntity, 1, false, true);
          float creativeSpectator = BlockEntityUtils.getCreativeSpectator(livingEntity, entityPos, interpolatorInstance2.feet(), interpolatorInstance2.box(), null, null, 6.0F);
          float toughnessEpf = PosBlockUtilsBonus.getToughnessEpf(creativeSpectator, vecBlockingData.armor());
@@ -723,7 +723,7 @@ public final class DenyCrystals implements CrystalSelectedApi {
          BlockPos forcedObsidianCell = forcedFaceData.forcedObsidianCell();
          BlockPos forcedBase = forcedFaceData.forcedBase();
          boolean forcedFlag = forcedObsidianCell != null && !BlockEntityUtils.canBedrockObsidian(forcedObsidianCell);
-         if (!forcedFlag && forcedObsidianCell != null && forcedBase != null && forcedBase.equals(forcedObsidianCell.up()) && !BlockEntityUtils.canBedrockObsidian(forcedBase)) {
+         if (!forcedFlag && forcedObsidianCell != null && forcedBase != null && forcedBase.equals(forcedObsidianCell.above()) && !BlockEntityUtils.canBedrockObsidian(forcedBase)) {
             forcedFlag = true;
          }
 

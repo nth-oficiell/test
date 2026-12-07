@@ -3,72 +3,72 @@ package com.matrix.client.entity;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.ShapeContext;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.world.ClientChunkManager;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.projectile.thrown.EnderPearlEntity;
-import net.minecraft.fluid.FluidState;
-import net.minecraft.registry.tag.FluidTags;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult.Type;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.BlockPos.Mutable;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.RaycastContext;
-import net.minecraft.world.RaycastContext.FluidHandling;
-import net.minecraft.world.RaycastContext.ShapeType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientChunkCache;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.BlockPos.MutableBlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.ClipContext.Block;
+import net.minecraft.world.level.ClipContext.Fluid;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult.Type;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 
 public final class FloorMathUtilsDirection {
-   private static final MinecraftClient floorMathMinecraftClient = MinecraftClient.getInstance();
+   private static final Minecraft floorMathMinecraftClient = Minecraft.getInstance();
 
-   public static Vec3d getAdd(LivingEntity entity) {
-      float yaw = entity.getYaw();
-      float pitch = entity.getPitch();
-      float x = -MathHelper.sin(yaw * (float) (Math.PI / 180.0)) * MathHelper.cos(pitch * (float) (Math.PI / 180.0));
-      float sin = -MathHelper.sin(pitch * (float) (Math.PI / 180.0));
-      float z = MathHelper.cos(yaw * (float) (Math.PI / 180.0)) * MathHelper.cos(pitch * (float) (Math.PI / 180.0));
-      Vec3d multiply = new Vec3d(x, sin, z).normalize().multiply(1.5);
-      double x2 = entity.getX() - entity.lastX;
-      double y = entity.isOnGround() ? 0.0 : entity.getY() - entity.lastY;
-      double z2 = entity.getZ() - entity.lastZ;
+   public static Vec3 getAdd(LivingEntity entity) {
+      float yaw = entity.getYRot();
+      float pitch = entity.getXRot();
+      float x = -Mth.sin(yaw * (float) (Math.PI / 180.0)) * Mth.cos(pitch * (float) (Math.PI / 180.0));
+      float sin = -Mth.sin(pitch * (float) (Math.PI / 180.0));
+      float z = Mth.cos(yaw * (float) (Math.PI / 180.0)) * Mth.cos(pitch * (float) (Math.PI / 180.0));
+      Vec3 multiply = new Vec3(x, sin, z).normalize().scale(1.5);
+      double x2 = entity.getX() - entity.xo;
+      double y = entity.onGround() ? 0.0 : entity.getY() - entity.yo;
+      double z2 = entity.getZ() - entity.zo;
       return multiply.add(x2, y, z2);
    }
 
-   private static boolean canInstanceWorld(Vec3d vec) {
-      if (floorMathMinecraftClient.world == null) {
+   private static boolean canInstanceWorld(Vec3 vec) {
+      if (floorMathMinecraftClient.level == null) {
          return false;
       } else {
-         BlockPos floored = BlockPos.ofFloored(vec);
-         if (!floorMathMinecraftClient.world.isChunkLoaded(floored.getX() >> 4, floored.getZ() >> 4)) {
+         BlockPos floored = BlockPos.containing(vec);
+         if (!floorMathMinecraftClient.level.hasChunk(floored.getX() >> 4, floored.getZ() >> 4)) {
             return false;
          } else {
-            BlockState blockState = floorMathMinecraftClient.world.getBlockState(floored);
-            return !blockState.getCollisionShape(floorMathMinecraftClient.world, floored).isEmpty();
+            BlockState blockState = floorMathMinecraftClient.level.getBlockState(floored);
+            return !blockState.getCollisionShape(floorMathMinecraftClient.level, floored).isEmpty();
          }
       }
    }
 
-   private static boolean canCeilFloor(ClientWorld clientWorld, Mutable mutable, double ceilFloorValue, double ceilFloorValue2, double ceilFloorValue3, double[] ceilFloorValues) {
+   private static boolean canCeilFloor(ClientLevel clientWorld, MutableBlockPos mutable, double ceilFloorValue, double ceilFloorValue2, double ceilFloorValue3, double[] ceilFloorValues) {
       double ceilFloorValue4 = ceilFloorValue - 0.125 + 0.001;
       double ceilFloorValue5 = ceilFloorValue + 0.125 - 0.001;
       double ceilFloorLimit = ceilFloorValue2 + 0.001;
       double ceilFloorValue6 = ceilFloorValue2 + 0.25 - 0.001;
       double ceilFloorValue7 = ceilFloorValue3 - 0.125 + 0.001;
       double ceilFloorValue8 = ceilFloorValue3 + 0.125 - 0.001;
-      int floor = MathHelper.floor(ceilFloorValue4);
-      int ceil2 = MathHelper.ceil(ceilFloorValue5);
-      int floor10 = MathHelper.floor(ceilFloorLimit);
-      int ceil3 = MathHelper.ceil(ceilFloorValue6);
-      int floor11 = MathHelper.floor(ceilFloorValue7);
-      int ceil4 = MathHelper.ceil(ceilFloorValue8);
+      int floor = Mth.floor(ceilFloorValue4);
+      int ceil2 = Mth.ceil(ceilFloorValue5);
+      int floor10 = Mth.floor(ceilFloorLimit);
+      int ceil3 = Mth.ceil(ceilFloorValue6);
+      int floor11 = Mth.floor(ceilFloorValue7);
+      int ceil4 = Mth.ceil(ceilFloorValue8);
       boolean ceilFloor = false;
       double ceilFloorBound = 0.0;
       double ceilFloorTotal = 0.0;
@@ -81,12 +81,12 @@ public final class FloorMathUtilsDirection {
             for (int k = floor11; k < ceil4; k++) {
                mutable.set(i, j, k);
                FluidState fluidState = clientWorld.getFluidState(mutable);
-               if (fluidState.isIn(FluidTags.WATER)) {
+               if (fluidState.is(FluidTags.WATER)) {
                   double ceilFloorValue12 = j + fluidState.getHeight(clientWorld, mutable);
                   if (!(ceilFloorValue12 < ceilFloorLimit)) {
                      ceilFloor = true;
                      ceilFloorBound = Math.max(ceilFloorValue12 - ceilFloorLimit, ceilFloorBound);
-                     Vec3d velocity = fluidState.getVelocity(clientWorld, mutable);
+                     Vec3 velocity = fluidState.getFlow(clientWorld, mutable);
                      double ceilFloorFactor = ceilFloorBound < 0.4 ? ceilFloorBound : 1.0;
                      ceilFloorTotal += velocity.x * ceilFloorFactor;
                      ceilFloorTotal2 += velocity.y * ceilFloorFactor;
@@ -114,17 +114,17 @@ public final class FloorMathUtilsDirection {
       return ceilFloor;
    }
 
-   public static FloorMathUtilsDirection.Result getVecDirection(Vec3d vec, Vec3d vec2, int vecDirectionValue) {
+   public static FloorMathUtilsDirection.Result getVecDirection(Vec3 vec, Vec3 vec2, int vecDirectionValue) {
       return getBoundingBox(vec, vec2, false, 0, null, null, false, vecDirectionValue);
    }
 
-   public static FloorMathUtilsDirection.Result getSubtractMultiply(Vec3d vec, Vec3d vec2, double y, double subtractMultiplyValue, int subtractMultiplyLimit) {
+   public static FloorMathUtilsDirection.Result getSubtractMultiply(Vec3 vec, Vec3 vec2, double y, double subtractMultiplyValue, int subtractMultiplyLimit) {
       ArrayList arrayList = new ArrayList();
       arrayList.add(vec);
       boolean subtractMultiplyFlag = false;
 
       for (int i = 0; i < subtractMultiplyLimit; i++) {
-         Vec3d add = vec.add(vec2);
+         Vec3 add = vec.add(vec2);
          if (canInstanceWorld(add)) {
             subtractMultiplyFlag = true;
             vec = add;
@@ -134,14 +134,14 @@ public final class FloorMathUtilsDirection {
 
          vec = add;
          arrayList.add(add);
-         vec2 = vec2.multiply(subtractMultiplyValue);
+         vec2 = vec2.scale(subtractMultiplyValue);
          vec2 = vec2.subtract(0.0, y, 0.0);
       }
 
       return new FloorMathUtilsDirection.Result(arrayList, vec, subtractMultiplyFlag);
    }
 
-   public static float getAmount(Vec3d vec, Vec3d vec2, double floorMathFactor, double floorMathFactor2) {
+   public static float getAmount(Vec3 vec, Vec3 vec2, double floorMathFactor, double floorMathFactor2) {
       double deltaX = vec2.x - vec.x;
       double deltaZ = vec2.z - vec.z;
       double distance = Math.sqrt(deltaX * deltaX + deltaZ * deltaZ);
@@ -160,22 +160,22 @@ public final class FloorMathUtilsDirection {
       }
    }
 
-   public static Vec3d getEye(LivingEntity entity) {
-      return new Vec3d(entity.getX(), entity.getEyeY() - 0.1F, entity.getZ());
+   public static Vec3 getEye(LivingEntity entity) {
+      return new Vec3(entity.getX(), entity.getEyeY() - 0.1F, entity.getZ());
    }
 
-   private static boolean canFloorBubble(ClientWorld clientWorld, Mutable mutable, Vec3d vec) {
-      int floorBubbleValue = MathHelper.floor(vec.x - 0.125);
-      int floorBubbleLimit = MathHelper.floor(vec.x + 0.125);
-      int floor = MathHelper.floor(vec.y);
-      int floor2 = MathHelper.floor(vec.y + 0.25);
-      int floor3 = MathHelper.floor(vec.z - 0.125);
-      int floorBubbleLimit3 = MathHelper.floor(vec.z + 0.125);
+   private static boolean canFloorBubble(ClientLevel clientWorld, MutableBlockPos mutable, Vec3 vec) {
+      int floorBubbleValue = Mth.floor(vec.x - 0.125);
+      int floorBubbleLimit = Mth.floor(vec.x + 0.125);
+      int floor = Mth.floor(vec.y);
+      int floor2 = Mth.floor(vec.y + 0.25);
+      int floor3 = Mth.floor(vec.z - 0.125);
+      int floorBubbleLimit3 = Mth.floor(vec.z + 0.125);
 
       for (int i = floorBubbleValue; i <= floorBubbleLimit; i++) {
          for (int j = floor; j <= floor2; j++) {
             for (int k = floor3; k <= floorBubbleLimit3; k++) {
-               if (clientWorld.getBlockState(mutable.set(i, j, k)).isOf(Blocks.BUBBLE_COLUMN)) {
+               if (clientWorld.getBlockState(mutable.set(i, j, k)).is(Blocks.BUBBLE_COLUMN)) {
                   return true;
                }
             }
@@ -185,29 +185,29 @@ public final class FloorMathUtilsDirection {
       return false;
    }
 
-   public static FloorMathUtilsDirection.Result getVecDirectionForVec3dInt(Vec3d vec, Vec3d vec2, int vecDirectionValue) {
+   public static FloorMathUtilsDirection.Result getVecDirectionForVec3dInt(Vec3 vec, Vec3 vec2, int vecDirectionValue) {
       return getSubtractMultiply(vec, vec2, 0.03, 0.99, vecDirectionValue);
    }
 
-   private static Box getStretchExpand(Vec3d vec, double stretchExpandValue, double y, double z) {
-      return new Box(vec.x - 0.125, vec.y, vec.z - 0.125, vec.x + 0.125, vec.y + 0.25, vec.z + 0.125).stretch(stretchExpandValue, y, z).expand(1.0);
+   private static AABB getStretchExpand(Vec3 vec, double stretchExpandValue, double y, double z) {
+      return new AABB(vec.x - 0.125, vec.y, vec.z - 0.125, vec.x + 0.125, vec.y + 0.25, vec.z + 0.125).expandTowards(stretchExpandValue, y, z).inflate(1.0);
    }
 
    public static FloorMathUtilsDirection.Result getBoundingBox(
-      Vec3d vec, Vec3d vec2, boolean boundingBoxFlag, int boundingBoxValue, Entity entity, Entity player, boolean groundFlag, int boundingBoxLimit
+      Vec3 vec, Vec3 vec2, boolean boundingBoxFlag, int boundingBoxValue, Entity entity, Entity player, boolean groundFlag, int boundingBoxLimit
    ) {
       ArrayList arrayList = new ArrayList(64);
       arrayList.add(vec);
-      ClientWorld world = floorMathMinecraftClient.world;
+      ClientLevel world = floorMathMinecraftClient.level;
       if (world == null) {
          return new FloorMathUtilsDirection.Result(arrayList, vec, false, null, vec, vec, -1, -1.0, null, null, -1, false);
       } else {
-         ShapeContext absent = ShapeContext.absent();
-         ClientChunkManager chunkManager = world.getChunkManager();
-         Mutable mutable = new Mutable();
+         CollisionContext absent = CollisionContext.empty();
+         ClientChunkCache chunkManager = world.getChunkSource();
+         MutableBlockPos mutable = new MutableBlockPos();
          double[] doubles = new double[3];
-         double boundingBoxLimit2 = world.getBottomY() - 64;
-         Vec3d age2 = vec;
+         double boundingBoxLimit2 = world.getMinY() - 64;
+         Vec3 age2 = vec;
          double x = vec2.x;
          double y = vec2.y;
          double z = vec2.z;
@@ -224,29 +224,29 @@ public final class FloorMathUtilsDirection {
                x *= boundingBoxFactor2;
                y = boundingBoxFactor * boundingBoxFactor2;
                z *= boundingBoxFactor2;
-               Vec3d vec3d = new Vec3d(age2.x + x, age2.y + y, age2.z + z);
-               BlockHitResult blockHitResult = world.getCollisionsIncludingWorldBorder(new RaycastContext(age2, vec3d, ShapeType.COLLIDER, FluidHandling.NONE, absent));
+               Vec3 vec3d = new Vec3(age2.x + x, age2.y + y, age2.z + z);
+               BlockHitResult blockHitResult = world.clipIncludingBorder(new ClipContext(age2, vec3d, Block.COLLIDER, Fluid.NONE, absent));
                boolean boundingBoxFlag4 = blockHitResult.getType() != Type.MISS;
-               Vec3d vec3d2 = boundingBoxFlag4 ? blockHitResult.getPos() : vec3d;
+               Vec3 vec3d2 = boundingBoxFlag4 ? blockHitResult.getLocation() : vec3d;
                Entity getOtherEntitiesItem3 = null;
                if (groundFlag) {
                   float max2 = Math.max(0.0F, Math.min(0.3F, (boundingBoxValue + boundingBoxCounter - 2) / 20.0F));
                   boolean boundingBoxFlag5 = intersects3;
                   double maxValue = Double.MAX_VALUE;
-                  Vec3d vec3d3 = null;
+                  Vec3 vec3d3 = null;
 
-                  for (Entity getOtherEntitiesItem : world.getOtherEntities(
+                  for (Entity getOtherEntitiesItem : world.getEntities(
                      entity,
                      getStretchExpand(age2, x, y, z),
-                     ownerx -> ownerx.canBeHitByProjectile() && (player == null || boundingBoxFlag5 || !player.isConnectedThroughVehicle(ownerx))
+                     ownerx -> ownerx.canBeHitByProjectile() && (player == null || boundingBoxFlag5 || !player.isPassengerOfSameVehicle(ownerx))
                   )) {
-                     Optional raycast = getOtherEntitiesItem.getBoundingBox().expand(max2).raycast(age2, vec3d2);
+                     Optional raycast = getOtherEntitiesItem.getBoundingBox().inflate(max2).clip(age2, vec3d2);
                      if (!raycast.isEmpty()) {
-                        double squaredDistanceTo = age2.squaredDistanceTo((Vec3d)raycast.get());
+                        double squaredDistanceTo = age2.distanceToSqr((Vec3)raycast.get());
                         if (squaredDistanceTo < maxValue) {
                            maxValue = squaredDistanceTo;
                            getOtherEntitiesItem3 = getOtherEntitiesItem;
-                           vec3d3 = (Vec3d)raycast.get();
+                           vec3d3 = (Vec3)raycast.get();
                         }
                      }
                   }
@@ -260,7 +260,7 @@ public final class FloorMathUtilsDirection {
                   age2 = vec3d;
                   arrayList.add(vec3d);
                   if (!(vec3d.y < boundingBoxLimit2)
-                     && chunkManager.isChunkLoaded(MathHelper.floor(vec3d.x) >> 4, MathHelper.floor(vec3d.z) >> 4)
+                     && chunkManager.hasChunk(Mth.floor(vec3d.x) >> 4, Mth.floor(vec3d.z) >> 4)
                      && !canFloorBubble(world, mutable, vec3d)) {
                      if (!intersects3) {
                         intersects3 = !player.getBoundingBox().intersects(getStretchExpand(vec3d, x, y, z));
@@ -292,7 +292,7 @@ public final class FloorMathUtilsDirection {
                   vec3d,
                   boundingBoxCounter,
                   boundingBoxCounter - 1 + boundingBoxValue3,
-                  noVar ? blockHitResult.getSide() : null,
+                  noVar ? blockHitResult.getDirection() : null,
                   noVar ? blockHitResult.getBlockPos() : null,
                   getOtherEntitiesItem3 == null ? -1 : getOtherEntitiesItem3.getId(),
                   true
@@ -304,9 +304,9 @@ public final class FloorMathUtilsDirection {
       }
    }
 
-   public static FloorMathUtilsDirection.Result getTouchingOwner(EnderPearlEntity enderPearlEntity, boolean touchingOwnerFlag, int touchingOwnerValue) {
+   public static FloorMathUtilsDirection.Result getTouchingOwner(ThrownEnderpearl enderPearlEntity, boolean touchingOwnerFlag, int touchingOwnerValue) {
       return getBoundingBox(
-         enderPearlEntity.getEntityPos(), enderPearlEntity.getVelocity(), enderPearlEntity.isTouchingWater(), enderPearlEntity.age, enderPearlEntity, enderPearlEntity.getOwner(), touchingOwnerFlag, touchingOwnerValue
+         enderPearlEntity.position(), enderPearlEntity.getDeltaMovement(), enderPearlEntity.isInWater(), enderPearlEntity.tickCount, enderPearlEntity, enderPearlEntity.getOwner(), touchingOwnerFlag, touchingOwnerValue
       );
    }
 
@@ -315,25 +315,25 @@ public final class FloorMathUtilsDirection {
 
    public static final class Result {
       public final int flightTicks;
-      public final Vec3d vec3d3VecMoved;
-      public final Vec3d centerPos;
+      public final Vec3 vec3d3VecMoved;
+      public final Vec3 centerPos;
       public final boolean movedFlag;
       public final boolean directionVecActive;
       public final int entityValue;
-      public final Vec3d targetPos;
+      public final Vec3 targetPos;
       public final Direction direction;
-      public final Vec3d endPos;
+      public final Vec3 endPos;
       public final BlockPos blockPos;
-      public final List<Vec3d> vecVec3dList;
+      public final List<Vec3> vecVec3dList;
       public final double exactFlightTicks;
 
       Result(
-         List<Vec3d> items,
-         Vec3d vec3d,
+         List<Vec3> items,
+         Vec3 vec3d,
          boolean movedFlag,
-         Vec3d vec3d2,
-         Vec3d vec3d3,
-         Vec3d vec3d4,
+         Vec3 vec3d2,
+         Vec3 vec3d3,
+         Vec3 vec3d4,
          int value,
          double amount,
          Direction direction,
@@ -355,7 +355,7 @@ public final class FloorMathUtilsDirection {
          this.directionVecActive = flag;
       }
 
-      Result(List<Vec3d> list, Vec3d vec, boolean floorMathFlag) {
+      Result(List<Vec3> list, Vec3 vec, boolean floorMathFlag) {
          this(
             list,
             vec,

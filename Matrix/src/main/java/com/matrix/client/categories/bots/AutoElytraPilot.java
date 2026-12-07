@@ -32,56 +32,55 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Random;
 import java.util.function.Predicate;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.CampfireBlock;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.ChatScreen;
-import net.minecraft.client.gui.screen.GameMenuScreen;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.client.gui.screen.ingame.InventoryScreen;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.FireworksComponent;
-import net.minecraft.component.type.ItemEnchantmentsComponent;
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.enchantment.Enchantments;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.entity.mob.EndermanEntity;
-import net.minecraft.entity.mob.Monster;
-import net.minecraft.entity.mob.ZombifiedPiglinEntity;
-import net.minecraft.entity.player.HungerManager;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.entity.projectile.FireworkRocketEntity;
-import net.minecraft.fluid.FluidState;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.network.ClientConnection;
-import net.minecraft.network.packet.s2c.play.GameMessageS2CPacket;
-import net.minecraft.network.packet.s2c.play.PlayerPositionLookS2CPacket;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.registry.tag.BlockTags;
-import net.minecraft.registry.tag.FluidTags;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.hit.HitResult.Type;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.shape.VoxelShape;
-import net.minecraft.world.RaycastContext;
-import net.minecraft.world.RaycastContext.FluidHandling;
-import net.minecraft.world.RaycastContext.ShapeType;
-import net.minecraft.world.World;
-import net.minecraft.world.chunk.WorldChunk;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.PauseScreen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.Connection;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.monster.EnderMan;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.monster.zombie.ZombifiedPiglin;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.projectile.FireworkRocketEntity;
+import net.minecraft.world.food.FoodData;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.Fireworks;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.ClipContext.Block;
+import net.minecraft.world.level.ClipContext.Fluid;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CampfireBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.HitResult.Type;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import com.matrix.client.utils.FlightPlanner;
 import com.matrix.client.utils.GlidePhysics;
 import com.matrix.client.utils.LandingPlanner;
@@ -112,9 +111,9 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
    private final Probe landingSpotProbe;
    private int lastLandingProbeTick;
    private volatile int positionLookPacketCount;
-   private RegistryKey<World> startDimension;
+   private ResourceKey<Level> startDimension;
    private final BooleanSetting autoMending;
-   private Vec3d landingGoalPos;
+   private Vec3 landingGoalPos;
    private int failedTasksStateStamp;
    private int xpBuyRetryTick;
    private final PilotAhBuyer pilotAhBuyer;
@@ -124,7 +123,7 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
    private int xpBuyFailureCount;
    private String tripStopReason;
    private int descentProgressTick;
-   private Vec3d serviceSpotPos;
+   private Vec3 serviceSpotPos;
    private boolean suppressArrivalLogOff;
    private boolean circlingToLand;
    private final EnumSetting priceLimit;
@@ -171,12 +170,12 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
    private int eatCooldownEndTick;
    private int takeoffJumpCount;
    private int badApproachPlanCount;
-   private final List<Vec3d> rejectedLandingSpots;
+   private final List<Vec3> rejectedLandingSpots;
    private int overchargedPurchaseCount;
    private int mendingFailureCount;
    private final BooleanSetting waypointLine;
    private final HumanAimRotator humanAim;
-   private ClientConnection connection;
+   private Connection connection;
    private final PilotStatusCard pilotStatusCard;
    private boolean xpUnaffordable;
    private Boolean savedPauseOnLostFocus;
@@ -208,7 +207,7 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
    private final EnumSet<AutoElytraPilot.Task> failedTasks;
    private Plan currentFlightPlan;
    private int xpMoneyShortCount;
-   private Vec3d shoreTargetPos;
+   private Vec3 shoreTargetPos;
    private int rocketFlightDuration;
    private PilotStatus pilotStatus;
    private float lastHealth;
@@ -222,25 +221,25 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
    private final FlightPlanner flightPlanner;
    private int lastMendingActionTick;
    private static final int ELYTRA_SINGLE_STEP = 1;
-   private Vec3d lastTripPos;
+   private Vec3 lastTripPos;
 
    private boolean hasCollisionAt(BlockPos pos) {
-      BlockState blockState = mc.world.getBlockState(pos);
-      return !blockState.isAir() && !blockState.getCollisionShape(mc.world, pos).isEmpty();
+      BlockState blockState = mc.level.getBlockState(pos);
+      return !blockState.isAir() && !blockState.getCollisionShape(mc.level, pos).isEmpty();
    }
 
    private int countRockets() {
-      PlayerInventory inventory = mc.player.getInventory();
+      Inventory inventory = mc.player.getInventory();
       int stackHand = 0;
 
       for (int i = 0; i <= 35; i++) {
-         ItemStack stack = inventory.getStack(i);
+         ItemStack stack = inventory.getItem(i);
          if (PilotAhBuyer.isPlainFireworkRocket(stack)) {
             stackHand += stack.getCount();
          }
       }
 
-      ItemStack offHandStack = mc.player.getOffHandStack();
+      ItemStack offHandStack = mc.player.getOffhandItem();
       if (PilotAhBuyer.isPlainFireworkRocket(offHandStack)) {
          stackHand += offHandStack.getCount();
       }
@@ -249,11 +248,11 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
    }
 
    private double getEstimatedGroundY(double floorBottomValue, double floorBottomValue2) {
-      int chunkHeightmap = this.getTopBlockHeight(MathHelper.floor(floorBottomValue), MathHelper.floor(floorBottomValue2));
-      if (chunkHeightmap != Integer.MIN_VALUE && chunkHeightmap > mc.world.getBottomY() + 1) {
+      int chunkHeightmap = this.getTopBlockHeight(Mth.floor(floorBottomValue), Mth.floor(floorBottomValue2));
+      if (chunkHeightmap != Integer.MIN_VALUE && chunkHeightmap > mc.level.getMinY() + 1) {
          return chunkHeightmap;
       } else {
-         return this.startDimension == World.END ? 60.0 : 68.0;
+         return this.startDimension == Level.END ? 60.0 : 68.0;
       }
    }
 
@@ -267,7 +266,7 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
                if (formatText.equals("Chat")) {
                   if (mc.player != null) {
                      mc.player
-                        .sendMessage(Text.literal("[Elytra Pilot] ").formatted(Formatting.AQUA).append(Text.literal(pilotElytraText).formatted(Formatting.WHITE)), false);
+                        .displayClientMessage(Component.literal("[Elytra Pilot] ").withStyle(ChatFormatting.AQUA).append(Component.literal(pilotElytraText).withStyle(ChatFormatting.WHITE)), false);
                   }
                } else {
                   DisabledEnabled.getInstance()
@@ -291,18 +290,18 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
    }
 
    private int getEquippedElytraDurability() {
-      ItemStack equippedStack = mc.player.getEquippedStack(EquipmentSlot.CHEST);
-      return equippedStack.isOf(Items.ELYTRA) ? Math.max(0, getRemainingDurability(equippedStack)) : -1;
+      ItemStack equippedStack = mc.player.getItemBySlot(EquipmentSlot.CHEST);
+      return equippedStack.is(Items.ELYTRA) ? Math.max(0, getRemainingDurability(equippedStack)) : -1;
    }
 
    @Override
    protected void onRender2D(TickProgress tickProgress) {
-      if (mc.player != null && !mc.options.hudHidden) {
+      if (mc.player != null && !mc.options.hideGui) {
          if (this.scene.destinationActive) {
             this.pilotRender.renderHud(tickProgress.drawContext, tickProgress.tickProgress, this.scene);
          }
 
-         if (this.statusCard.isEnabled() && mc.currentScreen == null) {
+         if (this.statusCard.isEnabled() && mc.screen == null) {
             this.pilotStatusCard.renderStatusCard(tickProgress.drawContext, this.pilotStatus);
          }
       }
@@ -313,20 +312,20 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
    }
 
    private void updateServiceState() {
-      if (mc.player.isTouchingWater()) {
+      if (mc.player.isInWater()) {
          this.swimToShore();
       } else if (this.isGliding()) {
          this.setFlightState(AutoElytraPilot.State.LAND);
-      } else if (mc.player.isOnGround()) {
+      } else if (mc.player.onGround()) {
          if (this.isThreatNearby()) {
             this.syncAhBuyerStats();
             if (this.isContainerScreenOpen()) {
-               mc.player.closeHandledScreen();
+               mc.player.closeContainer();
             } else {
                boolean elytraRepairedFlag = this.countRockets() >= 2 && (this.getEquippedElytraDurability() < 0 || this.getEquippedElytraDurability() >= 30) && this.isUsableElytraEquipped();
                if (elytraRepairedFlag) {
                   this.notifyUser(AutoElytraPilot.Kind.WARN, "Danger at the landing spot - taking off");
-                  this.rejectedLandingSpots.add(mc.player.getEntityPos());
+                  this.rejectedLandingSpots.add(mc.player.position());
                   this.setFlightState(AutoElytraPilot.State.TAKEOFF);
                } else {
                   this.finishTrip(false, "A mob reached the pit stop and the pilot had no way to take off.");
@@ -404,12 +403,12 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
    }
 
    private double getGravityPerTick() {
-      return mc.player.hasStatusEffect(StatusEffects.SLOW_FALLING) && mc.player.getVelocity().y <= 0.0 ? 0.01 : 0.08;
+      return mc.player.hasEffect(MobEffects.SLOW_FALLING) && mc.player.getDeltaMovement().y <= 0.0 ? 0.01 : 0.08;
    }
 
-   private boolean isRayBlocked(Vec3d vec, Vec3d vec2, double normalizeRaycastValue) {
-      BlockHitResult raycast = mc.world
-         .raycast(new RaycastContext(vec, vec.add(vec2.normalize().multiply(normalizeRaycastValue)), ShapeType.COLLIDER, FluidHandling.NONE, mc.player));
+   private boolean isRayBlocked(Vec3 vec, Vec3 vec2, double normalizeRaycastValue) {
+      BlockHitResult raycast = mc.level
+         .clip(new ClipContext(vec, vec.add(vec2.normalize().scale(normalizeRaycastValue)), Block.COLLIDER, Fluid.NONE, mc.player));
       return raycast.getType() == Type.BLOCK;
    }
 
@@ -437,12 +436,12 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
    }
 
    private boolean hasBetterSpareElytra() {
-      PlayerInventory inventory = mc.player.getInventory();
+      Inventory inventory = mc.player.getInventory();
       int maxEquippedStack = Math.max(0, this.getEquippedElytraDurability());
 
       for (int i = 0; i <= 35; i++) {
-         ItemStack stack = inventory.getStack(i);
-         if (stack.isOf(Items.ELYTRA) && getRemainingDurability(stack) > maxEquippedStack + 60) {
+         ItemStack stack = inventory.getItem(i);
+         if (stack.is(Items.ELYTRA) && getRemainingDurability(stack) > maxEquippedStack + 60) {
             return true;
          }
       }
@@ -451,17 +450,17 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
    }
 
    private boolean equipHotbarElytra() {
-      PlayerInventory inventory = mc.player.getInventory();
+      Inventory inventory = mc.player.getInventory();
 
       for (int i = 0; i < 9; i++) {
-         ItemStack stack = inventory.getStack(i);
-         if (stack.isOf(Items.ELYTRA) && getRemainingDurability(stack) >= 20) {
+         ItemStack stack = inventory.getItem(i);
+         if (stack.is(Items.ELYTRA) && getRemainingDurability(stack) >= 20) {
             if (inventory.getSelectedSlot() != i) {
                inventory.setSelectedSlot(i);
                return true;
             }
 
-            mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
+            mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
             return true;
          }
       }
@@ -471,9 +470,9 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
 
    @Override
    protected void onPacketReceive(AutoVanish autoVanish) {
-      if (autoVanish.packet instanceof PlayerPositionLookS2CPacket) {
+      if (autoVanish.packet instanceof ClientboundPlayerPositionPacket) {
          this.positionLookPacketCount++;
-      } else if (autoVanish.packet instanceof GameMessageS2CPacket gameMessageS2CPacket && !gameMessageS2CPacket.overlay() && gameMessageS2CPacket.content() != null) {
+      } else if (autoVanish.packet instanceof ClientboundSystemChatPacket gameMessageS2CPacket && !gameMessageS2CPacket.overlay() && gameMessageS2CPacket.content() != null) {
          this.pilotAhBuyer.onChatMessage(gameMessageS2CPacket.content().getString());
       }
    }
@@ -484,7 +483,7 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
             && !this.isContainerScreenOpen()
             && !mc.player.isUsingItem()
             && this.pilotTicks >= this.eatCooldownEndTick
-         ? mc.currentScreen == null || mc.currentScreen instanceof GameMenuScreen || mc.currentScreen instanceof ChatScreen
+         ? mc.screen == null || mc.screen instanceof PauseScreen || mc.screen instanceof ChatScreen
          : false;
    }
 
@@ -493,8 +492,8 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
    }
 
    private TripStats buildTripStats(boolean destinationTripFlag, String destinationTripText) {
-      Vec3d entityPos = mc.player.getEntityPos();
-      String destinationTripText2 = this.startDimension == World.END ? "The End" : "Overworld";
+      Vec3 entityPos = mc.player.position();
+      String destinationTripText2 = this.startDimension == Level.END ? "The End" : "Overworld";
       long destinationTripValue = Math.max(0L, (System.currentTimeMillis() - this.tripStartMillis) / 1000L);
       double destinationTripValue2 = this.destination == null ? 0.0 : this.destination.getAmount(entityPos.x, entityPos.z);
       return new TripStats(
@@ -503,9 +502,9 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
          destinationTripText == null ? "" : destinationTripText,
          this.destination == null ? "" : this.destination.formatText(),
          destinationTripText2,
-         MathHelper.floor(entityPos.x),
-         MathHelper.floor(entityPos.y),
-         MathHelper.floor(entityPos.z),
+         Mth.floor(entityPos.x),
+         Mth.floor(entityPos.y),
+         Mth.floor(entityPos.z),
          this.tripDistance,
          destinationTripValue,
          this.rocketsUsedCount,
@@ -528,9 +527,9 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
    }
 
    private void updateArrivedState() {
-      if (mc.player.isTouchingWater()) {
-         if (mc.player.isSubmergedInWater()) {
-            mc.options.jumpKey.setPressed(true);
+      if (mc.player.isInWater()) {
+         if (mc.player.isUnderWater()) {
+            mc.options.keyJump.setDown(true);
          } else {
             if (this.getTicksInState() > 20) {
                this.finishTrip(true, null);
@@ -539,8 +538,8 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
       } else if (this.isGliding()) {
          this.job = AutoElytraPilot.Job.ARRIVE;
          this.setFlightState(AutoElytraPilot.State.LAND);
-      } else if (mc.player.isOnGround() || mc.player.isTouchingWater()) {
-         Vec3d velocity = mc.player.getVelocity();
+      } else if (mc.player.onGround() || mc.player.isInWater()) {
+         Vec3 velocity = mc.player.getDeltaMovement();
          if (this.getTicksInState() >= 10 || !(Math.hypot(velocity.x, velocity.z) > 0.03)) {
             this.finishTrip(true, null);
          }
@@ -555,18 +554,18 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
       if (this.pilotTicks - this.waterEntryTick > 1200) {
          this.finishTrip(false, "Stuck in water and couldn't reach the shore.");
       } else {
-         mc.options.jumpKey.setPressed(true);
+         mc.options.keyJump.setDown(true);
          if (this.pilotTicks % 20 == 0 || this.shoreTargetPos == null) {
             this.shoreTargetPos = this.findNearestShoreSpot(32);
          }
 
          if (this.shoreTargetPos == null) {
-            this.requestRotation(mc.player.getYaw(), 0.0F, 0);
+            this.requestRotation(mc.player.getYRot(), 0.0F, 0);
          } else {
-            float[] wrapDegrees = MathClampUtils.getWrapDegrees(mc.player.getEyePos(), this.shoreTargetPos);
+            float[] wrapDegrees = MathClampUtils.getWrapDegrees(mc.player.getEyePosition(), this.shoreTargetPos);
             this.requestRotation(wrapDegrees[0], 0.0F, 0);
-            if (Math.abs(MathHelper.wrapDegrees(wrapDegrees[0] - mc.player.getYaw())) < 30.0F) {
-               mc.options.forwardKey.setPressed(true);
+            if (Math.abs(Mth.wrapDegrees(wrapDegrees[0] - mc.player.getYRot())) < 30.0F) {
+               mc.options.keyUp.setDown(true);
             }
          }
       }
@@ -580,7 +579,7 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
       if (this.job == AutoElytraPilot.Job.ARRIVE) {
          double probeDestinationValue = this.destination.x() + 0.5;
          double probeDestinationValue2 = this.destination.z() + 0.5;
-         if (this.getTopBlockHeight(MathHelper.floor(probeDestinationValue), MathHelper.floor(probeDestinationValue2)) == Integer.MIN_VALUE) {
+         if (this.getTopBlockHeight(Mth.floor(probeDestinationValue), Mth.floor(probeDestinationValue2)) == Integer.MIN_VALUE) {
             return;
          }
 
@@ -611,7 +610,7 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
             return;
          }
       } else {
-         Vec3d wrapDegrees = getHorizontalDirection(mc.player.getYaw());
+         Vec3 wrapDegrees = getHorizontalDirection(mc.player.getYRot());
          double probeDestinationFactor = probeDestinationFlag ? 30.0 : 110.0;
          double spotValue = x + wrapDegrees.x * probeDestinationFactor;
          double probeDestinationValue4 = z + wrapDegrees.z * probeDestinationFactor;
@@ -633,7 +632,7 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
       }
 
       if (spot != null && !this.isNearRejectedSpot(spot)) {
-         Vec3d vec3d = new Vec3d(spot.x() + 0.5, spot.y(), spot.z() + 0.5);
+         Vec3 vec3d = new Vec3(spot.x() + 0.5, spot.y(), spot.z() + 0.5);
          this.landingGoalPos = vec3d;
          this.landingSpotIsWater = spot.water();
       }
@@ -667,7 +666,7 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
    }
 
    private boolean isNearRejectedSpot(Spot spot) {
-      for (Vec3d vec3d : this.rejectedLandingSpots) {
+      for (Vec3 vec3d : this.rejectedLandingSpots) {
          if (Math.hypot(vec3d.x - spot.x(), vec3d.z - spot.z()) < 30.0) {
             return true;
          }
@@ -677,34 +676,34 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
    }
 
    private boolean tryRecoverFromFall() {
-      if (this.flightState == AutoElytraPilot.State.TAKEOFF || this.isGliding() || mc.player.isOnGround() || this.hasLevitation()) {
+      if (this.flightState == AutoElytraPilot.State.TAKEOFF || this.isGliding() || mc.player.onGround() || this.hasLevitation()) {
          return false;
-      } else if (!this.isUsableElytraEquipped() || mc.player.isClimbing() || mc.player.isTouchingWater()) {
+      } else if (!this.isUsableElytraEquipped() || mc.player.onClimbable() || mc.player.isInWater()) {
          return false;
-      } else if (mc.player.getVelocity().y > -0.5) {
+      } else if (mc.player.getDeltaMovement().y > -0.5) {
          return false;
       } else if (mc.player.fallDistance < 3.0 && !this.hasNoGroundBelow(10)) {
          return false;
       } else {
          this.pressJumpToDeploy();
-         this.requestRotation(mc.player.getYaw(), 8.0F, 2);
+         this.requestRotation(mc.player.getYRot(), 8.0F, 2);
          return true;
       }
    }
 
    private Float findOpenSkyYaw() {
-      float yaw = mc.player.getYaw();
-      if (this.isRayBlocked(mc.player.getEyePos(), new Vec3d(0.0, 1.0, 0.0), 2.2)) {
+      float yaw = mc.player.getYRot();
+      if (this.isRayBlocked(mc.player.getEyePosition(), new Vec3(0.0, 1.0, 0.0), 2.2)) {
          return null;
       } else {
-         Vec3d entityPos = mc.player.getEntityPos();
+         Vec3 entityPos = mc.player.position();
 
          for (float normalizePosValue : new float[]{0.0F, 45.0F, -45.0F, 90.0F, -90.0F, 135.0F, -135.0F, 180.0F}) {
-            Vec3d cosSin = MathClampUtils.getCosSin(MathHelper.wrapDegrees(yaw + normalizePosValue), -32.0F);
-            Vec3d multiply = new Vec3d(-cosSin.z, 0.0, cosSin.x).normalize().multiply(0.35);
+            Vec3 cosSin = MathClampUtils.getCosSin(Mth.wrapDegrees(yaw + normalizePosValue), -32.0F);
+            Vec3 multiply = new Vec3(-cosSin.z, 0.0, cosSin.x).normalize().scale(0.35);
             boolean normalizePosFlag = false;
 
-            for (Vec3d vec3d : new Vec3d[]{
+            for (Vec3 vec3d : new Vec3[]{
                entityPos.add(0.0, 1.2, 0.0), entityPos.add(0.0, 1.8, 0.0), entityPos.add(0.0, 1.2, 0.0).add(multiply), entityPos.add(0.0, 1.2, 0.0).subtract(multiply)
             }) {
                if (this.isRayBlocked(vec3d, cosSin, 22.0)) {
@@ -796,13 +795,13 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
 
    private void holdYawLookDown() {
       if (!this.isContainerScreenOpen()) {
-         this.requestRotation(mc.player.getYaw(), 40.0F, 0);
+         this.requestRotation(mc.player.getYRot(), 40.0F, 0);
       }
    }
 
-   private static Vec3d getHorizontalDirection(float degrees) {
-      Vec3d cosSin = MathClampUtils.getCosSin(MathHelper.wrapDegrees(degrees), 0.0F);
-      return new Vec3d(cosSin.x, 0.0, cosSin.z);
+   private static Vec3 getHorizontalDirection(float degrees) {
+      Vec3 cosSin = MathClampUtils.getCosSin(Mth.wrapDegrees(degrees), 0.0F);
+      return new Vec3(cosSin.x, 0.0, cosSin.z);
    }
 
    private void stopPilot(String pilotElytraText) {
@@ -867,12 +866,12 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
    private int findBestRocketSlot() {
       int durationFlight = -1;
       int durationFlightValue = -1;
-      PlayerInventory inventory = mc.player.getInventory();
+      Inventory inventory = mc.player.getInventory();
 
       for (int i = 0; i < 9; i++) {
-         ItemStack stack = inventory.getStack(i);
+         ItemStack stack = inventory.getItem(i);
          if (PilotAhBuyer.isPlainFireworkRocket(stack)) {
-            FireworksComponent fireworksComponent = stack.get(DataComponentTypes.FIREWORKS);
+            Fireworks fireworksComponent = stack.get(DataComponents.FIREWORKS);
             int durationFlightLimit = fireworksComponent == null ? 1 : fireworksComponent.flightDuration();
             if (durationFlightLimit > durationFlightValue || durationFlightLimit == durationFlightValue && i == inventory.getSelectedSlot()) {
                durationFlightValue = durationFlightLimit;
@@ -885,7 +884,7 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
    }
 
    private boolean hasRocketInHand() {
-      return this.findBestRocketSlot() >= 0 || PilotAhBuyer.isPlainFireworkRocket(mc.player.getOffHandStack());
+      return this.findBestRocketSlot() >= 0 || PilotAhBuyer.isPlainFireworkRocket(mc.player.getOffhandItem());
    }
 
    private void resetState() {
@@ -1029,13 +1028,13 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
          if (this.surfaceHeightCache.containsKey(autoElytraValue3)) {
             return this.surfaceHeightCache.get(autoElytraValue3);
          } else {
-            WorldChunk worldChunk = mc.world.getChunkManager().getWorldChunk(autoElytraValue >> 4, autoElytraValue2 >> 4);
+            LevelChunk worldChunk = mc.level.getChunkSource().getChunkNow(autoElytraValue >> 4, autoElytraValue2 >> 4);
             int minValue4;
             if (worldChunk == null) {
                minValue4 = Integer.MIN_VALUE;
             } else {
-               int sampleHeightmap = worldChunk.sampleHeightmap(net.minecraft.world.Heightmap.Type.WORLD_SURFACE, autoElytraValue & 15, autoElytraValue2 & 15);
-               minValue4 = sampleHeightmap < mc.world.getBottomY() ? mc.world.getBottomY() - 64 : sampleHeightmap + 1;
+               int sampleHeightmap = worldChunk.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, autoElytraValue & 15, autoElytraValue2 & 15);
+               minValue4 = sampleHeightmap < mc.level.getMinY() ? mc.level.getMinY() - 64 : sampleHeightmap + 1;
             }
 
             this.surfaceHeightCache.put(autoElytraValue3, minValue4);
@@ -1093,7 +1092,7 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
    }
 
    private boolean isBelowTerrainSurface() {
-      int surface = this.terrain.surface(MathHelper.floor(mc.player.getX()), MathHelper.floor(mc.player.getZ()));
+      int surface = this.terrain.surface(Mth.floor(mc.player.getX()), Mth.floor(mc.player.getZ()));
       return surface != Integer.MIN_VALUE && surface > mc.player.getY() + 1.5 && this.getTicksInState() < 200;
    }
 
@@ -1103,12 +1102,12 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
    }
 
    private boolean hasClearanceAbove(int floorContractValue) {
-      Box contract = mc.player.getBoundingBox().contract(0.02, 0.0, 0.02);
-      int floorMinX = MathHelper.floor(contract.minX);
-      int floorMaxX = MathHelper.floor(contract.maxX);
-      int floorMinZ = MathHelper.floor(contract.minZ);
-      int floorMaxZ = MathHelper.floor(contract.maxZ);
-      int floor = MathHelper.floor(mc.player.getY() + 0.6);
+      AABB contract = mc.player.getBoundingBox().deflate(0.02, 0.0, 0.02);
+      int floorMinX = Mth.floor(contract.minX);
+      int floorMaxX = Mth.floor(contract.maxX);
+      int floorMinZ = Mth.floor(contract.minZ);
+      int floorMaxZ = Mth.floor(contract.maxZ);
+      int floor = Mth.floor(mc.player.getY() + 0.6);
 
       for (int i = floorMinX; i <= floorMaxX; i++) {
          for (int j = floorMinZ; j <= floorMaxZ; j++) {
@@ -1129,27 +1128,27 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
       } else {
          return this.pilotTicks - this.lastRocketUseTick > 80
             ? false
-            : !mc.world
-               .getEntitiesByClass(
+            : !mc.level
+               .getEntitiesOfClass(
                   FireworkRocketEntity.class,
-                  mc.player.getBoundingBox().expand(3.0),
-                  fireworkRocketEntity -> fireworkRocketEntity.isAlive() && fireworkRocketEntity.getOwner() == mc.player && !fireworkRocketEntity.wasShotAtAngle()
+                  mc.player.getBoundingBox().inflate(3.0),
+                  fireworkRocketEntity -> fireworkRocketEntity.isAlive() && fireworkRocketEntity.getOwner() == mc.player && !fireworkRocketEntity.isShotAtAngle()
                )
                .isEmpty();
       }
    }
 
    private void updateStoppedState() {
-      if (mc.player.isTouchingWater()) {
-         if (mc.player.isSubmergedInWater()) {
-            mc.options.jumpKey.setPressed(true);
+      if (mc.player.isInWater()) {
+         if (mc.player.isUnderWater()) {
+            mc.options.keyJump.setDown(true);
          } else {
             this.finishTrip(false, this.tripStopReason.isEmpty() ? "The trip had to stop." : this.tripStopReason);
          }
       } else if (this.isGliding()) {
          this.job = AutoElytraPilot.Job.STOP;
          this.setFlightState(AutoElytraPilot.State.LAND);
-      } else if (mc.player.isOnGround() || mc.player.isTouchingWater()) {
+      } else if (mc.player.onGround() || mc.player.isInWater()) {
          this.finishTrip(false, this.tripStopReason.isEmpty() ? "The trip had to stop." : this.tripStopReason);
       }
    }
@@ -1157,7 +1156,7 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
    @Override
    protected void onCameraAngle(DeltaAngle deltaAngle) {
       if (mc.player != null && !Freecam.isInstanceFlag() && !Freelook.isFlag()) {
-         if (this.rotationSmoother.isApplicableAt(this.pilotTicks, mc.player.getYaw(), mc.player.getPitch())) {
+         if (this.rotationSmoother.isApplicableAt(this.pilotTicks, mc.player.getYRot(), mc.player.getXRot())) {
             float tickDelta = deltaAngle.getTickDelta();
             deltaAngle.setAngleDegrees(this.rotationSmoother.getInterpolatedYaw(tickDelta));
             deltaAngle.setLerp(this.rotationSmoother.getInterpolatedPitch(tickDelta));
@@ -1169,21 +1168,21 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
    private void useRocket() {
       if (this.isGliding() && !this.isContainerScreenOpen()) {
          int durationFlight = this.findBestRocketSlot();
-         boolean handPlayerFlag = durationFlight < 0 && PilotAhBuyer.isPlainFireworkRocket(mc.player.getOffHandStack());
+         boolean handPlayerFlag = durationFlight < 0 && PilotAhBuyer.isPlainFireworkRocket(mc.player.getOffhandItem());
          if (durationFlight < 0 && !handPlayerFlag) {
             if (this.countRockets() > 0) {
                this.requestHotbarSwap(PilotAhBuyer::isPlainFireworkRocket);
             }
-         } else if (!this.isViewBlocked(MathClampUtils.getCosSin(mc.player.getYaw(), mc.player.getPitch()), 10.0)) {
+         } else if (!this.isViewBlocked(MathClampUtils.getCosSin(mc.player.getYRot(), mc.player.getXRot()), 10.0)) {
             if (!handPlayerFlag && mc.player.getInventory().getSelectedSlot() != durationFlight) {
                mc.player.getInventory().setSelectedSlot(durationFlight);
             } else {
-               Hand hand = handPlayerFlag ? Hand.OFF_HAND : Hand.MAIN_HAND;
-               FireworksComponent fireworksComponent = (handPlayerFlag ? mc.player.getOffHandStack() : mc.player.getInventory().getStack(durationFlight))
-                  .get(DataComponentTypes.FIREWORKS);
+               InteractionHand hand = handPlayerFlag ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
+               Fireworks fireworksComponent = (handPlayerFlag ? mc.player.getOffhandItem() : mc.player.getInventory().getItem(durationFlight))
+                  .get(DataComponents.FIREWORKS);
                int max = fireworksComponent == null ? 1 : Math.max(1, fireworksComponent.flightDuration());
-               mc.interactionManager.interactItem(mc.player, hand);
-               mc.player.swingHand(hand);
+               mc.gameMode.useItem(mc.player, hand);
+               mc.player.swing(hand);
                this.lastRocketUseTick = this.pilotTicks;
                this.rocketFlightDuration = max;
                this.rocketBoostEndTick = this.pilotTicks + GlidePhysics.getRocketBoostTicks(max);
@@ -1211,7 +1210,7 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
    }
 
    private void trackTripProgress() {
-      Vec3d entityPos = mc.player.getEntityPos();
+      Vec3 entityPos = mc.player.position();
       if (this.lastTripPos != null && this.isGliding()) {
          double deltaX = entityPos.x - this.lastTripPos.x;
          double deltaZ = entityPos.z - this.lastTripPos.z;
@@ -1223,7 +1222,7 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
       }
 
       this.lastTripPos = entityPos;
-      if (!mc.player.isTouchingWater()) {
+      if (!mc.player.isInWater()) {
          this.waterEntryTick = -1;
          this.shoreTargetPos = null;
       }
@@ -1241,7 +1240,7 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
 
    public void retargetToCurrentPosition() {
       if (this.isEnabled() && mc.player != null && this.job == AutoElytraPilot.Job.SERVICE) {
-         Destination destination = Destination.getDestination(MathHelper.floor(mc.player.getX()) + " " + MathHelper.floor(mc.player.getZ()));
+         Destination destination = Destination.getDestination(Mth.floor(mc.player.getX()) + " " + Mth.floor(mc.player.getZ()));
          if (destination != null) {
             this.destination = destination;
             this.routeTotalDistance = 0.0;
@@ -1250,7 +1249,7 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
    }
 
    private void handleTouchdown() {
-      Vec3d entityPos = mc.player.getEntityPos();
+      Vec3 entityPos = mc.player.position();
       if (this.job == AutoElytraPilot.Job.ARRIVE) {
          double vecDestinationValue = this.landingGoalPos == null ? Double.MAX_VALUE : Math.hypot(this.landingGoalPos.x - this.destination.x() - 0.5, this.landingGoalPos.z - this.destination.z() - 0.5);
          if (!(this.getDistanceToDestination() <= 72.0)
@@ -1290,11 +1289,11 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
       if (this.isUsableElytraEquipped()) {
          return true;
       } else {
-         PlayerInventory inventory = mc.player.getInventory();
+         Inventory inventory = mc.player.getInventory();
 
          for (int i = 0; i <= 35; i++) {
-            ItemStack stack = inventory.getStack(i);
-            if (stack.isOf(Items.ELYTRA) && isElytraUsable(stack)) {
+            ItemStack stack = inventory.getItem(i);
+            if (stack.is(Items.ELYTRA) && isElytraUsable(stack)) {
                return true;
             }
          }
@@ -1307,14 +1306,14 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
       double autoElytraBound = this.flightHeight.getValue();
       double floorBottom = this.getEstimatedGroundY(this.destination.x() + 0.5, this.destination.z() + 0.5);
       double autoElytraBound2 = floorBottom + this.flightGoal.approachAltitudeMargin + Math.max(0.0, autoElytraValue - this.flightGoal.approachRadius) * this.flightGoal.descentSlope + 30.0;
-      double hashRegistryBound = this.startDimension == World.END ? 150.0 : 140.0;
+      double hashRegistryBound = this.startDimension == Level.END ? 150.0 : 140.0;
       return Math.max(hashRegistryBound, Math.min(autoElytraBound, autoElytraBound2));
    }
 
    private boolean isGlidingOrHandleGround() {
       if (this.isGliding()) {
          return true;
-      } else if (mc.player.isOnGround()) {
+      } else if (mc.player.onGround()) {
          if (this.flightState != AutoElytraPilot.State.LAND && this.flightState != AutoElytraPilot.State.DESCEND) {
             this.setFlightState(AutoElytraPilot.State.PREPARE);
             return false;
@@ -1322,11 +1321,11 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
             this.handleTouchdown();
             return false;
          }
-      } else if (mc.player.isTouchingWater()) {
+      } else if (mc.player.isInWater()) {
          this.setFlightState(AutoElytraPilot.State.PREPARE);
          return false;
       } else {
-         if (mc.player.getVelocity().y < 0.0 && !this.hasLevitation()) {
+         if (mc.player.getDeltaMovement().y < 0.0 && !this.hasLevitation()) {
             this.pressJumpToDeploy();
          }
 
@@ -1335,14 +1334,14 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
    }
 
    private void finishTrip(boolean pilotElytraFlag, String pilotElytraText) {
-      if (pilotElytraFlag || !this.isGliding() && (mc.player.isOnGround() || mc.player.isTouchingWater())) {
+      if (pilotElytraFlag || !this.isGliding() && (mc.player.onGround() || mc.player.isInWater())) {
          this.syncAhBuyerStats();
          TripStats destinationTrip = this.buildTripStats(pilotElytraFlag, pilotElytraText);
          String pilotElytraText2 = pilotElytraFlag ? destinationTrip.formatTripDestinationSuccess() : "Trip stopped: " + pilotElytraText;
          if (mc.player != null) {
             mc.player
-               .sendMessage(
-                  Text.literal("[Elytra Pilot] ").formatted(pilotElytraFlag ? Formatting.GREEN : Formatting.RED).append(Text.literal(pilotElytraText2).formatted(Formatting.WHITE)),
+               .displayClientMessage(
+                  Component.literal("[Elytra Pilot] ").withStyle(pilotElytraFlag ? ChatFormatting.GREEN : ChatFormatting.RED).append(Component.literal(pilotElytraText2).withStyle(ChatFormatting.WHITE)),
                   false
                );
          }
@@ -1370,7 +1369,7 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
    }
 
    private void syncGlideBody() {
-      Vec3d velocity = mc.player.getVelocity();
+      Vec3 velocity = mc.player.getDeltaMovement();
       this.glideBody
          .setState(
             mc.player.getX(),
@@ -1379,19 +1378,19 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
             velocity.x,
             velocity.y,
             velocity.z,
-            mc.player.getYaw(),
-            mc.player.getPitch()
+            mc.player.getYRot(),
+            mc.player.getXRot()
          );
    }
 
-   private static boolean hasEnchantment(ItemStack itemStack, RegistryKey<Enchantment> registryKey) {
+   private static boolean hasEnchantment(ItemStack itemStack, ResourceKey<Enchantment> registryKey) {
       if (itemStack.isEmpty()) {
          return false;
       } else {
-         ItemEnchantmentsComponent orDefault = itemStack.getOrDefault(DataComponentTypes.ENCHANTMENTS, ItemEnchantmentsComponent.DEFAULT);
+         ItemEnchantments orDefault = itemStack.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
 
-         for (RegistryEntry registryEntry : orDefault.getEnchantments()) {
-            if (registryEntry.matchesKey(registryKey)) {
+         for (Holder registryEntry : orDefault.keySet()) {
+            if (registryEntry.is(registryKey)) {
                return true;
             }
          }
@@ -1410,13 +1409,13 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
             if (y >= this.cruiseAltitude - 15.0 || !floorPlayer && this.getTicksInState() > 600) {
                this.setFlightState(destinationPlayer <= this.getDescentStartDistance() ? AutoElytraPilot.State.DESCEND : AutoElytraPilot.State.CRUISE);
             } else if (floorPlayer) {
-               this.requestRotation(mc.player.getYaw(), -85.0F, 0);
-               if (!this.isRocketBoostActive() && this.canUseRocketNow() && mc.player.getPitch() < -60.0F) {
+               this.requestRotation(mc.player.getYRot(), -85.0F, 0);
+               if (!this.isRocketBoostActive() && this.canUseRocketNow() && mc.player.getXRot() < -60.0F) {
                   this.useRocket();
                }
             } else if (this.isBelowTerrainSurface()) {
                this.requestRotation(this.openSkyYaw, -32.0F, 2);
-               if (!this.isRocketBoostActive() && this.canUseRocketNow() && Math.abs(mc.player.getPitch() + 32.0F) < 12.0F) {
+               if (!this.isRocketBoostActive() && this.canUseRocketNow() && Math.abs(mc.player.getXRot() + 32.0F) < 12.0F) {
                   this.useRocket();
                }
             } else {
@@ -1429,22 +1428,22 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
    }
 
    private int findFreeHotbarSlot() {
-      PlayerInventory inventory = mc.player.getInventory();
+      Inventory inventory = mc.player.getInventory();
       int base = AutoInventoryTotem.getReserveSlotIfEnabled();
 
       for (int i = 0; i <= 8; i++) {
-         if (i != base && !AutoInventoryTotem.wasTotemSlot(i) && inventory.getStack(i).isEmpty()) {
+         if (i != base && !AutoInventoryTotem.wasTotemSlot(i) && inventory.getItem(i).isEmpty()) {
             return i;
          }
       }
 
       for (int j = 8; j >= 0; j--) {
          if (j != base && !AutoInventoryTotem.wasTotemSlot(j)) {
-            ItemStack stack = inventory.getStack(j);
+            ItemStack stack = inventory.getItem(j);
             if (!PilotAhBuyer.isPlainFireworkRocket(stack)
-               && !stack.isOf(Items.EXPERIENCE_BOTTLE)
-               && !stack.isOf(Items.ELYTRA)
-               && !stack.isOf(Items.TOTEM_OF_UNDYING)
+               && !stack.is(Items.EXPERIENCE_BOTTLE)
+               && !stack.is(Items.ELYTRA)
+               && !stack.is(Items.TOTEM_OF_UNDYING)
                && !isEdibleFood(stack, true)) {
                return j;
             }
@@ -1455,7 +1454,7 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
    }
 
    private AutoElytraPilot.Task chooseNextTask() {
-      HungerManager hungerManager = mc.player.getHungerManager();
+      FoodData hungerManager = mc.player.getFoodData();
       if (this.isHungry() && this.hasFood() && !this.hasTaskFailed(AutoElytraPilot.Task.EAT)) {
          return AutoElytraPilot.Task.EAT;
       } else {
@@ -1502,16 +1501,16 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
    }
 
    private void updateLandState() {
-      if (mc.player.isTouchingWater()) {
-         if (mc.player.isSubmergedInWater()) {
-            mc.options.jumpKey.setPressed(true);
+      if (mc.player.isInWater()) {
+         if (mc.player.isUnderWater()) {
+            mc.options.keyJump.setDown(true);
          } else {
             this.handleTouchdown();
          }
-      } else if (mc.player.isOnGround() && !this.isGliding()) {
+      } else if (mc.player.onGround() && !this.isGliding()) {
          this.handleTouchdown();
       } else if (!this.isGliding()) {
-         if (mc.player.getVelocity().y < -0.3 && !this.hasLevitation()) {
+         if (mc.player.getDeltaMovement().y < -0.3 && !this.hasLevitation()) {
             this.pressJumpToDeploy();
          }
       } else if (this.landingGoalPos == null) {
@@ -1537,7 +1536,7 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
    }
 
    private void updateTakeoffState() {
-      if (mc.player.isTouchingWater()) {
+      if (mc.player.isInWater()) {
          this.swimToShore();
       } else if (this.isGliding()) {
          this.setFlightState(AutoElytraPilot.State.CLIMB);
@@ -1554,7 +1553,7 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
          this.setFlightState(AutoElytraPilot.State.PREPARE);
       } else {
          this.selectRocketSlot();
-         if (mc.player.isOnGround()) {
+         if (mc.player.onGround()) {
             if (this.pilotTicks - this.lastTakeoffJumpTick >= 14) {
                if (this.takeoffJumpCount >= 5) {
                   this.finishTrip(false, "Couldn't take off here. It needs open sky above you.");
@@ -1570,20 +1569,20 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
                      this.openSkyYaw = openSomewhereAmount;
                   }
 
-                  float skyOpenValue = this.hasOpenSkyAbove ? mc.player.getYaw() : this.openSkyYaw;
+                  float skyOpenValue = this.hasOpenSkyAbove ? mc.player.getYRot() : this.openSkyYaw;
                   float skyOpenValue2 = this.hasOpenSkyAbove ? -88.0F : -35.0F;
                   this.requestRotation(skyOpenValue, skyOpenValue2, 0);
-                  if (!(Math.abs(MathHelper.wrapDegrees(skyOpenValue - mc.player.getYaw())) > 10.0F)
-                     && !(Math.abs(mc.player.getPitch() - skyOpenValue2) > 10.0F)) {
-                     mc.options.jumpKey.setPressed(true);
+                  if (!(Math.abs(Mth.wrapDegrees(skyOpenValue - mc.player.getYRot())) > 10.0F)
+                     && !(Math.abs(mc.player.getXRot() - skyOpenValue2) > 10.0F)) {
+                     mc.options.keyJump.setDown(true);
                      this.lastTakeoffJumpTick = this.pilotTicks;
                      this.takeoffJumpCount++;
                   }
                }
             }
          } else {
-            this.requestRotation(this.hasOpenSkyAbove ? mc.player.getYaw() : this.openSkyYaw, this.hasOpenSkyAbove ? -88.0F : -35.0F, 0);
-            if (mc.player.getVelocity().y < 0.12 && this.pilotTicks - this.lastTakeoffJumpTick >= 2) {
+            this.requestRotation(this.hasOpenSkyAbove ? mc.player.getYRot() : this.openSkyYaw, this.hasOpenSkyAbove ? -88.0F : -35.0F, 0);
+            if (mc.player.getDeltaMovement().y < 0.12 && this.pilotTicks - this.lastTakeoffJumpTick >= 2) {
                this.pressJumpToDeploy();
             }
          }
@@ -1600,8 +1599,8 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
          this.flightGoal.altitudeCeiling = this.cruiseAltitude;
          this.flightGoal.goalY = landingGoalValue;
          this.flightGoal.floorClearanceHeight = 14.0;
-         this.flightGoal.unknownTerrainHeight = this.startDimension == World.END ? 185.0 : 262.0;
-         this.flightGoal.goalMinY = this.startDimension == World.END ? 35.0 : Double.NEGATIVE_INFINITY;
+         this.flightGoal.unknownTerrainHeight = this.startDimension == Level.END ? 185.0 : 262.0;
+         this.flightGoal.goalMinY = this.startDimension == Level.END ? 35.0 : Double.NEGATIVE_INFINITY;
          this.flightGoal.rocketFlightDuration = this.rocketFlightDuration;
          this.flightGoal.gravity = this.getGravityPerTick();
          boolean chunkFloor = this.isChunkLoadedAhead(110.0);
@@ -1620,19 +1619,19 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
       if (plan.usesRocketBoost
          && !this.isRocketBoostActive()
          && this.canUseRocketNow()
-         && Math.abs(mc.player.getPitch() - plan.planPitch) < 20.0F
-         && Math.abs(MathHelper.wrapDegrees(plan.targetYaw - mc.player.getYaw())) < 30.0F) {
+         && Math.abs(mc.player.getXRot() - plan.planPitch) < 20.0F
+         && Math.abs(Mth.wrapDegrees(plan.targetYaw - mc.player.getYRot())) < 30.0F) {
          this.useRocket();
       }
    }
 
    private int countXpBottles() {
-      PlayerInventory inventory = mc.player.getInventory();
+      Inventory inventory = mc.player.getInventory();
       int experienceBottle = 0;
 
       for (int i = 0; i <= 35; i++) {
-         ItemStack stack = inventory.getStack(i);
-         if (stack.isOf(Items.EXPERIENCE_BOTTLE)) {
+         ItemStack stack = inventory.getItem(i);
+         if (stack.is(Items.EXPERIENCE_BOTTLE)) {
             experienceBottle += stack.getCount();
          }
       }
@@ -1643,9 +1642,9 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
    @Override
    protected void onReset() {
       if (mc.player != null
-         && mc.world != null
-         && mc.interactionManager != null
-         && mc.getNetworkHandler() != null) {
+         && mc.level != null
+         && mc.gameMode != null
+         && mc.getConnection() != null) {
          try {
             this.tickPilot();
             this.internalErrorCount = 0;
@@ -1664,12 +1663,12 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
       return this.flightGoal.approachRadius + goalDestinationValue / this.flightGoal.descentSlope + 60.0;
    }
 
-   private static String formatCoordinates(Vec3d vec) {
+   private static String formatCoordinates(Vec3 vec) {
       return String.format(Locale.ROOT, "%.1f,%.1f,%.1f", vec.x, vec.y, vec.z);
    }
 
    private boolean hasLevitation() {
-      return mc.player.hasStatusEffect(StatusEffects.LEVITATION);
+      return mc.player.hasEffect(MobEffects.LEVITATION);
    }
 
    private void trackRubberbanding() {
@@ -1695,27 +1694,27 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
    }
 
    private boolean equipSpareElytra() {
-      int instanceInventory = SelectedInventoryUtils.getInstanceInventory(stack -> stack.isOf(Items.ELYTRA) && getRemainingDurability(stack) > 40);
+      int instanceInventory = SelectedInventoryUtils.getInstanceInventory(stack -> stack.is(Items.ELYTRA) && getRemainingDurability(stack) > 40);
       if (instanceInventory >= 0) {
          if (mc.player.getInventory().getSelectedSlot() != instanceInventory) {
             mc.player.getInventory().setSelectedSlot(instanceInventory);
             return true;
          } else {
             if (this.getTicksInState() % 6 == 3) {
-               mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
+               mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
             }
 
             return true;
          }
       } else {
-         return this.requestHotbarSwap(stack2 -> stack2.isOf(Items.ELYTRA) && getRemainingDurability(stack2) > 40) || ExtUtils.isAction();
+         return this.requestHotbarSwap(stack2 -> stack2.is(Items.ELYTRA) && getRemainingDurability(stack2) > 40) || ExtUtils.isAction();
       }
    }
 
    private void updatePilotStatus() {
       if (mc.player != null && this.destination != null) {
          double destinationPlayer = this.getDistanceToDestination();
-         double ticks = Math.hypot(mc.player.getVelocity().x, mc.player.getVelocity().z) * 20.0;
+         double ticks = Math.hypot(mc.player.getDeltaMovement().x, mc.player.getDeltaMovement().z) * 20.0;
          long destinationJobValue = this.isGliding() && ticks > 3.0 ? (long)(destinationPlayer / Math.max(18.0, ticks)) : (long)(destinationPlayer / 27.0);
 
          int destinationJobValue2 = switch (this.flightState) {
@@ -1733,7 +1732,7 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
             Math.max(destinationPlayer, this.routeTotalDistance),
             destinationJobValue,
             ticks,
-            MathHelper.floor(mc.player.getY()),
+            Mth.floor(mc.player.getY()),
             this.countRockets(),
             this.getRocketTargetCount(),
             this.countXpBottles(),
@@ -1756,14 +1755,14 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
 
    private static int getRemainingDurability(ItemStack stack) {
       int damageValue = stack.getMaxDamage() > 0 ? stack.getMaxDamage() : 432;
-      return damageValue - stack.getDamage();
+      return damageValue - stack.getDamageValue();
    }
 
    private boolean hasNoGroundBelow(int downPosLimit) {
-      BlockPos blockPos = mc.player.getBlockPos();
+      BlockPos blockPos = mc.player.blockPosition();
 
       for (int i = 1; i <= downPosLimit; i++) {
-         if (this.hasCollisionAt(blockPos.down(i))) {
+         if (this.hasCollisionAt(blockPos.below(i))) {
             return false;
          }
       }
@@ -1840,39 +1839,39 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
    }
 
    private int classifyBlockAt(int x2, int blockValue, int z2) {
-      if (blockValue - 1 < mc.world.getBottomY()) {
+      if (blockValue - 1 < mc.level.getMinY()) {
          return 5;
       } else {
          BlockPos blockPos = new BlockPos(x2, blockValue - 1, z2);
-         BlockState blockState = mc.world.getBlockState(blockPos);
+         BlockState blockState = mc.level.getBlockState(blockPos);
          FluidState fluidState = blockState.getFluidState();
-         if (fluidState.isIn(FluidTags.LAVA)) {
+         if (fluidState.is(FluidTags.LAVA)) {
             return 2;
-         } else if (fluidState.isIn(FluidTags.WATER)) {
+         } else if (fluidState.is(FluidTags.WATER)) {
             return 1;
-         } else if (blockState.isIn(BlockTags.LEAVES)) {
+         } else if (blockState.is(BlockTags.LEAVES)) {
             return 3;
          } else {
-            Block block = blockState.getBlock();
+            net.minecraft.world.level.block.Block block = blockState.getBlock();
             if (block == Blocks.MAGMA_BLOCK
                || block instanceof CampfireBlock
                || block == Blocks.CACTUS
                || block == Blocks.SWEET_BERRY_BUSH
-               || blockState.isIn(BlockTags.FIRE)
+               || blockState.is(BlockTags.FIRE)
                || block == Blocks.POWDER_SNOW
                || block == Blocks.POINTED_DRIPSTONE
                || block == Blocks.WITHER_ROSE
                || block == Blocks.COBWEB) {
                return 4;
             } else if (block != Blocks.SLIME_BLOCK && block != Blocks.HONEY_BLOCK) {
-               VoxelShape collisionShape = blockState.getCollisionShape(mc.world, blockPos);
+               VoxelShape collisionShape = blockState.getCollisionShape(mc.level, blockPos);
                if (collisionShape.isEmpty()) {
                   return 5;
                } else {
-                  Box boundingBox = collisionShape.getBoundingBox();
+                  AABB boundingBox = collisionShape.bounds();
                   if (!(boundingBox.maxY > 1.01) && !(boundingBox.maxY < 0.45) && !(boundingBox.maxX - boundingBox.minX < 0.9) && !(boundingBox.maxZ - boundingBox.minZ < 0.9)) {
-                     BlockState blockState2 = mc.world.getBlockState(blockPos.up());
-                     return blockState2.getFluidState().isEmpty() && blockState2.getCollisionShape(mc.world, blockPos.up()).isEmpty() ? 0 : 5;
+                     BlockState blockState2 = mc.level.getBlockState(blockPos.above());
+                     return blockState2.getFluidState().isEmpty() && blockState2.getCollisionShape(mc.level, blockPos.above()).isEmpty() ? 0 : 5;
                   } else {
                      return 5;
                   }
@@ -1996,8 +1995,8 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
    }
 
    private void pressJumpToDeploy() {
-      if (!this.hasLevitation() && this.isUsableElytraEquipped() && !mc.player.isOnGround()) {
-         mc.options.jumpKey.setPressed((this.pilotTicks & 1) == 0);
+      if (!this.hasLevitation() && this.isUsableElytraEquipped() && !mc.player.onGround()) {
+         mc.options.keyJump.setDown((this.pilotTicks & 1) == 0);
       }
    }
 
@@ -2010,25 +2009,25 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
          return false;
       } else if (ExtUtils.isAction()) {
          return true;
-      } else if (mc.player.currentScreenHandler != mc.player.playerScreenHandler) {
+      } else if (mc.player.containerMenu != mc.player.inventoryMenu) {
          return false;
       } else {
-         PlayerInventory inventory = mc.player.getInventory();
+         Inventory inventory = mc.player.getInventory();
 
          for (int i = 9; i <= 35; i++) {
-            if (predicate.test(inventory.getStack(i))) {
+            if (predicate.test(inventory.getItem(i))) {
                int playerValue = i;
                int stackExperience = this.findFreeHotbarSlot();
                ExtUtils.handleExt(
                   () -> {
-                     if (mc.player != null && mc.player.currentScreenHandler == mc.player.playerScreenHandler) {
-                        if (predicate.test(mc.player.getInventory().getStack(playerValue))) {
-                           mc.interactionManager
-                              .clickSlot(
-                                 mc.player.playerScreenHandler.syncId,
+                     if (mc.player != null && mc.player.containerMenu == mc.player.inventoryMenu) {
+                        if (predicate.test(mc.player.getInventory().getItem(playerValue))) {
+                           mc.gameMode
+                              .handleInventoryMouseClick(
+                                 mc.player.inventoryMenu.containerId,
                                  HotbarSlotUtils.toScreenSlot(playerValue),
                                  HotbarSlotUtils.requireHotbarSlot(stackExperience),
-                                 SlotActionType.SWAP,
+                                 ClickType.SWAP,
                                  mc.player
                               );
                         }
@@ -2046,32 +2045,32 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
    }
 
    private boolean isEquippedElytraMending() {
-      return hasEnchantment(mc.player.getEquippedStack(EquipmentSlot.CHEST), Enchantments.MENDING);
+      return hasEnchantment(mc.player.getItemBySlot(EquipmentSlot.CHEST), Enchantments.MENDING);
    }
 
    private boolean isGliding() {
-      return mc.player.isGliding();
+      return mc.player.isFallFlying();
    }
 
    private boolean isChunkLoadedAhead(double chunkFloorFactor) {
-      Vec3d velocity = mc.player.getVelocity();
+      Vec3 velocity = mc.player.getDeltaMovement();
       double hypot = Math.hypot(velocity.x, velocity.z);
-      Vec3d vec3d = hypot > 0.2 ? new Vec3d(velocity.x / hypot, 0.0, velocity.z / hypot) : getHorizontalDirection(mc.player.getYaw());
-      int chunkFloorValue = MathHelper.floor(mc.player.getX() + vec3d.x * chunkFloorFactor);
-      int floor = MathHelper.floor(mc.player.getZ() + vec3d.z * chunkFloorFactor);
-      return mc.world.getChunkManager().getWorldChunk(chunkFloorValue >> 4, floor >> 4) != null;
+      Vec3 vec3d = hypot > 0.2 ? new Vec3(velocity.x / hypot, 0.0, velocity.z / hypot) : getHorizontalDirection(mc.player.getYRot());
+      int chunkFloorValue = Mth.floor(mc.player.getX() + vec3d.x * chunkFloorFactor);
+      int floor = Mth.floor(mc.player.getZ() + vec3d.z * chunkFloorFactor);
+      return mc.level.getChunkSource().getChunkNow(chunkFloorValue >> 4, floor >> 4) != null;
    }
 
    private boolean isThreatNearby() {
       if (this.pilotTicks - this.lastDamageTick < 30 && mc.player.getHealth() < 14.0F) {
          return true;
       } else {
-         Box expand = mc.player.getBoundingBox().expand(9.0, 4.0, 9.0);
+         AABB expand = mc.player.getBoundingBox().inflate(9.0, 4.0, 9.0);
 
-         for (Entity entity : mc.world.getOtherEntities(mc.player, expand, entity2 -> entity2.isAlive() && entity2 instanceof Monster)) {
-            if (!(entity instanceof EndermanEntity endermanEntity && !endermanEntity.isAngry())
-               && !(entity instanceof ZombifiedPiglinEntity zombifiedPiglinEntity && !zombifiedPiglinEntity.isAttacking())
-               && mc.player.canSee(entity)) {
+         for (Entity entity : mc.level.getEntities(mc.player, expand, entity2 -> entity2.isAlive() && entity2 instanceof Enemy)) {
+            if (!(entity instanceof EnderMan endermanEntity && !endermanEntity.isCreepy())
+               && !(entity instanceof ZombifiedPiglin zombifiedPiglinEntity && !zombifiedPiglinEntity.isAggressive())
+               && mc.player.hasLineOfSight(entity)) {
                return true;
             }
          }
@@ -2083,29 +2082,29 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
    @Override
    protected void onEnable() {
       this.resetState();
-      if (mc.player != null && mc.world != null) {
+      if (mc.player != null && mc.level != null) {
          String needWornText = Destination.formatExampleNumbers(this.destinationInput.getCurrentText());
          if (needWornText != null) {
             this.startErrorText = needWornText;
          } else {
             this.destination = Destination.getDestination(this.destinationInput.getCurrentText());
             ModuleConfigAutosave.updateFlag2();
-            if (mc.world.getRegistryKey() == World.NETHER) {
+            if (mc.level.dimension() == Level.NETHER) {
                this.startErrorText = "Works in the Overworld and the End, not the Nether.";
             } else if (!this.hasUsableElytra()) {
                this.startErrorText = "You need an elytra (worn or in your inventory).";
             } else if (this.countRockets() == 0 && !this.autoBuyRockets.isEnabled()) {
                this.startErrorText = "You need firework rockets.";
             } else {
-               this.startDimension = mc.world.getRegistryKey();
-               this.connection = mc.getNetworkHandler() == null ? null : mc.getNetworkHandler().getConnection();
+               this.startDimension = mc.level.dimension();
+               this.connection = mc.getConnection() == null ? null : mc.getConnection().getConnection();
                if (mc.options != null) {
                   this.savedPauseOnLostFocus = mc.options.pauseOnLostFocus;
                   mc.options.pauseOnLostFocus = false;
                }
 
                this.tripStartMillis = System.currentTimeMillis();
-               this.lastTripPos = mc.player.getEntityPos();
+               this.lastTripPos = mc.player.position();
                this.lastHealth = mc.player.getHealth();
                this.routeTotalDistance = this.destination.getAmount(mc.player.getX(), mc.player.getZ());
                this.pilotStatusCard.resetState();
@@ -2121,10 +2120,10 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
       }
    }
 
-   private Vec3d findNearestShoreSpot(int floorPlayerLimit) {
-      int floorPlayerValue = MathHelper.floor(mc.player.getX());
-      int floor = MathHelper.floor(mc.player.getZ());
-      Vec3d floorPlayer = null;
+   private Vec3 findNearestShoreSpot(int floorPlayerLimit) {
+      int floorPlayerValue = Mth.floor(mc.player.getX());
+      int floor = Mth.floor(mc.player.getZ());
+      Vec3 floorPlayer = null;
       double maxValue = Double.MAX_VALUE;
 
       for (int i = 1; i <= floorPlayerLimit; i++) {
@@ -2138,7 +2137,7 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
                      double floorPlayerValue5 = j * j + k * k;
                      if (floorPlayerValue5 < maxValue) {
                         maxValue = floorPlayerValue5;
-                        floorPlayer = new Vec3d(chunkHeightmapValue + 0.5, chunkHeightmap, z2 + 0.5);
+                        floorPlayer = new Vec3(chunkHeightmapValue + 0.5, chunkHeightmap, z2 + 0.5);
                      }
                   }
                }
@@ -2154,9 +2153,9 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
    }
 
    private boolean isAboveTerrainAround() {
-      int floorPlayerValue = MathHelper.floor(mc.player.getY());
-      int floor = MathHelper.floor(mc.player.getX());
-      int floor3 = MathHelper.floor(mc.player.getZ());
+      int floorPlayerValue = Mth.floor(mc.player.getY());
+      int floor = Mth.floor(mc.player.getX());
+      int floor3 = Mth.floor(mc.player.getZ());
 
       for (int i = -1; i <= 1; i++) {
          for (int j = -1; j <= 1; j++) {
@@ -2194,7 +2193,7 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
       if (state == AutoElytraPilot.State.SERVICE && this.flightState != AutoElytraPilot.State.SERVICE) {
          this.currentTask = AutoElytraPilot.Task.NONE;
          this.pitStopCount = this.pitStopCount + (this.job == AutoElytraPilot.Job.SERVICE ? 1 : 0);
-         this.serviceSpotPos = this.landingGoalPos != null && this.getHorizontalDistanceTo(this.landingGoalPos) < 8.0 ? this.landingGoalPos : mc.player.getEntityPos();
+         this.serviceSpotPos = this.landingGoalPos != null && this.getHorizontalDistanceTo(this.landingGoalPos) < 8.0 ? this.landingGoalPos : mc.player.position();
       }
 
       if (state == AutoElytraPilot.State.CRUISE || state == AutoElytraPilot.State.CLIMB) {
@@ -2241,29 +2240,29 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
    }
 
    private int getElytraMaxDurability() {
-      int maxDamage = mc.player.getEquippedStack(EquipmentSlot.CHEST).getMaxDamage();
+      int maxDamage = mc.player.getItemBySlot(EquipmentSlot.CHEST).getMaxDamage();
       return maxDamage > 0 ? maxDamage : 432;
    }
 
    private static boolean isEdibleFood(ItemStack stack, boolean appleGoldenFlag) {
-      if (stack.isEmpty() || stack.get(DataComponentTypes.FOOD) == null) {
+      if (stack.isEmpty() || stack.get(DataComponents.FOOD) == null) {
          return false;
       } else {
-         return !stack.isOf(Items.CHORUS_FRUIT)
-               && !stack.isOf(Items.ROTTEN_FLESH)
-               && !stack.isOf(Items.SPIDER_EYE)
-               && !stack.isOf(Items.POISONOUS_POTATO)
-               && !stack.isOf(Items.PUFFERFISH)
-               && !stack.isOf(Items.SUSPICIOUS_STEW)
-            ? appleGoldenFlag || !stack.isOf(Items.GOLDEN_APPLE) && !stack.isOf(Items.ENCHANTED_GOLDEN_APPLE)
+         return !stack.is(Items.CHORUS_FRUIT)
+               && !stack.is(Items.ROTTEN_FLESH)
+               && !stack.is(Items.SPIDER_EYE)
+               && !stack.is(Items.POISONOUS_POTATO)
+               && !stack.is(Items.PUFFERFISH)
+               && !stack.is(Items.SUSPICIOUS_STEW)
+            ? appleGoldenFlag || !stack.is(Items.GOLDEN_APPLE) && !stack.is(Items.ENCHANTED_GOLDEN_APPLE)
             : false;
       }
    }
 
    private boolean tryEat(boolean playerPressedFlag) {
-      HungerManager hungerManager = mc.player.getHungerManager();
+      FoodData hungerManager = mc.player.getFoodData();
       if (mc.player.isUsingItem() && this.pilotTicks < this.eatCooldownEndTick) {
-         mc.options.useKey.setPressed(true);
+         mc.options.keyUse.setDown(true);
          return true;
       } else if (this.isHungry() && !this.isContainerScreenOpen()) {
          if (playerPressedFlag
@@ -2283,11 +2282,11 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
                mc.player.getInventory().setSelectedSlot(instanceInventory);
                return true;
             } else {
-               HitResult crosshairTarget = mc.crosshairTarget;
+               HitResult crosshairTarget = mc.hitResult;
                if (crosshairTarget != null && crosshairTarget.getType() == Type.ENTITY) {
                   return true;
                } else {
-                  mc.options.useKey.setPressed(true);
+                  mc.options.keyUse.setDown(true);
                   if (!mc.player.isUsingItem()) {
                      this.eatCooldownEndTick = this.pilotTicks + 45;
                   }
@@ -2314,7 +2313,7 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
 
       this.inventorySwapPending = false;
       if (mc.player != null && this.isContainerScreenOpen()) {
-         mc.player.closeHandledScreen();
+         mc.player.closeContainer();
       }
 
       SelectedInventoryUtils.updateSelectedSlot2();
@@ -2329,15 +2328,15 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
    }
 
    private int getTopBlockHeight(int chunkHeightmapValue, int z2) {
-      WorldChunk worldChunk = mc.world.getChunkManager().getWorldChunk(chunkHeightmapValue >> 4, z2 >> 4);
-      return worldChunk == null ? Integer.MIN_VALUE : worldChunk.sampleHeightmap(net.minecraft.world.Heightmap.Type.MOTION_BLOCKING, chunkHeightmapValue & 15, z2 & 15) + 1;
+      LevelChunk worldChunk = mc.level.getChunkSource().getChunkNow(chunkHeightmapValue >> 4, z2 >> 4);
+      return worldChunk == null ? Integer.MIN_VALUE : worldChunk.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, chunkHeightmapValue & 15, z2 & 15) + 1;
    }
 
    private boolean hasFood() {
-      PlayerInventory inventory = mc.player.getInventory();
+      Inventory inventory = mc.player.getInventory();
 
       for (int i = 0; i <= 35; i++) {
-         if (isEdibleFood(inventory.getStack(i), false)) {
+         if (isEdibleFood(inventory.getItem(i), false)) {
             return true;
          }
       }
@@ -2346,14 +2345,14 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
    }
 
    private void releaseMovementKeys() {
-      mc.options.forwardKey.setPressed(false);
-      mc.options.backKey.setPressed(false);
-      mc.options.leftKey.setPressed(false);
-      mc.options.rightKey.setPressed(false);
-      mc.options.jumpKey.setPressed(false);
-      ElytraAutoUtils.handleRawPressed(mc.options.sneakKey, false);
-      ElytraAutoUtils.handleRawPressed(mc.options.sprintKey, false);
-      mc.options.useKey.setPressed(false);
+      mc.options.keyUp.setDown(false);
+      mc.options.keyDown.setDown(false);
+      mc.options.keyLeft.setDown(false);
+      mc.options.keyRight.setDown(false);
+      mc.options.keyJump.setDown(false);
+      ElytraAutoUtils.handleRawPressed(mc.options.keyShift, false);
+      ElytraAutoUtils.handleRawPressed(mc.options.keySprint, false);
+      mc.options.keyUse.setDown(false);
    }
 
    private String formatOutOfRocketsMessage() {
@@ -2366,8 +2365,8 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
       }
    }
 
-   private boolean isViewBlocked(Vec3d vec, double eyePosValue) {
-      return this.isRayBlocked(mc.player.getEyePos(), vec, eyePosValue);
+   private boolean isViewBlocked(Vec3 vec, double eyePosValue) {
+      return this.isRayBlocked(mc.player.getEyePosition(), vec, eyePosValue);
    }
 
    private void updateCruiseState() {
@@ -2401,13 +2400,13 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
       } else if (this.destination == null) {
          this.stopPilot(null);
       } else {
-         ClientConnection connection = mc.getNetworkHandler().getConnection();
+         Connection connection = mc.getConnection().getConnection();
          if (this.connection != null && connection != this.connection) {
             this.stopPilot(null);
          } else if (!mc.player.isAlive()) {
             this.notifyUser(AutoElytraPilot.Kind.STOP, "You died - the pilot stopped.");
             this.stopPilot(null);
-         } else if (this.startDimension != null && mc.world.getRegistryKey() != this.startDimension) {
+         } else if (this.startDimension != null && mc.level.dimension() != this.startDimension) {
             this.notifyUser(AutoElytraPilot.Kind.STOP, "You changed dimension - the pilot stopped.");
             this.stopPilot(null);
          } else {
@@ -2420,8 +2419,8 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
             }
 
             this.pilotAhBuyer.onTick();
-            if (mc.getInactivityFpsLimiter() != null) {
-               mc.getInactivityFpsLimiter().onInput();
+            if (mc.getFramerateLimitTracker() != null) {
+               mc.getFramerateLimitTracker().onInputReceived();
             }
 
             this.trackTripProgress();
@@ -2430,9 +2429,9 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
                && this.getEquippedElytraDurability() >= 0
                && this.getEquippedElytraDurability() <= this.getSwapDurabilityThreshold()
                && this.pilotTicks % 20 == 0
-               && SelectedInventoryUtils.getInstanceInventory(stack -> stack.isOf(Items.ELYTRA) && getRemainingDurability(stack) >= 60) < 0
+               && SelectedInventoryUtils.getInstanceInventory(stack -> stack.is(Items.ELYTRA) && getRemainingDurability(stack) >= 60) < 0
                && this.hasBetterSpareElytra()) {
-               this.requestHotbarSwap(stack2 -> stack2.isOf(Items.ELYTRA) && getRemainingDurability(stack2) >= 60);
+               this.requestHotbarSwap(stack2 -> stack2.is(Items.ELYTRA) && getRemainingDurability(stack2) >= 60);
             }
 
             if (!this.tryRecoverFromFall() && !this.handleCriticalElytra()) {
@@ -2507,7 +2506,7 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
          this.rotationRequested = true;
          this.rotationPriority = value2;
          this.targetYaw = skyOpenValue;
-         this.targetPitch = MathHelper.clamp(value, -90.0F, 90.0F);
+         this.targetPitch = Mth.clamp(value, -90.0F, 90.0F);
       }
    }
 
@@ -2516,7 +2515,7 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
       if (this.scene.destinationActive) {
          this.scene.destinationX = this.landingGoalPos != null && this.job == AutoElytraPilot.Job.ARRIVE ? this.landingGoalPos.x : this.destination.x() + 0.5;
          this.scene.destinationZ = this.landingGoalPos != null && this.job == AutoElytraPilot.Job.ARRIVE ? this.landingGoalPos.z : this.destination.z() + 0.5;
-         int chunkHeightmap = this.getTopBlockHeight(MathHelper.floor(this.scene.destinationX), MathHelper.floor(this.scene.destinationZ));
+         int chunkHeightmap = this.getTopBlockHeight(Mth.floor(this.scene.destinationX), Mth.floor(this.scene.destinationZ));
          this.scene.destinationY = this.landingGoalPos != null && this.job == AutoElytraPilot.Job.ARRIVE
             ? this.landingGoalPos.y
             : (chunkHeightmap == Integer.MIN_VALUE ? Double.NaN : chunkHeightmap);
@@ -2558,33 +2557,33 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
 
    private boolean isContainerScreenOpen() {
       return mc.player != null
-         && mc.currentScreen instanceof HandledScreen
-         && !(mc.currentScreen instanceof InventoryScreen)
-         && mc.player.currentScreenHandler != null
-         && mc.player.currentScreenHandler != mc.player.playerScreenHandler;
+         && mc.screen instanceof AbstractContainerScreen
+         && !(mc.screen instanceof InventoryScreen)
+         && mc.player.containerMenu != null
+         && mc.player.containerMenu != mc.player.inventoryMenu;
    }
 
-   public void renderPilotStatus(DrawContext context) {
+   public void renderPilotStatus(GuiGraphics context) {
       if (this.statusCard.isEnabled()) {
          this.pilotStatusCard.renderStatusCard(context, this.pilotStatus);
       }
    }
 
-   private double getHorizontalDistanceTo(Vec3d vec) {
+   private double getHorizontalDistanceTo(Vec3 vec) {
       return Math.hypot(vec.x - mc.player.getX(), vec.z - mc.player.getZ());
    }
 
    private void updateMendingTask() {
       if (this.isContainerScreenOpen()) {
-         mc.player.closeHandledScreen();
+         mc.player.closeContainer();
       } else {
          int mendingRepairedValue = this.getEquippedElytraDurability();
          int equippedDamage = this.getElytraMaxDurability();
          if (mendingRepairedValue < 0) {
             this.finishTask(AutoElytraPilot.Task.MEND);
          } else {
-            ItemStack equippedStack = mc.player.getEquippedStack(EquipmentSlot.CHEST);
-            if (mendingRepairedValue < equippedDamage && equippedStack.getDamage() != 0) {
+            ItemStack equippedStack = mc.player.getItemBySlot(EquipmentSlot.CHEST);
+            if (mendingRepairedValue < equippedDamage && equippedStack.getDamageValue() != 0) {
                if (this.pilotTicks - this.taskStartTick < 2) {
                   this.bestMendingDurability = mendingRepairedValue;
                   this.lastMendingProgressTick = this.pilotTicks;
@@ -2603,26 +2602,26 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
                   && this.pilotTicks - this.lastMendingProgressTick < 120
                   && this.serviceSpotPos != null
                   && this.getHorizontalDistanceTo(this.serviceSpotPos) > 0.6) {
-                  float[] wrapDegrees = MathClampUtils.getWrapDegrees(mc.player.getEyePos(), this.serviceSpotPos);
+                  float[] wrapDegrees = MathClampUtils.getWrapDegrees(mc.player.getEyePosition(), this.serviceSpotPos);
                   this.requestRotation(wrapDegrees[0], 30.0F, 0);
-                  if (Math.abs(MathHelper.wrapDegrees(wrapDegrees[0] - mc.player.getYaw())) < 25.0F) {
-                     mc.options.forwardKey.setPressed(true);
+                  if (Math.abs(Mth.wrapDegrees(wrapDegrees[0] - mc.player.getYRot())) < 25.0F) {
+                     mc.options.keyUp.setDown(true);
                   }
                } else {
                   int selectedSlot = SelectedInventoryUtils.getValue(Items.EXPERIENCE_BOTTLE);
                   if (selectedSlot >= 0) {
-                     this.requestRotation(mc.player.getYaw(), 86.0F, 0);
+                     this.requestRotation(mc.player.getYRot(), 86.0F, 0);
                      if (mc.player.getInventory().getSelectedSlot() != selectedSlot) {
                         mc.player.getInventory().setSelectedSlot(selectedSlot);
                      } else {
-                        if (mc.player.getPitch() > 70.0F && this.pilotTicks - this.lastMendingActionTick >= 4 && !mc.player.isUsingItem()) {
-                           mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
-                           mc.player.swingHand(Hand.MAIN_HAND);
+                        if (mc.player.getXRot() > 70.0F && this.pilotTicks - this.lastMendingActionTick >= 4 && !mc.player.isUsingItem()) {
+                           mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
+                           mc.player.swing(InteractionHand.MAIN_HAND);
                            this.lastMendingActionTick = this.pilotTicks;
                            this.xpBottlesThrown++;
                         }
                      }
-                  } else if (!this.requestHotbarSwap(stack -> stack.isOf(Items.EXPERIENCE_BOTTLE)) && !ExtUtils.isAction()) {
+                  } else if (!this.requestHotbarSwap(stack -> stack.is(Items.EXPERIENCE_BOTTLE)) && !ExtUtils.isAction()) {
                      if (this.canBuyGoods(Goods.XP) && !this.hasTaskFailed(AutoElytraPilot.Task.BUY_XP)) {
                         this.currentTask = AutoElytraPilot.Task.BUY_XP;
                         this.taskStartTick = this.pilotTicks;
@@ -2641,18 +2640,18 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
    }
 
    private boolean isUsableElytraEquipped() {
-      ItemStack equippedStack = mc.player.getEquippedStack(EquipmentSlot.CHEST);
-      return equippedStack.isOf(Items.ELYTRA) && isElytraUsable(equippedStack);
+      ItemStack equippedStack = mc.player.getItemBySlot(EquipmentSlot.CHEST);
+      return equippedStack.is(Items.ELYTRA) && isElytraUsable(equippedStack);
    }
 
    private void updatePrepareState() {
-      if (mc.player.isTouchingWater()) {
+      if (mc.player.isInWater()) {
          this.swimToShore();
       } else if (this.isGliding()) {
          this.setFlightState(AutoElytraPilot.State.CLIMB);
-      } else if (mc.player.isOnGround()) {
+      } else if (mc.player.onGround()) {
          if (this.isContainerScreenOpen() && !this.pilotAhBuyer.isRunning()) {
-            mc.player.closeHandledScreen();
+            mc.player.closeContainer();
          } else if (!this.isUsableElytraEquipped()) {
             if (!this.equipSpareElytra()) {
                this.finishTrip(false, "No usable elytra left.");
@@ -2685,8 +2684,8 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
          if (!this.rotationRequested) {
             this.rotationSmoother.deactivate();
          } else {
-            float yaw = mc.player.getYaw();
-            float pitch = mc.player.getPitch();
+            float yaw = mc.player.getYRot();
+            float pitch = mc.player.getXRot();
             float[] amountRandom = this.humanAim
                .computeHumanizedRotation(yaw, pitch, this.targetYaw, this.targetPitch, ClampMath.getSensitivityMouse(), this.fastRotationRequested ? 540.0F : 360.0F);
             MathClampUtils.handle(this, amountRandom[0], amountRandom[1], 97, false);
@@ -2696,14 +2695,14 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
    }
 
    private int getUnbreakingLevel() {
-      ItemStack equippedStack = mc.player.getEquippedStack(EquipmentSlot.CHEST);
+      ItemStack equippedStack = mc.player.getItemBySlot(EquipmentSlot.CHEST);
       if (equippedStack.isEmpty()) {
          return 0;
       } else {
-         ItemEnchantmentsComponent orDefault = equippedStack.getOrDefault(DataComponentTypes.ENCHANTMENTS, ItemEnchantmentsComponent.DEFAULT);
+         ItemEnchantments orDefault = equippedStack.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
 
-         for (Entry entry : orDefault.getEnchantmentEntries()) {
-            if (((RegistryEntry)entry.getKey()).matchesKey(Enchantments.UNBREAKING)) {
+         for (Entry entry : orDefault.entrySet()) {
+            if (((Holder)entry.getKey()).is(Enchantments.UNBREAKING)) {
                return Math.max(0, entry.getIntValue());
             }
          }
@@ -2713,14 +2712,14 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
    }
 
    private boolean updateSwapTask() {
-      if (mc.player.isOnGround() && !this.isGliding()) {
-         PlayerInventory inventory = mc.player.getInventory();
+      if (mc.player.onGround() && !this.isGliding()) {
+         Inventory inventory = mc.player.getInventory();
          int selectedSlot = -1;
          int swappedElytraValue = Math.max(0, this.getEquippedElytraDurability()) + 40;
 
          for (int i = 0; i <= 35; i++) {
-            ItemStack stack = inventory.getStack(i);
-            if (stack.isOf(Items.ELYTRA) && getRemainingDurability(stack) > swappedElytraValue) {
+            ItemStack stack = inventory.getItem(i);
+            if (stack.is(Items.ELYTRA) && getRemainingDurability(stack) > swappedElytraValue) {
                swappedElytraValue = getRemainingDurability(stack);
                selectedSlot = i;
             }
@@ -2734,7 +2733,7 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
                return true;
             } else {
                if (this.pilotTicks % 6 == 0) {
-                  mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
+                  mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
                   this.notifyUser(AutoElytraPilot.Kind.GOOD, "Swapped to a fresh elytra");
                }
 
@@ -2742,7 +2741,7 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
             }
          } else {
             int selectedSlot2 = selectedSlot;
-            return this.requestHotbarSwap(src -> src == mc.player.getInventory().getStack(selectedSlot2)) || ExtUtils.isAction();
+            return this.requestHotbarSwap(src -> src == mc.player.getInventory().getItem(selectedSlot2)) || ExtUtils.isAction();
          }
       } else {
          return false;
@@ -2765,7 +2764,7 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
    }
 
    private boolean isHungry() {
-      HungerManager hungerManager = mc.player.getHungerManager();
+      FoodData hungerManager = mc.player.getFoodData();
       return hungerManager.getFoodLevel() <= 14 || mc.player.getHealth() < 15.0F && hungerManager.getFoodLevel() < 20;
    }
 

@@ -22,20 +22,20 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Map.Entry;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.ShapeContext;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.entity.decoration.EndCrystalEntity;
-import net.minecraft.item.Items;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 import com.matrix.client.utils.HotbarSlotSwitcher;
 import com.matrix.client.utils.ConnectionTimeUtils;
 import com.matrix.client.utils.EntityDamageUtils;
@@ -55,7 +55,7 @@ public final class ObsidianSurroundPlacer {
    private ObsidianSurroundPlacer.Kind surroundBaseType;
    private boolean surroundActive;
 
-   private BlockPos getNextPlaceablePos(ClientWorld world) {
+   private BlockPos getNextPlaceablePos(ClientLevel world) {
       while (!this.pendingPositions.isEmpty()) {
          BlockPos peekFirst = this.pendingPositions.peekFirst();
          if (BlockPosUtilsRespawn.canReplaceableAir(peekFirst) && !hasEndCrystalAt(world, peekFirst) && !this.isPosBlacklisted(peekFirst)) {
@@ -68,7 +68,7 @@ public final class ObsidianSurroundPlacer {
       return null;
    }
 
-   private static Vec3d getThreatFocusPoint(SelfPopData selfPopData, VecBlock.Threat threat) {
+   private static Vec3 getThreatFocusPoint(SelfPopData selfPopData, VecBlock.Threat threat) {
       if (threat.liveCenter() != null) {
          return threat.liveCenter();
       } else if (threat.worstBase() != null) {
@@ -91,10 +91,10 @@ public final class ObsidianSurroundPlacer {
       this.blockPlacer = new BlockPosHelperBlocked(clientInstance);
    }
 
-   private static boolean hasSolidNeighbor(ClientWorld world, BlockPos pos) {
+   private static boolean hasSolidNeighbor(ClientLevel world, BlockPos pos) {
       for (Direction direction : Direction.values()) {
          if (direction != Direction.UP) {
-            BlockPos offset = pos.offset(direction);
+            BlockPos offset = pos.relative(direction);
             if (!world.getBlockState(offset).getCollisionShape(world, offset).isEmpty()) {
                return true;
             }
@@ -110,9 +110,9 @@ public final class ObsidianSurroundPlacer {
 
    public void tickSurround() {
       if (this.surroundActive) {
-         MinecraftClient instance = MinecraftClient.getInstance();
-         ClientPlayerEntity player = instance.player;
-         ClientWorld world = instance.world;
+         Minecraft instance = Minecraft.getInstance();
+         LocalPlayer player = instance.player;
+         ClientLevel world = instance.level;
          if (player != null && world != null) {
             if (ClientThreadUtils.getTime() - this.surroundStartTime > 15L) {
                this.idle = "timeout";
@@ -122,7 +122,7 @@ public final class ObsidianSurroundPlacer {
 
                this.resetSurround();
             } else {
-               int selectedSlot = this.inventorySelected.findSlotMatching(stack -> stack.isOf(Items.OBSIDIAN), false);
+               int selectedSlot = this.inventorySelected.findSlotMatching(stack -> stack.is(Items.OBSIDIAN), false);
                if (selectedSlot < 0) {
                   this.idle = "no obsidian";
                   this.resetSurround();
@@ -142,7 +142,7 @@ public final class ObsidianSurroundPlacer {
                         }
 
                         int ackSettleValue = 4 + Math.round(EntityDamageUtils.getCachedHurtTimeLimit() / 50.0F);
-                        if (!this.blockPlacer.canImmutableFlag(peekFirst, selectedSlot, Blocks.OBSIDIAN.getDefaultState(), null, ackSettleValue)) {
+                        if (!this.blockPlacer.canImmutableFlag(peekFirst, selectedSlot, Blocks.OBSIDIAN.defaultBlockState(), null, ackSettleValue)) {
                            this.pendingPositions.pollFirst();
                            continue;
                         }
@@ -182,7 +182,7 @@ public final class ObsidianSurroundPlacer {
       }
    }
 
-   private static boolean hasEnclosedHoleNearby(ClientWorld world, BlockPos pos) {
+   private static boolean hasEnclosedHoleNearby(ClientLevel world, BlockPos pos) {
       for (Hole hole : BlockStateUtilsDirections.getDownSides(world, pos, 3, 4)) {
          if (!hole.feet().equals(pos) && hole.openSides() == 0) {
             return true;
@@ -213,12 +213,12 @@ public final class ObsidianSurroundPlacer {
       return this.placedBlockCount;
    }
 
-   private static boolean hasEndCrystalAt(ClientWorld world, BlockPos pos) {
-      return !world.getEntitiesByClass(EndCrystalEntity.class, BlockEntityUtils.getBoxForBlockPos(pos), endCrystalEntity -> endCrystalEntity.isAlive() && !endCrystalEntity.isRemoved()).isEmpty();
+   private static boolean hasEndCrystalAt(ClientLevel world, BlockPos pos) {
+      return !world.getEntitiesOfClass(EndCrystal.class, BlockEntityUtils.getBoxForBlockPos(pos), endCrystalEntity -> endCrystalEntity.isAlive() && !endCrystalEntity.isRemoved()).isEmpty();
    }
 
-   private static boolean isWithinInteractionRange(ClientPlayerEntity player, BlockPos pos) {
-      return Vec3d.ofCenter(pos).distanceTo(player.getEyePos()) <= BlockPosUtilsRespawn.getRangeInteraction() + 0.5;
+   private static boolean isWithinInteractionRange(LocalPlayer player, BlockPos pos) {
+      return Vec3.atCenterOf(pos).distanceTo(player.getEyePosition()) <= BlockPosUtilsRespawn.getRangeInteraction() + 0.5;
    }
 
    public boolean isSurroundActive() {
@@ -251,15 +251,15 @@ public final class ObsidianSurroundPlacer {
    }
 
    private ObsidianSurroundPlacer.Plan computePlacementPlan(SelfPopData selfPopData) {
-      MinecraftClient instance = MinecraftClient.getInstance();
-      ClientPlayerEntity player = instance.player;
-      ClientWorld world = instance.world;
+      Minecraft instance = Minecraft.getInstance();
+      LocalPlayer player = instance.player;
+      ClientLevel world = instance.level;
       if (player != null && world != null && selfPopData != null && selfPopData.self() != null) {
-         int selectedSlot = this.inventorySelected.findSlotMatching(stack -> stack.isOf(Items.OBSIDIAN), false);
+         int selectedSlot = this.inventorySelected.findSlotMatching(stack -> stack.is(Items.OBSIDIAN), false);
          if (selectedSlot < 0) {
             this.idle = "no obsidian";
             return null;
-         } else if (!player.canModifyBlocks()) {
+         } else if (!player.mayBuild()) {
             this.idle = "can't build";
             return null;
          } else {
@@ -268,20 +268,20 @@ public final class ObsidianSurroundPlacer {
                && threat2.worstBase() != null
                && threat2.worstBaseDamage() >= 8.0F
                && threat2.secondBaseDamage() <= 0.5F * threat2.worstBaseDamage()) {
-               BlockPos up = threat2.worstBase().up();
+               BlockPos up = threat2.worstBase().above();
                if (!this.isPosBlacklisted(up)
                   && BlockPosUtilsRespawn.canReplaceableAir(up)
                   && !hasEndCrystalAt(world, up)
-                  && world.canPlace(Blocks.OBSIDIAN.getDefaultState(), up, ShapeContext.absent())
+                  && world.isUnobstructed(Blocks.OBSIDIAN.defaultBlockState(), up, CollisionContext.empty())
                   && isWithinInteractionRange(player, up)) {
-                  return new ObsidianSurroundPlacer.Plan(ObsidianSurroundPlacer.Kind.BLOCK_BASE, List.of(up.toImmutable()));
+                  return new ObsidianSurroundPlacer.Plan(ObsidianSurroundPlacer.Kind.BLOCK_BASE, List.of(up.immutable()));
                }
             }
 
             AbsorptionPosData self = selfPopData.self();
-            Vec3d vec3d = self.velocity() == null ? Vec3d.ZERO : self.velocity();
+            Vec3 vec3d = self.velocity() == null ? Vec3.ZERO : self.velocity();
             if (!(Math.sqrt(vec3d.x * vec3d.x + vec3d.z * vec3d.z) >= 0.05) && self.onGround()) {
-               BlockPos floored = BlockPos.ofFloored(self.pos());
+               BlockPos floored = BlockPos.containing(self.pos());
                if (hasEnclosedHoleNearby(world, floored)) {
                   this.idle = "hole nearby";
                   return null;
@@ -306,9 +306,9 @@ public final class ObsidianSurroundPlacer {
                         this.idle = "few obsidian";
                         return null;
                      } else {
-                        Vec3d worstLive = getThreatFocusPoint(selfPopData, threat2);
+                        Vec3 worstLive = getThreatFocusPoint(selfPopData, threat2);
                         if (worstLive != null) {
-                           arrayList.sort(Comparator.comparingDouble(threat -> Vec3d.ofCenter(threat).squaredDistanceTo(worstLive)));
+                           arrayList.sort(Comparator.comparingDouble(threat -> Vec3.atCenterOf(threat).distanceToSqr(worstLive)));
                         }
 
                         return new ObsidianSurroundPlacer.Plan(ObsidianSurroundPlacer.Kind.SURROUND, arrayList);
@@ -373,23 +373,23 @@ public final class ObsidianSurroundPlacer {
       return this.surroundBaseType;
    }
 
-   private List<BlockPos> getSurroundCellsToFill(ClientWorld world, ClientPlayerEntity player, BlockPos pos) {
+   private List<BlockPos> getSurroundCellsToFill(ClientLevel world, LocalPlayer player, BlockPos pos) {
       var arrayList = new ArrayList(4);
       var stateAbsent = BlockStateUtilsDirections.getStateAbsent(world, pos);
-      Box boundingBox = player.getBoundingBox();
+      AABB boundingBox = player.getBoundingBox();
 
       for (Direction direction : HORIZONTAL_DIRECTIONS) {
-         BlockPos immutable = pos.offset(direction).toImmutable();
-         BlockState blockState = world.getBlockState(immutable.down());
-         boolean downEntitiesFlag = !blockState.getCollisionShape(world, immutable.down()).isEmpty() || hasSolidNeighbor(world, immutable);
+         BlockPos immutable = pos.relative(direction).immutable();
+         BlockState blockState = world.getBlockState(immutable.below());
+         boolean downEntitiesFlag = !blockState.getCollisionShape(world, immutable.below()).isEmpty() || hasSolidNeighbor(world, immutable);
          if (downEntitiesFlag) {
             if (stateAbsent.contains(immutable)) {
                arrayList.add(immutable);
             } else if (BlockPosUtilsRespawn.canReplaceableAir(immutable) && !hasEndCrystalAt(world, immutable)) {
-               Box box = BlockEntityUtils.getBoxForBlockPos(immutable);
+               AABB box = BlockEntityUtils.getBoxForBlockPos(immutable);
                if (box.intersects(boundingBox)) {
                   boolean downEntitiesFlag2 = false;
-                  Iterator iterator = world.getOtherEntities(player, box, entity -> entity.isAlive() && !entity.isSpectator() && !(entity instanceof ItemEntity)).iterator();
+                  Iterator iterator = world.getEntities(player, box, entity -> entity.isAlive() && !entity.isSpectator() && !(entity instanceof ItemEntity)).iterator();
                   if (iterator.hasNext()) {
                      Entity next2 = (Entity)iterator.next();
                      downEntitiesFlag2 = true;

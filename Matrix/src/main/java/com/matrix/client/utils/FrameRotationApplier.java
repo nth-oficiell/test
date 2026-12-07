@@ -1,11 +1,11 @@
 package com.matrix.client.utils;
 
 import com.matrix.client.entity.ClientThreadUtils;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
 import com.matrix.client.categories.movement.Freecam;
 import com.matrix.client.categories.visuals.Freelook;
 import com.matrix.client.utils.RotationInterpolator;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
 
 public final class FrameRotationApplier {
    private final RotationInterpolator interpolator;
@@ -13,9 +13,9 @@ public final class FrameRotationApplier {
    public void applyInterpolatedRotation(DeltaAngle deltaAngle, boolean pitchYawFlag) {
       if (deltaAngle != null && pitchYawFlag && this.interpolator != null && !deltaAngle.isFlag()) {
          if (!Freecam.isInstanceFlag() && !Freelook.isFlag()) {
-            ClientPlayerEntity player = MinecraftClient.getInstance().player;
+            LocalPlayer player = Minecraft.getInstance().player;
             if (player != null) {
-               if (this.interpolator.isApplicableAt(ClientThreadUtils.getTime(), player.getYaw(), player.getPitch())) {
+               if (this.interpolator.isApplicableAt(ClientThreadUtils.getTime(), player.getYRot(), player.getXRot())) {
                   float tickDelta = deltaAngle.getTickDelta();
                   deltaAngle.setAngleDegrees(this.interpolator.getInterpolatedYaw(tickDelta));
                   deltaAngle.setLerp(this.interpolator.getInterpolatedPitch(tickDelta));

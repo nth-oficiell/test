@@ -1,6 +1,6 @@
 package com.matrix.client.utils;
 
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 public final class FovOptionsUtils {
    private static volatile float cachedFov = -1.0F;
@@ -10,8 +10,8 @@ public final class FovOptionsUtils {
       if (cachedValue > 0.0F) {
          return cachedValue;
       } else {
-         MinecraftClient instance = MinecraftClient.getInstance();
-         return instance != null && instance.options != null && instance.options.getFov() != null ? instance.options.getFov().getValue().floatValue() : 70.0F;
+         Minecraft instance = Minecraft.getInstance();
+         return instance != null && instance.options != null && instance.options.fov() != null ? instance.options.fov().get().floatValue() : 70.0F;
       }
    }
 
