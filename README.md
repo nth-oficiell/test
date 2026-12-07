@@ -13,7 +13,7 @@ Client utilitaire Minecraft Fabric (1.21.11 ; paste serveur 1.21.11 et 26.2) —
 
 ## Changements (2.1.33)
 - **La version du mod est enfin la bonne** : `fabric.mod.json` portait `"version": "2.1.27"` en dur, donc **chaque jar de 2.1.28 à 2.1.32 s'annonçait 2.1.27**. L'updater lisait cette valeur (`getCurrentVersion()`), revoyait 2.1.32 comme une nouveauté à chaque session et le serveur recevait une version fausse. Le fichier contient maintenant `"version": "${version}"`, remplacé au build par la valeur de `gradle.properties` ; `processResources` échoue si la valeur finale ne correspond pas, et `updateManifest` relit le `fabric.mod.json` du jar avant de publier et refuse un jar dont la version ne correspond pas à celle du manifeste.
-- **`matrixclient:lang/README.txt`** : cette erreur du log ne vient pas de ce build — le jar actuel n'a aucun dossier `lang/` (ni dans les sources, ni dans les 2.1.31/2.1.32). Elle venait d'une build plus ancienne ; elle ne réapparaîtra pas avec les chemins de ressources vérifiés ci-dessus.
+- **`matrixclient:lang/README.txt`** : cette erreur du log ne vient pas de ce build — le jar actuel n'a aucun dossier `lang/` (ni dans les sources, ni dans les 2.1.31/2.1.32). Aucune build de ce dépôt ne contient ce fichier (ni les sources ni les jars 2.1.31/2.1.32/2.1.33) : l'erreur ne peut donc pas venir de ce jar.
 - Note : le pack `NK Cream` change aussi dans cette version, voir la correction ci-dessous.
 
 ## Changements (2.1.32)
