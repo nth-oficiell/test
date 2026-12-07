@@ -10,6 +10,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 @Mixin({LoadingOverlay.class})
 public abstract class MixinSplashOverlay {
    @Redirect(
+      require = 0,
       method = {"render"},
       at = @At(
          value = "INVOKE",

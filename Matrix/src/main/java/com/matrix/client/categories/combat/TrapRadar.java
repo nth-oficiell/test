@@ -3,6 +3,7 @@ package com.matrix.client.categories.combat;
 import com.matrix.client.config.BooleanSetting;
 import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.DoubleSetting;
+import com.matrix.client.gui.HudCard;
 import com.matrix.client.gui.TickProgress;
 import com.matrix.client.utils.IconsPngType;
 import ai.auth.Module;
@@ -179,16 +180,13 @@ public class TrapRadar extends Module {
       GuiGraphicsExtractor context = tickProgress.drawContext;
       int width = 210;
       int rows = Math.min(3, this.placed.size());
-      int height = 16 + rows * 11;
+      int height = 22 + rows * 11;
       int x = mc.getWindow().getGuiScaledWidth() / 2 - width / 2;
       int y = 6;
       boolean trap = this.placed.size() >= 3;
-      int accent = trap ? 0xFFE0574B : 0xFFE0B13B;
-      context.fill(x, y, x + width, y + height, 0xE6160B0B);
-      context.fill(x, y, x + width, y + 1, accent);
-      context.text(mc.font, trap ? "TRAP" : "BLOCK PLACED", x + 6, y + 5, accent, false);
-      String count = this.placed.size() + "×";
-      context.text(mc.font, count, x + width - 6 - mc.font.width(count), y + 5, 0xFF9C8F8F, false);
+      int accent = trap ? HudCard.BAD : HudCard.WARN;
+      HudCard.panel(context, x, y, width, height, accent);
+      HudCard.header(context, x, y, width, trap ? "TRAP RADAR" : "BLOCK RADAR", this.placed.size() + " PLACED", accent);
 
       int i = 0;
 
@@ -199,7 +197,7 @@ public class TrapRadar extends Module {
 
          String who = this.nearbyPlayer(placed.pos);
          String line = placed.direction + " · " + name(placed.block) + (who == null ? "" : " · " + who);
-         context.text(mc.font, line, x + 6, y + 16 + i * 11, 0xFFF2F7FA, false);
+         HudCard.value(context, x + 7, y + 21 + i * 11, HudCard.trim(line, width - 14), HudCard.TEXT);
          i++;
       }
    }

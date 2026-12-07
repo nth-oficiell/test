@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin({Screen.class})
 public abstract class MixinScreenPanoramaBackground {
    @Inject(
+      require = 0,
       method = {"renderPanorama"},
       at = {@At("HEAD")},
       cancellable = true

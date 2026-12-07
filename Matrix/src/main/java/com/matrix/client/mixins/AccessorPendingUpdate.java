@@ -5,12 +5,12 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
 @Mixin(
-   targets = {"net/minecraft/class_7202$class_7203"}
+   targets = {"net/minecraft/client/multiplayer/prediction/BlockStatePredictionHandler$ServerVerifiedState"}
 )
 public interface AccessorPendingUpdate {
-   @Accessor("field_37958")
+   @Accessor("blockState")
    BlockState matrixServerState();
 
-   @Accessor("field_37957")
+   @Accessor("sequence")
    int matrixSequence();
 }

@@ -10,6 +10,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin({GlTexture.class})
 public class MixinGlTexture {
    @Inject(
+      require = 0,
       at = {@At("HEAD")},
       method = {"close()V"}
    )

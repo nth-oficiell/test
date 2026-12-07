@@ -4,12 +4,12 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
 @Mixin(
-   targets = {"net/minecraft/class_1796$class_1797"}
+   targets = {"net/minecraft/world/item/ItemCooldowns$CooldownInstance"}
 )
 public interface AccessorItemCooldownEntry {
-   @Accessor("comp_3083")
+   @Accessor("startTime")
    int matrixStartTick();
 
-   @Accessor("comp_3084")
+   @Accessor("endTime")
    int matrixEndTick();
 }

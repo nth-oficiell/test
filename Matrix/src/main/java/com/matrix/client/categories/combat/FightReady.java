@@ -3,6 +3,7 @@ package com.matrix.client.categories.combat;
 import com.matrix.client.config.BooleanSetting;
 import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.DoubleSetting;
+import com.matrix.client.gui.HudCard;
 import com.matrix.client.gui.TickProgress;
 import com.matrix.client.utils.IconsPngType;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -73,13 +74,16 @@ public class FightReady extends Module {
       GuiGraphicsExtractor context = tickProgress.drawContext;
       boolean ready = this.ready();
       String status = ready ? "READY" : this.totems < this.minTotems.getValue() ? "LOW TOTEMS" : "LOW GAPS";
-      int accent = ready ? 0xFF3BE07A : this.totems < this.minTotems.getValue() ? 0xFFE0574B : 0xFFE0B13B;
+      int accent = ready ? HudCard.READY : this.totems < this.minTotems.getValue() ? HudCard.BAD : HudCard.WARN;
       String counts = this.totems + " totems · " + this.gaps + " gaps · " + this.pearls + " pearls";
-      int width = 22 + mc.font.width(status) + 8 + mc.font.width(counts);
+      int width = Math.max(176, HudCard.textWidth(counts) + 14);
+      int height = 38;
       int x = mc.getWindow().getGuiScaledWidth() / 2 - width / 2;
-      int y = mc.getWindow().getGuiScaledHeight() - 60;
-      context.fill(x, y, x + width, y + 13, 0xCC160B0B);
-      context.text(mc.font, status, x + 6, y + 3, accent, false);
-      context.text(mc.font, counts, x + 14 + mc.font.width(status), y + 3, 0xFFD7DCE2, false);
+      int y = mc.getWindow().getGuiScaledHeight() - 62;
+      HudCard.panel(context, x, y, width, height, accent);
+      HudCard.header(context, x, y, width, "FIGHT READY", status, accent);
+      HudCard.value(context, x + 7, y + 21, counts, HudCard.TEXT);
+      float progress = this.minTotems.getValue() <= 0 ? 1.0F : (float)(this.totems / (double)this.minTotems.getValue());
+      HudCard.bar(context, x + 7, y + 32, width - 14, progress, accent);
    }
 }

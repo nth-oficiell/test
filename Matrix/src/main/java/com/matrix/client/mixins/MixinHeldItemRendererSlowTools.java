@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.injection.At;
 @Mixin({ItemInHandRenderer.class})
 public class MixinHeldItemRendererSlowTools {
    @ModifyExpressionValue(
+      require = 0,
       method = {"renderArmWithItem"},
       at = {@At(value = "INVOKE", target = "Lnet/minecraft/client/player/AbstractClientPlayer;getUseItemRemainingTicks()I")}
    )

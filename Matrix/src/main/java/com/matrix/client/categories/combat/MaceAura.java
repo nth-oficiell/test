@@ -4,6 +4,7 @@ import com.matrix.client.config.BooleanSetting;
 import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.DoubleSetting;
 import com.matrix.client.config.IntegerSetting;
+import com.matrix.client.gui.HudCard;
 import com.matrix.client.gui.TickProgress;
 import com.matrix.client.inventory.SelectedInventoryUtils;
 import com.matrix.client.utils.IconsPngType;
@@ -426,12 +427,20 @@ public class MaceAura extends Module {
 
       GuiGraphicsExtractor context = tickProgress.drawContext;
       boolean smash = this.smashReady();
-      String name = this.target == null ? "" : " · " + this.target.getName().getString();
-      String text = "MACE · " + this.state + name;
-      int width = mc.font.width(text) + 12;
+      String state = this.state == null ? "idle" : this.state.toUpperCase();
+      String targetName = this.target == null ? "none" : this.target.getName().getString();
+      int accent = smash ? HudCard.READY : HudCard.WARN;
+      int width = 190;
+      int height = 48;
       int x = mc.getWindow().getGuiScaledWidth() / 2 - width / 2;
-      int y = mc.getWindow().getGuiScaledHeight() - 76;
-      context.fill(x, y, x + width, y + 13, 0xCC160B0B);
-      context.text(mc.font, text, x + 6, y + 3, smash ? 0xFF3BE07A : 0xFFE0B13B, false);
+      int y = mc.getWindow().getGuiScaledHeight() - 96;
+      HudCard.panel(context, x, y, width, height, accent);
+      HudCard.header(context, x, y, width, "MACE AURA", state, accent);
+      HudCard.label(context, x + 7, y + 21, "TARGET");
+      HudCard.value(context, x + 7, y + 30, HudCard.trim(targetName, 104), HudCard.TEXT);
+      HudCard.label(context, x + width - 7 - HudCard.textWidth("SMASH"), y + 21, "SMASH");
+      HudCard.valueRight(context, x + width - 7, y + 30, smash ? "READY" : "CHARGING", accent);
+      float fall = this.minFall.getValue() <= 0.0 ? 1.0F : (float)(mc.player.fallDistance / this.minFall.getValue());
+      HudCard.bar(context, x + 7, y + 41, width - 14, smash ? 1.0F : fall, accent);
    }
 }

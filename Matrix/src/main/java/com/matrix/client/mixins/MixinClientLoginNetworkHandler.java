@@ -10,6 +10,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 @Mixin({ClientHandshakePacketListenerImpl.class})
 public abstract class MixinClientLoginNetworkHandler {
    @Redirect(
+      require = 0,
       method = {"handleLoginFinished"},
       at = @At(
          value = "INVOKE",
