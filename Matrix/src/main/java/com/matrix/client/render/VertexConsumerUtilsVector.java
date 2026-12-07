@@ -377,11 +377,11 @@ public final class VertexConsumerUtilsVector {
    public static void renderMatricesDraw(GuiGraphicsExtractor context, ItemStack stack, int matricesDrawValue, int matricesDrawValue2, float matricesDrawDivisor, int matricesDrawValue3) {
       if (!stack.isEmpty()) {
          if (matricesDrawDivisor == 1.0F) {
-            context.renderItem(stack, matricesDrawValue, matricesDrawValue2);
+            context.item(stack, (int)matricesDrawValue, (int)matricesDrawValue2);
          } else {
             context.pose().pushMatrix();
             context.pose().scale(matricesDrawDivisor, matricesDrawDivisor);
-            context.renderItem(stack, (int)(matricesDrawValue / matricesDrawDivisor), (int)(matricesDrawValue2 / matricesDrawDivisor));
+            context.item(stack, (int)(matricesDrawValue / matricesDrawDivisor), (int)(matricesDrawValue2 / matricesDrawDivisor));
             context.pose().popMatrix();
          }
       }

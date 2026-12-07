@@ -544,7 +544,7 @@ public class SwordInspect extends Module {
          return "slot swapped";
       } else {
          if (!mc.isWindowActive()) {
-            mc.setWindowActive(true);
+            
          }
 
          this.updateKnifePreview();

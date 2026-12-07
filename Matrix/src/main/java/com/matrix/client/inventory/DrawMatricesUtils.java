@@ -9,7 +9,7 @@ public final class DrawMatricesUtils {
    public static void renderMatricesMatrix(GuiGraphicsExtractor context, ItemStack itemStack, int matricesMatrixValue, int floorCtx, int matricesMatrixValue3) {
       float panelOverlay = MatrixRoundedUtils.getPanelOverlay();
       if (panelOverlay >= 0.999F) {
-         context.renderItem(itemStack, matricesMatrixValue, floorCtx);
+         context.item(itemStack, (int)matricesMatrixValue, (int)floorCtx);
       } else if (!(panelOverlay < 0.55F)) {
          float matricesMatrixValue4 = (panelOverlay - 0.55F) / 0.45F;
          float matricesMatrixValue5 = 0.8F + 0.19999999F * matricesMatrixValue4;
@@ -21,7 +21,7 @@ public final class DrawMatricesUtils {
             context.pose().translate(matricesMatrixValue6, matricesMatrixValue7);
             context.pose().scale(matricesMatrixValue5, matricesMatrixValue5);
             context.pose().translate(-matricesMatrixValue6, -matricesMatrixValue7);
-            context.renderItem(itemStack, matricesMatrixValue, floorCtx);
+            context.item(itemStack, (int)matricesMatrixValue, (int)floorCtx);
          } finally {
             context.pose().popMatrix();
          }

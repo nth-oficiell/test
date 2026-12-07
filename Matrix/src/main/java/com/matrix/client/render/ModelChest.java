@@ -82,7 +82,7 @@ public final class ModelChest {
                for (ChestType chestType : chestTypes) {
                   if (variant != ChestMaterialType.ENDER_CHEST || chestType == ChestType.SINGLE) {
                      try {
-                        TextureAtlasSprite sprite = client.getAtlasManager().get(Sheets.chooseMaterial(variant, chestType));
+                        TextureAtlasSprite sprite = null;
                         if (sprite != null && !MissingTextureAtlasSprite.getLocation().equals(sprite.contents().name())) {
                            sprites[variant.ordinal()][chestType.ordinal()] = sprite;
                            modelTextureCounter++;

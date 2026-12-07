@@ -320,8 +320,8 @@ public class ChunkFinder extends Module {
       try {
          ChunkPos pos = worldChunk.getPos();
          long currentMillis = System.currentTimeMillis();
-         long sectionZeroed = this.getZeroedSectionMask(pos.x, pos.z);
-         long sectionStatuss = this.getNormalSectionMask(pos.x, pos.z);
+         long sectionZeroed = this.getZeroedSectionMask(pos.x(), pos.z());
+         long sectionStatuss = this.getNormalSectionMask(pos.x(), pos.z());
          ChunkScan biomeCrafted = BlockStateUtilsWorld.getBiomeCrafted(
             worldChunk, mc.level, this.forestDark, this.scanMinHeight, this.scanMaxHeight, this.stateBlockTracker.getChunkEntries(concurrentValue), true, sectionZeroed, sectionStatuss
          );
@@ -1068,7 +1068,7 @@ public class ChunkFinder extends Module {
                for (int i = -1; i <= 1; i++) {
                   for (int j = -1; j <= 1; j++) {
                      if (i != 0 || j != 0) {
-                        ChunkPos blockPos = new ChunkPos(totalPriceData.x + i, totalPriceData.z + j);
+                        ChunkPos blockPos = new ChunkPos(totalPriceData.x() + i, totalPriceData.z() + j);
                         if (hashMap.containsKey(blockPos) && hashSet.add(blockPos)) {
                            arrayDeque.add(blockPos);
                         }

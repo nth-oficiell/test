@@ -61,7 +61,6 @@ public final class QuaternionfRotateMatrixclient {
                }
 
                Vector3f vector3f = new Vector3f(0.0F, matrixBuildEntityState.boundingBoxHeight / 2.0F, 0.0F);
-               context.submitEntityRenderState(matrixBuildEntityState, max5, vector3f, rotateZ, rotateX, matrixclientScaleValue + 2, editValue + 2, matrixclientScaleValue + releaseRightLimit - 2, editValue + n4 - 2);
             } catch (Exception e) {
             } finally {
                SkinProtect.matrixclientValue = matrixclientValue2;

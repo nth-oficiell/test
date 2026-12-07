@@ -525,14 +525,14 @@ public class SpawnerFinder extends Module {
                this.handleIntegerYinclusive(chunk);
             }
 
-            long spawnerFinderValue = SpawnerTimeUtils.getTimeForInt(world.getPos().x, world.getPos().z);
+            long spawnerFinderValue = SpawnerTimeUtils.getTimeForInt(world.getPos().x(), world.getPos().z());
             this.forgetRememberedSet.remove(spawnerFinderValue);
             this.chunkClampedPriorityQueueHel.canPriorityQueue(spawnerFinderValue);
          }
       });
       ClientChunkEvents.CHUNK_UNLOAD.register((Unload)(chunk, world) -> {
          if (this.isEnabled() && chunk == this.world) {
-            long timeForInt = SpawnerTimeUtils.getTimeForInt(world.getPos().x, world.getPos().z);
+            long timeForInt = SpawnerTimeUtils.getTimeForInt(world.getPos().x(), world.getPos().z());
             this.chunkClampedPriorityQueueHel.canPriorityQueueForLong(timeForInt);
             this.forgetRememberedSet.remove(timeForInt);
             this.iIiRememberedSpawner.handleRememberedFlag(timeForInt);

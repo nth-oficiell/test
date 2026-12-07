@@ -47,9 +47,7 @@ public final class CrafterToggledUtils {
          } else {
             int enabledSlot = getEnabledSlot(crafterScreenHandler, presets.mask());
             if (instance.player != null) {
-               instance.player
-                  .displayClientMessage(
-                     Component.literal(
+               com.matrix.client.compat.CompatMessages.send(instance.player, Component.literal(
                         "\u00a7b[CrafterPresets]\u00a7r loaded '"
                            + presets.name()
                            + "' "
@@ -60,8 +58,7 @@ public final class CrafterToggledUtils {
                            + (enabledSlot == 1 ? "" : "s")
                            + " toggled)"
                      ),
-                     true
-                  );
+                     true);
             }
          }
       }

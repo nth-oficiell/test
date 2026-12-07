@@ -1027,7 +1027,7 @@ public final class MatrixSegoeUtils {
          graphics2D.setColor(color);
          if (face == null) {
             graphics2D.setFont(this.getDeriveFont());
-            graphics2D.text(floatsText, (float)floatsValue5, (float)floatsValue4);
+            graphics2D.drawString(floatsText, (float)floatsValue5, (float)floatsValue4);
          } else {
             AffineTransform transform = graphics2D.getTransform();
             double seconds = this.amount2 / 1000.0;

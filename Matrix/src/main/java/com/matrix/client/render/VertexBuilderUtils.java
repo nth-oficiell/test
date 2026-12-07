@@ -22,7 +22,7 @@ import org.joml.Vector3f;
 
 public final class VertexBuilderUtils {
    private static final ByteBufferBuilder BUFFER_ALLOCATOR = new ByteBufferBuilder(2097152);
-   public static final RenderPipeline vertexBuilderRenderPipeline = RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
+   public static final RenderPipeline vertexBuilderRenderPipeline = com.matrix.client.compat.PipelineBuilder.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
       .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/esp_filled"))
       .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, Mode.QUADS)
       
@@ -32,7 +32,7 @@ public final class VertexBuilderUtils {
       .build();
    private static double z;
    private static double y;
-   public static final RenderPipeline build = RenderPipeline.builder(RenderPipelines.LINES_SNIPPET)
+   public static final RenderPipeline build = com.matrix.client.compat.PipelineBuilder.builder(RenderPipelines.LINES_SNIPPET)
       .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/esp_lines"))
       
       .withCull(false)
@@ -40,7 +40,7 @@ public final class VertexBuilderUtils {
       .withDepthWrite(false)
       .build();
    private static boolean vertexBuilderActive;
-   public static final RenderPipeline renderPipeline = RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
+   public static final RenderPipeline renderPipeline = com.matrix.client.compat.PipelineBuilder.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
       .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/filled_depth"))
       .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, Mode.QUADS)
       
@@ -48,7 +48,7 @@ public final class VertexBuilderUtils {
       
       .withDepthWrite(false)
       .build();
-   public static final RenderPipeline PARTICLE_GLOW_PIPELINE = RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
+   public static final RenderPipeline PARTICLE_GLOW_PIPELINE = com.matrix.client.compat.PipelineBuilder.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
       .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/particle_glow"))
       .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, Mode.TRIANGLES)
       
@@ -56,7 +56,7 @@ public final class VertexBuilderUtils {
       
       .withDepthWrite(false)
       .build();
-   public static final RenderPipeline PARTICLE_GLOW_DEPTH_PIPELINE = RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
+   public static final RenderPipeline PARTICLE_GLOW_DEPTH_PIPELINE = com.matrix.client.compat.PipelineBuilder.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
       .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/particle_glow_depth"))
       .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, Mode.TRIANGLES)
       

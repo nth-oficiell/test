@@ -67,7 +67,7 @@ public class MatrixLicense extends Screen implements ScreenGuiApi, GuiClickApi {
       }
 
       if (!(instance.screen instanceof ScreenGuiApi)) {
-         instance.resizeDisplay();
+         instance.getWindow().resetIsResized();
       }
    }
 
@@ -75,7 +75,7 @@ public class MatrixLicense extends Screen implements ScreenGuiApi, GuiClickApi {
    protected void init() {
       if (!this.licenseMatrixFlag) {
          this.licenseMatrixFlag = true;
-         Minecraft.getInstance().resizeDisplay();
+         Minecraft.getInstance().getWindow().resetIsResized();
       } else {
          super.init();
       }
@@ -492,7 +492,7 @@ public class MatrixLicense extends Screen implements ScreenGuiApi, GuiClickApi {
    }
 
    @Override
-   public void render(GuiGraphicsExtractor context, int matrixLicenseValue, int matrixLicenseValue2, float matrixLicenseValue3) {
+   public void extractRenderState(GuiGraphicsExtractor context, int matrixLicenseValue, int matrixLicenseValue2, float matrixLicenseValue3) {
       MatrixClearUtils.updateTimeAmount();
       MatrixEspUtils.updateFlagTime();
       MatrixClient.fontManager.setMatrixStack(this.matrixStack);
@@ -557,7 +557,7 @@ public class MatrixLicense extends Screen implements ScreenGuiApi, GuiClickApi {
                MatrixStackUtilsAmount.renderPopMatrices(context, translatePush);
             }
 
-            super.render(context, matrixLicenseValue, matrixLicenseValue2, matrixLicenseValue3);
+            super.extractRenderState(context, matrixLicenseValue, matrixLicenseValue2, matrixLicenseValue3);
          }
       }
    }
@@ -704,10 +704,6 @@ public class MatrixLicense extends Screen implements ScreenGuiApi, GuiClickApi {
          0.82F,
          matrixLicenseValue3
       );
-   }
-
-   @Override
-   public void renderBackground(GuiGraphicsExtractor context, int backgroundValue, int backgroundValue2, float backgroundValue3) {
    }
 
    @Override

@@ -95,7 +95,7 @@ public class KnockbackDelay extends Module implements DisconnectMultiplayerHandl
 
    private static boolean canKnockbackEntity(Packet<?> packet, int knockbackEntityValue) {
       return packet instanceof ClientboundSetEntityMotionPacket entityVelocityUpdateS2CPacke
-         ? entityVelocityUpdateS2CPacke.getId() == knockbackEntityValue
+         ? entityVelocityUpdateS2CPacke.id() == knockbackEntityValue
          : packet instanceof ClientboundExplodePacket explosionS2CPacket && explosionS2CPacket.playerKnockback().isPresent();
    }
 

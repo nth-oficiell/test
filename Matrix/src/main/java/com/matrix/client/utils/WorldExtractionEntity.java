@@ -32,17 +32,6 @@ public final class WorldExtractionEntity extends RemotePlayer {
       this.world = world2;
    }
 
-   private static void handleRenderCamera(WorldExtractionContext worldExtractionContext) {
-      WorldExtractionEntity instance2Inventory2 = instance2Inventory;
-      if (instance2Inventory2 != null && !DirExtractionUtils.isFlag() && worldExtractionContext.world() == instance2Inventory2.world) {
-         EntityRenderDispatcher entityRenderDispatcher = Minecraft.getInstance().getEntityRenderDispatcher();
-         Vec3 cameraPos = worldExtractionContext.camera().position();
-         if (entityRenderDispatcher.shouldRender(instance2Inventory2, worldExtractionContext.frustum(), cameraPos.x, cameraPos.y, cameraPos.z)) {
-            worldExtractionContext.worldState().entityRenderStates.add(entityRenderDispatcher.extractEntity(instance2Inventory2, worldExtractionContext.tickCounter().getGameTimeDeltaPartialTick(true)));
-         }
-      }
-   }
-
    private void handleYawRender(Vec3 vec, float inventoryValue, float pitch2, float lastHeadYaw, float lastBodyYaw) {
       this.snapTo(vec.x, vec.y, vec.z, inventoryValue, pitch2);
       this.xOld = vec.x;
@@ -71,7 +60,6 @@ public final class WorldExtractionEntity extends RemotePlayer {
    private static void updateRegisterExtraction() {
       if (!extractionActive) {
          extractionActive = true;
-         WorldRenderEvents.END_EXTRACTION.register(WorldExtractionEntity::handleRenderCamera);
          ClientPlayConnectionEvents.DISCONNECT.register((Disconnect)(handler, client) -> {
             WorldExtractionEntity instance2Inventory2 = instance2Inventory;
             if (instance2Inventory2 != null) {

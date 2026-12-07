@@ -16,7 +16,7 @@ public class MixinClientPlayNetworkHandlerCombat {
       at = {@At("TAIL")}
    )
    private void matrixSelfVelocity(ClientboundSetEntityMotionPacket entityVelocityUpdateS2CPacke, CallbackInfo callbackInfo) {
-      ClientThreadUtils.handleInstanceThread(entityVelocityUpdateS2CPacke.getId());
+      ClientThreadUtils.handleInstanceThread(entityVelocityUpdateS2CPacke.id());
    }
 
    @Inject(

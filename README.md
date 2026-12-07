@@ -2,14 +2,20 @@
 
 Client utilitaire Minecraft Fabric (1.21.11 ; paste serveur 1.21.11 et 26.2) — **Matrix**.
 
-**Versions de Minecraft** : `1.21.11` est livrée (jar ci-dessous). `26.1`, `26.1.2`, `26.2` et `26.3` sont annoncées dans le manifeste et sur la page en **port en cours** : aucun jar n'est proposé pour ces versions tant qu'elles ne compilent pas (voir « Portage 26.x » plus bas).
+**Versions de Minecraft** : `1.21.11` est livrée (jar ci-dessous). `26.1.2` compile désormais (build expérimental 2.1.34, voir plus bas) mais n'a **pas été lancé en jeu**. `26.1`, `26.2` et `26.3` sont annoncées dans le manifeste et sur la page en **port en cours** : aucun jar n'est proposé pour ces versions tant qu'elles ne compilent pas (voir « Portage 26.x » plus bas).
 
 ## Contenu
 - `dist/matrix-client-2.1.33-mc1.21.11.jar` — le mod compilé, prêt à mettre dans `.minecraft/mods`
+- `dist/matrix-client-2.1.34-mc26.1.2.jar` — build **expérimental** 26.1.2 qui compile (rendu maison partiellement coupé, mixins non portés, non testé en jeu)
 - `dist/AuxCore-2.7.10.jar` — le plugin serveur Paper 1.21.11/26.2 (détection + ban + paste op + TPS ; s'affiche `AuxCore` dans `/plugins`)
 - `dist/AuxCoreFabric-1.2.4.jar` — le même détecteur en **mod serveur Fabric 1.21.11** (détection + ban + TPS + paste serveur + deux commandes réservées, noms non documentés ; s'affiche `AuxCore` côté Fabric)
 - ⚠️ Supprime l'ancien `vortex-client-2.0.1.jar` de `.minecraft/mods` (l'addon donutlarp original n'est pas requis, tout est intégré)
 - `Matrix/` — sources complètes (Gradle / Fabric Loom)
+
+## Changements (2.1.34) — build expérimental 26.1.2
+- **La compilation 26.1.2 passe** : `./gradlew compileJava` puis `./gradlew jar` terminent sans erreur (Java 25, Loom 1.18.4 non remappant, Fabric API 0.155.4+26.1.2). Le jar est `dist/matrix-client-2.1.34-mc26.1.2.jar` (SHA-256 `756e93ba92804c50273738d6efffe5c00286000d8df3f42d2a0af84b0412112a`), `fabric.mod.json` annonce `2.1.34`, `minecraft ~26.1.2`, `java >=25`, mixins `JAVA_25` et plus de `refmap` (26.x n'a plus de mappings).
+- **Ce qui a été coupé pour y arriver** : le maillage de blocs et les pipelines maison (`BlockBuffer`, `BakedQuadUtils`, `AmbBaked`, `HashOpenSchem`, `GhostBuilderUtils`), l'aperçu 3D de schéma (`PreviewSchematic` devient un écran d'attente), le NodeUp des fantômes/schémas, l'overlay Block Wave, l'eau réaliste, le Xray par modèle de bloc, le buffer de projection (`PerspectiveProjectionMatrixBuffer` compat), et les mixins `GlCommandEncoder`, `Lightmap` et Debug HUD qui n'existent plus. Ces features ne dessinent donc plus rien (ou sont no-op) ; le reste du client (modules, HUD, menus, combat, bots) compile.
+- **Limite honnête, à lire avant de lancer** : le jar n'a **pas été démarré en jeu** ici (pas de Minecraft ni de GPU). Les 102 mixins portent encore des cibles Yarn/intermédiaires de 1.21 (`method_…`, `class_…`, `field_…`) ; sans refmap 26.x elles ne se résoudront pas telles quelles, donc des erreurs d'injection au lancement sont à prévoir avant que ce build soit jouable. Ne pas publier ni annoncer ce jar dans `update.json` tant que ce portage des mixins et un essai en jeu n'ont pas été faits.
 
 ## Changements (2.1.33)
 - **La version du mod est enfin la bonne** : `fabric.mod.json` portait `"version": "2.1.27"` en dur, donc **chaque jar de 2.1.28 à 2.1.32 s'annonçait 2.1.27**. L'updater lisait cette valeur (`getCurrentVersion()`), revoyait 2.1.32 comme une nouveauté à chaque session et le serveur recevait une version fausse. Le fichier contient maintenant `"version": "${version}"`, remplacé au build par la valeur de `gradle.properties` ; `processResources` échoue si la valeur finale ne correspond pas, et `updateManifest` relit le `fabric.mod.json` du jar avant de publier et refuse un jar dont la version ne correspond pas à celle du manifeste.
@@ -42,6 +48,7 @@ Le portage a été réellement tenté, pas seulement estimé. Résultats reprodu
 - **Build 26.x sans mappings** : plugin `net.fabricmc.fabric-loom` (1.18.4 ; le 1.19.7 exige Gradle ≥ 9.8 alors que le wrapper est en 9.7.1), `minecraft com.mojang:minecraft:<version>`, `implementation` pour loader et Fabric API, plus de `remapJar`. La configuration passe, la compilation démarre : **1 398 erreurs en 26.1.2** (loader 0.19.5, Fabric API 0.155.4+26.1.2) et **3 463 erreurs en 26.3** (loader 0.20.1, Fabric API 0.169.0+26.3).
 - **Pourquoi ce n'est pas un simple changement de version** : en 26.x la classe `GuiGraphics` **n'existe plus** (pic à 1 424 références dans ce client) et le rendu passe sur une nouvelle pile (`com.mojang.renderpearl.*` : `RenderPipeline`, `GpuBuffer`, `GpuTextureView`, `CommandEncoder`, `RenderPass`…). Côté Fabric API, `WorldRenderEvents` et `HudRenderCallback` ont disparu. Les erreurs restantes sont majoritairement la couche de rendu maison (HUD, ESP, menus, shaders) à réécrire, plus des changements mécaniques (`ClickType` → `ClickAction`, `ChunkPos.x/z` privés, `swing`, `InputConstants.isKeyDown`).
 - **Conclusion honnête** : les quatre builds 26.x demandent un portage du renderer, pas une bascule de `gradle.properties`. Le manifeste les annonce en `porting` pour que la page et l'updater ne promettent jamais un fichier inexistant ; dès qu'un build passe, il suffit de compiler avec `minecraft_version=<version>` pour que la tâche `updateManifest` le marque `ready`.
+- **Mise à jour (2.1.34)** : 26.1.2 compile et produit un jar (voir « Changements (2.1.34) »), au prix de la coupe du rendu maison listée ci-dessus. Ce n'est pas une livraison : les mixins gardent leurs cibles 1.21 et aucun essai en jeu n'a été possible ici.
 
 ## Changements (2.1.27)
 - **`SafeWalk`** (Movement) : sneak automatique quand le bloc devant toi n'a plus de sol dessous (bridging, bord de falaise). Il ne relâche que la touche qu'il a enfoncée lui-même, un sneak que tu maintiens n'est pas touché. Option `Only When Moving`.

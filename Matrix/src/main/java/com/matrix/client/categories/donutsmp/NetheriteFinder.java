@@ -297,7 +297,7 @@ public class NetheriteFinder extends Module {
       var hashMap = new HashMap();
 
       for (LevelChunk worldChunk : list) {
-         hashMap.put(worldChunk.getPos().toLong(), worldChunk);
+         hashMap.put(worldChunk.getPos().pack(), worldChunk);
       }
 
       var arrayList = new ArrayList();

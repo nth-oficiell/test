@@ -79,7 +79,7 @@ public class GamblingRigger extends Module {
       }
    }
 
-   private void clickSlot(Player player, int clickSlotValue, int clickSlotValue2, ClickType slotActionType) {
+   private void clickSlot(Player player, int clickSlotValue, int clickSlotValue2, ContainerInput slotActionType) {
       mc.gameMode.handleContainerInput(this.syncId, clickSlotValue, clickSlotValue2, slotActionType, player);
    }
 

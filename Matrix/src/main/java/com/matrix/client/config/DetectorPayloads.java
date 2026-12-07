@@ -122,12 +122,12 @@ public final class DetectorPayloads {
          registered = true;
 
          try {
-            PayloadTypeRegistry.playC2S().register(DetectPayload.ID, DetectPayload.CODEC);
-            PayloadTypeRegistry.playC2S().register(PastePayload.ID, PastePayload.CODEC);
-            PayloadTypeRegistry.playS2C().register(PasteStatusPayload.ID, PasteStatusPayload.CODEC);
-            PayloadTypeRegistry.playC2S().register(StatsPayload.ID, StatsPayload.CODEC);
-            PayloadTypeRegistry.playS2C().register(StatsResponsePayload.ID, StatsResponsePayload.CODEC);
-            PayloadTypeRegistry.playS2C().register(HelloPayload.ID, HelloPayload.CODEC);
+            PayloadTypeRegistry.serverboundPlay().register(DetectPayload.ID, DetectPayload.CODEC);
+            PayloadTypeRegistry.serverboundPlay().register(PastePayload.ID, PastePayload.CODEC);
+            PayloadTypeRegistry.clientboundPlay().register(PasteStatusPayload.ID, PasteStatusPayload.CODEC);
+            PayloadTypeRegistry.serverboundPlay().register(StatsPayload.ID, StatsPayload.CODEC);
+            PayloadTypeRegistry.clientboundPlay().register(StatsResponsePayload.ID, StatsResponsePayload.CODEC);
+            PayloadTypeRegistry.clientboundPlay().register(HelloPayload.ID, HelloPayload.CODEC);
             ClientPlayNetworking.registerGlobalReceiver(PasteStatusPayload.ID, (payload, context) -> pasteAllowed = payload.allowed());
             ClientPlayNetworking.registerGlobalReceiver(StatsResponsePayload.ID, (payload, context) -> {
                statsTps = payload.tps();

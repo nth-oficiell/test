@@ -1,5 +1,9 @@
 package com.matrix.client;
 
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+
 import com.matrix.client.categories.misc.UpdateChecker;
 import com.matrix.client.categories.settings.PinLock;
 import com.matrix.client.config.ConfigSetting;
@@ -35,14 +39,12 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.EndTic
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.StartTick;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.Disconnect;
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import com.matrix.client.compat.WorldRenderEvents;
 import com.matrix.client.compat.WorldRenderEvents.AfterEntities;
 import com.matrix.client.compat.WorldRenderEvents.EndExtraction;
 import com.matrix.client.compat.WorldRenderEvents.StartMain;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AfterInit;
-import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AfterRender;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents.AllowMouseClick;
 import net.minecraft.client.Minecraft;
@@ -172,7 +174,7 @@ public class MatrixClient implements ClientModInitializer {
             Minecraft instance = Minecraft.getInstance();
             if (instance.level != null && instance.player != null) {
                float tickProgress = instance.getDeltaTracker().getGameTimeDeltaPartialTick(false);
-               QueueCommand queueCommand = new QueueCommand(context.matrices(), new Matrix4f(), tickProgress);
+               QueueCommand queueCommand = new QueueCommand(new PoseStack(), new Matrix4f(), tickProgress);
                queueCommand.commandQueue = context.commandQueue();
                ModuleRegistry.dispatchRender3D(queueCommand);
             }
@@ -183,7 +185,6 @@ public class MatrixClient implements ClientModInitializer {
             GamblingRigger gamblingRigger = (GamblingRigger)ModuleRegistry.getModule(GamblingRigger.class);
             if (gamblingRigger != null) {
                FillDraw fillDraw = new FillDraw(generic3x3ContainerScreen, gamblingRigger);
-               ScreenEvents.afterRender(client).register((AfterRender)(screen2, context2, ctx, initializeClientValue, panel) -> fillDraw.renderGamblingRigger(context2, ctx, initializeClientValue));
                ScreenMouseEvents.allowMouseClick(client).register((AllowMouseClick)(screen3, panel) -> !fillDraw.canGamblingRigger(panel.x(), panel.y(), panel.button()));
             }
          }
@@ -264,7 +265,7 @@ public class MatrixClient implements ClientModInitializer {
                }
             }
          );
-      HudRenderCallback.EVENT.register((HudRenderCallback)(tick, ctx) -> {
+      HudElementRegistry.addLast(net.minecraft.resources.Identifier.fromNamespaceAndPath("matrixclient", "matrix_hud"), (ctx, tick) -> {
          if (!DirExtractionUtils.isFlag()) {
             Utils170.update();
             if (MatrixEspUtils.isFlag()) {
@@ -278,18 +279,18 @@ public class MatrixClient implements ClientModInitializer {
             try {
                boolean initializeClientFlag3 = ShowHUD.isFlag();
                if (!initializeClientFlag3) {
-                  DisabledEnabled.getInstance().renderScaledWindow(tick);
+                  DisabledEnabled.getInstance().renderScaledWindow(ctx);
                }
 
                if (ModuleRegistry.getModule(ShowHUD.class) instanceof ShowHUD showHUD) {
-                  showHUD.renderScaledMatrices(tick);
+                  showHUD.renderScaledMatrices(ctx);
                }
 
                if (initializeClientFlag3) {
-                  DisabledEnabled.getInstance().renderScaledWindow(tick);
+                  DisabledEnabled.getInstance().renderScaledWindow(ctx);
                }
 
-               AcBanner.renderScaledWindow(tick);
+               AcBanner.renderScaledWindow(ctx);
             } finally {
                MatrixRoundedUtils.updateBufferCloseCount();
             }

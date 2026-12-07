@@ -10,7 +10,7 @@ public class TimeChanger extends Module {
    @Override
    public void onReset() {
       if (mc.level != null) {
-         mc.level.getLevelData().setDayTime(this.getNoonMidnight());
+         mc.level.setTimeFromServer(this.getNoonMidnight());
       }
    }
 

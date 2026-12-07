@@ -618,7 +618,7 @@ public class HoleESP extends Module {
       ClientChunkEvents.CHUNK_LOAD.register((Load)(chunk, world) -> {
          if (this.isEnabled() && chunk == this.world && !this.renderScanFlag) {
             try {
-               this.handleChunkHash(world.getPos().x, world.getPos().z);
+               this.handleChunkHash(world.getPos().x(), world.getPos().z());
             } catch (Throwable e) {
                this.handleScanRender(e);
             }
@@ -627,7 +627,7 @@ public class HoleESP extends Module {
       ClientChunkEvents.CHUNK_UNLOAD.register((Unload)(chunk, world) -> {
          if (this.isEnabled() && chunk == this.world && !this.renderScanFlag) {
             try {
-               this.handleArrayHash(world.getPos().x, world.getPos().z);
+               this.handleArrayHash(world.getPos().x(), world.getPos().z());
             } catch (Throwable e2) {
                this.handleScanRender(e2);
             }
@@ -702,7 +702,7 @@ public class HoleESP extends Module {
 
          boolean scansFlag;
          try {
-            scansFlag = this.buriedScanner.canBuriedOpen(this.chunkSectionHelper, pos.x, pos.z, this.maxUtils);
+            scansFlag = this.buriedScanner.canBuriedOpen(this.chunkSectionHelper, pos.x(), pos.z(), this.maxUtils);
          } catch (Throwable e) {
             this.handleScanRender(e);
             return;
@@ -713,8 +713,8 @@ public class HoleESP extends Module {
          this.maxScansCount += time;
          if (time > this.scansValue) {
             this.scansValue = time;
-            this.x = pos.x;
-            this.z = pos.z;
+            this.x = pos.x();
+            this.z = pos.z();
             this.holeEspValue = this.buriedScanner.getValue();
             this.hashValue = this.buriedScanner.getBuriedOpenCount();
          }

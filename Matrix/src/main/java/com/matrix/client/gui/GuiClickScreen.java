@@ -33,7 +33,7 @@ public abstract class GuiClickScreen extends Screen implements ScreenGuiApi, Gui
    }
 
    @Override
-   public void render(GuiGraphicsExtractor context, int guiClickValue, int guiClickValue2, float guiValue) {
+   public void extractRenderState(GuiGraphicsExtractor context, int guiClickValue, int guiClickValue2, float guiValue) {
       if (!this.screenClientActive && !this.guiActive) {
          this.handleRenderGui(guiValue);
          MatrixClient.fontManager.setMatrixStack(this.matrixStack);
@@ -82,7 +82,7 @@ public abstract class GuiClickScreen extends Screen implements ScreenGuiApi, Gui
 
    @Override
    public boolean charTyped(CharacterEvent charInput) {
-      return this.previewRail.isFlag() && this.canMatrixStack(charInput.codepoint(), charInput.modifiers()) ? true : super.charTyped(charInput);
+      return this.previewRail.isFlag() && this.canMatrixStack(charInput.codepoint(), 0) ? true : super.charTyped(charInput);
    }
 
    @Override
@@ -112,7 +112,7 @@ public abstract class GuiClickScreen extends Screen implements ScreenGuiApi, Gui
             }
 
             this.guiRenderState.reset();
-            this.currentScreen.render(this.drawContext, -10000, -10000, guiValue);
+            this.currentScreen.extractRenderState(this.drawContext, -10000, -10000, guiValue);
          } catch (Throwable e) {
             this.handleContextDraw(e);
          } finally {
@@ -121,10 +121,6 @@ public abstract class GuiClickScreen extends Screen implements ScreenGuiApi, Gui
             MatrixRoundedUtils.panelOverlayAmount = 1.0F;
          }
       }
-   }
-
-   @Override
-   public void renderBackground(GuiGraphicsExtractor context, int backgroundValue, int backgroundValue2, float backgroundValue3) {
    }
 
    private void updateScreenClient() {
@@ -187,7 +183,7 @@ public abstract class GuiClickScreen extends Screen implements ScreenGuiApi, Gui
          Window window = client.getWindow();
          int calculateScaleFactor = window.calculateScale(client.options.guiScale().get(), client.isEnforceUnicode());
          if (calculateScaleFactor != window.getGuiScale()) {
-            client.resizeDisplay();
+            client.getWindow().resetIsResized();
          }
       }
    }
@@ -205,7 +201,7 @@ public abstract class GuiClickScreen extends Screen implements ScreenGuiApi, Gui
       if (!this.hasInitialized) {
          this.hasInitialized = true;
          if (this.getScaleFactor() != this.minecraft.getWindow().getGuiScale()) {
-            this.minecraft.resizeDisplay();
+            this.minecraft.getWindow().resetIsResized();
             return;
          }
       }

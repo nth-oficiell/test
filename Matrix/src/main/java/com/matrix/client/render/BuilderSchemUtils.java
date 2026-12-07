@@ -16,7 +16,7 @@ public final class BuilderSchemUtils {
       getVertexFormat("translucent").withShaderDefine("ALPHA_CUTOUT", 0.01F).withDepthWrite(false).build()
    );
    public static final RenderPipeline register = RenderPipelines.register(
-      RenderPipeline.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
+      com.matrix.client.compat.PipelineBuilder.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
          .withLocation(getIdentifier("overlay_quads_through"))
          .withVertexShader(getIdentifierForString("matrix_schem_overlay"))
          .withFragmentShader(getIdentifierForString("matrix_schem_overlay"))
@@ -29,7 +29,7 @@ public final class BuilderSchemUtils {
          .build()
    );
    public static final RenderPipeline renderPipeline = RenderPipelines.register(
-      RenderPipeline.builder(RenderPipelines.LINES_SNIPPET)
+      com.matrix.client.compat.PipelineBuilder.builder(RenderPipelines.LINES_SNIPPET)
          .withLocation(getIdentifier("outline_through"))
          
          .withCull(false)
@@ -53,7 +53,7 @@ public final class BuilderSchemUtils {
    }
 
    private static PipelineBuilder getVertexFormat(String vertexFormatText) {
-      return RenderPipeline.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
+      return com.matrix.client.compat.PipelineBuilder.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
          .withLocation(getIdentifier(vertexFormatText))
          .withVertexShader(getIdentifierForString("matrix_schem_lit"))
          .withFragmentShader(getIdentifierForString("matrix_schem_lit"))

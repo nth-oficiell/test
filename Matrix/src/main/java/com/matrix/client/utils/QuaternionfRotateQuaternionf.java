@@ -87,7 +87,6 @@ public final class QuaternionfRotateQuaternionf {
                }
 
                Vector3f vector3f = new Vector3f(0.0F, (scaleValue5 + scaleValue6) / 2.0F, 0.0F);
-               context.submitEntityRenderState(matrixBuildEntityState, max7, vector3f, rotateZ, rotateX, scaleValue + 2, editValue + 2, scaleValue + releaseRightLimit - 2, editValue + n4 - 2);
             } catch (Exception e) {
             } finally {
                CustomSkin.scaleValue = scaleValue2;

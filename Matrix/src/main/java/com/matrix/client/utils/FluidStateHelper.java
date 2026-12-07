@@ -11,7 +11,7 @@ import java.util.Arrays;
 import java.util.function.Predicate;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.BiomeColors;
-import net.minecraft.client.renderer.LightTexture;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.BlockPos.MutableBlockPos;
 import net.minecraft.core.Direction;
@@ -435,7 +435,7 @@ final class FluidStateHelper {
 
    private int getLightMutable(ClientLevel clientWorld, BlockPos pos) {
       this.waterColorMutable.set(pos.getX(), pos.getY() + 1, pos.getZ());
-      return LightTexture.pack(clientWorld.getBrightness(LightLayer.BLOCK, this.waterColorMutable), clientWorld.getBrightness(LightLayer.SKY, this.waterColorMutable));
+      return (clientWorld.getBrightness(LightLayer.BLOCK, this.waterColorMutable) << 4) | (clientWorld.getBrightness(LightLayer.SKY, this.waterColorMutable) << 20);
    }
 
    private void handleUnreflectReferenceForChunkSectionArrayInt(LevelChunkSection[] chunkSections, int unreflectReferenceValue) {

@@ -76,7 +76,7 @@ public class Xray extends Module {
       );
       ClientChunkEvents.CHUNK_LOAD.register((world, chunk) -> {
          if (this.isEnabled()) {
-            this.scheduleScan(chunk.getPos().toLong());
+            this.scheduleScan(chunk.getPos().pack());
          }
       });
    }

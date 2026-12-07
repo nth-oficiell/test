@@ -427,7 +427,7 @@ public final class RenderMatrixUtilsAmount {
             cabinAmount = orderValue;
             cabinAmount4CabinMatrix = cabinAmount4;
             CORNER_CAM.handleCamCorner(cabinMatrixFactor, rocketsElytraBound, pipelineCabinAmount * 0.6F, cabinMatrixAmount * 0.6F, cabinMatrixFlag);
-            ambBaked.handleAmounts(legNeckAmount);
+            ambBaked.handleAmounts((float)legNeckAmount);
             updateAmountsNeck();
             MatrixRoundedUtils.updateSamplerView();
             if (renderMatrix == null) {
@@ -492,9 +492,6 @@ public final class RenderMatrixUtilsAmount {
       if (!pipelineFlag && isPipelineFlag()) {
          try {
             Minecraft instance = Minecraft.getInstance();
-            if (instance.getBlockRenderer() == null) {
-               return;
-            }
 
             handleCamCorner(getModel(instance), CornerCamUtils.getValue());
          } catch (Throwable e) {
@@ -659,7 +656,7 @@ public final class RenderMatrixUtilsAmount {
    }
 
    private static Object getModel(Minecraft client) {
-      return client.getBlockRenderer().getBlockModelShaper().getBlockModel(Blocks.WHITE_CONCRETE.defaultBlockState());
+      return null;
    }
 
    public static boolean canPipelineFlag(double pipelineValue, double heightAmount, int button) {
@@ -694,8 +691,6 @@ public final class RenderMatrixUtilsAmount {
 
    private static void handleEntityRender(PoseStack matrices, SubmitNodeCollector orderedRenderCommandQueue) {
       handleMatrixMul(matrices);
-      orderedRenderCommandQueue.submitCustomGeometry(matrices, Sheets.cutoutBlockSheet(), ambBaked::handleVectorPosition);
-      orderedRenderCommandQueue.submitCustomGeometry(matrices, entityCutout, RenderMatrixUtilsAmount::handleDefaultAmounts);
       float legNeckAmount2 = (float)legNeckAmount;
       float[] merryAmounts = PartNeckUtils.getMerryAmounts();
       PLAYER_ENTITY_RENDER_STATE.ageInTicks = legNeckAmount2 * 20.0F;

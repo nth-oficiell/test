@@ -134,7 +134,7 @@ public final class StackEmptyUtilsAbilities {
             return true;
          } else {
             ItemContainerContents containerComponent = stack.get(DataComponents.CONTAINER);
-            if (containerComponent != null && containerComponent.nonEmptyStream().findAny().isPresent()) {
+            if (containerComponent != null && containerComponent.nonEmptyItems().iterator().hasNext()) {
                return true;
             } else {
                BundleContents bundleContentsComponent = stack.get(DataComponents.BUNDLE_CONTENTS);

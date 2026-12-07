@@ -35,7 +35,7 @@ import net.minecraft.world.level.block.CopperGolemStatueBlock;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.DetectorRailBlock;
 import net.minecraft.world.level.block.DoorBlock;
-import net.minecraft.world.level.block.FarmBlock;
+import net.minecraft.world.level.block.FarmlandBlock;
 import net.minecraft.world.level.block.FenceBlock;
 import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.HopperBlock;
@@ -563,7 +563,7 @@ public final class BrickStoneUtils {
          if (utilityTable != null) {
             return utilityTable;
          } else {
-            BrickStoneUtils.Info farm = getFarmBlockInfo(block);
+            BrickStoneUtils.Info farm = getFarmlandBlockInfo(block);
             if (farm != null) {
                return farm;
             } else if (block == Blocks.MOSS_BLOCK
@@ -584,8 +584,8 @@ public final class BrickStoneUtils {
       }
    }
 
-   private static BrickStoneUtils.Info getFarmBlockInfo(Block block) {
-      if (block instanceof FarmBlock) {
+   private static BrickStoneUtils.Info getFarmlandBlockInfo(Block block) {
+      if (block instanceof FarmlandBlock) {
          return infoOf(ExcavationCraftedType.FARM, 1, 101);
       } else if (block instanceof CropBlock || block instanceof PitcherCropBlock) {
          return new BrickStoneUtils.Info(ExcavationCraftedType.FARM, 1, 0, 0, 102, 21);

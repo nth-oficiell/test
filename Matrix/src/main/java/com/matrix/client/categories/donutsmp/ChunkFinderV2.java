@@ -1885,8 +1885,8 @@ public class ChunkFinderV2 extends Module {
       void resetAround(LevelChunk worldChunk) {
          Arrays.fill(this.chunkSections, null);
          Arrays.fill(this.chunkLoaded, false);
-         this.originChunkX = worldChunk.getPos().x - 4;
-         this.originChunkZ = worldChunk.getPos().z - 4;
+         this.originChunkX = worldChunk.getPos().x() - 4;
+         this.originChunkZ = worldChunk.getPos().z() - 4;
          this.bottomY = worldChunk.getMinY();
          byte index = 40;
          this.chunkSections[index] = worldChunk.getSections();

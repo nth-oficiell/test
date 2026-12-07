@@ -670,7 +670,7 @@ public class NameTags extends Module {
          try {
             matrices.translate(matrixPopValue, matrixPopValue2);
             matrices.scale(matrixPopValue3 / 16.0F, matrixPopValue3 / 16.0F);
-            context.renderItem(stack2, 0, 0);
+            context.item(stack2, 0, 0);
          } finally {
             matrices.popMatrix();
          }

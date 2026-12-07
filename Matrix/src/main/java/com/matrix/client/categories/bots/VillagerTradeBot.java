@@ -3366,9 +3366,9 @@ public class VillagerTradeBot extends Module {
    }
 
    private void interactWithEntity(Entity entity, EntityHitResult entityHitResult) {
-      InteractionResult interactEntityAtLocation = mc.gameMode.interactAt(mc.player, entity, entityHitResult, InteractionHand.MAIN_HAND);
+      InteractionResult interactEntityAtLocation = mc.gameMode.interact(mc.player, entity, entityHitResult, InteractionHand.MAIN_HAND);
       if (!interactEntityAtLocation.consumesAction()) {
-         interactEntityAtLocation = mc.gameMode.interact(mc.player, entity, InteractionHand.MAIN_HAND);
+         interactEntityAtLocation = mc.gameMode.interact(mc.player, entity, entityHitResult, InteractionHand.MAIN_HAND);
       }
 
       if (interactEntityAtLocation instanceof Success success && success.swingSource() == SwingSource.CLIENT) {

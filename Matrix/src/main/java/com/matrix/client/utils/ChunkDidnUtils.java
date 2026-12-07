@@ -24,8 +24,8 @@ public final class ChunkDidnUtils {
       ChunkPos chunkPos2 = new ChunkPos(chunkPos.x() - filterValue, chunkPos.z() - filterValue);
       ChunkPos chunkPos3 = new ChunkPos(chunkPos.x() + filterValue, chunkPos.z() + filterValue);
       return Stream.<ChunkPos>iterate(chunkPos2, min -> {
-            int var3x = min.x;
-            int var4x = min.z;
+            int var3x = min.x();
+            int var4x = min.z();
             if (++var3x > chunkPos3.x()) {
                var3x = chunkPos2.x();
                var4x++;

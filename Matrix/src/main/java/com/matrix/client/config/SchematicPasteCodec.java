@@ -134,16 +134,16 @@ public final class SchematicPasteCodec {
 
    public static String blockStateText(BlockState state) {
       StringBuilder builder = new StringBuilder(BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString());
-      Map<Property<?>, Comparable<?>> entries = state.getValues();
+      java.util.List<Property<?>> entries = new java.util.ArrayList<>(state.getProperties());
       if (!entries.isEmpty()) {
          builder.append('[');
          boolean first = true;
-         for (Map.Entry<Property<?>, Comparable<?>> entry : entries.entrySet()) {
+         for (Property<?> entry : entries) {
             if (!first) {
                builder.append(',');
             }
             first = false;
-            builder.append(entry.getKey().getName()).append('=').append(propertyValueName(entry.getKey(), entry.getValue()));
+            builder.append(entry.getName()).append('=').append(propertyValueName(entry, state.getValue((Property)entry)));
          }
          builder.append(']');
       }

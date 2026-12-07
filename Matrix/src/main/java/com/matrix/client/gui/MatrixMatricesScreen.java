@@ -303,10 +303,6 @@ public class MatrixMatricesScreen extends Screen implements ScreenGuiApi, GuiCli
       this.pendingRelayout = true;
    }
 
-   @Override
-   public void renderBackground(GuiGraphicsExtractor context, int backgroundValue, int backgroundValue2, float backgroundValue3) {
-   }
-
    private void updateMax() {
       this.handleClientMatrix(BetaListening.getAmount(this.animatedScrollOffset));
    }
@@ -351,7 +347,7 @@ public class MatrixMatricesScreen extends Screen implements ScreenGuiApi, GuiCli
 
    private void updateResolutionChanged() {
       super.onClose();
-      Module.mc.resizeDisplay();
+      Module.mc.getWindow().resetIsResized();
    }
 
    private int[] getAmountMax(int matrixMatricesValue, int matrixMatricesValue2, int constValue, int matrixMatricesValue4) {
@@ -379,7 +375,7 @@ public class MatrixMatricesScreen extends Screen implements ScreenGuiApi, GuiCli
          return true;
       } else {
          char codepoint = (char)charInput.codepoint();
-         int modifiers = charInput.modifiers();
+         int modifiers = 0;
          if (this.helloTime.getClearIcons().isClearModulesFlag() && this.helloTime.canIconsClear(codepoint, modifiers)) {
             return true;
          } else {
@@ -661,7 +657,7 @@ public class MatrixMatricesScreen extends Screen implements ScreenGuiApi, GuiCli
    protected void init() {
       if (!this.clientMatrixFlag) {
          this.clientMatrixFlag = true;
-         Module.mc.resizeDisplay();
+         Module.mc.getWindow().resetIsResized();
       } else {
          boolean pendingRelayout7 = this.pendingRelayout;
          this.pendingRelayout = false;
@@ -870,7 +866,7 @@ public class MatrixMatricesScreen extends Screen implements ScreenGuiApi, GuiCli
    }
 
    @Override
-   public void render(GuiGraphicsExtractor context, int matrixMatricesValue, int heightValue, float modulesClearValue) {
+   public void extractRenderState(GuiGraphicsExtractor context, int matrixMatricesValue, int heightValue, float modulesClearValue) {
       MatrixRoundedUtils.update();
 
       try {
@@ -1361,7 +1357,7 @@ public class MatrixMatricesScreen extends Screen implements ScreenGuiApi, GuiCli
                ClampMatrixUtils.renderPanelsAmount(context);
             }
 
-            super.render(context, matrixMatricesValue, heightValue, modulesClearValue);
+            super.extractRenderState(context, matrixMatricesValue, heightValue, modulesClearValue);
             if (matrixMatricesFlag) {
                ClampMatrixUtils.updateFlag();
             } else {

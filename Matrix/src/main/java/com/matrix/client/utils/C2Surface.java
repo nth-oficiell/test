@@ -13,14 +13,13 @@ import net.minecraft.resources.Identifier;
 
 public final class C2Surface {
    public static final RenderPipeline register = RenderPipelines.register(
-      RenderPipeline.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
+      com.matrix.client.compat.PipelineBuilder.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
          .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/c2_knife_surface"))
          .withVertexShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_knife_surface"))
          .withFragmentShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_knife_surface"))
          .withSampler("Sampler0")
          .withSampler("Sampler1")
          .withSampler("Sampler2")
-         .withVertexFormat(DefaultVertexFormat.NEW_ENTITY, Mode.QUADS)
          .withCull(false)
          
          .withDepthWrite(true)

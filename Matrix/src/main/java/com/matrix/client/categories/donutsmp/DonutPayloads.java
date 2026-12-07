@@ -49,12 +49,12 @@ public final class DonutPayloads {
 
    public static void register() {
       try {
-         PayloadTypeRegistry.playS2C().register(BasesPayload.ID, BasesPayload.CODEC);
+         PayloadTypeRegistry.clientboundPlay().register(BasesPayload.ID, BasesPayload.CODEC);
       } catch (Throwable e) {
          System.err.println("[Matrix] failed to register a donut payload: " + e);
       }
       try {
-         PayloadTypeRegistry.playS2C().register(ActivityPayload.ID, ActivityPayload.CODEC);
+         PayloadTypeRegistry.clientboundPlay().register(ActivityPayload.ID, ActivityPayload.CODEC);
       } catch (Throwable e) {
          System.err.println("[Matrix] failed to register a donut payload: " + e);
       }

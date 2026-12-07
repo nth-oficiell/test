@@ -106,7 +106,7 @@ public final class ArrivalScreen extends Screen implements GuiClickApi, ScreenGu
    private Button addDrawableChildDrawableCent;
 
    @Override
-   public void render(GuiGraphicsExtractor context, int arrivalScreenValue, int arrivalScreenValue2, float arrivalScreenValue3) {
+   public void extractRenderState(GuiGraphicsExtractor context, int arrivalScreenValue, int arrivalScreenValue2, float arrivalScreenValue3) {
       if (!this.pressedActive) {
          try {
             if (!this.canWidthHeight(context, arrivalScreenValue, arrivalScreenValue2)) {
@@ -128,7 +128,7 @@ public final class ArrivalScreen extends Screen implements GuiClickApi, ScreenGu
          this.renderDrawableCentered(context);
       }
 
-      super.render(context, arrivalScreenValue, arrivalScreenValue2, arrivalScreenValue3);
+      super.extractRenderState(context, arrivalScreenValue, arrivalScreenValue2, arrivalScreenValue3);
    }
 
    private void renderTextsIdentifiers(GuiGraphicsExtractor context, int index, float identifiersValue, float identifiersValue2, float amountFloat) {
@@ -443,10 +443,6 @@ public final class ArrivalScreen extends Screen implements GuiClickApi, ScreenGu
       return MatrixStackUtilsAmount.getAmountForFloat((this.widthHeightAmount - 70.0F - arrivalScreenValue * 38.0F) / 230.0F);
    }
 
-   @Override
-   public void renderBackground(GuiGraphicsExtractor context, int backgroundValue, int backgroundValue2, float backgroundValue3) {
-   }
-
    public TripStats getTripStats() {
       return this.tripStats;
    }
@@ -541,7 +537,7 @@ public final class ArrivalScreen extends Screen implements GuiClickApi, ScreenGu
          Window window = client.getWindow();
          int calculateScaleFactor = window.calculateScale(client.options.guiScale().get(), client.isEnforceUnicode());
          if (calculateScaleFactor != window.getGuiScale()) {
-            client.resizeDisplay();
+            client.getWindow().resetIsResized();
          }
       }
    }
@@ -894,7 +890,7 @@ public final class ArrivalScreen extends Screen implements GuiClickApi, ScreenGu
    protected void init() {
       if (!this.arrivalScreenActive) {
          this.arrivalScreenActive = true;
-         Minecraft.getInstance().resizeDisplay();
+         Minecraft.getInstance().getWindow().resetIsResized();
       } else {
          this.serverTitleFlag = false;
          super.init();

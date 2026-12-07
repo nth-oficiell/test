@@ -99,7 +99,7 @@ public class BackTrack extends Module implements DisconnectMultiplayerHandler {
             fold.iiIActive = true;
          }
       } else if (packet instanceof ClientboundSetEntityMotionPacket entityVelocityUpdateS2CPacke) {
-         if (entityVelocityUpdateS2CPacke.getId() == view.selfId()) {
+         if (entityVelocityUpdateS2CPacke.id() == view.selfId()) {
             fold.positionPosActive = true;
          }
       } else if (packet instanceof ClientboundExplodePacket explosionS2CPacket && explosionS2CPacket.playerKnockback().isPresent()) {

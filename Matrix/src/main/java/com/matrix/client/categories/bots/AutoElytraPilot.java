@@ -265,8 +265,7 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
             if (!formatText.equals("Off") || kind == AutoElytraPilot.Kind.STOP) {
                if (formatText.equals("Chat")) {
                   if (mc.player != null) {
-                     mc.player
-                        .displayClientMessage(Component.literal("[Elytra Pilot] ").withStyle(ChatFormatting.AQUA).append(Component.literal(pilotElytraText).withStyle(ChatFormatting.WHITE)), false);
+                     com.matrix.client.compat.CompatMessages.send(mc.player, Component.literal("[Elytra Pilot] ").withStyle(ChatFormatting.AQUA).append(Component.literal(pilotElytraText).withStyle(ChatFormatting.WHITE)), false);
                   }
                } else {
                   DisabledEnabled.getInstance()
@@ -1339,11 +1338,7 @@ public class AutoElytraPilot extends Module implements ScissorTgtHandler {
          TripStats destinationTrip = this.buildTripStats(pilotElytraFlag, pilotElytraText);
          String pilotElytraText2 = pilotElytraFlag ? destinationTrip.formatTripDestinationSuccess() : "Trip stopped: " + pilotElytraText;
          if (mc.player != null) {
-            mc.player
-               .displayClientMessage(
-                  Component.literal("[Elytra Pilot] ").withStyle(pilotElytraFlag ? ChatFormatting.GREEN : ChatFormatting.RED).append(Component.literal(pilotElytraText2).withStyle(ChatFormatting.WHITE)),
-                  false
-               );
+            com.matrix.client.compat.CompatMessages.send(mc.player, Component.literal("[Elytra Pilot] ").withStyle(pilotElytraFlag ? ChatFormatting.GREEN : ChatFormatting.RED).append(Component.literal(pilotElytraText2).withStyle(ChatFormatting.WHITE)), false);
          }
 
          boolean pilotElytraFlag2 = this.logOffOnArrival.isEnabled() && !this.suppressArrivalLogOff;

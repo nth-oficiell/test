@@ -94,7 +94,7 @@ public class CrafterPresets extends Screen implements GuiClickApi {
    }
 
    @Override
-   public void render(GuiGraphicsExtractor context, int crafterPresetsLimit, int crafterPresetsLimit2, float crafterPresetsValue) {
+   public void extractRenderState(GuiGraphicsExtractor context, int crafterPresetsLimit, int crafterPresetsLimit2, float crafterPresetsValue) {
       int min2 = Math.min(400, this.width - 20);
       int min3 = Math.min(230, this.height - 20);
       int x1 = (this.width - min2) / 2;
@@ -153,7 +153,7 @@ public class CrafterPresets extends Screen implements GuiClickApi {
          this.font, "click a cell to toggle", this.renameDeleteValue + 3 * this.toggleCellValue + 8, this.presetToggleValue + 14, -6643540, false
       );
       context.text(this.font, this.renameEmptyText, x1 + 10, y1 + min3 - 38, -6631169, false);
-      super.render(context, crafterPresetsLimit, crafterPresetsLimit2, crafterPresetsValue);
+      super.extractRenderState(context, crafterPresetsLimit, crafterPresetsLimit2, crafterPresetsValue);
    }
 
    private static void update() {

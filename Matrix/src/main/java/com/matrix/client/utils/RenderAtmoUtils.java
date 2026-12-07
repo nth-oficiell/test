@@ -185,7 +185,7 @@ public final class RenderAtmoUtils {
    private static void handleRenderMatrix(WorldRenderContext worldRenderContext) {
       if (!lateRenderActive && installRegisterSettings != null && !lateRenderFlag) {
          try {
-            MATRIX4_FMATRIX4F.set(RenderSystem.getModelViewMatrix()).mul(worldRenderContext.matrices().last().pose());
+            MATRIX4_FMATRIX4F.set(worldRenderContext.matrices());
             handleMinTime(null);
             renderFlag = true;
          } catch (Throwable e) {
@@ -581,7 +581,7 @@ public final class RenderAtmoUtils {
          }
 
          renderPass.setUniform("DynamicTransforms", write);
-         renderPass.bindTexture("Sampler2", client.gameRenderer.lightTexture().getTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+         renderPass.bindTexture("Sampler2", client.gameRenderer.lightmap(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
          renderPass.setVertexBuffer(0, gpuBuffer);
          renderPass.setIndexBuffer(indexBuffer, sequentialBuffer.type());
          renderPass.drawIndexed(0, 0, quadsScaled, 1);
@@ -751,7 +751,7 @@ public final class RenderAtmoUtils {
    }
 
    private static final class Gpu {
-      static final RenderPipeline build = RenderPipeline.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
+      static final RenderPipeline build = com.matrix.client.compat.PipelineBuilder.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
          .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/atmo_particles"))
          .withVertexShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_atmo"))
          .withFragmentShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_atmo"))

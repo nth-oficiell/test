@@ -26,7 +26,7 @@ public class PinLockScreen extends Screen {
    }
 
    @Override
-   public void render(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+   public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
       MenuBackgrounds.draw(context, 1.0F);
       int cardX = this.width / 2 - CARD_WIDTH / 2;
       int cardY = this.height / 2 - CARD_HEIGHT / 2;

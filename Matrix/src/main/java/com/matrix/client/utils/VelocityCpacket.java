@@ -53,10 +53,10 @@ public final class VelocityCpacket {
 
    private void handleAtomicInteger(Packet<?> packet) {
       if (packet instanceof ClientboundSetEntityMotionPacket entityVelocityUpdateS2CPacke) {
-         int entityId = entityVelocityUpdateS2CPacke.getId();
+         int entityId = entityVelocityUpdateS2CPacke.id();
          int atomicIntegerValue = this.latestVelocityTick;
          if (atomicIntegerValue == Integer.MIN_VALUE || atomicIntegerValue == entityId) {
-            Vec3 velocity = entityVelocityUpdateS2CPacke.getMovement();
+            Vec3 velocity = entityVelocityUpdateS2CPacke.movement();
             if (velocity != null && Double.isFinite(velocity.x) && Double.isFinite(velocity.y) && Double.isFinite(velocity.z)) {
                while (this.atomicInteger.get() >= 256 && this.concurrentLinkedQueue.poll() != null) {
                   this.atomicInteger.decrementAndGet();

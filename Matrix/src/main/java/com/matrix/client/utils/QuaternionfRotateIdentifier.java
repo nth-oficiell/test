@@ -69,7 +69,6 @@ public final class QuaternionfRotateIdentifier {
                   }
 
                   Vector3f vector3f = new Vector3f(0.0F, matrixBuildEntityState.boundingBoxHeight / 2.0F, 0.0F);
-                  context.submitEntityRenderState(matrixBuildEntityState, max8, vector3f, rotateZ, rotateX, identifierScaleValue + 2, matrixStackValue + 2, identifierScaleValue + identifierScaleValue3 - 2, matrixStackValue + materialFactor - 2);
                } catch (Exception e) {
                } finally {
                   MatrixSubmitUtils.updateFlag();

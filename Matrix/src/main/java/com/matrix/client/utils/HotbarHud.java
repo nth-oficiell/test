@@ -524,7 +524,7 @@ public final class HotbarHud {
 
          DrawMatricesUtils.renderMatricesMatrix(context, stack, 0, 0, 16);
          if (translateMatrixFlag) {
-            context.renderItemDecorations(client.font, stack, 0, 0);
+            context.itemDecorations(client.font, stack, 0, 0);
          }
       } finally {
          matrices.popMatrix();

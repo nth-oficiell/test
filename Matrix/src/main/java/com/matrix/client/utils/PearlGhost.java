@@ -28,8 +28,6 @@ public final class PearlGhost {
    private static final int[] ghostPearlValues = new int[]{0, 20, 16, 4, 16, 4};
    public static final RenderPipeline pearlGhostRenderPipeline = RenderPipelines.register(
       getWithCull("pearl_ghost_depth")
-         .withoutBlend()
-         .withColorWrite(false)
          
          .withDepthWrite(true)
          .build()
@@ -189,7 +187,7 @@ public final class PearlGhost {
    }
 
    private static PipelineBuilder getDepthWrite(String depthWriteText) {
-      return RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
+      return com.matrix.client.compat.PipelineBuilder.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
          .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/" + depthWriteText))
          .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, Mode.QUADS)
          
@@ -208,7 +206,7 @@ public final class PearlGhost {
    }
 
    private static PipelineBuilder getWithCull(String withCullText) {
-      return RenderPipeline.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
+      return com.matrix.client.compat.PipelineBuilder.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
          .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/" + withCullText))
          .withVertexShader("core/position_tex_color")
          .withFragmentShader(Identifier.fromNamespaceAndPath("matrixclient", "core/matrix_pearl_ghost"))

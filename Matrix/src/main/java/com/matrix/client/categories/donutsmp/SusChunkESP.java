@@ -106,7 +106,7 @@ public class SusChunkESP extends Module {
       );
       ClientChunkEvents.CHUNK_LOAD.register((world, chunk) -> {
          if (this.isEnabled()) {
-            this.enqueue(chunk.getPos().toLong());
+            this.enqueue(chunk.getPos().pack());
          }
       });
    }
@@ -161,8 +161,8 @@ public class SusChunkESP extends Module {
          int radius = Minecraft.getInstance().options.renderDistance().get() + 1;
          ChunkPos center = mc.player.chunkPosition();
 
-         for (int x = center.x - radius; x <= center.x + radius; x++) {
-            for (int z = center.z - radius; z <= center.z + radius; z++) {
+         for (int x = center.x() - radius; x <= center.x() + radius; x++) {
+            for (int z = center.z() - radius; z <= center.z() + radius; z++) {
                if (isLoaded(mc.level, x, z)) {
                   this.enqueue(ChunkPos.pack(x, z));
                }
@@ -230,8 +230,8 @@ public class SusChunkESP extends Module {
    private void pruneFar() {
       if (mc.player != null) {
          int reach = Minecraft.getInstance().options.renderDistance().get() + 2 * this.simDistance.getValue() + 4;
-         int px = mc.player.chunkPosition().x;
-         int pz = mc.player.chunkPosition().z;
+         int px = mc.player.chunkPosition().x();
+         int pz = mc.player.chunkPosition().z();
          LongOpenHashSet far = new LongOpenHashSet();
          it.unimi.dsi.fastutil.longs.LongIterator i = this.scannedChunks.iterator();
 

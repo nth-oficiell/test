@@ -21595,8 +21595,8 @@ public class AutoBuilder extends Module {
    private static Map<String, String> getBlockStatePropertyMap(BlockState state) {
       HashMap<String, String> hashMap = new HashMap<>();
 
-      for (Entry<Property<?>, Comparable<?>> entry : state.getValues().entrySet()) {
-         hashMap.put(entry.getKey().getName(), formatPropertyValue(entry.getKey(), entry.getValue()));
+      for (Property<?> property : state.getProperties()) {
+         hashMap.put(property.getName(), formatPropertyValue((Property)property, state.getValue((Property)property)));
       }
 
       return hashMap;
@@ -47943,7 +47943,7 @@ public class AutoBuilder extends Module {
          ClientChunkEvents.CHUNK_LOAD.register((Load)(clientWorld, worldChunk) -> {
             AutoBuilder autoBuilder = thisRaw;
             if (autoBuilder != null) {
-               autoBuilder.markChunkCellsDirty(worldChunk.getPos().x, worldChunk.getPos().z);
+               autoBuilder.markChunkCellsDirty(worldChunk.getPos().x(), worldChunk.getPos().z());
             }
          });
       }
@@ -54717,8 +54717,8 @@ public class AutoBuilder extends Module {
 
    private static boolean isStateSensitiveBlock(BlockState state) {
       if (!matchesBlockStateRule(state) && !(state.getBlock() instanceof SignBlock)) {
-         for (Entry<Property<?>, Comparable<?>> entry : state.getValues().entrySet()) {
-            if (!BottleLevelUtils.isContains(entry.getKey().getName())) {
+         for (Property<?> property : state.getProperties()) {
+            if (!BottleLevelUtils.isContains(property.getName())) {
                return true;
             }
          }

@@ -21,7 +21,7 @@ public class MixinClientPlayNetworkHandlerVelocity {
          return;
       }
 
-      Entity entity = client.level.getEntity(packet.getId());
+      Entity entity = client.level.getEntity(packet.id());
       if (entity != client.player) {
          return;
       }
@@ -32,7 +32,7 @@ public class MixinClientPlayNetworkHandlerVelocity {
          return;
       }
 
-      Vec3 velocity = packet.getMovement();
+      Vec3 velocity = packet.movement();
       client.player.lerpMotion(new Vec3(velocity.x * horizontal, velocity.y * vertical, velocity.z * horizontal));
       callbackInfo.cancel();
    }

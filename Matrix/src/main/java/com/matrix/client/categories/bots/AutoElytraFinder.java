@@ -559,7 +559,7 @@ public class AutoElytraFinder extends Module {
       if (containerComponent == null) {
          return false;
       } else {
-         for (ItemStack itemStack : containerComponent.nonEmptyItems()) {
+         for (ItemStack itemStack : com.google.common.collect.Streams.stream(containerComponent.nonEmptyItems()).map(t -> t.create()).toList()) {
             if (itemStack.is(Items.ELYTRA)) {
                return true;
             }
@@ -2405,7 +2405,7 @@ public class AutoElytraFinder extends Module {
       } else {
          int iterateNon = 0;
 
-         for (ItemStack itemStack : containerComponent.nonEmptyItems()) {
+         for (ItemStack itemStack : com.google.common.collect.Streams.stream(containerComponent.nonEmptyItems()).map(t -> t.create()).toList()) {
             iterateNon++;
          }
 
@@ -3250,7 +3250,7 @@ public class AutoElytraFinder extends Module {
       if (this.canBlock(stack) && this.countContainerItems(stack) < 27) {
          ItemContainerContents containerComponent = stack.get(DataComponents.CONTAINER);
          if (containerComponent != null) {
-            for (ItemStack itemStack : containerComponent.nonEmptyItems()) {
+            for (ItemStack itemStack : com.google.common.collect.Streams.stream(containerComponent.nonEmptyItems()).map(t -> t.create()).toList()) {
                if (!itemStack.is(Items.ELYTRA)) {
                   return false;
                }
@@ -4650,7 +4650,7 @@ public class AutoElytraFinder extends Module {
          } else {
             boolean iterateNon = false;
 
-            for (ItemStack itemStack : containerComponent.nonEmptyItems()) {
+            for (ItemStack itemStack : com.google.common.collect.Streams.stream(containerComponent.nonEmptyItems()).map(t -> t.create()).toList()) {
                if (!itemStack.is(Items.ELYTRA)) {
                   return false;
                }

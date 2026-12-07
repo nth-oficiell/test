@@ -23,6 +23,10 @@ public final class PipelineBuilder {
       return new PipelineBuilder(RenderPipeline.builder());
    }
 
+   public static PipelineBuilder builder(RenderPipeline.Snippet... snippets) {
+      return new PipelineBuilder(RenderPipeline.builder(snippets));
+   }
+
    public PipelineBuilder withLocation(String location) {
       inner.withLocation(location);
       return this;

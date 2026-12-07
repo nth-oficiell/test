@@ -23,7 +23,7 @@ public final class SamplerBuilderUtils {
    private static final BlendFunction BLEND_FUNCTION = new BlendFunction(SourceFactor.ONE, DestFactor.ZERO, SourceFactor.ONE, DestFactor.ZERO);
    private static long timeMillis = -1L;
    public static final RenderPipeline REGISTER = getRegister(
-      RenderPipeline.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
+      com.matrix.client.compat.PipelineBuilder.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
          .withLocation("pipeline/kawase_down")
          .withUniform("KawaseData", UniformType.UNIFORM_BUFFER)
          .withSampler("Sampler0")
@@ -37,7 +37,7 @@ public final class SamplerBuilderUtils {
          .build()
    );
    public static final RenderPipeline KAWASE_FINAL_PIPELINE = getRegister(
-      RenderPipeline.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
+      com.matrix.client.compat.PipelineBuilder.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
          .withLocation("pipeline/kawase_up")
          .withUniform("KawaseData", UniformType.UNIFORM_BUFFER)
          .withSampler("Sampler0")
@@ -51,7 +51,7 @@ public final class SamplerBuilderUtils {
          .build()
    );
    public static final RenderPipeline PIPELINE = getRegister(
-      RenderPipeline.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
+      com.matrix.client.compat.PipelineBuilder.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
          .withLocation("pipeline/hand_fire")
          .withUniform("HandFireData", UniformType.UNIFORM_BUFFER)
          .withSampler("SceneSampler")
@@ -68,7 +68,7 @@ public final class SamplerBuilderUtils {
    );
    private static GpuBuffer buffer;
    public static final RenderPipeline SAMPLER_TRAIL_PIPELINE = getRegister(
-      RenderPipeline.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
+      com.matrix.client.compat.PipelineBuilder.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
          .withLocation("pipeline/hand_trail")
          .withUniform("HandTrailData", UniformType.UNIFORM_BUFFER)
          .withSampler("PrevTrailSampler")
@@ -84,7 +84,7 @@ public final class SamplerBuilderUtils {
          .build()
    );
    public static final RenderPipeline SAMPLER_BIND_PIPELINE = getRegister(
-      RenderPipeline.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
+      com.matrix.client.compat.PipelineBuilder.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
          .withLocation("pipeline/mask_diff")
          .withUniform("MaskData", UniformType.UNIFORM_BUFFER)
          .withSampler("BeforeSampler")
@@ -101,7 +101,7 @@ public final class SamplerBuilderUtils {
          .build()
    );
    public static final RenderPipeline SAMPLER_DYNAMIC_PIPELINE = getRegister(
-      RenderPipeline.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
+      com.matrix.client.compat.PipelineBuilder.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
          .withLocation("pipeline/hand_outline")
          .withUniform("HandOutlineData", UniformType.UNIFORM_BUFFER)
          .withSampler("SceneSampler")
@@ -126,7 +126,7 @@ public final class SamplerBuilderUtils {
 
    private static RenderPipeline getShaderFog(String shaderFogText, String identifierText) {
       return getRegister(
-         RenderPipeline.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
+         com.matrix.client.compat.PipelineBuilder.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
             .withLocation("pipeline/" + shaderFogText)
             .withUniform("ShaderFogData", UniformType.UNIFORM_BUFFER)
             .withVertexShader(getIdentifier("shader_fog"))

@@ -14,7 +14,7 @@ import net.minecraft.util.Util;
 public final class TexBuilderUtils {
    public static final Identifier identifier = Identifier.fromNamespaceAndPath("matrixclient", "textures/world/bloom.png");
    public static final RenderPipeline register = RenderPipelines.register(
-      RenderPipeline.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
+      com.matrix.client.compat.PipelineBuilder.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
          .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/gw_particles"))
          .withVertexShader("core/position_tex_color")
          .withFragmentShader("core/position_tex_color")
@@ -30,7 +30,7 @@ public final class TexBuilderUtils {
       texture -> RenderType.create("gw_wparticles", RenderSetup.builder(TexBuilderUtils.register).withTexture("Sampler0", texture).bufferSize(1536).createRenderSetup())
    );
    public static final RenderPipeline texBuilderRenderPipeline = RenderPipelines.register(
-      RenderPipeline.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
+      com.matrix.client.compat.PipelineBuilder.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
          .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/gw_target_esp"))
          .withVertexShader("core/position_tex_color")
          .withFragmentShader("core/position_tex_color")

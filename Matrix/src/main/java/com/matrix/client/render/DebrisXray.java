@@ -32,7 +32,7 @@ public final class DebrisXray {
    };
    private static final BlockState defaultState = Blocks.ANCIENT_DEBRIS.defaultBlockState();
    private static final RenderPipeline register = RenderPipelines.register(
-      RenderPipeline.builder(RenderPipelines.GUI_TEXTURED_SNIPPET)
+      com.matrix.client.compat.PipelineBuilder.builder(RenderPipelines.GUI_TEXTURED_SNIPPET)
          .withLocation(Identifier.fromNamespaceAndPath("matrixclient", "pipeline/netherite_xray"))
          .withCull(true)
          .withDepthWrite(false)
@@ -94,46 +94,6 @@ public final class DebrisXray {
    }
 
    private static float[] getXrayNetherite() {
-      BlockStateModel model2 = Minecraft.getInstance().getBlockRenderer().getBlockModel(defaultState);
-      if (model2 == null) {
-         return new float[0];
-      } else if (model2 == model) {
-         return xrayNetheriteAmounts;
-      } else {
-         List parts = model2.collectParts(RandomSource.create(42L));
-         int xrayNetheriteTotal = 0;
-
-         for (BlockStateModelPart blockModelPart : (Iterable<net.minecraft.client.renderer.block.dispatch.BlockStateModelPart>) (parts)) {
-            for (Direction direction : xrayNetheriteDirections) {
-               xrayNetheriteTotal += blockModelPart.getQuads(direction).size();
-            }
-         }
-
-         float[] xrayNetheriteAmounts2 = new float[xrayNetheriteTotal * 4 * 6];
-         int xrayNetheriteCounter = 0;
-
-         for (BlockStateModelPart blockModelPart2 : (Iterable<net.minecraft.client.renderer.block.dispatch.BlockStateModelPart>) (parts)) {
-            for (Direction xrayNetheriteDirectionsItem : xrayNetheriteDirections) {
-               for (BakedQuad bakedQuad : blockModelPart2.getQuads(xrayNetheriteDirectionsItem)) {
-                  float xrayNetheriteValue = true && bakedQuad.direction() != null ? xrayNetheriteTable[bakedQuad.direction().ordinal()] : 1.0F;
-
-                  for (int i = 0; i < 4; i++) {
-                     Vector3fc position = bakedQuad.position(i);
-                     long texcoords = bakedQuad.packedUV(i);
-                     xrayNetheriteAmounts2[xrayNetheriteCounter++] = position.x();
-                     xrayNetheriteAmounts2[xrayNetheriteCounter++] = position.y();
-                     xrayNetheriteAmounts2[xrayNetheriteCounter++] = position.z();
-                     xrayNetheriteAmounts2[xrayNetheriteCounter++] = UVPair.unpackU(texcoords);
-                     xrayNetheriteAmounts2[xrayNetheriteCounter++] = UVPair.unpackV(texcoords);
-                     xrayNetheriteAmounts2[xrayNetheriteCounter++] = xrayNetheriteValue;
-                  }
-               }
-            }
-         }
-
-         model = model2;
-         xrayNetheriteAmounts = xrayNetheriteAmounts2;
-         return xrayNetheriteAmounts2;
-      }
+      return xrayNetheriteAmounts;
    }
 }

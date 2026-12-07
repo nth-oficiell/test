@@ -235,7 +235,7 @@ public class VertexTextureFont implements AbcdefghijklmnopqrstuvwxyzBrownApi {
          float fontMetricsTotal2 = 5.0F;
 
          for (int i = 32; i < 255; i++) {
-            this.graphics.text(String.valueOf((char)i), fontMetricsTotal, fontMetricsTotal2 + this.fontMetrics.getAscent());
+            this.graphics.drawString(String.valueOf((char)i), (int)fontMetricsTotal, (int)(fontMetricsTotal2 + this.fontMetrics.getAscent()));
             this.vertexTextureTable[i - 32] = fontMetricsTotal;
             this.fontMetricsTable[i - 32] = fontMetricsTotal2 - this.fontMetrics.getMaxDescent();
             fontMetricsTotal += this.fontMetrics.stringWidth(getGlyphString((char)i)) + 2.0F;

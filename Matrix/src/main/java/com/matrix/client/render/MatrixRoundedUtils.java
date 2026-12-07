@@ -1,6 +1,5 @@
 package com.matrix.client.render;
 
-import com.matrix.client.mixins.AccessorGlCommandEncoder;
 import com.matrix.client.render.DynMappableUtils.Vertices;
 import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
@@ -134,7 +133,6 @@ public final class MatrixRoundedUtils {
    public static float panelOverlayAmount = 1.0F;
    private static boolean samplerViewActive;
    private static final MatrixRoundedUtils.Pending[] msdfGpuTextureHelpers = new MatrixRoundedUtils.Pending[512];
-   private static final MatrixRoundedUtils.ScissorProbe SCISSOR_PROBE = new MatrixRoundedUtils.ScissorProbe();
    private static final Supplier<String> SUPPLIER = () -> "matrix_batch";
 
    public static boolean canFlag(Matrix4f matrix) {
@@ -171,7 +169,7 @@ public final class MatrixRoundedUtils {
 
    public static void updateRenderThread() {
       if (pendingScissorCount != 0 && !samplerViewActive && RenderSystem.isOnRenderThread()) {
-         if (!(RenderSystem.getDevice().createCommandEncoder() instanceof AccessorGlCommandEncoder accessorGlCommandEncoder && accessorGlCommandEncoder.matrixRenderPassOpen())) {
+         if (true) {
             updateSamplerView();
          }
       }
@@ -409,13 +407,11 @@ public final class MatrixRoundedUtils {
             pending.indexCount = indexCount2;
             pending.textureView = textureView;
             pending.gpuSampler = gpuSampler;
-            SCISSOR_PROBE.scissorActive = false;
-            MatrixWindowUtils.handleDequeScissor(SCISSOR_PROBE);
-            pending.samplerAttachmentActive = SCISSOR_PROBE.scissorActive;
-            pending.scissorX = SCISSOR_PROBE.scissorValue;
-            pending.samplerValue = SCISSOR_PROBE.scissorProbeValue;
-            pending.samplerAttachmentValue = SCISSOR_PROBE.scissorWidth;
-            pending.samplerViewValue = SCISSOR_PROBE.samplerAttachmentValue;
+            pending.samplerAttachmentActive = false;
+            pending.scissorX = 0;
+            pending.samplerValue = 0;
+            pending.samplerAttachmentValue = 0;
+            pending.samplerViewValue = 0;
             RenderSystem.getSequentialBuffer(Mode.QUADS).getBuffer(indexCount2);
             if (indexCount2 > MatrixRoundedUtils.indexCount) {
                MatrixRoundedUtils.indexCount = indexCount2;
@@ -860,75 +856,6 @@ public final class MatrixRoundedUtils {
       }
    }
 
-   private static final class ScissorProbe implements RenderPass {
-      int scissorWidth;
-      int scissorValue;
-      int samplerAttachmentValue;
-      boolean scissorActive;
-      int scissorProbeValue;
 
-      @Override
-      public void pushDebugGroup(Supplier<String> supplier) {
-      }
 
-      @Override
-      public void drawIndexed(int indexedValue, int indexedValue2, int indexedValue3, int indexedValue4) {
-      }
-
-      @Override
-      public void close() {
-      }
-
-      @Override
-      public void setVertexBuffer(int vertexBufferValue, GpuBuffer gpuBuffer) {
-      }
-
-      @Override
-      public void draw(int scissorProbeValue, int scissorProbeValue2) {
-      }
-
-      @Override
-      public void setIndexBuffer(GpuBuffer gpuBuffer, IndexType indexType) {
-      }
-
-      @Override
-      public void enableScissor(int value, int value2, int value3, int value4) {
-         this.scissorActive = true;
-         this.scissorValue = value;
-         this.scissorProbeValue = value2;
-         this.scissorWidth = value3;
-         this.samplerAttachmentValue = value4;
-      }
-
-      @Override
-      public void disableScissor() {
-         this.scissorActive = false;
-      }
-
-      @Override
-      public void setUniform(String uniformText, GpuBuffer gpuBuffer) {
-      }
-
-      @Override
-      public void popDebugGroup() {
-      }
-
-      @Override
-      public void bindTexture(String bindTextureText, GpuTextureView gpuTextureView, GpuSampler gpuSampler) {
-      }
-
-      @Override
-      public void setUniform(String uniformText, GpuBufferSlice gpuBufferSlice) {
-      }
-
-      @Override
-      public void setPipeline(RenderPipeline renderPipeline) {
-      }
-
-      @Override
-      public <T> void drawMultipleIndexed(
-         Collection<Draw<T>> collection, GpuBuffer gpuBuffer, IndexType indexType, Collection<String> collection2, T t
-      ) {
-      }
-   }
 }
