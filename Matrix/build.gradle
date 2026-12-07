@@ -98,7 +98,7 @@ tasks.register('updateManifest') {
 					}
 				}
 			} catch (Exception ignored) {
-				tlogger.warn("update.json could not be read, starting a fresh version list")
+				logger.warn("update.json could not be read, starting a fresh version list")
 			}
 		}
 		def builds = releaseTargets.collect { targetVersion ->
