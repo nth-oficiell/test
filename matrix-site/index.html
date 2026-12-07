@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Matrix Client 2.1.24 — Téléchargement pour Minecraft 1.21.11</title>
+<meta name="description" content="Télécharge Matrix Client 2.1.24, client utilitaire Fabric pour Minecraft 1.21.11. Installation en 3 étapes, prérequis et vérification du fichier.">
+<meta name="theme-color" content="#070510">
+<link rel="icon" type="image/png" href="assets/matrix_logo.png">
+<link rel="preload" as="image" href="assets/matrix_logo.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="nav">
+  <a class="brand" href="#top">
+    <img class="brand-img" src="assets/matrix_logo.png" alt="Logo Matrix" width="32" height="32">
+    <span class="brand-text">Matrix</span>
+  </a>
+  <nav class="nav-links">
+    <a href="#telechargement">Téléchargement</a>
+    <a href="#installation">Installation</a>
+    <a href="#nouveautes">Nouveautés</a>
+    <a href="#faq">FAQ</a>
+  </nav>
+</header>
+
+<main id="top">
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="grid-bg" aria-hidden="true"></div>
+    <div class="hero-inner">
+      <img class="hero-logo" src="assets/matrix_logo.png" alt="Logo Matrix Client" width="92" height="92" decoding="async" fetchpriority="high">
+      <span class="pill"><span class="dot"></span> Version 2.1.24 · Fabric · Minecraft 1.21.11</span>
+      <h1>Matrix Client<br><span class="grad">pour Minecraft 1.21.11</span></h1>
+      <p class="lead">
+        Client utilitaire Fabric complet, prêt à installer. Un seul fichier <code>.jar</code> à glisser
+        dans ton dossier <code>mods</code> : c'est tout.
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" id="download-btn" href="https://raw.githubusercontent.com/nth-oficiell/test/refs/heads/vibe/vortex-394c92/dist/matrix-client-2.1.24.jar" download rel="noopener">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 3a1 1 0 0 1 1 1v9.59l3.3-3.3a1 1 0 1 1 1.4 1.42l-5 5a1 1 0 0 1-1.4 0l-5-5a1 1 0 1 1 1.4-1.42l3.3 3.3V4a1 1 0 0 1 1-1Zm-7 15a1 1 0 0 1 1 1v1h12v-1a1 1 0 1 1 2 0v1.5A1.5 1.5 0 0 1 18.5 22h-13A1.5 1.5 0 0 1 4 20.5V19a1 1 0 0 1 1-1Z"/></svg>
+          Télécharger le .jar
+        </a>
+        <a class="btn btn-ghost" href="#installation">Comment l'installer</a>
+      </div>
+
+      <dl class="meta">
+        <div><dt>Fichier</dt><dd>matrix-client-2.1.24.jar</dd></div>
+        <div><dt>Taille</dt><dd>25,4 Mo</dd></div>
+        <div><dt>Version du jeu</dt><dd>1.21.11</dd></div>
+        <div><dt>Chargeur</dt><dd>Fabric</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <!-- TELECHARGEMENT -->
+  <section id="telechargement" class="section">
+    <h2>Le fichier</h2>
+    <p class="section-sub">Vérifie l'empreinte ci-dessous après le téléchargement pour être sûr que ton fichier est intact.</p>
+
+    <div class="download-card">
+      <div class="file-head">
+        <span class="file-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M6 2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Zm7 1.5V9h5.5L13 3.5Z"/></svg>
+        </span>
+        <div class="file-info">
+          <strong>matrix-client-2.1.24.jar</strong>
+          <span>25,4 Mo · JAR Fabric · Minecraft 1.21.11 · Client uniquement</span>
+        </div>
+        <a class="btn btn-primary btn-sm" href="https://raw.githubusercontent.com/nth-oficiell/test/refs/heads/vibe/vortex-394c92/dist/matrix-client-2.1.24.jar" download rel="noopener">Télécharger</a>
+      </div>
+
+      <div class="hash">
+        <span class="hash-label">SHA-256</span>
+        <code id="sha">e8afdf3ee2825983288e8c4573990a8d3fca4d4014bdce7952e72979644c982d</code>
+        <button class="copy" id="copy-btn" type="button" aria-label="Copier l'empreinte">Copier</button>
+      </div>
+
+      <p class="note">
+        Le téléchargement se fait directement depuis le dépôt officiel de Matrix (fichier brut sur GitHub).
+        Aucune inscription, aucun raccourcisseur de lien.
+      </p>
+    </div>
+  </section>
+
+  <!-- PREREQUIS -->
+  <section class="section">
+    <h2>Prérequis</h2>
+    <div class="cards">
+      <article class="card">
+        <h3>Fabric Loader</h3>
+        <p>Version <strong>0.16.0</strong> minimum (0.19.5 recommandée). Matrix est un mod Fabric côté client uniquement.</p>
+      </article>
+      <article class="card">
+        <h3>Fabric API</h3>
+        <p>Obligatoire. Récupère la version correspondant à Minecraft 1.21.11 et place-la aussi dans <code>mods</code>.</p>
+      </article>
+      <article class="card">
+        <h3>Java 21</h3>
+        <p>Minecraft 1.21.11 tourne sous Java 21 ou plus récent. Un Java trop ancien empêchera le mod de se lancer.</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- INSTALLATION -->
+  <section id="installation" class="section">
+    <h2>Installation en 3 étapes</h2>
+    <ol class="steps">
+      <li>
+        <div class="step-num">1</div>
+        <div>
+          <h3>Installe Fabric pour 1.21.11</h3>
+          <p>Lance l'installeur Fabric depuis <span class="mono">fabricmc.net/use</span>, choisis la version du jeu <strong>1.21.11</strong> puis « Install ».</p>
+        </div>
+      </li>
+      <li>
+        <div class="step-num">2</div>
+        <div>
+          <h3>Ouvre ton dossier mods</h3>
+          <p>
+            Windows : <span class="mono">%appdata%\.minecraft\mods</span><br>
+            macOS : <span class="mono">~/Library/Application Support/minecraft/mods</span><br>
+            Linux : <span class="mono">~/.minecraft/mods</span><br>
+            S'il n'existe pas, crée un dossier nommé <span class="mono">mods</span>.
+          </p>
+        </div>
+      </li>
+      <li>
+        <div class="step-num">3</div>
+        <div>
+          <h3>Glisse les fichiers et lance le jeu</h3>
+          <p>Place <span class="mono">matrix-client-2.1.24.jar</span> et <span class="mono">fabric-api</span> dans le dossier, puis démarre Minecraft avec le profil <strong>fabric-loader-1.21.11</strong>.</p>
+        </div>
+      </li>
+    </ol>
+    <p class="note">Astuce : si le jeu plante au démarrage, supprime les autres mods pour isoler le problème, puis vérifie que ta version de Fabric API correspond bien à 1.21.11.</p>
+  </section>
+
+  <!-- NOUVEAUTES -->
+  <section id="nouveautes" class="section">
+    <h2>Nouveautés depuis la 2.0.1</h2>
+    <p class="section-sub">La 2.1.24 récupère automatiquement l'ancien dossier de config, ajoute le contrôle Schematic Info et durcit l'auto-update.</p>
+    <ul class="changelog">
+      <li><strong>Config</strong> l'ancien dossier est récupéré au premier lancement (réglages et schematics) sans écraser le nouveau, puis l'ancien est parqué en <span class="mono">*.migrated</span>.</li>
+      <li><strong>Schematic Info</strong> dimensions, rotation, miroir et nombre de blocs du schéma chargé, affichés en direct dans Auto Builder.</li>
+      <li><strong>Auto-update</strong> comparaison de versions numérique, contrôle SHA-256 du jar téléchargé et nouvelle tentative sur le manifeste.</li>
+      <li><strong>Combat</strong> Mace Aura, Velocity, NoSlow, NoFall, Burrow, Bed Aura, Hit Window, Trap Radar, Cheat Detector, Fight Ready, Rotation Humanizer.</li>
+      <li><strong>Déplacement</strong> Bridge, Auto MLG, Kit Compiler, Inventory Healer.</li>
+      <li><strong>Analyse</strong> Death Autopsy, Player Memory, Lag Graph, Combat Replay, Crystal Field, Route Planner.</li>
+      <li><strong>Visuel</strong> Ghost Replay, Best Of, Kill Effects, Cinematic, Reactive Theme, Slow Tools, Loadout Score.</li>
+      <li><strong>FPS</strong> Pearl Prediction ne recalcule plus sa trajectoire à chaque image, Crystal Field lit un seul bloc par case, le flou des panneaux passe en demi-résolution, AutoBuilder s'arrête quand il est éteint.</li>
+      <li><strong>Rebrand</strong> plus aucune trace de l'ancien nom : config, schematics, packs de sons, skins et textes d'interface sont tous en Matrix.</li>
+      <li><strong>Auto Builder</strong> formats .nbt et .mcstructure, file de builds avec Auto Next, origine/rotation/miroir retrouvés au démarrage, bouton Undo Last Paste.</li>
+      <li><strong>Correctifs</strong> Death Autopsy enregistré, NoFall restaure onGround, Auto MLG relance et ramasse avec un seau, Fight Ready ne double plus le totem, Cheat Detector et KillTracker changent de monde, plus de ciblage d'amis.</li>
+      <li><strong>Corrections</strong> Anchor Aura (pose, détonation, auto-dégâts), DeathMarker (valeur du loot perdu), calendrier de l'avent directement dans le ClickGUI.</li>
+    </ul>
+  </section>
+
+  <!-- FAQ -->
+  <section id="faq" class="section">
+    <h2>Questions fréquentes</h2>
+    <details>
+      <summary>Le jeu plante ou le mod n'apparaît pas, que faire ?</summary>
+      <p>Vérifie trois choses : tu lances bien le profil Fabric 1.21.11 (et non le profil vanilla), Fabric API est présent dans <code>mods</code>, et ton Java est en version 21 ou plus. Regarde aussi le fichier <code>logs/latest.log</code> pour identifier le mod en cause.</p>
+    </details>
+    <details>
+      <summary>Est-ce compatible avec Forge ou NeoForge ?</summary>
+      <p>Non. Matrix 2.1.24 est compilé pour Fabric uniquement (Minecraft 1.21.11). Il ne se chargera pas sous Forge ou NeoForge.</p>
+    </details>
+    <details>
+      <summary>Ça marche en multijoueur ?</summary>
+      <p>Matrix est un mod côté client : il n'a pas besoin d'être installé sur le serveur. Certains serveurs interdisent les clients modifiés, vérifie leurs règles avant de te connecter.</p>
+    </details>
+    <details>
+      <summary>Comment vérifier mon fichier téléchargé ?</summary>
+      <p>Sous Windows, ouvre PowerShell dans le dossier du fichier et lance <code>Get-FileHash matrix-client-2.1.24.jar -Algorithm SHA256</code>. Sous macOS ou Linux : <code>sha256sum matrix-client-2.1.24.jar</code>. Le résultat doit correspondre à l'empreinte affichée plus haut.</p>
+    </details>
+  </section>
+
+</main>
+
+<footer>
+  <p>Page de téléchargement non officielle pour <strong>Matrix Client 2.1.24</strong> (Minecraft 1.21.11). Mod créé par Matrix. Minecraft est une marque de Mojang Studios, non affiliée à cette page.</p>
+</footer>
+
+<script>
+  const btn = document.getElementById('copy-btn');
+  const sha = document.getElementById('sha');
+  btn.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(sha.textContent.trim());
+      btn.textContent = 'Copié !';
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(sha);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      btn.textContent = 'Sélectionné';
+    }
+    setTimeout(() => { btn.textContent = 'Copier'; }, 1800);
+  });
+</script>
+</body>
+</html>

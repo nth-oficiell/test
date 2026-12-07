@@ -8,7 +8,7 @@ import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.gui.ButtonBase;
 import com.matrix.client.gui.DisabledEnabled;
 import com.matrix.client.utils.IconsPngType;
-import java.io.InputStream;
+import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -29,6 +29,7 @@ public class UpdateChecker extends Module {
    private final BooleanSetting toastSetting;
    private final BooleanSetting autoInstall;
    private final ButtonBase checkNowButton;
+   private volatile boolean checking = false;
    private volatile boolean latestVersionLoaded = false;
    private volatile String latestVersion = null;
    private volatile String latestJarUrl = null;
@@ -56,6 +57,11 @@ public class UpdateChecker extends Module {
    }
 
    public void checkForUpdate() {
+      if (this.checking) {
+         return;
+      }
+
+      this.checking = true;
       Thread checkThread = new Thread(this::runCheck, "Matrix-UpdateChecker");
       checkThread.setDaemon(true);
       checkThread.start();
@@ -63,43 +69,77 @@ public class UpdateChecker extends Module {
 
    private void runCheck() {
       try {
-         HttpRequest request = HttpRequest.newBuilder(URI.create(UPDATE_URL))
-            .timeout(Duration.ofSeconds(8L))
-            .header("Cache-Control", "no-cache")
-            .GET()
-            .build();
-         HttpResponse<String> response = HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
-         if (response.statusCode() == 200) {
-            JsonObject json = JsonParser.parseString(response.body()).getAsJsonObject();
-            String version = json.has("version") ? json.get("version").getAsString() : "";
-            String jarUrl = json.has("jar") ? json.get("jar").getAsString() : "";
-            if (!version.isBlank()) {
-               this.latestVersion = version;
-               this.latestJarUrl = jarUrl;
-               this.latestVersionWasNew = !version.equals(getCurrentVersion());
-               this.latestVersionLoaded = true;
-               if (this.latestVersionWasNew && this.latestVersionWasNewNotified) {
-                  this.latestVersionWasNewNotified = false;
-               }
-
-               if (this.latestVersionWasNew && !this.latestVersionWasInstalled && this.autoInstall.isEnabled() && !jarUrl.isBlank()) {
-                  this.installUpdate(jarUrl, version);
-               }
-            }
+         JsonObject json = this.fetchManifest();
+         if (json == null) {
+            return;
          }
-      } catch (Exception e) {
-         System.err.println("[UpdateChecker] " + e.getMessage());
+
+         String version = json.has("version") ? json.get("version").getAsString() : "";
+         String jarUrl = json.has("jar") ? json.get("jar").getAsString() : "";
+         String expectedSha256 = json.has("sha256") ? json.get("sha256").getAsString() : "";
+         if (version.isBlank()) {
+            return;
+         }
+
+         if (!version.equals(this.latestVersion)) {
+            this.latestVersionWasNewNotified = false;
+            this.latestVersionWasInstalled = false;
+         }
+
+         this.latestVersion = version;
+         this.latestJarUrl = jarUrl;
+         // Only a strictly newer version is an update: a manifest rolled back to an older build
+         // must not replace a newer local jar.
+         this.latestVersionWasNew = UpdatePolicy.isNewer(version, getCurrentVersion());
+         this.latestVersionLoaded = true;
+
+         if (this.latestVersionWasNew && !this.latestVersionWasInstalled && this.autoInstall.isEnabled() && !jarUrl.isBlank()) {
+            this.installUpdate(jarUrl, version, expectedSha256);
+         }
+      } finally {
+         this.checking = false;
       }
    }
 
-   private void installUpdate(String jarUrl, String version) {
+   /** One retry, so a single dropped connection does not hide an update for the whole session. */
+   private JsonObject fetchManifest() {
+      for (int attempt = 1; attempt <= 2; attempt++) {
+         try {
+            HttpRequest request = HttpRequest.newBuilder(URI.create(UPDATE_URL))
+               .timeout(Duration.ofSeconds(8L))
+               .header("Cache-Control", "no-cache")
+               .GET()
+               .build();
+            HttpResponse<String> response = HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() != 200) {
+               throw new IOException("HTTP " + response.statusCode());
+            }
+
+            return JsonParser.parseString(response.body()).getAsJsonObject();
+         } catch (Exception e) {
+            System.err.println("[UpdateChecker] manifest check " + attempt + "/2 failed: " + e.getMessage());
+            if (attempt == 1) {
+               try {
+                  Thread.sleep(750L);
+               } catch (InterruptedException interrupted) {
+                  Thread.currentThread().interrupt();
+                  return null;
+               }
+            }
+         }
+      }
+
+      return null;
+   }
+
+   private void installUpdate(String jarUrl, String version, String expectedSha256) {
       Path tempFile = null;
 
       try {
          Path modsDir = FabricLoader.getInstance().getGameDir().resolve("mods");
          Files.createDirectories(modsDir);
-         Path target = modsDir.resolve("Matrix-" + sanitizeVersion(version) + ".jar");
-         tempFile = modsDir.resolve("Matrix-" + sanitizeVersion(version) + ".jar.update");
+         Path target = modsDir.resolve("Matrix-" + UpdatePolicy.sanitizeVersion(version) + ".jar");
+         tempFile = modsDir.resolve("Matrix-" + UpdatePolicy.sanitizeVersion(version) + ".jar.update");
          HttpRequest request = HttpRequest.newBuilder(URI.create(jarUrl))
             .timeout(Duration.ofSeconds(120L))
             .header("Cache-Control", "no-cache")
@@ -111,9 +151,15 @@ public class UpdateChecker extends Module {
                HttpResponse.BodyHandlers
                   .ofFile(tempFile, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE)
             );
-         if (response.statusCode() != 200 || !Files.isRegularFile(tempFile) || Files.size(tempFile) < MIN_JAR_BYTES || !hasZipMagic(tempFile)) {
+         if (response.statusCode() != 200 || !Files.isRegularFile(tempFile) || Files.size(tempFile) < MIN_JAR_BYTES || !UpdatePolicy.hasZipMagic(tempFile)) {
             Files.deleteIfExists(tempFile);
             this.handleFailure("Update download failed (HTTP " + response.statusCode() + ")");
+            return;
+         }
+
+         if (!UpdatePolicy.sha256Matches(tempFile, expectedSha256)) {
+            Files.deleteIfExists(tempFile);
+            this.handleFailure("Update download is corrupt (checksum mismatch)");
             return;
          }
 
@@ -178,21 +224,6 @@ public class UpdateChecker extends Module {
       }
    }
 
-   private static boolean hasZipMagic(Path path) {
-      try {
-         byte[] head = new byte[2];
-         try (InputStream open = Files.newInputStream(path)) {
-            if (open.read(head) < 2) {
-               return false;
-            }
-         }
-
-         return head[0] == 80 && head[1] == 75;
-      } catch (Exception e) {
-         return false;
-      }
-   }
-
    private static void cleanupStaleUpdateFiles() {
       try {
          Path modsDir = FabricLoader.getInstance().getGameDir().resolve("mods");
@@ -216,10 +247,6 @@ public class UpdateChecker extends Module {
       if (this.toastSetting.isEnabled()) {
          DisabledEnabled.getInstance().handleDisabledEnabled("Updater", toastText, false);
       }
-   }
-
-   private static String sanitizeVersion(String version) {
-      return version == null ? "new" : version.replaceAll("[^A-Za-z0-9._-]", "_");
    }
 
    public static String getCurrentVersion() {

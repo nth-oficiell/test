@@ -15,6 +15,7 @@ import com.matrix.client.config.IntegerSetting;
 import com.matrix.client.config.KeybindSetting;
 import com.matrix.client.config.ModulePresetList;
 import com.matrix.client.config.ModulePresetList.Preset;
+import com.matrix.client.config.SchematicInfoText;
 import com.matrix.client.config.SchematicLoader;
 import com.matrix.client.config.SchematicSessionState;
 import com.matrix.client.config.SchematicUndoJournal;
@@ -1234,6 +1235,7 @@ public class AutoBuilder extends Module {
    private final ButtonBase queueCurrentSchematic;
    private final ButtonBase clearSchematicQueue;
    private final ButtonBase undoSchematicPaste;
+   private final ButtonBase schematicInfo;
    private boolean schematicSessionRestored;
    private int lastSchematicSessionSaveTick;
    private boolean snipesBoardActive;
@@ -10258,6 +10260,13 @@ public class AutoBuilder extends Module {
          "Undo",
          this::undoLastSchematicPaste
       );
+      this.schematicInfo = new ButtonBase(
+         "Schematic Info",
+         "Shows the loaded schematic's real dimensions, the rotation and mirror the build will use, and how many blocks it contains. Press to print the full details in chat (file, size, orientation, blocks, block types, unsupported cells)",
+         "Info",
+         this::printSchematicInfo
+      )
+         .getSupplier(this::formatSchematicInfo);
       this.buildMode = new EnumSetting("Build Mode", "Placement strategy", "Full Auto", "Manual Assist", "Semi Auto", "Full Auto");
       this.mineOutSchematic = new BooleanSetting(
          "Mine Out Schematic",
@@ -11570,6 +11579,7 @@ public class AutoBuilder extends Module {
       this.queueCurrentSchematic.withGroupName("Schematic");
       this.clearSchematicQueue.withGroupName("Schematic");
       this.undoSchematicPaste.withGroupName("Schematic");
+      this.schematicInfo.withGroupName("Schematic");
       this.placementDelay.withGroupName("Placement");
       this.placesTick.withGroupName("Placement");
       this.airplaceMultiaction.withGroupName("Placement");
@@ -11744,6 +11754,7 @@ public class AutoBuilder extends Module {
          new ConfigSetting[]{
             this.openFolder,
             this.refresh,
+            this.schematicInfo,
             this.showMaterials,
             this.creativeMaterialsGet,
             this.settingsToggleButton,
@@ -50643,6 +50654,47 @@ public class AutoBuilder extends Module {
          this.folderOpenFlag = true;
          this.saveSchematicSession();
       }
+   }
+
+   /** Compact summary shown on the Schematic Info button: size, rotation, mirror, block count. */
+   private String formatSchematicInfo() {
+      ElseBuilder schematic = this.schematicBuilder.getLoadedSchematic();
+      if (schematic == null) {
+         return "No schematic";
+      }
+
+      return SchematicInfoText.compact(
+         schematic.orElse2BuilderElse,
+         schematic.orElse3BuilderElse,
+         schematic.orElse4BuilderElse,
+         this.rotationEnumFolder.getCurrentOption(),
+         this.enumHelper.getCurrentOption(),
+         schematic.builderAutoValue
+      );
+   }
+
+   /** Long form of the same numbers, for checking a newly supported schematic format in game. */
+   private void printSchematicInfo() {
+      ElseBuilder schematic = this.schematicBuilder.getLoadedSchematic();
+      if (schematic == null) {
+         DisabledEnabled.getInstance().handleDisabledEnabled("Schematic Info", "Load a schematic first", false);
+         return;
+      }
+
+      String fileName = this.schematicBuilder.getLoadedFileName();
+      String detail = SchematicInfoText.detail(
+         fileName == null || fileName.isBlank() ? schematic.orElse : fileName,
+         schematic.orElse2BuilderElse,
+         schematic.orElse3BuilderElse,
+         schematic.orElse4BuilderElse,
+         this.rotationEnumFolder.getCurrentOption(),
+         this.enumHelper.getCurrentOption(),
+         schematic.builderAutoValue,
+         schematic.builderSelectMap.size(),
+         schematic.builderAutoItems.size()
+      );
+      DisabledEnabled.getInstance().handleDisabledEnabled("Schematic Info", detail, true);
+      this.sendPlayerChatMessage("\u00a7b[Auto Builder]\u00a7r " + detail);
    }
 
    /** Puts the origin, rotation, mirror and selected schematic back where the last session left them. */

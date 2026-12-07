@@ -5,6 +5,7 @@ import com.matrix.client.categories.settings.PinLock;
 import com.matrix.client.config.ConfigSetting;
 import com.matrix.client.config.DetectorPayloads;
 import com.matrix.client.config.DiscordRichPresence;
+import com.matrix.client.config.LegacyConfigMigration;
 import com.matrix.client.config.ModuleConfigAutosave;
 import com.matrix.client.config.ClientFonts;
 import com.matrix.client.config.KeybindSetting;
@@ -123,6 +124,7 @@ public class MatrixClient implements ClientModInitializer {
    }
 
    public void onInitializeClient() {
+      LegacyConfigMigration.run();
       LicenseRuntime.initialize();
       DonutPayloads.register();
       DetectorPayloads.initialize();
