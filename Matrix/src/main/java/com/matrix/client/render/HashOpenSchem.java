@@ -619,7 +619,7 @@ public final class HashOpenSchem implements AutoCloseable {
          this.handleGhostMatrix(commandEncoder, framebuffer, opacityColorData, null, missingThroughWalls ? BuilderSchemUtils.renderPipeline : GhostBuilderUtils.RENDER_PIPELINE, false, true);
       }
 
-      this.handleGhostMatrix(commandEncoder, framebuffer, opacityColorData, null, missingThroughWalls ? BuilderSchemUtils.register : GhostBuilderUtils.CORZ_SCHEM, false, false);
+      this.handleGhostMatrix(commandEncoder, framebuffer, opacityColorData, null, missingThroughWalls ? BuilderSchemUtils.register : GhostBuilderUtils.MATRIX_SCHEM, false, false);
    }
 
    private boolean canHashOpen(int hashOpenValue, int hashOpenValue2, int hashOpenValue3) {
@@ -715,9 +715,9 @@ public final class HashOpenSchem implements AutoCloseable {
             }
          }
 
-         RenderPipeline renderPipeline = GhostBuilderUtils.GHOST_CORZ;
+         RenderPipeline renderPipeline = GhostBuilderUtils.GHOST_MATRIX;
          this.handleGhostSampler(commandEncoder, framebuffer, opacityColorData, vec, renderPipeline, glTextureView, sampler, gpuTextureView, gpuSampler, opacityColorData.ghostOpacity(), false);
-         this.handleGhostMatrix(commandEncoder, framebuffer, opacityColorData, vec, GhostBuilderUtils.CORZ_SCHEM, false, false);
+         this.handleGhostMatrix(commandEncoder, framebuffer, opacityColorData, vec, GhostBuilderUtils.MATRIX_SCHEM, false, false);
          if (opacityColorData.outlines()) {
             this.handleGhostMatrix(commandEncoder, framebuffer, opacityColorData, vec, GhostBuilderUtils.RENDER_PIPELINE, false, true);
          }

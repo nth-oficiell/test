@@ -1605,7 +1605,7 @@ public final class CharacterReleaseUtils {
 
    private static Identifier getIdentifierClose() {
       if (identifier == null) {
-         identifier = IcoGenUtils.getIdentifierGEN_CORZCLIENT_MAP("close");
+         identifier = IcoGenUtils.getIdentifierGEN_MATRIXCLIENT_MAP("close");
       }
 
       return identifier;
@@ -1958,7 +1958,7 @@ public final class CharacterReleaseUtils {
                case 1 -> IcoGenUtils.getIdentifierGENERATED_IDENTIFIER_CACHE(this.identifierText);
                case 2 -> IcoGenUtils.getHeartIco();
                case 3 -> IcoGenUtils.getIdentifierForString(this.identifierText);
-               default -> IcoGenUtils.getIdentifierGEN_CORZCLIENT_MAP(this.identifierText);
+               default -> IcoGenUtils.getIdentifierGEN_MATRIXCLIENT_MAP(this.identifierText);
             };
          }
 

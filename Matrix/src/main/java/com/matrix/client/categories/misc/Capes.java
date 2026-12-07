@@ -18,7 +18,7 @@ import ai.auth.ModuleRegistry;
 import com.matrix.client.utils.IconsPngType;
 
 public class Capes extends Module implements RotateQuaternionfApi {
-   private static final String CORZCLIENT = "matrixclient";
+   private static final String MATRIXCLIENT = "matrixclient";
    private final EnumSetting enumHelper = new EnumSetting("Selected Cape", "Which bundled cape to wear (None = off)", "None", getClassicNone());
    private static final Map<Identifier, Capes.CapeAsset> CAKE_MOJANG_MAP = new HashMap<>();
    public static Identifier identifier = null;
@@ -27,7 +27,7 @@ public class Capes extends Module implements RotateQuaternionfApi {
    private final BooleanSetting booleanBase = new BooleanSetting("Show On Self", "Render the cape on your own player", true);
    private static final String TEXTURES_CAPES = "textures/capes/";
    public static final String NONE = "None";
-   private static final Map<String, Identifier> CORZ_CLASSIC_MAP = new LinkedHashMap<>();
+   private static final Map<String, Identifier> MATRIX_CLASSIC_MAP = new LinkedHashMap<>();
    private final BooleanSetting capesBooleanBase = new BooleanSetting("3D Cape", "A real cloth cape that moves with you. Off uses the flat vanilla cape", true);
 
    public Capes() {
@@ -43,7 +43,7 @@ public class Capes extends Module implements RotateQuaternionfApi {
 
    public Identifier getNoneClassic() {
       String formatText = this.enumHelper.getCurrentOption();
-      return "None".equals(formatText) ? null : CORZ_CLASSIC_MAP.get(formatText);
+      return "None".equals(formatText) ? null : MATRIX_CLASSIC_MAP.get(formatText);
    }
 
    public static boolean isBaseInstance() {
@@ -82,16 +82,16 @@ public class Capes extends Module implements RotateQuaternionfApi {
    }
 
    static {
-      CORZ_CLASSIC_MAP.put("CORZ V1 ", getIdentifier("obsidian_silver"));
-      CORZ_CLASSIC_MAP.put("CORZ V2", getIdentifier("carbon_gold"));
-      CORZ_CLASSIC_MAP.put("CORZ V3 CLASSIC", getIdentifier("midnight_cobalt"));
-      CORZ_CLASSIC_MAP.put("CORZ V4", getIdentifier("crimson_core"));
-      CORZ_CLASSIC_MAP.put("CORZ V5", getIdentifier("void_amethyst"));
-      CORZ_CLASSIC_MAP.put("GreenEven", getIdentifier("green_even"));
-      CORZ_CLASSIC_MAP.put("Minecon 2013", getIdentifier("minecon_2013"));
-      CORZ_CLASSIC_MAP.put("IronGolem", getIdentifier("iron_golem"));
-      CORZ_CLASSIC_MAP.put("Mojang Classic", getIdentifier("mojang_classic"));
-      CORZ_CLASSIC_MAP.put("Cake", getIdentifier("birthday_cake"));
+      MATRIX_CLASSIC_MAP.put("MATRIX V1 ", getIdentifier("obsidian_silver"));
+      MATRIX_CLASSIC_MAP.put("MATRIX V2", getIdentifier("carbon_gold"));
+      MATRIX_CLASSIC_MAP.put("MATRIX V3 CLASSIC", getIdentifier("midnight_cobalt"));
+      MATRIX_CLASSIC_MAP.put("MATRIX V4", getIdentifier("crimson_core"));
+      MATRIX_CLASSIC_MAP.put("MATRIX V5", getIdentifier("void_amethyst"));
+      MATRIX_CLASSIC_MAP.put("GreenEven", getIdentifier("green_even"));
+      MATRIX_CLASSIC_MAP.put("Minecon 2013", getIdentifier("minecon_2013"));
+      MATRIX_CLASSIC_MAP.put("IronGolem", getIdentifier("iron_golem"));
+      MATRIX_CLASSIC_MAP.put("Mojang Classic", getIdentifier("mojang_classic"));
+      MATRIX_CLASSIC_MAP.put("Cake", getIdentifier("birthday_cake"));
    }
 
    public static boolean canCapesTextures(Identifier id) {
@@ -109,11 +109,11 @@ public class Capes extends Module implements RotateQuaternionfApi {
    }
 
    private static String[] getClassicNone() {
-      String[] strings = new String[CORZ_CLASSIC_MAP.size() + 1];
+      String[] strings = new String[MATRIX_CLASSIC_MAP.size() + 1];
       strings[0] = "None";
       int classicNoneCounter = 1;
 
-      for (String classicNoneText : CORZ_CLASSIC_MAP.keySet()) {
+      for (String classicNoneText : MATRIX_CLASSIC_MAP.keySet()) {
          strings[classicNoneCounter++] = classicNoneText;
       }
 

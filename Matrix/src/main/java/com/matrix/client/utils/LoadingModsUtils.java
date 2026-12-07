@@ -9,7 +9,7 @@ import java.util.Locale;
 import net.fabricmc.loader.api.FabricLoader;
 
 public final class LoadingModsUtils {
-   static final String CORZ = "matrix";
+   static final String MATRIX = "matrix";
    private static final String LOADING = "Loading ";
    private static final String MODS = " mods:";
 

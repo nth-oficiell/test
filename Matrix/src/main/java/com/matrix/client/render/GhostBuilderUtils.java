@@ -11,9 +11,9 @@ import net.minecraft.client.render.VertexFormats;
 import net.minecraft.util.Identifier;
 
 public final class GhostBuilderUtils {
-   public static final RenderPipeline GHOST_CORZ = getGhostMatrix("ghost", DepthTestFunction.LEQUAL_DEPTH_TEST, true, true);
+   public static final RenderPipeline GHOST_MATRIX = getGhostMatrix("ghost", DepthTestFunction.LEQUAL_DEPTH_TEST, true, true);
    public static final RenderPipeline GHOST_OCCLUDED_PIPELINE = getGhostMatrix("ghost_occluded", DepthTestFunction.GREATER_DEPTH_TEST, true, false);
-   public static final RenderPipeline CORZ_SCHEM = getMatrixSchem("overlay_quads", DepthTestFunction.LEQUAL_DEPTH_TEST, true);
+   public static final RenderPipeline MATRIX_SCHEM = getMatrixSchem("overlay_quads", DepthTestFunction.LEQUAL_DEPTH_TEST, true);
    public static final RenderPipeline OVERLAY_QUADS_OCCLUDED_PIPELINE = getMatrixSchem("overlay_quads_occluded", DepthTestFunction.GREATER_DEPTH_TEST, false);
    public static final RenderPipeline RENDER_PIPELINE = getDepthBias("outline", DepthTestFunction.LEQUAL_DEPTH_TEST, true);
    public static final RenderPipeline DEPTH_BIAS = getDepthBias("outline_occluded", DepthTestFunction.GREATER_DEPTH_TEST, false);

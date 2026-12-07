@@ -5,7 +5,7 @@ import java.util.regex.Pattern;
 
 public final class DeviceIdentity {
     static final String NO_MACHINE_ID_FALLBACK = "\u0000NO_MACHINE_ID\u0000";
-    private static final String DEVICE_SALT = "corz-device-v3";
+    private static final String DEVICE_SALT = "matrix-device-v3";
 
     static volatile String cachedId;
     static volatile Path cacheFilePath;

@@ -20,7 +20,7 @@ import net.minecraft.text.Text;
 /**
  * Christmas advent calendar: 24 doors, the door of the day (and every earlier
  * December day) can be opened once. Opened doors are saved per year in
- * config/corzclient/advent.txt, and each door shows a small gift.
+ * config/matrixclient/advent.txt, and each door shows a small gift.
  */
 public class AdventCalendarScreen extends Screen {
    private static final int DAYS = 24;
@@ -36,7 +36,7 @@ public class AdventCalendarScreen extends Screen {
    private static final int GOLD = 0xFFF2C14E;
    private static final int SNOW = 0xFFF2F7FA;
    private static final int BODY = 0xFFE8E4DA;
-   private static final Path SAVE = FabricLoader.getInstance().getConfigDir().resolve("corzclient").resolve("advent.txt");
+   private static final Path SAVE = FabricLoader.getInstance().getConfigDir().resolve("matrixclient").resolve("advent.txt");
    private static final Set<Integer> OPENED_CACHE = new HashSet<>();
    private static long openedCacheStamp = Long.MIN_VALUE;
    private static final String[] GIFTS = new String[]{

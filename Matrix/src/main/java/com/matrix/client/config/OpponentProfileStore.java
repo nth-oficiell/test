@@ -281,7 +281,7 @@ public final class OpponentProfileStore {
 
    private static Path getDefaultProfileDir() {
       try {
-         return FabricLoader.getInstance().getConfigDir().resolve("corzclient").resolve("bots").resolve("opponents");
+         return FabricLoader.getInstance().getConfigDir().resolve("matrixclient").resolve("bots").resolve("opponents");
       } catch (Throwable e) {
          return Path.of(System.getProperty("user.dir"), "config", "matrixclient", "bots", "opponents");
       }

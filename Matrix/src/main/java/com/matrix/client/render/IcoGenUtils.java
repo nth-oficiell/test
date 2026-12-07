@@ -58,11 +58,11 @@ public final class IcoGenUtils {
    private static boolean chevronIcoFlag;
    private static final Identifier heartIcoIdentifier = Identifier.of("matrixclient", "gen/heart");
    private static final Identifier icoGenIdentifier = Identifier.of("matrixclient", "gen/clockhud");
-   private static final Map<String, Identifier> GEN_CORZCLIENT_MAP = new HashMap<>();
+   private static final Map<String, Identifier> GEN_MATRIXCLIENT_MAP = new HashMap<>();
    private static boolean heartIcoFlag;
    private static final Map<String, Identifier> GENERATED_IDENTIFIER_CACHE = new HashMap<>();
    private static boolean icoSpeedFlag;
-   private static final Map<String, Identifier> CORZCLIENT_GEN_MAP = new HashMap<>();
+   private static final Map<String, Identifier> MATRIXCLIENT_GEN_MAP = new HashMap<>();
    private static final Map<String, Identifier> ICON_IDENTIFIER_CACHE = new HashMap<>();
    private static boolean crossIcoFlag;
    private static boolean pinIcoFlag;
@@ -285,7 +285,7 @@ public final class IcoGenUtils {
    }
 
    public static Identifier getIdentifierForString(String identifierText) {
-      Identifier matrixclient_gen_map = CORZCLIENT_GEN_MAP.get(identifierText);
+      Identifier matrixclient_gen_map = MATRIXCLIENT_GEN_MAP.get(identifierText);
       if (matrixclient_gen_map != null) {
          return matrixclient_gen_map;
       } else {
@@ -468,7 +468,7 @@ public final class IcoGenUtils {
                });
          }
 
-         CORZCLIENT_GEN_MAP.put(identifierText, identifier);
+         MATRIXCLIENT_GEN_MAP.put(identifierText, identifier);
          return identifier;
       }
    }
@@ -1059,8 +1059,8 @@ public final class IcoGenUtils {
       graphics2D.fill(new java.awt.geom.Ellipse2D.Double(icoGenValue - icoGenValue3 / 2.0, icoGenValue2 - icoGenValue3 / 2.0, icoGenValue3, icoGenValue3));
    }
 
-   public static Identifier getIdentifierGEN_CORZCLIENT_MAP(String identifierText) {
-      Identifier gen_matrixclient_map = GEN_CORZCLIENT_MAP.get(identifierText);
+   public static Identifier getIdentifierGEN_MATRIXCLIENT_MAP(String identifierText) {
+      Identifier gen_matrixclient_map = GEN_MATRIXCLIENT_MAP.get(identifierText);
       if (gen_matrixclient_map != null) {
          return gen_matrixclient_map;
       } else {
@@ -1206,7 +1206,7 @@ public final class IcoGenUtils {
          if (!identifierFlag) {
             return getCrossIco();
          } else {
-            GEN_CORZCLIENT_MAP.put(identifierText, identifier);
+            GEN_MATRIXCLIENT_MAP.put(identifierText, identifier);
             return identifier;
          }
       }

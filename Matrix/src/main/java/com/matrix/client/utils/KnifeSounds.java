@@ -29,7 +29,7 @@ public final class KnifeSounds {
    private static final List<KnifeSounds.Voice> ACTIVE_VOICES = new ArrayList<>();
    private static final Map<String, SoundEvent> DEPLOY_KNIFE_MAP = new HashMap<>();
    private static long voiceSequence = Long.MIN_VALUE;
-   static final String CORZCLIENT_KNIFE_DEPLOY = "matrixclient:knife.deploy";
+   static final String MATRIXCLIENT_KNIFE_DEPLOY = "matrixclient:knife.deploy";
 
    public static void update() {
       for (KnifeSounds.Voice voice : ACTIVE_VOICES) {

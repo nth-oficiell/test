@@ -66,8 +66,8 @@ public final class C2PackAudio {
       return thread;
    });
    private static long packMuchTime;
-   private static final List<String> CORZCLIENT_OGG_ITEMS = new ArrayList<>();
-   private static final Map<String, Integer> CORZCLIENT_OGG_MAP = new HashMap<>();
+   private static final List<String> MATRIXCLIENT_OGG_ITEMS = new ArrayList<>();
+   private static final Map<String, Integer> MATRIXCLIENT_OGG_MAP = new HashMap<>();
    public static final String PACK = "c2pack|";
    private static volatile String statusText = "Knife packs: not loaded";
    private static final List<String> loadErrors = new ArrayList<>();
@@ -117,7 +117,7 @@ public final class C2PackAudio {
             return null;
          } else {
             int int2 = Integer.parseInt(matcher.group(1));
-            return int2 < CORZCLIENT_OGG_ITEMS.size() ? CORZCLIENT_OGG_ITEMS.get(int2) : null;
+            return int2 < MATRIXCLIENT_OGG_ITEMS.size() ? MATRIXCLIENT_OGG_ITEMS.get(int2) : null;
          }
       } else {
          return null;
@@ -267,11 +267,11 @@ public final class C2PackAudio {
    }
 
    public static Path getResolve() {
-      return FabricLoader.getInstance().getConfigDir().resolve("corzclient").resolve("knife_packs");
+      return FabricLoader.getInstance().getConfigDir().resolve("matrixclient").resolve("knife_packs");
    }
 
    public static synchronized String formatDecodedPlayed() {
-      return "played=" + played + " decoded=" + decoded + " slots=" + CORZCLIENT_OGG_ITEMS.size();
+      return "played=" + played + " decoded=" + decoded + " slots=" + MATRIXCLIENT_OGG_ITEMS.size();
    }
 
    public static synchronized void updateAsyncRun() {
@@ -538,15 +538,15 @@ public final class C2PackAudio {
    }
 
    public static synchronized Identifier getIdentifier(String identifierText) {
-      Integer matrixclient_ogg_map = CORZCLIENT_OGG_MAP.get(identifierText);
+      Integer matrixclient_ogg_map = MATRIXCLIENT_OGG_MAP.get(identifierText);
       if (matrixclient_ogg_map == null) {
-         if (CORZCLIENT_OGG_ITEMS.size() >= 16384) {
+         if (MATRIXCLIENT_OGG_ITEMS.size() >= 16384) {
             return null;
          }
 
-         matrixclient_ogg_map = CORZCLIENT_OGG_ITEMS.size();
-         CORZCLIENT_OGG_ITEMS.add(identifierText);
-         CORZCLIENT_OGG_MAP.put(identifierText, matrixclient_ogg_map);
+         matrixclient_ogg_map = MATRIXCLIENT_OGG_ITEMS.size();
+         MATRIXCLIENT_OGG_ITEMS.add(identifierText);
+         MATRIXCLIENT_OGG_MAP.put(identifierText, matrixclient_ogg_map);
       }
 
       return Identifier.of("matrixclient", "c2pack/" + matrixclient_ogg_map);

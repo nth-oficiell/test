@@ -51,7 +51,7 @@ public class PreviewSchematic extends GuiClickScreen {
    private int lastLayersMax;
    private float matrixAmount;
    private final IntConsumer chevronLnextIntConsumer;
-   private static final String CORZCLIENT_SCHEMATICS = "matrixclient/schematics";
+   private static final String MATRIXCLIENT_SCHEMATICS = "matrixclient/schematics";
    private float parseCount;
    private String schematicsText;
    private int layerCount;
@@ -240,7 +240,7 @@ public class PreviewSchematic extends GuiClickScreen {
             buttonMin.cubeSchematicAmount,
             buttonMin.cubeSchematicAmount2Cube,
             buttonMin.cubeSchematicAmount3Cube,
-            IcoGenUtils.getIdentifierGEN_CORZCLIENT_MAP("folder"),
+            IcoGenUtils.getIdentifierGEN_MATRIXCLIENT_MAP("folder"),
             "No schematics yet",
             "Add .litematic or .schem files to the schematics folder"
          );

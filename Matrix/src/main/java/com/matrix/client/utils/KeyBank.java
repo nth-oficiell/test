@@ -17,7 +17,7 @@ import com.matrix.client.utils.OggDecoder;
 public final class KeyBank {
    public static final String CHERRY_BLUE = "Cherry MX Blue";
    private final int defaultBankValue;
-   static final String ASSETS_CORZCLIENT_CREAMYKEYS = "/assets/matrixclient/creamykeys/";
+   static final String ASSETS_MATRIXCLIENT_CREAMYKEYS = "/assets/matrixclient/creamykeys/";
    public static final String HOLY_PANDAS = "Holy Pandas";
    public static final String[] creamTopreTexts = new String[]{"NK Cream", "Cherry MX Blue", "Holy Pandas", "Topre"};
    static final String[] topreHybridTexts = new String[]{"nk-cream", "cherrymx-blue-abs", "holy-pandas", "topre-purple-hybrid-pbt"};

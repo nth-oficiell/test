@@ -15,10 +15,10 @@ import net.minecraft.client.texture.NativeImageBackedTexture;
 import net.minecraft.util.Identifier;
 
 public final class ImageMatrixclientUtils {
-   private static final String CORZCLIENT = "matrixclient";
+   private static final String MATRIXCLIENT = "matrixclient";
    private static final Map<Identifier, NativeImage> IMAGE_CACHE = new HashMap<>();
    private static final Set<Identifier> REGISTERED_TEXTURE_IDS = new HashSet<>();
-   private static final LinkedHashMap<String, Identifier> CORZCLIENT_MAP = new LinkedHashMap<>(64, 0.75F, true);
+   private static final LinkedHashMap<String, Identifier> MATRIXCLIENT_MAP = new LinkedHashMap<>(64, 0.75F, true);
 
    private static NativeImage getRead(Identifier id) {
       if (id.getPath().startsWith("gen/")) {
@@ -46,10 +46,10 @@ public final class ImageMatrixclientUtils {
    }
 
    private static void updateMatrixclientTexture() {
-      if (CORZCLIENT_MAP.size() > 160) {
-         Iterator iterator = CORZCLIENT_MAP.entrySet().iterator();
+      if (MATRIXCLIENT_MAP.size() > 160) {
+         Iterator iterator = MATRIXCLIENT_MAP.entrySet().iterator();
 
-         while (CORZCLIENT_MAP.size() > 160 && iterator.hasNext()) {
+         while (MATRIXCLIENT_MAP.size() > 160 && iterator.hasNext()) {
             Identifier identifier = (Identifier)((Entry)iterator.next()).getValue();
             iterator.remove();
             MinecraftClient.getInstance().getTextureManager().destroyTexture(identifier);
@@ -158,7 +158,7 @@ public final class ImageMatrixclientUtils {
                return matrixclientTexture;
             } else if (matrixclientTextureLimit <= width && round <= height) {
                String matrixclientTextureText = matrixclientTexture + "@" + matrixclientTextureLimit + "x" + round;
-               Identifier matrixclient_map = CORZCLIENT_MAP.get(matrixclientTextureText);
+               Identifier matrixclient_map = MATRIXCLIENT_MAP.get(matrixclientTextureText);
                if (matrixclient_map != null) {
                   return matrixclient_map;
                } else {
@@ -166,7 +166,7 @@ public final class ImageMatrixclientUtils {
                      NativeImage argbColor = getArgbColor(read, matrixclientTextureLimit, round);
                      Identifier finish = Identifier.of("matrixclient", "fit/" + formatPathRoot(matrixclientTexture) + "_" + matrixclientTextureLimit + "x" + round);
                      MinecraftClient.getInstance().getTextureManager().registerTexture(finish, new NativeImageBackedTexture(() -> "matrix_fit_" + matrixclientTextureText, argbColor));
-                     CORZCLIENT_MAP.put(matrixclientTextureText, finish);
+                     MATRIXCLIENT_MAP.put(matrixclientTextureText, finish);
                      updateMatrixclientTexture();
                      return finish;
                   } catch (Throwable e) {

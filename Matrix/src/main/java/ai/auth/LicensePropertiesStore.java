@@ -1,7 +1,7 @@
 package ai.auth;
 
 public final class LicensePropertiesStore {
-    public static final String PROPERTIES_RESOURCE_PATH = "/META-INF/corz-license.properties";
+    public static final String PROPERTIES_RESOURCE_PATH = "/META-INF/matrix-license.properties";
     private static String cachedValue;
 
     private LicensePropertiesStore() {

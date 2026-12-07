@@ -32,11 +32,11 @@ import net.minecraft.util.AssetInfo.TextureAsset;
 import net.minecraft.util.Identifier;
 
 public class SkinChanger extends Module {
-   private static final String CONFIG_FOLDER = "corzclient";
+   private static final String CONFIG_FOLDER = "matrixclient";
    private static final String SKINS_FOLDER = "skins";
    private static volatile SkinTextures importedSkin = null;
    private static final AtomicBoolean LOADING = new AtomicBoolean(false);
-   private final StringBase skinFileSetting = new StringBase("Skin File", "PNG file inside .minecraft/config/corzclient/skins (set automatically on import)", "skin.png");
+   private final StringBase skinFileSetting = new StringBase("Skin File", "PNG file inside .minecraft/config/matrixclient/skins (set automatically on import)", "skin.png");
    private final EnumSetting modelSetting = new EnumSetting("Model", "Player model used with the imported skin", "Auto", "Auto", "Wide", "Slim");
    private final BooleanSetting selfSetting = new BooleanSetting("Apply To Self", "Wear the imported skin on your own player", true);
    private final BooleanSetting othersSetting = new BooleanSetting("Apply To Others", "Render the imported skin on other players too", false);

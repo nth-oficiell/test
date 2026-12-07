@@ -339,7 +339,7 @@ public class ConfigBrowserPanel {
          vectorTransformValue + 3 + 0.5F,
          10.0F,
          10.0F,
-         IcoGenUtils.getIdentifierGEN_CORZCLIENT_MAP("folderfill"),
+         IcoGenUtils.getIdentifierGEN_MATRIXCLIENT_MAP("folderfill"),
          new Color(CardMatrixUtils.getValue(-7630437, MatrixEspUtils.releaseRightValue, loadedFolderfillFactor), true),
          MatrixPeekUtilsRender.getMatrixStack()
       );
@@ -507,7 +507,7 @@ public class ConfigBrowserPanel {
                downloadCommunityValue,
                this.panelWidth,
                120.0F,
-               IcoGenUtils.getIdentifierGEN_CORZCLIENT_MAP("search"),
+               IcoGenUtils.getIdentifierGEN_MATRIXCLIENT_MAP("search"),
                "No results",
                "Try a different sort or search.",
                null,
@@ -876,7 +876,7 @@ public class ConfigBrowserPanel {
                this.like,
                "new",
                "New",
-               IcoGenUtils.getIdentifierGEN_CORZCLIENT_MAP("plus"),
+               IcoGenUtils.getIdentifierGEN_MATRIXCLIENT_MAP("plus"),
                (float)(this.plus + this.panelWidth),
                this.tabsTopY + 2.0F,
                18.0F,
@@ -1015,7 +1015,7 @@ public class ConfigBrowserPanel {
          this.like,
          buildAnimKey(versionJsonUtils.id, "get"),
          "Get",
-         IcoGenUtils.getIdentifierGEN_CORZCLIENT_MAP("download"),
+         IcoGenUtils.getIdentifierGEN_MATRIXCLIENT_MAP("download"),
          downloadVerifiedValue8,
          matrixStackValue,
          16.0F,
@@ -1171,12 +1171,12 @@ public class ConfigBrowserPanel {
       float targetOffset = this.tabsTopY + (22.0F - identifierText) / 2.0F;
       float autosaveImportValue6 = identifierText + 4.0F;
       MatrixStackUtilsAmount.render(
-         context, this.contentHits, this.like, "import", IcoGenUtils.getIdentifierGEN_CORZCLIENT_MAP("download"), autosaveImportValue, targetOffset, identifierText, 12.0F, matrixStackLimit, scaledY, false, this::importConfigFromFile
+         context, this.contentHits, this.like, "import", IcoGenUtils.getIdentifierGEN_MATRIXCLIENT_MAP("download"), autosaveImportValue, targetOffset, identifierText, 12.0F, matrixStackLimit, scaledY, false, this::importConfigFromFile
       );
       this.setHoverTooltip("Import from file", autosaveImportValue, targetOffset, identifierText, identifierText, matrixStackLimit, scaledY, true);
       float matrixStackValue = autosaveImportValue + autosaveImportValue6;
       MatrixStackUtilsAmount.render(
-         context, this.contentHits, this.like, "redeem", IcoGenUtils.getIdentifierGEN_CORZCLIENT_MAP("ticket"), matrixStackValue, targetOffset, identifierText, 12.0F, matrixStackLimit, scaledY, false, this::openRedeemInput
+         context, this.contentHits, this.like, "redeem", IcoGenUtils.getIdentifierGEN_MATRIXCLIENT_MAP("ticket"), matrixStackValue, targetOffset, identifierText, 12.0F, matrixStackLimit, scaledY, false, this::openRedeemInput
       );
       this.setHoverTooltip("Redeem share code", matrixStackValue, targetOffset, identifierText, identifierText, matrixStackLimit, scaledY, true);
       boolean base = this.isAutosaveEnabled();
@@ -1186,7 +1186,7 @@ public class ConfigBrowserPanel {
          this.contentHits,
          this.like,
          "autosave",
-         IcoGenUtils.getIdentifierGEN_CORZCLIENT_MAP("save"),
+         IcoGenUtils.getIdentifierGEN_MATRIXCLIENT_MAP("save"),
          releaseRightValue,
          targetOffset,
          identifierText,
@@ -1343,7 +1343,7 @@ public class ConfigBrowserPanel {
             hits,
             this.like,
             buildAnimKey(slug, "publish"),
-            IcoGenUtils.getIdentifierGEN_CORZCLIENT_MAP("globe"),
+            IcoGenUtils.getIdentifierGEN_MATRIXCLIENT_MAP("globe"),
             shareLoadTotal,
             shareLoadValue10,
             16.0F,
@@ -1363,7 +1363,7 @@ public class ConfigBrowserPanel {
             hits,
             this.like,
             buildAnimKey(slug, "share"),
-            IcoGenUtils.getIdentifierGEN_CORZCLIENT_MAP("share"),
+            IcoGenUtils.getIdentifierGEN_MATRIXCLIENT_MAP("share"),
             shareLoadTotal,
             shareLoadValue10,
             16.0F,
@@ -1493,7 +1493,7 @@ public class ConfigBrowserPanel {
          hits,
          this.like,
          deleteTrashText,
-         IcoGenUtils.getIdentifierGEN_CORZCLIENT_MAP("trash"),
+         IcoGenUtils.getIdentifierGEN_MATRIXCLIENT_MAP("trash"),
          deleteTrashValue,
          targetOffset,
          16.0F,
@@ -1711,7 +1711,7 @@ public class ConfigBrowserPanel {
                   downloadCommunityValue,
                   this.panelWidth,
                   120.0F,
-                  IcoGenUtils.getIdentifierGEN_CORZCLIENT_MAP("folder"),
+                  IcoGenUtils.getIdentifierGEN_MATRIXCLIENT_MAP("folder"),
                   "No saved configs",
                   "Use New to snapshot your current setup.",
                   "New config",
@@ -1729,7 +1729,7 @@ public class ConfigBrowserPanel {
                   downloadCommunityValue,
                   this.panelWidth,
                   120.0F,
-                  IcoGenUtils.getIdentifierGEN_CORZCLIENT_MAP("download"),
+                  IcoGenUtils.getIdentifierGEN_MATRIXCLIENT_MAP("download"),
                   "No downloads yet",
                   "Download a config from the Community tab.",
                   "Browse community",
@@ -1748,7 +1748,7 @@ public class ConfigBrowserPanel {
                downloadCommunityValue,
                this.panelWidth,
                88.0F,
-               IcoGenUtils.getIdentifierGEN_CORZCLIENT_MAP("search"),
+               IcoGenUtils.getIdentifierGEN_MATRIXCLIENT_MAP("search"),
                "No configs match",
                "Try a different name.",
                null,
@@ -1844,7 +1844,7 @@ public class ConfigBrowserPanel {
             topOffset,
             this.panelWidth,
             88.0F,
-            IcoGenUtils.getIdentifierGEN_CORZCLIENT_MAP("share"),
+            IcoGenUtils.getIdentifierGEN_MATRIXCLIENT_MAP("share"),
             "Preparing this config to share",
             "This only takes a moment.",
             null,
@@ -1880,7 +1880,7 @@ public class ConfigBrowserPanel {
             topOffset,
             this.panelWidth,
             88.0F,
-            IcoGenUtils.getIdentifierGEN_CORZCLIENT_MAP("ticket"),
+            IcoGenUtils.getIdentifierGEN_MATRIXCLIENT_MAP("ticket"),
             "No codes yet",
             "Mint one above. Anyone who enters the code gets this config.",
             null,
@@ -1988,7 +1988,7 @@ public class ConfigBrowserPanel {
             focusPlusValue + 3.0F,
             12.0F,
             12.0F,
-            IcoGenUtils.getIdentifierGEN_CORZCLIENT_MAP(stripFlag ? "pencil" : "ticket"),
+            IcoGenUtils.getIdentifierGEN_MATRIXCLIENT_MAP(stripFlag ? "pencil" : "ticket"),
             new Color(CardMatrixUtils.getValue(-10722709, -920587, releaseRightFactor), true),
             MatrixPeekUtilsRender.getMatrixStack()
          );

@@ -28,7 +28,7 @@ import ai.auth.Module;
 public final class ModulesJsonStorage {
    public static final String MODULES_JSON = "modules.json";
    public static final int SCHEMA_VERSION = 3;
-   private static final String MAC_CONTEXT = "corz-live-state-v1";
+   private static final String MAC_CONTEXT = "matrix-live-state-v1";
    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
    private static final Map<String, String> LEGACY_MODULE_NAMES = Map.of("Auto Crystal", "Crystal Aura", "Custom Sky", "ShaderFog");
    private static final String SNAPSHOT_DIR_NAME = "live-state";
@@ -109,7 +109,7 @@ public final class ModulesJsonStorage {
                String stringField3 = getStringField(asJsonObject, "mac");
                if (stringField != null && stringField3 != null) {
                   byte[] allBytes = gunzip(Base64.getDecoder().decode(stringField));
-                  String formatHmacSha = PresetFileStore.computeHmacHex("corz-live-state-v1", realPath, allBytes);
+                  String formatHmacSha = PresetFileStore.computeHmacHex("matrix-live-state-v1", realPath, allBytes);
                   if (formatHmacSha == null) {
                      return null;
                   } else {
@@ -241,7 +241,7 @@ public final class ModulesJsonStorage {
    private static void writeSnapshot(Path path, byte[] propertyMacBytes) {
       try {
          String realPath = getCanonicalPathString(path);
-         String formatHmacSha = PresetFileStore.computeHmacHex("corz-live-state-v1", realPath, propertyMacBytes);
+         String formatHmacSha = PresetFileStore.computeHmacHex("matrix-live-state-v1", realPath, propertyMacBytes);
          if (formatHmacSha == null) {
             return;
          }

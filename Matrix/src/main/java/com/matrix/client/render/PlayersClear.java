@@ -151,7 +151,7 @@ public class PlayersClear {
             MatrixStackUtilsAmount.Hits.INSTANCE,
             this.hintClearAnims,
             offlineTrashText,
-            IcoGenUtils.getIdentifierGEN_CORZCLIENT_MAP("plus"),
+            IcoGenUtils.getIdentifierGEN_MATRIXCLIENT_MAP("plus"),
             releaseRightValue,
             btnKeyOffset,
             16.0F,
@@ -168,7 +168,7 @@ public class PlayersClear {
 
          try {
             MatrixStackUtilsAmount.render(
-               context, MatrixStackUtilsAmount.Hits.INSTANCE, this.hintClearAnims, offlineTrashText, IcoGenUtils.getIdentifierGEN_CORZCLIENT_MAP("trash"), releaseRightValue, btnKeyOffset, 16.0F, 12.0F, matrixStackLimit, mouseY, true, null
+               context, MatrixStackUtilsAmount.Hits.INSTANCE, this.hintClearAnims, offlineTrashText, IcoGenUtils.getIdentifierGEN_MATRIXCLIENT_MAP("trash"), releaseRightValue, btnKeyOffset, 16.0F, 12.0F, matrixStackLimit, mouseY, true, null
             );
          } finally {
             MatrixStackUtilsAmount.renderPopMatrices(context, translatePush);
@@ -627,7 +627,7 @@ public class PlayersClear {
                barThumbLimit,
                w,
                150.0F,
-               IcoGenUtils.getIdentifierGEN_CORZCLIENT_MAP("search"),
+               IcoGenUtils.getIdentifierGEN_MATRIXCLIENT_MAP("search"),
                "No online players match",
                "Press Enter to add the name anyway.",
                null,
@@ -645,7 +645,7 @@ public class PlayersClear {
                barThumbLimit,
                w,
                150.0F,
-               IcoGenUtils.getIdentifierGEN_CORZCLIENT_MAP("user"),
+               IcoGenUtils.getIdentifierGEN_MATRIXCLIENT_MAP("user"),
                "No saved players yet",
                "Type a name above to add one.",
                null,
@@ -770,7 +770,7 @@ public class PlayersClear {
          context, shown.online(), shown.online() ? "Online" : "Offline", matrixStackValue, MatrixStackUtilsAmount.getAmount(vectorTransformValue + 18.0F, 11.0F, 0.82F)
       );
       MatrixStackUtilsAmount.render(
-         context, hits, this.friendsPlayersAnims, "more:" + shown.key(), IcoGenUtils.getIdentifierGEN_CORZCLIENT_MAP("dots"), onlineDotsValue7, vectorTransformValue + 10.0F, 16.0F, 12.0F, matrixStackLimit, mouseY, false, runnable
+         context, hits, this.friendsPlayersAnims, "more:" + shown.key(), IcoGenUtils.getIdentifierGEN_MATRIXCLIENT_MAP("dots"), onlineDotsValue7, vectorTransformValue + 10.0F, 16.0F, 12.0F, matrixStackLimit, mouseY, false, runnable
       );
    }
 
@@ -960,7 +960,7 @@ public class PlayersClear {
          this.friendsPlayersAnims,
          "add",
          "Add",
-         IcoGenUtils.getIdentifierGEN_CORZCLIENT_MAP("plus"),
+         IcoGenUtils.getIdentifierGEN_MATRIXCLIENT_MAP("plus"),
          (float)(this.empty + this.playersUserValue),
          friendsTabsValueOffset,
          18.0F,
@@ -994,7 +994,7 @@ public class PlayersClear {
             downloadCommunityValue,
             this.playersUserValue,
             120.0F,
-            IcoGenUtils.getIdentifierGEN_CORZCLIENT_MAP("user"),
+            IcoGenUtils.getIdentifierGEN_MATRIXCLIENT_MAP("user"),
             "No saved players",
             "Add a player and your modules will never target them.",
             "Add player",
@@ -1012,7 +1012,7 @@ public class PlayersClear {
             downloadCommunityValue,
             this.playersUserValue,
             88.0F,
-            IcoGenUtils.getIdentifierGEN_CORZCLIENT_MAP("search"),
+            IcoGenUtils.getIdentifierGEN_MATRIXCLIENT_MAP("search"),
             "No players match",
             this.formatTryDifferent(),
             null,
@@ -1168,7 +1168,7 @@ public class PlayersClear {
          this.hintClearAnims,
          "m:add",
          "Add",
-         IcoGenUtils.getIdentifierGEN_CORZCLIENT_MAP("plus"),
+         IcoGenUtils.getIdentifierGEN_MATRIXCLIENT_MAP("plus"),
          matrixStackValue,
          brownValue,
          22.0F,
@@ -1185,7 +1185,7 @@ public class PlayersClear {
       float identifierText = hitsValue - 6.0F - topOffset;
       float releaseRightBound = this.hintClearAnims.getAmount("m:focus", this.focusEnterFlag ? 1.0F : 0.0F, 16.0F);
       float hintClearValue11 = this.hintClearAnims.getAmount("m:field", MatrixStackUtilsAmount.canFlag(matrixStackLimit, scaledY, topOffset, brownValue, identifierText, 22.0F));
-      float releaseRight = MatrixStackUtilsAmount.getReleaseRight(context, topOffset, brownValue, identifierText, 22.0F, IcoGenUtils.getIdentifierGEN_CORZCLIENT_MAP("search"), releaseRightBound, hintClearValue11, hintClearLimit);
+      float releaseRight = MatrixStackUtilsAmount.getReleaseRight(context, topOffset, brownValue, identifierText, 22.0F, IcoGenUtils.getIdentifierGEN_MATRIXCLIENT_MAP("search"), releaseRightBound, hintClearValue11, hintClearLimit);
       int abcdefghijklmnopqrstuvwxyzBrown = fontRenderer.getAbcdefghijklmnopqrstuvwxyzBrown(brownValue, 22);
       float playersClearValue = topOffset + identifierText - 8.0F - releaseRight;
       String matrixStackText = formatText(this.append, playersClearValue);
@@ -1497,7 +1497,7 @@ public class PlayersClear {
          this.friendsPlayersHits,
          this.friendsPlayersAnims,
          "clear",
-         IcoGenUtils.getIdentifierGEN_CORZCLIENT_MAP("trash"),
+         IcoGenUtils.getIdentifierGEN_MATRIXCLIENT_MAP("trash"),
          releaseRightValue,
          matrixStackValue,
          materialFactor,

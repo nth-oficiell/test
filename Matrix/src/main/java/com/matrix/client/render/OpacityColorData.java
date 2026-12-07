@@ -227,7 +227,7 @@ public record OpacityColorData(
    }
 
    public static enum Style {
-      CORZ,
+      MATRIX,
       LITEMATICA;
    }
 }

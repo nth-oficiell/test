@@ -346,7 +346,7 @@ public class BindPill {
                settingsTabsTotal,
                w,
                88.0F,
-               IcoGenUtils.getIdentifierGEN_CORZCLIENT_MAP("search"),
+               IcoGenUtils.getIdentifierGEN_MATRIXCLIENT_MAP("search"),
                "No settings match",
                "Try a different name.",
                null,

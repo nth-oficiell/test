@@ -26,7 +26,7 @@ import com.matrix.client.utils.C2Viewmodel;
 
 public final class C2Model {
    public final C2Model.Bone[] meshModelBones;
-   public static final String ASSETS_CORZCLIENT_VISUALS = "/assets/matrixclient/c2visuals/butterfly/";
+   public static final String ASSETS_MATRIXCLIENT_VISUALS = "/assets/matrixclient/c2visuals/butterfly/";
    public final Matrix4f mulTranslationMatrix4f;
    public final int c2ModelValue;
    public final Map<String, C2Model.Clip> unmodifiableMap;
@@ -35,7 +35,7 @@ public final class C2Model {
    private static final float[][] rotationInflateFloats = new float[][]{
       {0.0F, 0.0F, -1.0F}, {1.0F, 0.0F, 0.0F}, {0.0F, 0.0F, 1.0F}, {-1.0F, 0.0F, 0.0F}, {0.0F, -1.0F, 0.0F}, {0.0F, 1.0F, 0.0F}
    };
-   private static final String ASSETS_CORZCLIENT = "/assets/matrixclient/";
+   private static final String ASSETS_MATRIXCLIENT = "/assets/matrixclient/";
    public final Vector3f add;
 
    public static boolean canFlag(String c2ModelText) {

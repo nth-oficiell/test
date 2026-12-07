@@ -20,7 +20,7 @@ import net.fabricmc.loader.api.FabricLoader;
  *
  * Without it every restart dropped the origin back on the player's feet, so a
  * build resumed on the wrong spot and a queue of schematics was lost. The file
- * lives next to the module config (config/corzclient/autobuilder-schematic.json).
+ * lives next to the module config (config/matrixclient/autobuilder-schematic.json).
  */
 public final class SchematicSessionState {
    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -81,9 +81,9 @@ public final class SchematicSessionState {
 
    private static Path configDirectory() {
       try {
-         return FabricLoader.getInstance().getConfigDir().resolve("corzclient");
+         return FabricLoader.getInstance().getConfigDir().resolve("matrixclient");
       } catch (Throwable e) {
-         return Path.of(System.getProperty("user.dir"), "config", "corzclient");
+         return Path.of(System.getProperty("user.dir"), "config", "matrixclient");
       }
    }
 

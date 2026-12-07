@@ -16,7 +16,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.entity.Entity;
 
 public final class FriendNameStore {
-   private static final Path CONFIG_DIR = FabricLoader.getInstance().getConfigDir().resolve("corzclient");
+   private static final Path CONFIG_DIR = FabricLoader.getInstance().getConfigDir().resolve("matrixclient");
    private static final Path FRIENDS_FILE = CONFIG_DIR.resolve("friends.json");
    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
    private static final LinkedHashSet<String> FRIEND_NAMES = new LinkedHashSet<>();

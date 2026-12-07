@@ -42,12 +42,12 @@ public enum C2Knife {
    TREASURE("premier", "treasure_kn", "Treasure Knife");
    public final String treasureText;
    public final String classics;
-   public static final String CORZCLIENT = "matrixclient";
+   public static final String MATRIXCLIENT = "matrixclient";
    public final String classicsText;
    public static final String VISUALS = "c2visuals";
    public static final String ANGEL = "_angel";
    private static final List<String> unmodifiableList;
-   public static final String ASSETS_CORZCLIENT_KNIVES = "/assets/matrixclient/knives/";
+   public static final String ASSETS_MATRIXCLIENT_KNIVES = "/assets/matrixclient/knives/";
 
    public boolean isAnnihilatorYellow() {
       return this == ANNIHILATOR_YELLOW;

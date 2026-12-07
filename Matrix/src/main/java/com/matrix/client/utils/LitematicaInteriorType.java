@@ -33,7 +33,7 @@ public enum LitematicaInteriorType {
    public final float missingFloorAmount;
 
    public OpacityColorData.Style getLitematicaMatrix() {
-      return this == LITEMATICA ? OpacityColorData.Style.LITEMATICA : OpacityColorData.Style.CORZ;
+      return this == LITEMATICA ? OpacityColorData.Style.LITEMATICA : OpacityColorData.Style.MATRIX;
    }
 
    public boolean isCustom() {

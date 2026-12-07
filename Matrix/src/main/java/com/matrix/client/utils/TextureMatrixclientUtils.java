@@ -10,10 +10,10 @@ import com.matrix.client.utils.WarmBrainrotBase;
 import com.matrix.client.utils.MatrixclientWarm;
 
 public final class TextureMatrixclientUtils {
-   private static final Map<String, Identifier> CORZCLIENT_MAP = new HashMap<>();
+   private static final Map<String, Identifier> MATRIXCLIENT_MAP = new HashMap<>();
 
    public static Identifier getMatrixclientTexture(WarmBrainrotBase warmBrainrotBase, MatrixclientWarm matrixclientWarm) {
-      Identifier matrixclient_map = CORZCLIENT_MAP.get(warmBrainrotBase.formatTungDin());
+      Identifier matrixclient_map = MATRIXCLIENT_MAP.get(warmBrainrotBase.formatTungDin());
       if (matrixclient_map != null) {
          return matrixclient_map;
       } else {
@@ -29,7 +29,7 @@ public final class TextureMatrixclientUtils {
 
          String matrixclientTextureText = "matrix_brainrot_" + warmBrainrotBase.formatTungDin();
          MinecraftClient.getInstance().getTextureManager().registerTexture(matrixclientTexture, new NativeImageBackedTexture(() -> matrixclientTextureText, nativeImage));
-         CORZCLIENT_MAP.put(warmBrainrotBase.formatTungDin(), matrixclientTexture);
+         MATRIXCLIENT_MAP.put(warmBrainrotBase.formatTungDin(), matrixclientTexture);
          return matrixclientTexture;
       }
    }

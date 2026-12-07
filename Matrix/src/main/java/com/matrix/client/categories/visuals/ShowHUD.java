@@ -268,7 +268,7 @@ public class ShowHUD extends Module {
    public static int ssaPotionsValue;
    private final QuintScissor quintScissor;
    private boolean resizeHandleFlag;
-   private static final String CORZ = "Discord.gg/leakestan";
+   private static final String MATRIX = "Discord.gg/leakestan";
    private String cloudPersonText;
    private int coordsRadarCount;
    private boolean keybindsKeyboardActive;
@@ -567,7 +567,7 @@ public class ShowHUD extends Module {
    private long lastNanoTimeFlaskPotions;
    private final boolean[] hotbarFlags;
    private VertexTextureFont hudVertexTextureFont;
-   private static final String CORZ_CLIENT = "Matrix Client";
+   private static final String MATRIX_CLIENT = "Matrix Client";
    private final Smooth radarPanelHeightSmooth;
    private final Smooth flaskPotionsHeightSmooth;
    private final boolean[] hudFlags;

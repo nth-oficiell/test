@@ -9,8 +9,8 @@ public final class KnifeRig {
    public static final KnifeRig STILETTO_TP = new KnifeRig(
       "stiletto_tp", new KnifeRig.Part("stiletto_handle", -1, 0.0F, 0.0F, -1), new KnifeRig.Part("stiletto_blade", 0, 8.0F, 6.3F, 14)
    );
-   public static final String ASSETS_CORZCLIENT_TEXTURES = "/assets/matrixclient/textures/knife/knife.png";
-   public static final String ASSETS_CORZCLIENT_VISUALS = "/assets/matrixclient/c2visuals/butterfly/texture.png";
+   public static final String ASSETS_MATRIXCLIENT_TEXTURES = "/assets/matrixclient/textures/knife/knife.png";
+   public static final String ASSETS_MATRIXCLIENT_VISUALS = "/assets/matrixclient/c2visuals/butterfly/texture.png";
    public static final KnifeRig BUTTERFLY_TP = new KnifeRig(
       "butterfly_tp",
       new KnifeRig.Part("balisong_safe", -1, 0.0F, 0.0F, -1),

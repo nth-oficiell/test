@@ -21,15 +21,15 @@ import com.matrix.client.utils.QuaternionfRotateMatrixclient;
 import com.matrix.client.utils.IconsPngType;
 
 public class SkinProtect extends Module implements RotateQuaternionfApi {
-   private static final Map<Identifier, SkinTextures> CORZCLIENT_PONK_MAP;
+   private static final Map<Identifier, SkinTextures> MATRIXCLIENT_PONK_MAP;
    private final ButtonBase buttonBase;
    public static int matrixclientValue;
-   private static final List<Identifier> TECHNOBLADE_CORZCLIENT_ITEMS = new ArrayList<>();
+   private static final List<Identifier> TECHNOBLADE_MATRIXCLIENT_ITEMS = new ArrayList<>();
    public final QuaternionfRotateMatrixclient quaternionfRotateQuaternionf;
    private int skinShuffleValue = getNextInt();
 
    private void updateShuffleSkin() {
-      if (TECHNOBLADE_CORZCLIENT_ITEMS.size() > 1) {
+      if (TECHNOBLADE_MATRIXCLIENT_ITEMS.size() > 1) {
          int skinShuffleValue = this.skinShuffleValue;
 
          while (this.skinShuffleValue == skinShuffleValue) {
@@ -39,8 +39,8 @@ public class SkinProtect extends Module implements RotateQuaternionfApi {
    }
 
    private SkinTextures getIfAbsent(int ifAbsentValue) {
-      Identifier identifier = TECHNOBLADE_CORZCLIENT_ITEMS.get(Math.floorMod(ifAbsentValue, TECHNOBLADE_CORZCLIENT_ITEMS.size()));
-      return CORZCLIENT_PONK_MAP.computeIfAbsent(identifier, id -> SkinTextures.create(new SkinProtect.SkinAsset(id), null, null, PlayerSkinType.WIDE));
+      Identifier identifier = TECHNOBLADE_MATRIXCLIENT_ITEMS.get(Math.floorMod(ifAbsentValue, TECHNOBLADE_MATRIXCLIENT_ITEMS.size()));
+      return MATRIXCLIENT_PONK_MAP.computeIfAbsent(identifier, id -> SkinTextures.create(new SkinProtect.SkinAsset(id), null, null, PlayerSkinType.WIDE));
    }
 
    static {
@@ -79,10 +79,10 @@ public class SkinProtect extends Module implements RotateQuaternionfApi {
          "slimecicle",
          "ponk"
       }) {
-         TECHNOBLADE_CORZCLIENT_ITEMS.add(Identifier.of("matrixclient", "textures/skinprotect/" + skinProtectText + ".png"));
+         TECHNOBLADE_MATRIXCLIENT_ITEMS.add(Identifier.of("matrixclient", "textures/skinprotect/" + skinProtectText + ".png"));
       }
 
-      CORZCLIENT_PONK_MAP = new HashMap<>();
+      MATRIXCLIENT_PONK_MAP = new HashMap<>();
       matrixclientValue = -1;
    }
 
@@ -124,7 +124,7 @@ public class SkinProtect extends Module implements RotateQuaternionfApi {
    }
 
    private static int getNextInt() {
-      return TECHNOBLADE_CORZCLIENT_ITEMS.isEmpty() ? 0 : ThreadLocalRandom.current().nextInt(TECHNOBLADE_CORZCLIENT_ITEMS.size());
+      return TECHNOBLADE_MATRIXCLIENT_ITEMS.isEmpty() ? 0 : ThreadLocalRandom.current().nextInt(TECHNOBLADE_MATRIXCLIENT_ITEMS.size());
    }
 
    @Override

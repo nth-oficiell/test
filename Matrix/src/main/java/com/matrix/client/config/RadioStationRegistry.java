@@ -99,12 +99,12 @@ public final class RadioStationRegistry {
    private static Path findOverrideFile() {
       try {
          FabricLoader instance = FabricLoader.getInstance();
-         Path resolve = instance.getGameDir().resolve("corzclient").resolve("radio.json");
+         Path resolve = instance.getGameDir().resolve("matrixclient").resolve("radio.json");
          if (Files.isRegularFile(resolve)) {
             return resolve;
          }
 
-         Path resolve2 = instance.getConfigDir().resolve("corzclient").resolve("radio.json");
+         Path resolve2 = instance.getConfigDir().resolve("matrixclient").resolve("radio.json");
          if (Files.isRegularFile(resolve2)) {
             return resolve2;
          }

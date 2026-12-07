@@ -187,7 +187,7 @@ public class SearchEdit {
                downloadCommunityValue,
                286.0F,
                166.0F,
-               IcoGenUtils.getIdentifierGEN_CORZCLIENT_MAP("search"),
+               IcoGenUtils.getIdentifierGEN_MATRIXCLIENT_MAP("search"),
                "No items selected",
                "Switch to All and click items to add them.",
                null,
@@ -205,7 +205,7 @@ public class SearchEdit {
                downloadCommunityValue,
                286.0F,
                166.0F,
-               IcoGenUtils.getIdentifierGEN_CORZCLIENT_MAP("search"),
+               IcoGenUtils.getIdentifierGEN_MATRIXCLIENT_MAP("search"),
                "No items match",
                this.search == 1 ? "None of your selected items match." : "Try a different name.",
                null,
@@ -825,7 +825,7 @@ public class SearchEdit {
       float identifierText = amountForDrawContextHits - 6.0F - clearbtnSearchValue;
       float releaseRightBound = this.savedAnims.getAmount("m:focus", 0.0F, this.focusFlag ? 1.0F : 0.0F, 16.0F);
       float clearbtnSearchValue9 = this.savedAnims.getAmount("m:field", MatrixStackUtilsAmount.canFlag(matrixStackLimit, scaledY, clearbtnSearchValue, brownValue, identifierText, 20.0F));
-      float releaseRight = MatrixStackUtilsAmount.getReleaseRight(context, clearbtnSearchValue, brownValue, identifierText, 20.0F, IcoGenUtils.getIdentifierGEN_CORZCLIENT_MAP("search"), releaseRightBound, clearbtnSearchValue9, 0.0F);
+      float releaseRight = MatrixStackUtilsAmount.getReleaseRight(context, clearbtnSearchValue, brownValue, identifierText, 20.0F, IcoGenUtils.getIdentifierGEN_MATRIXCLIENT_MAP("search"), releaseRightBound, clearbtnSearchValue9, 0.0F);
       this.savedHits.handle(clearbtnSearchValue, brownValue - 1.0F, identifierText, 22.0F, this::updateFocusTime);
       float clearbtnSearchLimit = this.savedAnims.getAmount("m:clear", 0.0F, this.append.isEmpty() ? 0.0F : 1.0F, 16.0F);
       float matrixPeekValue = clearbtnSearchValue + identifierText - 4.0F - 12.0F;
@@ -872,7 +872,7 @@ public class SearchEdit {
                y - 5.0F,
                10.0F,
                10.0F,
-               IcoGenUtils.getIdentifierGEN_CORZCLIENT_MAP("close"),
+               IcoGenUtils.getIdentifierGEN_MATRIXCLIENT_MAP("close"),
                new Color(CardMatrixUtils.getValue(-7630437, -920587, cardMatrixFactor), true),
                MatrixPeekUtilsRender.getMatrixStack()
             );

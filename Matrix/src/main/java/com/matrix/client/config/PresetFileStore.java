@@ -27,7 +27,7 @@ import javax.crypto.spec.SecretKeySpec;
 public final class PresetFileStore {
    private static Path path2 = null;
    private static final String PRESET_SEAL = "preset-seal.key";
-   private static final String CORZ_OWN_PRESET = "corz-own-preset-v1";
+   private static final String MATRIX_OWN_PRESET = "matrix-own-preset-v1";
    private static volatile Path path = null;
    private static volatile Path invoke;
    private static final String SOURCES_JSON = "sources.json";
@@ -35,9 +35,9 @@ public final class PresetFileStore {
    private static volatile Path path3;
    private static volatile Path resolve;
    private static final String OWN_SEAL = "ownSeal";
-   public static final String CORZ_JSON = ".matrix.json";
+   public static final String MATRIX_JSON = ".matrix.json";
    private static final String ACTIVE_TXT = "active.txt";
-   private static final String BACKUP_CORZ_JSON = ".backup.matrix.json";
+   private static final String BACKUP_MATRIX_JSON = ".backup.matrix.json";
 
    public static String duplicatePreset(String configCreatedText)  throws java.io.IOException {
       ConfigPresetFile jsonVersion = readPresetByName(configCreatedText);
@@ -221,7 +221,7 @@ public final class PresetFileStore {
    }
 
    private static String computeOwnSeal(String presetOwnText, byte[] presetOwnBytes) {
-      return computeHmacHex("corz-own-preset-v1", presetOwnText, presetOwnBytes);
+      return computeHmacHex("matrix-own-preset-v1", presetOwnText, presetOwnBytes);
    }
 
    private static void writePresetAndSeal(String jsonSealText, ConfigPresetFile jsonVersion, boolean jsonSealFlag)  throws java.io.IOException {
@@ -299,7 +299,7 @@ public final class PresetFileStore {
          return path2.resolve("preset-seal.key");
       } else {
          Path homeConfig = getUserConfigRoot();
-         return (homeConfig != null ? homeConfig : getFabricConfigDir()).resolve("corzclient").resolve("preset-seal.key");
+         return (homeConfig != null ? homeConfig : getFabricConfigDir()).resolve("matrixclient").resolve("preset-seal.key");
       }
    }
 
@@ -377,7 +377,7 @@ public final class PresetFileStore {
    }
 
    public static Path getPresetsDirectory() {
-      Path resolve2 = path2 != null ? path2 : getFabricConfigDir().resolve("corzclient").resolve("configs");
+      Path resolve2 = path2 != null ? path2 : getFabricConfigDir().resolve("matrixclient").resolve("configs");
       if (!resolve2.equals(resolve)) {
          try {
             Files.createDirectories(resolve2);

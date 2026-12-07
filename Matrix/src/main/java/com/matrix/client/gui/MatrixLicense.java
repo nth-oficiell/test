@@ -39,7 +39,7 @@ public class MatrixLicense extends Screen implements ScreenGuiApi, GuiClickApi {
    private final boolean activationRequired;
    private long lastNanoTimeSecureActivation;
    private final Anims field;
-   private static final String CORZ_CLIENT = "Matrix Client";
+   private static final String MATRIX_CLIENT = "Matrix Client";
    private static final SoundEvent soundEvent = SoundEvent.of(Identifier.of("matrixclient", "access_granted"));
    private final ClearEdit xxxxxFocusClearEdit;
    private final long matrixLicenseValue;
@@ -137,7 +137,7 @@ public class MatrixLicense extends Screen implements ScreenGuiApi, GuiClickApi {
          brownValue,
          releaseRightBound,
          24.0F,
-         IcoGenUtils.getIdentifierGEN_CORZCLIENT_MAP("key"),
+         IcoGenUtils.getIdentifierGEN_MATRIXCLIENT_MAP("key"),
          this.field.getAmount("focus", this.focus ? 1.0F : 0.0F, 16.0F),
          this.field.getAmount("field", xxxxxFocusFlag),
          this.field.getAmount("failed", 0.0F, 12.0F)
@@ -145,7 +145,7 @@ public class MatrixLicense extends Screen implements ScreenGuiApi, GuiClickApi {
       int abcdefghijklmnopqrstuvwxyzBrown = fontRenderer.getAbcdefghijklmnopqrstuvwxyzBrown(brownValue, 24);
       String formatText = this.formatText(this.stringBuilder.toString(), xxxxxFocusValue + releaseRightBound - 9.0F - releaseRight);
       if (this.stringBuilder.length() == 0) {
-         MatrixStackUtilsAmount.handle("CORZ-XXXXX-XXXXX-XXXXX", releaseRight, abcdefghijklmnopqrstuvwxyzBrown, MatrixStackUtilsAmount.getValue(-7630437, 0.55F));
+         MatrixStackUtilsAmount.handle("MATRIX-XXXXX-XXXXX-XXXXX", releaseRight, abcdefghijklmnopqrstuvwxyzBrown, MatrixStackUtilsAmount.getValue(-7630437, 0.55F));
       } else {
          if (this.xxxxxMatrixFlag) {
             float materialFactor = (int)fontRenderer.getAbcdefghijklmnopqrstuvwxyzBrown() + 2;

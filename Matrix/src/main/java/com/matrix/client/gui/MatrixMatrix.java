@@ -32,7 +32,7 @@ public class MatrixMatrix {
    private static final String[] matrixMatrixTexts = new String[]{"M", "T", "R", "X"};
    private float matrixMatrixBlend;
    private float paletteWeightB;
-   private static final String CORZ = "MTRX";
+   private static final String MATRIX = "MTRX";
    private boolean matrixActive = false;
    private VertexTexturePeek vertexTexture;
    private static final float[] matrixMatrixDefaults = new float[]{0.06F, 0.95F, 0.425F, 0.575F};

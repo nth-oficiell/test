@@ -80,7 +80,7 @@ public class ClearIcons {
                y - 5.0F,
                10.0F,
                10.0F,
-               IcoGenUtils.getIdentifierGEN_CORZCLIENT_MAP("close"),
+               IcoGenUtils.getIdentifierGEN_MATRIXCLIENT_MAP("close"),
                new Color(CardMatrixUtils.getValue(-7630437, -920587, cardMatrixFactor), true),
                MatrixPeekUtilsRender.getMatrixStack()
             );

@@ -23,7 +23,7 @@ public class ModuleConfigAutosave {
 
    private static Path getConfigDir() {
       try {
-         return FabricLoader.getInstance().getConfigDir().resolve("corzclient");
+         return FabricLoader.getInstance().getConfigDir().resolve("matrixclient");
       } catch (Throwable e) {
          return Path.of(System.getProperty("user.dir"), "config", "matrixclient");
       }

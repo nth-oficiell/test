@@ -27,11 +27,11 @@ public class MatrixfontAbcdefghijklmnopqrstuvwxyzTexture extends VertexTextureFo
    private static final Identifier identifier = Identifier.of("matrixclient", "font/msdf_matrixfont");
    private static MatrixfontAbcdefghijklmnopqrstuvwxyzTexture.Glyph matrixfontParsedGlyph;
    private static NativeImage readMatrixfontParsed;
-   private static final Map<Integer, MatrixfontAbcdefghijklmnopqrstuvwxyzTexture.Glyph> CORZFONT_CORZCLIENT_MAP = new HashMap<>();
+   private static final Map<Integer, MatrixfontAbcdefghijklmnopqrstuvwxyzTexture.Glyph> MATRIXFONT_MATRIXCLIENT_MAP = new HashMap<>();
    private boolean fontBufferActive;
    private final boolean brownActive;
    private  float brownAmount;
-   private static final Map<Long, Float> CORZFONT_PNG_MAP = new HashMap<>();
+   private static final Map<Long, Float> MATRIXFONT_PNG_MAP = new HashMap<>();
    private static float parsedMatrixfontAmount;
    private static final String QUICK_BROWN_FOX = "The quick brown fox ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789";
    private static final MatrixfontAbcdefghijklmnopqrstuvwxyzTexture.Glyph[] matrixfontMatrixclientGlyphs = new MatrixfontAbcdefghijklmnopqrstuvwxyzTexture.Glyph[256];
@@ -169,7 +169,7 @@ public class MatrixfontAbcdefghijklmnopqrstuvwxyzTexture extends VertexTextureFo
                matrixfontValue = charAt;
             } else {
                if (matrixfontPngFlag && matrixfontValue != -1) {
-                  Float matrixfont_png_map = CORZFONT_PNG_MAP.get(getTime(matrixfontValue, charAt));
+                  Float matrixfont_png_map = MATRIXFONT_PNG_MAP.get(getTime(matrixfontValue, charAt));
                   if (matrixfont_png_map != null) {
                      matrixfontTotal += matrixfont_png_map * this.brownAmount;
                   }
@@ -192,7 +192,7 @@ public class MatrixfontAbcdefghijklmnopqrstuvwxyzTexture extends VertexTextureFo
    }
 
    private static MatrixfontAbcdefghijklmnopqrstuvwxyzTexture.Glyph getMatrixfontMatrixclient(int index) {
-      MatrixfontAbcdefghijklmnopqrstuvwxyzTexture.Glyph matrixfontMatrixclient = index < 256 ? matrixfontMatrixclientGlyphs[index] : CORZFONT_CORZCLIENT_MAP.get(index);
+      MatrixfontAbcdefghijklmnopqrstuvwxyzTexture.Glyph matrixfontMatrixclient = index < 256 ? matrixfontMatrixclientGlyphs[index] : MATRIXFONT_MATRIXCLIENT_MAP.get(index);
       if (matrixfontMatrixclient == null && index != 32) {
          matrixfontMatrixclient = matrixfontParsedGlyph;
       }
@@ -219,21 +219,21 @@ public class MatrixfontAbcdefghijklmnopqrstuvwxyzTexture extends VertexTextureFo
                float parsedMatrixfontAmount22 = fromJson4.class172.parsedMatrixfontAmount2;
 
                for (MsdfFontData.Glyph glyph : fromJson4.parsedMatrixfontItems) {
-                  CORZFONT_CORZCLIENT_MAP.put(glyph.value, new MatrixfontAbcdefghijklmnopqrstuvwxyzTexture.Glyph(glyph, parsedMatrixfontAmount2, parsedMatrixfontAmount22));
+                  MATRIXFONT_MATRIXCLIENT_MAP.put(glyph.value, new MatrixfontAbcdefghijklmnopqrstuvwxyzTexture.Glyph(glyph, parsedMatrixfontAmount2, parsedMatrixfontAmount22));
                }
 
                if (fromJson4.items != null) {
                   for (MsdfFontData.Kerning kerning : fromJson4.items) {
-                     CORZFONT_PNG_MAP.put(getTime(kerning.value, kerning.value2), kerning.amount);
+                     MATRIXFONT_PNG_MAP.put(getTime(kerning.value, kerning.value2), kerning.amount);
                   }
                }
 
                for (int i = 0; i < matrixfontMatrixclientGlyphs.length; i++) {
-                  matrixfontMatrixclientGlyphs[i] = CORZFONT_CORZCLIENT_MAP.get(i);
+                  matrixfontMatrixclientGlyphs[i] = MATRIXFONT_MATRIXCLIENT_MAP.get(i);
                }
 
-               matrixfontParsedGlyph = CORZFONT_CORZCLIENT_MAP.get(63);
-               matrixfontPngFlag = !CORZFONT_PNG_MAP.isEmpty();
+               matrixfontParsedGlyph = MATRIXFONT_MATRIXCLIENT_MAP.get(63);
+               matrixfontPngFlag = !MATRIXFONT_PNG_MAP.isEmpty();
 
                try (InputStream resourceAsStream2 = MatrixClient.class.getClassLoader().getResourceAsStream("assets/matrixclient/fonts/matrixfont.png")) {
                   if (resourceAsStream2 == null) {
@@ -293,7 +293,7 @@ public class MatrixfontAbcdefghijklmnopqrstuvwxyzTexture extends VertexTextureFo
             charAt8 = charAt;
          } else {
             if (matrixfontPngFlag && charAt8 != -1) {
-               Float matrixfont_png_map = CORZFONT_PNG_MAP.get(getTime(charAt8, charAt));
+               Float matrixfont_png_map = MATRIXFONT_PNG_MAP.get(getTime(charAt8, charAt));
                if (matrixfont_png_map != null) {
                   matrixfontTextureTotal += matrixfont_png_map * this.brownAmount;
                }
@@ -336,16 +336,16 @@ public class MatrixfontAbcdefghijklmnopqrstuvwxyzTexture extends VertexTextureFo
 
       for (int i = 0; i < matrixfontMatrixclientText.length(); i++) {
          char charAt = matrixfontMatrixclientText.charAt(i);
-         MatrixfontAbcdefghijklmnopqrstuvwxyzTexture.Glyph matrixfont_matrixclient_map = CORZFONT_CORZCLIENT_MAP.get(Integer.valueOf(charAt));
+         MatrixfontAbcdefghijklmnopqrstuvwxyzTexture.Glyph matrixfont_matrixclient_map = MATRIXFONT_MATRIXCLIENT_MAP.get(Integer.valueOf(charAt));
          if (matrixfont_matrixclient_map == null && charAt != ' ') {
-            matrixfont_matrixclient_map = CORZFONT_CORZCLIENT_MAP.get(63);
+            matrixfont_matrixclient_map = MATRIXFONT_MATRIXCLIENT_MAP.get(63);
          }
 
          if (matrixfont_matrixclient_map == null) {
             matrixfontMatrixclientValue = charAt;
          } else {
             if (matrixfontMatrixclientValue != -1) {
-               Float matrixfont_png_map = CORZFONT_PNG_MAP.get(getTime(matrixfontMatrixclientValue, charAt));
+               Float matrixfont_png_map = MATRIXFONT_PNG_MAP.get(getTime(matrixfontMatrixclientValue, charAt));
                if (matrixfont_png_map != null) {
                   matrixfontMatrixclient += matrixfont_png_map;
                }

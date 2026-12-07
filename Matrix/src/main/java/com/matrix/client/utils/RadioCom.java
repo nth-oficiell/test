@@ -24,7 +24,7 @@ import org.joml.Matrix3x2fStack;
 
 public class RadioCom {
    private int empty;
-   private static final String CORZ_RADIO = "Matrix Radio";
+   private static final String MATRIX_RADIO = "Matrix Radio";
    private RadioCom.Card[] reloadPlaylistsFounderPlaylists;
    private static final String AIR = "On air";
    private static boolean playlistsReloadActive;
@@ -411,7 +411,7 @@ public class RadioCom {
             116.0F,
             IcoGenUtils.getIdentifierForString("broadcast"),
             "No stations yet",
-            "Add playlists to corzclient/radio.json",
+            "Add playlists to matrixclient/radio.json",
             "Reload",
             playlistsReloadValue,
             mouseY,

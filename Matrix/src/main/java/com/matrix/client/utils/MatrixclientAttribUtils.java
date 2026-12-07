@@ -10,7 +10,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 
 public final class MatrixclientAttribUtils {
-   static final String CORZCLIENT = "matrixclient";
+   static final String MATRIXCLIENT = "matrixclient";
 
    public static void handleAttribDiscard(Path path) {
       if (path != null) {

@@ -24,7 +24,7 @@ public record CpxVillagerData(
 ) {
    public static final String EYES = "_eyes";
    public static final Identifier vanilla = Identifier.ofVanilla("textures/entity/villager/villager.png");
-   public static final String CORZCLIENT = "matrixclient";
+   public static final String MATRIXCLIENT = "matrixclient";
    public static final String TEXTURES_BOTS = "textures/bots/";
    public static final String CPX = "cpx01";
    public static final String CORE = "_core";

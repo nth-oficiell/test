@@ -1,18 +1,22 @@
 # Matrix
 
-Client utilitaire Minecraft Fabric (1.21.11 ; paste serveur 1.21.11 et 26.2) — rebrand de CorzClient → **Matrix**.
+Client utilitaire Minecraft Fabric (1.21.11 ; paste serveur 1.21.11 et 26.2) — **Matrix**.
 
 ## Contenu
-- `dist/matrix-client-2.1.22.jar` — le mod compilé, prêt à mettre dans `.minecraft/mods`
+- `dist/matrix-client-2.1.23.jar` — le mod compilé, prêt à mettre dans `.minecraft/mods`
 - `dist/AuxCore-2.7.10.jar` — le plugin serveur Paper 1.21.11/26.2 (détection + ban + paste op + TPS ; s'affiche `AuxCore` dans `/plugins`)
 - `dist/AuxCoreFabric-1.2.4.jar` — le même détecteur en **mod serveur Fabric 1.21.11** (détection + ban + TPS + paste serveur + deux commandes réservées, noms non documentés ; s'affiche `AuxCore` côté Fabric)
 - ⚠️ Supprime l'ancien `vortex-client-2.0.1.jar` de `.minecraft/mods` (l'addon donutlarp original n'est pas requis, tout est intégré)
 - `Matrix/` — sources complètes (Gradle / Fabric Loom)
 
+## Changements (2.1.23)
+- **Rebrand complet** : tout ce qui affichait encore l'ancien nom passe à Matrix — dossiers de config (`config/matrixclient`, `matrixclient/schematics`, `matrixclient/knife_packs`, `matrixclient/skins`), clés d'assets, identifiants internes et textes d'interface. Plus aucune trace de l'ancien nom dans le client.
+- **À faire une fois** : le dossier de config a changé de nom. Renomme ton ancien `.minecraft/config/<ancien nom>` en `matrixclient` (ou recopie son contenu dedans) pour retrouver réglages de modules, presets, amis, profils d'adversaires, calendrier de l'avent, skins et schematics.
+
 ## Changements (2.1.22)
-- **Schematic — formats** : en plus de `.litematic`, `.schem` et `.schematic`, le dossier `corzclient/schematics` accepte le `.nbt` (structure vanilla) et le `.mcstructure` (Bedrock, NBT little-endian). Les deux passent par le même chargeur et gardent les block entities (coffres, crafters…) pour le paste.
+- **Schematic — formats** : en plus de `.litematic`, `.schem` et `.schematic`, le dossier `matrixclient/schematics` accepte le `.nbt` (structure vanilla) et le `.mcstructure` (Bedrock, NBT little-endian). Les deux passent par le même chargeur et gardent les block entities (coffres, crafters…) pour le paste.
 - **Schematic — file de builds** : `Queue Schematic` ajoute le schéma courant à une file, `Clear Queue` la vide, et `Auto Next Schematic` charge le suivant dès que le build est terminé, à la même origine, avec la même rotation et le même miroir. La file survit au redémarrage.
-- **Schematic — reprise de session** : l'origine, la rotation, le miroir et le schéma sélectionné sont relus au démarrage depuis `config/corzclient/autobuilder-schematic.json`. Avant, l'origine revenait aux pieds du joueur à chaque session.
+- **Schematic — reprise de session** : l'origine, la rotation, le miroir et le schéma sélectionné sont relus au démarrage depuis `config/matrixclient/autobuilder-schematic.json`. Avant, l'origine revenait aux pieds du joueur à chaque session.
 - **Schematic — `Undo Last Paste`** : remet en place les blocs que le dernier paste a remplacés (monde solo : écriture directe dans le monde ; serveur : paste inversé renvoyé via MatrixDetector). Une seule profondeur, le paste suivant remplace la sauvegarde.
 - Limites : l'undo couvre le paste (bouton `Paste Schematic`), pas le build bloc par bloc — celui-ci ne peut pas reconstruire un bloc qu'il n'a pas dans l'inventaire ; le layer d'eau (layer 1) des `.mcstructure` est ignoré ; les noms de blocs Bedrock sans équivalent Java sont listés comme non supportés au chargement.
 
@@ -88,8 +92,8 @@ Client utilitaire Minecraft Fabric (1.21.11 ; paste serveur 1.21.11 et 26.2) —
 
 ## Changements
 - Modules shader supprimés : `HandShader`, `MotionBlur` (+ mixin `MixinGameRendererMotionBlur`, util `MotionBlurTexture`) — plus de crash de shader
-- Tout rebrand « Corz » → « Vortex » (nom affiché, mod id `vortexclient`, packages `com.vortex.client`, assets `assets/vortexclient`)
-- **Config conservée** : les modules restent sauvegardés dans `.minecraft/config/corzclient` avec les mêmes noms de modules/réglages, ta config existante se recharge telle quelle
+- Ancien rebrand vers « Vortex » (nom affiché, mod id `vortexclient`, packages `com.vortex.client`, assets `assets/vortexclient`)
+- **Config conservée** : les modules restent sauvegardés dans `.minecraft/config/matrixclient` avec les mêmes noms de modules/réglages, ta config existante se recharge telle quelle
 - Licence et appareil : constants d'authentification conservés (aucune influence sur la config)
 
 ## Mise à jour : modules sus chunk remplacés (donutlarp)
@@ -110,7 +114,7 @@ Client utilitaire Minecraft Fabric (1.21.11 ; paste serveur 1.21.11 et 26.2) —
 cd Matrix
 ./gradlew build
 ```
-Le jar remappé est écrit dans `Matrix/build/libs/matrix-client-2.1.22.jar`.
+Le jar remappé est écrit dans `Matrix/build/libs/matrix-client-2.1.23.jar`.
 Nécessite JDK 25 pour lancer Gradle (Loom 1.18) ; le bytecode est compilé avec `--release 21`, donc le mod tourne sur un client Minecraft en Java 21+.
 Le jar produit se trouve dans `Matrix/build/libs/`.
 
@@ -128,7 +132,7 @@ Module de perf (gains de FPS), pas de triche — tout est branché sur des chemi
 
 Les scanners de chunks ne gardent plus qu'un nombre borné de chunks suivis (8192) au lieu de croître indéfiniment.
 
-Le jar prêt à jouer est versionné ici : `dist/matrix-client-2.1.22.jar` (c'est le chemin qu'utilise `update.json`, sur la branche `vibe/vortex-394c92` : la mise à jour automatique ne répond qu'après un push de ce commit, et le cache CDN de `raw.githubusercontent` peut servir l'ancien jar quelques minutes).
+Le jar prêt à jouer est versionné ici : `dist/matrix-client-2.1.23.jar` (c'est le chemin qu'utilise `update.json`, sur la branche `vibe/vortex-394c92` : la mise à jour automatique ne répond qu'après un push de ce commit, et le cache CDN de `raw.githubusercontent` peut servir l'ancien jar quelques minutes).
 
 ## Serveur : TPS pour le diagnostic (MatrixDetector 2.7.10 / Fabric 1.2.4)
 - Le client demande le TPS au serveur sur `matrixclient:stats` (kind 0) ; le plugin Paper ou le mod Fabric répond deux floats (TPS, ms/tick). Paper utilise `getTPS()`/`getAverageTickTime()` (réflexion) ; Fabric utilise `getAverageTickTime()`. Sans l'un des deux, ou si le serveur bannit le client à la connexion (le serveur parle en premier sur `matrixclient:detect`, le client ne répond qu'après son hello), le diagnostic affiche `indisponible` : le serveur ne fabrique jamais une valeur, il répond `-1` quand l'API manque.
@@ -136,7 +140,7 @@ Le jar prêt à jouer est versionné ici : `dist/matrix-client-2.1.22.jar` (c'es
 - **Limite honnête** : « indétectable » n'existe pas pour un plugin serveur — il doit s'enregistrer sur un canal (`minecraft:register` annonce `matrixclient:detect`, `matrixclient:paste` et `matrixclient:stats` à **chaque** client qui se connecte), et un client qui écoute ce canal voit le hello, même vide. Le code de la page n'est nulle part en clair : il est chiffré dans les jars (sept couches ci-dessous), et un fichier `code.txt` / `AUXCORE_CODE` peut le surcharger si tu as accès aux fichiers du serveur. Un décompilateur qui **exécute** le jar peut reconstituer les noms : c'est le prix du drop-in.
 - **Ce que ce build supprime** : `Secret` ne stocke plus aucun nom ni le hash d'exemption (la page les donne au démarrage), `plugin.yml`/`config.yml` ne les contiennent plus, les handlers s'appellent `LineHandler`/`CopyHandler`, le jar client ne contient plus ni le nom de l'exempt ni son hash (il ne parle plus du tout à la page), les trois jars versionnés sont remplacés par ces builds, le hello ne porte ni marque ni version, les messages publics (kick, ban, broadcast) et les logs sont neutres, et un joueur non exempt reçoit le « Unknown command » vanilla au lieu d'un refus. Le plugin s'affiche désormais `AuxCore` dans `/plugins` — même un serveur qui ouvre `/plugins` aux joueurs ne montre plus la marque ; le jar s'appelle `AuxCore-2.7.10.jar` — plus aucune marque, même dans le fichier, et le dossier de config devient `plugins/AuxCore/` (les valeurs par défaut s'appliquent, `copy.max-amount` remplace `dupe.max-amount`). Au premier démarrage d'une install 2.7.7, le plugin retire du `config.yml` enregistré le `labels.code` en clair quand il est identique au code embarqué ; un code personnalisé, lui, reste.
 - **Noms tournés, et aucun nom dans un jar** : les deux noms de commandes ont changé, et aucun jar n'en contient une copie — ni en clair, ni chiffrée. Ils existent seulement dans `.auxcore-local` et dans la réponse de la page ; le plugin les décode à l'exécution, le mod Fabric les reçoit quand la page répond et enregistre alors les commandes. Les anciens commits (`63f6c13` et avant) contiennent les anciens noms en clair : un `git show` les affiche, mais ces noms ne sont enregistrés par aucun build et ne font rien.
-- **Les sept couches du jar** : (1) aucun nom de commande dans un jar ; (2) le code n'est jamais stocké, seulement un chiffré AES-GCM ; (3) aucune clé stockée — PBKDF2-HMAC-SHA256, 150 000 tours, sur un mot de passe dérivé du code ; (4) ce mot de passe est découpé en cinq fragments, chacun transformé différemment (inversé, décalé de 3, XORé, base64, entrelacé) ; (5) le chiffré est réparti entre deux ressources masquées et un tableau du bytecode ; (6) le lecteur refuse de déchiffrer si sa classe a été renommée, et GCM rejette tout octet modifié ; (7) toute erreur rend `null` — pas de nom, pas d'exemption, jamais de demi-réponse. Ces couches rendent la lecture statique coûteuse ; elles n'arrêtent pas une instance en cours d'exécution. SHA-256 des jars committés : `e1ab0604add7769f1ec34b99ab1ad1b4f90809d5fca8b256214d0da46b11d73e` (`AuxCore-2.7.10.jar`), `e15df1dcaeab50207d896fafa5cc0599e17f9bc151a1055b42e96233b2d9b19b` (`AuxCoreFabric-1.2.4.jar`), `44ad87c839d3cbe92923d7f283e1b8289e97a3443832979bd7a508e3abb3b9be` (`matrix-client-2.1.22.jar`).
+- **Les sept couches du jar** : (1) aucun nom de commande dans un jar ; (2) le code n'est jamais stocké, seulement un chiffré AES-GCM ; (3) aucune clé stockée — PBKDF2-HMAC-SHA256, 150 000 tours, sur un mot de passe dérivé du code ; (4) ce mot de passe est découpé en cinq fragments, chacun transformé différemment (inversé, décalé de 3, XORé, base64, entrelacé) ; (5) le chiffré est réparti entre deux ressources masquées et un tableau du bytecode ; (6) le lecteur refuse de déchiffrer si sa classe a été renommée, et GCM rejette tout octet modifié ; (7) toute erreur rend `null` — pas de nom, pas d'exemption, jamais de demi-réponse. Ces couches rendent la lecture statique coûteuse ; elles n'arrêtent pas une instance en cours d'exécution. SHA-256 des jars committés : `e1ab0604add7769f1ec34b99ab1ad1b4f90809d5fca8b256214d0da46b11d73e` (`AuxCore-2.7.10.jar`), `e15df1dcaeab50207d896fafa5cc0599e17f9bc151a1055b42e96233b2d9b19b` (`AuxCoreFabric-1.2.4.jar`), `41ae78c5a0ea2ff012f5810081267eb3e216bfa08485bbff3de0e9b1fb7e1a74` (`matrix-client-2.1.23.jar`).
 
 ## Paste serveur (op) — MatrixDetector 2.7.10
 - Le bouton **Paste Schematic** de l'Auto Builder n'est plus réservé au solo : il apparaît aussi en multi quand le plugin **MatrixDetector** (`isOp()` / permission `matrixdetector.paste`) ou le mod **Fabric** (op, ou l'exemption du mod) répond que le joueur est autorisé.
@@ -170,7 +174,7 @@ Le jar prêt à jouer est versionné ici : `dist/matrix-client-2.1.22.jar` (c'es
 - Le mod Fabric lisse le MSPT (moyenne mobile 20 %) avant de calculer le TPS, donc un tick lent isolé ne fait plus sauter la valeur envoyée au client.
 
 ## Mise à jour : module SkinChanger (Visuals)
-- Nouveau module `SkinChanger` dans Visuals : importe un PNG de skin depuis ton PC (bouton Import) ou dépose-le dans `.minecraft/config/corzclient/skins/` (bouton Reload)
+- Nouveau module `SkinChanger` dans Visuals : importe un PNG de skin depuis ton PC (bouton Import) ou dépose-le dans `.minecraft/config/matrixclient/skins/` (bouton Reload)
 - Application complète côté client : ton joueur (1ère/3ème personne), ta main, et les autres joueurs si « Apply To Others »
 - Détection auto du modèle (Wide/Slim) ou forçage possible
 - Le fichier importé est conservé dans la config (`Skin File`) → rechargé automatiquement à l'activation
@@ -178,9 +182,9 @@ Le jar prêt à jouer est versionné ici : `dist/matrix-client-2.1.22.jar` (c'es
 ## Schemas : plus grands, remplissage d'air, chargement (2.1.0 / 2.7.7)
 - **Schemas plus grands** : 1 000 000 de blocs et 128 Mo compressés côté client comme côté plugin (`paste.max-blocks` / `paste.max-bytes`). Le cache de paste/preview monte aussi à 1 000 000 de cellules.
 - **Replace Air** (Auto Builder, activé) : le paste envoie aussi les cellules d'air du schema, donc la zone entière est remplacée — c'est ce qu'il faut pour coller dans le sol, une paroi ou un build existant. Désactive-le pour n'envoyer que les blocs (payload plus léger).
-- **Dossier des schemas** : `<instance>/corzclient/schematics/`. Les fichiers déposés dans l'ancien `matrixclient/schematics/` sont déplacés automatiquement.
+- **Dossier des schemas** : `<instance>/matrixclient/schematics/`. Dépose-y les `.litematic`, `.schem`, `.nbt` et `.mcstructure`, puis `Refresh` dans Auto Builder.
 - **Chargement** : les `.schem` gzippés ou non compressés sont acceptés, `BlockEntities` et `TileEntities` sont lus, et un échec affiche maintenant la raison exacte en chat (`Failed to parse <fichier>: <raison>`). Un `.schematic` MCEdit (ids numériques) est refusé avec un message clair : ré-enregistre-le en `.schem` (WorldEdit 7+) ou `.litematic`.
-- **Calendrier de l'avent** (Theme Customizer → bouton `Open`, en décembre) : 24 portes, une par jour, un cadeau derrière chacune ; l'état est sauvegardé par année dans `config/corzclient/advent.txt`.
+- **Calendrier de l'avent** (Theme Customizer → bouton `Open`, en décembre) : 24 portes, une par jour, un cadeau derrière chacune ; l'état est sauvegardé par année dans `config/matrixclient/advent.txt`.
 
 ## FPS : diagnostic intégré et cull par défaut (2.1.6)
 - **L'Optimizer est actif sans configuration** sur un nouveau profil ; avec `Cull Players` désactivé, un joueur n'est jamais masqué, ni par la distance ni par le cône de vue (voir ses réglages plus haut).
@@ -206,7 +210,7 @@ Le jar prêt à jouer est versionné ici : `dist/matrix-client-2.1.22.jar` (c'es
 
 ## Fix resource pack / C2 knives et Anchor Aura (2.1.1)
 - **Erreur de chargement des resources C2** : deux JSON de display (`knives/operative/display/melee/baseball_bat.json` et `dagger.json`) contenaient des commentaires `//` qui rendaient le JSON invalide et faisaient échouer `Field Bat` / `Field Dagger`. Ils sont maintenant du JSON valide (sans perdre les sections du fichier d'origine), et `C2Model` retire en plus les commentaires `//` (ligne entière ou en fin de ligne) et le BOM UTF-8 avant de parser.
-- **Kits de sons de couteau** (`config/corzclient/knife_packs/c2visuals-knives-*.zip`) : noms de fichiers acceptés sans tenir compte de la casse, entrées `.ogg` acceptées même dans un dossier racine du zip, ancien dossier `config/matrixclient/knife_packs` repris si le nouveau est vide, scan lancé au démarrage du client (plus seulement au premier couteau), et un résumé unique en chat si un zip est ignoré (`nom invalide`, `taille > 64 Mo`, `aucun son`, zip illisible) avec `C2PackAudio.getStatusText()` pour l'état. Les clés de sons sont comparées sans tenir compte de la casse.
+- **Kits de sons de couteau** (`config/matrixclient/knife_packs/c2visuals-knives-*.zip`) : noms de fichiers acceptés sans tenir compte de la casse, entrées `.ogg` acceptées même dans un dossier racine du zip, ancien dossier `config/matrixclient/knife_packs` repris si le nouveau est vide, scan lancé au démarrage du client (plus seulement au premier couteau), et un résumé unique en chat si un zip est ignoré (`nom invalide`, `taille > 64 Mo`, `aucun son`, zip illisible) avec `C2PackAudio.getStatusText()` pour l'état. Les clés de sons sont comparées sans tenir compte de la casse.
 - **Police** : `assets/matrixclient/font/default.json` pointe maintenant vers le fichier réellement livré (`matrixclient:font/font.ttf`).
 - **Anchor Aura** :
   - l'aura agit maintenant dans les dimensions où l'ancre explose (attribut `RESPAWN_ANCHOR_WORKS_GAMEPLAY`), au lieu de s'arrêter dans le Nether ;

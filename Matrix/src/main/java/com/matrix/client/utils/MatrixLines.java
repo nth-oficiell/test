@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
 public final class MatrixLines {
-   public static final String CORZ = " - matrix";
+   public static final String MATRIX = " - matrix";
    static final List<String> WATCHING_ACT_ITEMS = List.of(
       "go have some fun",
       "nobody's watching, go wild",

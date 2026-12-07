@@ -25,7 +25,7 @@ public final class KnifeFinishMesh {
    private static final Map<String, int[]> RANGE_CACHE = new ConcurrentHashMap<>();
    public final int[] copyOf;
    public final float[] vertexPositions;
-   public static final String ASSETS_CORZCLIENT_TEXTURES = "/assets/matrixclient/textures/knife/knife.png";
+   public static final String ASSETS_MATRIXCLIENT_TEXTURES = "/assets/matrixclient/textures/knife/knife.png";
 
    public static int[] getOfRange(String rangeText) {
       int[] ofRange = RANGE_CACHE.get(rangeText);

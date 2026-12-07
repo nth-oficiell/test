@@ -49349,7 +49349,7 @@ public class AutoBuilder extends Module {
 
             builderFormat.endArray();
             builderFormat.endObject();
-            Path path = FabricLoader.getInstance().getGameDir().resolve("corzclient").resolve("autobuilder-snapshots");
+            Path path = FabricLoader.getInstance().getGameDir().resolve("matrixclient").resolve("autobuilder-snapshots");
             Files.createDirectories(path);
             String string = "autobuilder-snapshot-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")) + ".json";
             Path resolve = path.resolve(string);

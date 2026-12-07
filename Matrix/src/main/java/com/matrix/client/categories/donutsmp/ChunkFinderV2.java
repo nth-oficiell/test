@@ -1418,7 +1418,7 @@ public class ChunkFinderV2 extends Module {
                   this.markersDirty = true;
                   var arrayList = new ArrayList();
                   this.computePlayerActivityScore(chunkAnalysis, arrayList);
-                  this.announceFinding(chunkPos, deepslateRepeaterValue, "CORZ JACKPOT S:" + veinBear + " [" + String.join(", ", arrayList) + "]");
+                  this.announceFinding(chunkPos, deepslateRepeaterValue, "MATRIX JACKPOT S:" + veinBear + " [" + String.join(", ", arrayList) + "]");
                }
             } else if (this.playerChunkKeys.remove(deepslateRepeaterValue)) {
                this.markersDirty = true;
