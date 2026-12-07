@@ -3,7 +3,7 @@
 // public/update.json). The HTML uses {{version}}, {{minecraft}}, {{jarUrl}}, {{size}},
 // {{sha256}} and {{builds}} tokens, filled here on every request. A manifest that does not add
 // up is refused instead of publishing a link to a file the page cannot vouch for.
-const TOKENS = /\{\{(version|minecraft|jarUrl|size|sha256|builds)\}\}/g;
+const TOKENS = /\{\{(version|minecraft|jarUrl|jarName|size|sha256|builds)\}\}/g;
 const MEBIBYTE = 1024 * 1024;
 const MIN_JAR_BYTES = 1000000;
 const STATUSES = ['ready', 'porting'];
@@ -99,7 +99,11 @@ function readBuilds(data, primary, problems) {
   if (ready.length === 0) {
     problems.push('aucune version disponible');
   }
-  const matching = ready.find((build) => build.version === primary.version && build.jarUrl === primary.jarUrl);
+  // The ready entry must describe the same file AND the same Minecraft version as the main build:
+  // else a manifest could advertise the 1.21.11 jar as a 26.3 download.
+  const matching = ready.find(
+    (build) => build.version === primary.version && build.jarUrl === primary.jarUrl && build.minecraft === primary.minecraft
+  );
   if (ready.length > 0 && !matching) {
     problems.push('la version principale ne figure pas parmi les builds disponibles');
   }
@@ -151,7 +155,7 @@ async function readRelease(env, url) {
     problems.push('nom du jar différent de la version');
   }
 
-  const builds = readBuilds(data, { version, jarUrl }, problems);
+  const builds = readBuilds(data, { version, minecraft, jarUrl }, problems);
 
   return {
     problems,
@@ -159,6 +163,7 @@ async function readRelease(env, url) {
       version,
       minecraft,
       jarUrl,
+      jarName: jarUrl ? jarUrl.split('/').pop() : '',
       sha256,
       builds,
       size: Number.isInteger(size) ? formatSize(size) : '',

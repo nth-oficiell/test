@@ -47,7 +47,7 @@
       </div>
 
       <dl class="meta">
-        <div><dt>Fichier</dt><dd>matrix-client-{{version}}.jar</dd></div>
+        <div><dt>Fichier</dt><dd>{{jarName}}</dd></div>
         <div><dt>Taille</dt><dd>{{size}}</dd></div>
         <div><dt>Version du jeu</dt><dd>{{minecraft}}</dd></div>
         <div><dt>Chargeur</dt><dd>Fabric</dd></div>
@@ -66,7 +66,7 @@
           <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M6 2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Zm7 1.5V9h5.5L13 3.5Z"/></svg>
         </span>
         <div class="file-info">
-          <strong>matrix-client-{{version}}.jar</strong>
+          <strong>{{jarName}}</strong>
           <span>{{size}} · JAR Fabric · Minecraft {{minecraft}} · Client uniquement</span>
         </div>
         <a class="btn btn-primary btn-sm" href="{{jarUrl}}" download rel="noopener">Télécharger</a>
@@ -138,7 +138,7 @@
         <div class="step-num">3</div>
         <div>
           <h3>Glisse les fichiers et lance le jeu</h3>
-          <p>Place <span class="mono">matrix-client-{{version}}.jar</span> et <span class="mono">fabric-api</span> dans le dossier, puis démarre Minecraft avec le profil <strong>fabric-loader-{{minecraft}}</strong>.</p>
+          <p>Place <span class="mono">{{jarName}}</span> et <span class="mono">fabric-api</span> dans le dossier, puis démarre Minecraft avec le profil <strong>fabric-loader-{{minecraft}}</strong>.</p>
         </div>
       </li>
     </ol>
@@ -189,7 +189,7 @@
     </details>
     <details>
       <summary>Comment vérifier mon fichier téléchargé ?</summary>
-      <p>Sous Windows, ouvre PowerShell dans le dossier du fichier et lance <code>Get-FileHash matrix-client-{{version}}.jar -Algorithm SHA256</code>. Sous macOS ou Linux : <code>sha256sum matrix-client-{{version}}.jar</code>. Le résultat doit correspondre à l'empreinte affichée plus haut.</p>
+      <p>Sous Windows, ouvre PowerShell dans le dossier du fichier et lance <code>Get-FileHash {{jarName}} -Algorithm SHA256</code>. Sous macOS ou Linux : <code>sha256sum {{jarName}}</code>. Le résultat doit correspondre à l'empreinte affichée plus haut.</p>
     </details>
   </section>
 

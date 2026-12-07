@@ -123,6 +123,12 @@ public class UpdateChecker extends Module {
             return;
          }
 
+         // A manifest without a checksum cannot vouch for what it would install, so it is not installed.
+         if (expectedSha256.isBlank()) {
+            this.handleFailure("Update manifest has no checksum");
+            return;
+         }
+
          if (!version.equals(this.latestVersion)) {
             this.latestVersionWasNewNotified = false;
             this.latestVersionWasInstalled = false;
