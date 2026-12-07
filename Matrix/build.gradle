@@ -51,6 +51,12 @@ processResources {
 		if (text.contains('${version}')) {
 			metadata.text = text.replace('${version}', project.version.toString())
 		}
+		if (metadata.text.contains('${minecraft_version}')) {
+			metadata.text = metadata.text.replace('${minecraft_version}', project.minecraft_version.toString())
+		}
+		if (metadata.text.contains('${java_version}')) {
+			metadata.text = metadata.text.replace('${java_version}', project.java_version.toString())
+		}
 		if (!metadata.text.contains('"version":"' + project.version + '"')) {
 			throw new GradleException("fabric.mod.json does not carry version ${project.version}")
 		}
@@ -99,6 +105,9 @@ tasks.register('updateManifest') {
 	outputs.file(file('update.json'))
 	outputs.file(file('../matrix-site/public/update.json'))
 	doLast {
+		if ((findProperty('publish_ready') ?: 'true').toString().toBoolean() == false) {
+			throw new GradleException('publish_ready=false: refusing to copy the jar into dist/ or rewrite update.json for an experimental build')
+		}
 		def source = builtJar.get().asFile
 		def target = new File(releaseDir, releaseJarName)
 		if (!source.isFile()) {

@@ -104,7 +104,10 @@ final class RenderMatrix {
 
             RenderSystem.outputColorTextureOverride = this.textureView;
             RenderSystem.outputDepthTextureOverride = this.textureViewTextureCreate;
-            RenderSystem.setProjectionMatrix(this.rawProjectionMatrix.getBuffer(this.shaderProjectionMatrix4f), ProjectionType.PERSPECTIVE);
+            com.mojang.blaze3d.buffers.GpuBufferSlice projectionSlice = this.rawProjectionMatrix.getBuffer(this.shaderProjectionMatrix4f);
+            if (projectionSlice != null) {
+               RenderSystem.setProjectionMatrix(projectionSlice, ProjectionType.PERSPECTIVE);
+            }
             RenderSystem.setShaderFog(getFogBuffer());
             RenderSystem.setShaderLights(this.getSlice());
             FeatureRenderDispatcher entityRenderDispatcher = instance.gameRenderer.getFeatureRenderDispatcher();

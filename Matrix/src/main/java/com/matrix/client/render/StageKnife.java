@@ -126,7 +126,10 @@ public final class StageKnife {
 
             RenderSystem.outputColorTextureOverride = this.textureView;
             RenderSystem.outputDepthTextureOverride = this.textureViewTextureClose;
-            RenderSystem.setProjectionMatrix(this.rawProjectionMatrix.getBuffer(this.shaderProjectionMatrix4f), ProjectionType.PERSPECTIVE);
+            com.mojang.blaze3d.buffers.GpuBufferSlice projectionSlice = this.rawProjectionMatrix.getBuffer(this.shaderProjectionMatrix4f);
+            if (projectionSlice != null) {
+               RenderSystem.setProjectionMatrix(projectionSlice, ProjectionType.PERSPECTIVE);
+            }
             RenderSystem.setShaderFog(getFogBuffer());
             RenderSystem.setShaderLights(getSlice());
             FeatureRenderDispatcher entityRenderDispatcher = instance.gameRenderer.getFeatureRenderDispatcher();

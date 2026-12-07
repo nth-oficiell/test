@@ -169,9 +169,7 @@ public final class MatrixRoundedUtils {
 
    public static void updateRenderThread() {
       if (pendingScissorCount != 0 && !samplerViewActive && RenderSystem.isOnRenderThread()) {
-         if (true) {
-            updateSamplerView();
-         }
+         updateSamplerView();
       }
    }
 
