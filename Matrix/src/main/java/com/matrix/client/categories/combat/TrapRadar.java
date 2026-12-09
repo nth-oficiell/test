@@ -88,7 +88,7 @@ public class TrapRadar extends Module {
 
                Block previous = this.snapshot.get(pos);
                if (previous == Blocks.AIR && !this.isOwnBlock(pos, dy)) {
-                  this.placed.addLast(new Placed(pos.immutable(), block, direction(pos, dy), now));
+                  this.placed.addLast(new Placed(pos.immutable(), block, direction(pos, dy), now, this.nearbyPlayer(pos)));
                }
             }
          }
@@ -101,7 +101,7 @@ public class TrapRadar extends Module {
          this.lastChat = now;
          if (this.chat.isEnabled()) {
             Placed last = this.placed.peekLast();
-            String who = this.nearbyPlayer(pos(last));
+            String who = last.who;
             mc.gui
                .getChat()
                .addClientSystemMessage(
@@ -143,10 +143,6 @@ public class TrapRadar extends Module {
       }
 
       return nearest == null ? null : nearest.getName().getString();
-   }
-
-   private static BlockPos pos(Placed placed) {
-      return placed.pos;
    }
 
    private static String direction(BlockPos pos, int dy) {
@@ -195,7 +191,7 @@ public class TrapRadar extends Module {
             break;
          }
 
-         String who = this.nearbyPlayer(placed.pos);
+         String who = placed.who;
          String line = placed.direction + " · " + name(placed.block) + (who == null ? "" : " · " + who);
          HudCard.value(context, x + 7, y + 21 + i * 11, HudCard.trim(line, width - 14), HudCard.TEXT);
          i++;
@@ -207,12 +203,14 @@ public class TrapRadar extends Module {
       private final Block block;
       private final String direction;
       private final long ms;
+      private final String who;
 
-      Placed(BlockPos pos, Block block, String direction, long ms) {
+      Placed(BlockPos pos, Block block, String direction, long ms, String who) {
          this.pos = pos;
          this.block = block;
          this.direction = direction;
          this.ms = ms;
+         this.who = who;
       }
    }
 }

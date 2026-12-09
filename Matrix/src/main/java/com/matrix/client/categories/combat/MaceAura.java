@@ -429,17 +429,20 @@ public class MaceAura extends Module {
       boolean smash = this.smashReady();
       String state = this.state == null ? "idle" : this.state.toUpperCase();
       String targetName = this.target == null ? "none" : this.target.getName().getString();
+      String smashText = smash ? "READY" : "CHARGING";
       int accent = smash ? HudCard.READY : HudCard.WARN;
       int width = 190;
+      int smashColumn = Math.max(HudCard.textWidth("SMASH"), HudCard.textWidth(smashText));
+      int targetWidth = Math.max(24, width - 14 - smashColumn - 10);
       int height = 48;
       int x = mc.getWindow().getGuiScaledWidth() / 2 - width / 2;
       int y = mc.getWindow().getGuiScaledHeight() - 96;
       HudCard.panel(context, x, y, width, height, accent);
       HudCard.header(context, x, y, width, "MACE AURA", state, accent);
       HudCard.label(context, x + 7, y + 21, "TARGET");
-      HudCard.value(context, x + 7, y + 30, HudCard.trim(targetName, 104), HudCard.TEXT);
+      HudCard.value(context, x + 7, y + 30, HudCard.trim(targetName, targetWidth), HudCard.TEXT);
       HudCard.label(context, x + width - 7 - HudCard.textWidth("SMASH"), y + 21, "SMASH");
-      HudCard.valueRight(context, x + width - 7, y + 30, smash ? "READY" : "CHARGING", accent);
+      HudCard.valueRight(context, x + width - 7, y + 30, smashText, accent);
       float fall = this.minFall.getValue() <= 0.0 ? 1.0F : (float)(mc.player.fallDistance / this.minFall.getValue());
       HudCard.bar(context, x + 7, y + 41, width - 14, smash ? 1.0F : fall, accent);
    }

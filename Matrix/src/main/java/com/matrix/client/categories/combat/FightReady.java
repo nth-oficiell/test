@@ -83,7 +83,8 @@ public class FightReady extends Module {
       HudCard.panel(context, x, y, width, height, accent);
       HudCard.header(context, x, y, width, "FIGHT READY", status, accent);
       HudCard.value(context, x + 7, y + 21, counts, HudCard.TEXT);
-      float progress = this.minTotems.getValue() <= 0 ? 1.0F : (float)(this.totems / (double)this.minTotems.getValue());
-      HudCard.bar(context, x + 7, y + 32, width - 14, progress, accent);
+      float totemProgress = this.minTotems.getValue() <= 0 ? 1.0F : (float)(this.totems / this.minTotems.getValue());
+      float gapProgress = this.minGaps.getValue() <= 0 ? 1.0F : (float)(this.gaps / this.minGaps.getValue());
+      HudCard.bar(context, x + 7, y + 32, width - 14, Math.min(totemProgress, gapProgress), accent);
    }
 }

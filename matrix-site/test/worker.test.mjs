@@ -66,8 +66,13 @@ for (const target of ['1.21.11', '26.1', '26.1.2', '26.2', '26.3']) {
 }
 check('une pastille par version cible', (page.body.match(/class="version-option/g) ?? []).length === 5);
 check('la version livrée est cliquable', readyChip.includes(manifest.jar) && readyChip.includes('disponible'));
-check('les versions sans jar ne proposent aucun lien', portingChips.length === 3 && portingChips.every((c) => c.includes('port en cours') && !c.includes('<a ')));
-check('le build 26.1.2 est cliquable', readyChips.length === 2 && readyChips.some((c) => c.includes('26.1.2') && c.includes('matrix-client-2.1.34-mc26.1.2.jar') && c.includes('disponible')));
+check('les versions sans jar ne proposent aucun lien', portingChips.length === 3 && portingChips.every((c) => c.includes('pas encore de jar') && !c.includes('<a ')));
+const build2612 = manifest.builds.find((b) => b.minecraft === '26.1.2');
+check(
+  'le build 26.1.2 est cliquable',
+  readyChips.length === 2 &&
+    readyChips.some((c) => c.includes('26.1.2') && c.includes(build2612.jar.split('/').pop()) && c.includes('disponible'))
+);
 check('taille affichée dans la pastille', /\d,\d Mo/.test(readyChip), readyChip);
 check('nom de fichier réel affiché', page.body.includes(manifest.jar.split('/').pop()) && !page.body.includes('{{jarName}}'));
 

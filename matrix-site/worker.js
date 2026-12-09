@@ -120,7 +120,7 @@ function readBuilds(data, primary, problems) {
     .map((build) => {
       const name = escapeHtml(build.minecraft);
       if (build.status !== 'ready') {
-        return `<li class="version-option porting"><span class="v-name">${name}</span><span class="v-note">port en cours</span></li>`;
+        return `<li class="version-option porting"><span class="v-name">${name}</span><span class="v-note">pas encore de jar</span></li>`;
       }
       const note = `disponible · ${escapeHtml(formatSize(build.size))}`;
       return `<li class="version-option ready"><a href="${escapeHtml(build.jarUrl)}" download rel="noopener"><span class="v-name">${name}</span><span class="v-note">${note}</span></a></li>`;

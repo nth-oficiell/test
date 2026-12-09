@@ -430,3 +430,11 @@ footer p { margin: 0 auto; max-width: 70ch; }
 .version-option.porting { opacity: 0.62; }
 .version-option.porting .v-name { color: var(--muted); }
 .versions:has(.versions-list:empty) { display: none; }
+
+/* The SHA-256 is long: on a phone the hash gets its own row and the copy button sits beside it. */
+@media (max-width: 560px) {
+  .hash { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; row-gap: 8px; }
+  .hash-label { grid-column: 1 / -1; }
+  .hash code { grid-column: 1; min-width: 0; }
+  .copy { grid-column: 2; justify-self: end; }
+}
