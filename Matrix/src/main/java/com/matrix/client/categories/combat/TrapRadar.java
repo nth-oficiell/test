@@ -75,6 +75,8 @@ public class TrapRadar extends Module {
       BlockPos origin = mc.player.blockPosition();
       int r = (int)this.radius.getValue();
       Map<BlockPos, Block> current = new HashMap<>();
+      boolean firstScan = this.snapshot.isEmpty();
+      boolean alerting = this.chat.isEnabled() || this.hud.isEnabled();
 
       for (int dx = -r; dx <= r; dx++) {
          for (int dy = -2; dy <= 3; dy++) {
@@ -87,8 +89,9 @@ public class TrapRadar extends Module {
                }
 
                Block previous = this.snapshot.get(pos);
-               if (previous == Blocks.AIR && !this.isOwnBlock(pos, dy)) {
-                  this.placed.addLast(new Placed(pos.immutable(), block, direction(pos, dy), now, this.nearbyPlayer(pos)));
+               if (!firstScan && previous == Blocks.AIR && !this.isOwnBlock(pos, dy)) {
+                  String who = alerting ? this.nearbyPlayer(pos) : null;
+                  this.placed.addLast(new Placed(block, direction(pos, dy), now, who));
                }
             }
          }
@@ -199,14 +202,12 @@ public class TrapRadar extends Module {
    }
 
    private static final class Placed {
-      private final BlockPos pos;
       private final Block block;
       private final String direction;
       private final long ms;
       private final String who;
 
-      Placed(BlockPos pos, Block block, String direction, long ms, String who) {
-         this.pos = pos;
+      Placed(Block block, String direction, long ms, String who) {
          this.block = block;
          this.direction = direction;
          this.ms = ms;

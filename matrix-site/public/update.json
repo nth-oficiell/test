@@ -21,10 +21,10 @@
         {
             "minecraft": "26.1.2",
             "status": "ready",
-            "version": "2.1.35",
-            "jar": "https://raw.githubusercontent.com/nth-oficiell/test/refs/heads/port/26.1.2/dist/matrix-client-2.1.35-mc26.1.2.jar",
-            "size": 26486560,
-            "sha256": "57d6727af93808e9019d665787a7f424d9e922909967e28c4fda7e63d980df28"
+            "version": "2.1.36",
+            "jar": "https://raw.githubusercontent.com/nth-oficiell/test/refs/heads/port/26.1.2/dist/matrix-client-2.1.36-mc26.1.2.jar",
+            "size": 26486601,
+            "sha256": "c1bef8fdf8ecd4da4d53edadcedb9404622e3f9a04c0766bac5ff75ca7859e8d"
         },
         {
             "minecraft": "26.2",
