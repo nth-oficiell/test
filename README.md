@@ -2,15 +2,18 @@
 
 Client utilitaire Minecraft Fabric (1.21.11 ; paste serveur 1.21.11 et 26.2) — **Matrix**.
 
-**Versions de Minecraft** : `1.21.11` est livrée (jar ci-dessous). `26.1.2` compile désormais (build expérimental 2.1.36, voir plus bas) mais n'a **pas été lancé en jeu**. `26.1`, `26.2` et `26.3` sont annoncées dans le manifeste et sur la page en **pas encore de jar** : aucun jar n'est proposé pour ces versions tant qu'elles ne compilent pas (voir « Portage 26.x » plus bas).
+**Versions de Minecraft** : `1.21.11` est livrée (jar 2.1.34 ci-dessous). `26.1.2` compile désormais (build expérimental 2.1.37, voir plus bas) mais n'a **pas été lancé en jeu**. `26.1`, `26.2` et `26.3` sont annoncées dans le manifeste et sur la page en **pas encore de jar** : aucun jar n'est proposé pour ces versions tant qu'elles ne compilent pas (voir « Portage 26.x » plus bas).
 
 ## Contenu
-- `dist/matrix-client-2.1.33-mc1.21.11.jar` — le mod compilé, prêt à mettre dans `.minecraft/mods`
-- `dist/matrix-client-2.1.36-mc26.1.2.jar` — build **expérimental** 26.1.2 qui compile (rendu maison partiellement coupé, mixins non portés, non testé en jeu)
+- `dist/matrix-client-2.1.34-mc1.21.11.jar` — le mod compilé, prêt à mettre dans `.minecraft/mods`
+- `dist/matrix-client-2.1.37-mc26.1.2.jar` — build **expérimental** 26.1.2 qui compile (rendu maison partiellement coupé, mixins non portés, non testé en jeu)
 - `dist/AuxCore-2.7.10.jar` — le plugin serveur Paper 1.21.11/26.2 (détection + ban + paste op + TPS ; s'affiche `AuxCore` dans `/plugins`)
 - `dist/AuxCoreFabric-1.2.4.jar` — le même détecteur en **mod serveur Fabric 1.21.11** (détection + ban + TPS + paste serveur + deux commandes réservées, noms non documentés ; s'affiche `AuxCore` côté Fabric)
 - ⚠️ Supprime l'ancien `vortex-client-2.0.1.jar` de `.minecraft/mods` (l'addon donutlarp original n'est pas requis, tout est intégré)
 - `Matrix/` — sources complètes (Gradle / Fabric Loom)
+
+## Changements (2.1.37)
+- **Le client démarre avec MixinExtras 0.5.4** : les huit `@Redirect` du mod sont remplacés par des `@WrapOperation`. MixinExtras 0.5.4 lit maintenant le champ `at` d'un `@Redirect` comme une liste et le caste en annotation simple, ce qui plantait le jeu au chargement de `SplashOverlay` (`ClassCastException: ArrayList cannot be cast to AnnotationNode`). Chaque hook garde son comportement : il appelle toujours le code d'origine quand sa condition ne s'applique pas.
 
 ## Changements (2.1.36) — build expérimental 26.1.2
 - **La compilation 26.1.2 passe** : `./gradlew compileJava` puis `./gradlew jar` terminent sans erreur (Java 25, Loom 1.18.4 non remappant, Fabric API 0.155.4+26.1.2). Le jar est `dist/matrix-client-2.1.36-mc26.1.2.jar` (SHA-256 `c1bef8fdf8ecd4da4d53edadcedb9404622e3f9a04c0766bac5ff75ca7859e8d`), `fabric.mod.json` annonce `2.1.36`, `minecraft ~26.1.2`, `java >=25`, mixins `JAVA_25` et plus de `refmap` (26.x n'a plus de mappings).

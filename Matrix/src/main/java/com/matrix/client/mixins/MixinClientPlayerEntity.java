@@ -13,7 +13,8 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.At.Shift;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import com.matrix.client.categories.bots.AutoBuilder;
 import com.matrix.client.categories.misc.AutoPromo;
@@ -128,15 +129,15 @@ public class MixinClientPlayerEntity {
       }
    }
 
-   @Redirect(
+   @WrapOperation(
       method = {"method_39759(Lnet/minecraft/class_243;)Z"},
       at = @At(
          value = "INVOKE",
          target = "Lnet/minecraft/class_746;method_36454()F"
       )
    )
-   private float matrixCollidedSoftlyYaw(LocalPlayer player) {
-      return MathClampUtils.isClampSettled() ? MathClampUtils.getYaw() : player.getYRot();
+   private float matrixCollidedSoftlyYaw(LocalPlayer player, Operation<Float> original) {
+      return MathClampUtils.isClampSettled() ? MathClampUtils.getYaw() : original.call(player);
    }
 
    @Inject(

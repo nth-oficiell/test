@@ -21,7 +21,8 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.At.Shift;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import com.matrix.client.categories.misc.FOVSlider;
@@ -109,16 +110,16 @@ public abstract class MixinGameRenderer {
       FramebufferSimpleUtils.updateCompositeBegin();
    }
 
-   @Redirect(
+   @WrapOperation(
       method = {"method_3188(Lnet/minecraft/class_9779;)V"},
       at = @At(
          value = "INVOKE",
          target = "Lnet/minecraft/class_11286;method_71123(Lorg/joml/Matrix4f;)Lcom/mojang/blaze3d/buffers/GpuBufferSlice;"
       )
    )
-   private GpuBufferSlice matrix_captureProjection(PerspectiveProjectionMatrixBuffer rawProjectionMatrix, Matrix4f matrix) {
+   private GpuBufferSlice matrix_captureProjection(PerspectiveProjectionMatrixBuffer rawProjectionMatrix, Matrix4f matrix, Operation<GpuBufferSlice> original) {
       NameTags.MATRIX4F.set(matrix);
-      return rawProjectionMatrix.getBuffer(matrix);
+      return original.call(rawProjectionMatrix, matrix);
    }
 
    @Inject(

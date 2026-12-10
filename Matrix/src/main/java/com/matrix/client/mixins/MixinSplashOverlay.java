@@ -5,11 +5,12 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.LoadingOverlay;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Redirect;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 
 @Mixin({LoadingOverlay.class})
 public abstract class MixinSplashOverlay {
-   @Redirect(
+   @WrapOperation(
       require = 0,
       method = {"render"},
       at = @At(
@@ -17,7 +18,7 @@ public abstract class MixinSplashOverlay {
          target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;fill(IIIII)V"
       )
    )
-   private void matrix$matrixLoadingBackground(GuiGraphicsExtractor instance, int x, int y, int width, int height, int color) {
+   private void matrix$matrixLoadingBackground(GuiGraphicsExtractor instance, int x, int y, int width, int height, int color, Operation<Void> original) {
       MenuBackgrounds.draw(instance, (color >>> 24) / 255.0F);
    }
 }

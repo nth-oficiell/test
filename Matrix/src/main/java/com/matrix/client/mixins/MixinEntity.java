@@ -11,7 +11,8 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import com.matrix.client.categories.bots.CrystalPvpBot;
@@ -141,19 +142,19 @@ public class MixinEntity {
       }
    }
 
-   @Redirect(
+   @WrapOperation(
       method = {"method_5724(FLnet/minecraft/class_243;)V"},
       at = @At(
          value = "INVOKE",
          target = "Lnet/minecraft/class_1297;method_18795(Lnet/minecraft/class_243;FF)Lnet/minecraft/class_243;"
       )
    )
-   private Vec3 matrixMoveFix(Vec3 vec, float matrixMoveValue, float matrixMoveValue2) {
+   private Vec3 matrixMoveFix(Vec3 vec, float matrixMoveValue, float matrixMoveValue2, Operation<Vec3> original) {
       if (MathClampUtils.isClampSettled() && ((Object) this) == Minecraft.getInstance().player) {
          float serverYaw = MathClampUtils.getYaw();
          return getInputVector(vec, matrixMoveValue, serverYaw);
       } else {
-         return getInputVector(vec, matrixMoveValue, matrixMoveValue2);
+         return original.call(vec, matrixMoveValue, matrixMoveValue2);
       }
    }
 }

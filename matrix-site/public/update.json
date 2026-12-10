@@ -1,18 +1,18 @@
 {
-    "version": "2.1.33",
+    "version": "2.1.34",
     "minecraft": "1.21.11",
     "url": "https://github.com/nth-oficiell/test/releases",
-    "jar": "https://raw.githubusercontent.com/nth-oficiell/test/refs/heads/vibe/vortex-394c92/dist/matrix-client-2.1.33-mc1.21.11.jar",
-    "size": 26678775,
-    "sha256": "db67b2cb1471d65d4e25780b645e38f2cb56c62ba84e32b505d912c1af5fdec3",
+    "jar": "https://raw.githubusercontent.com/nth-oficiell/test/refs/heads/port/26.1.2/dist/matrix-client-2.1.34-mc1.21.11.jar",
+    "size": 26680019,
+    "sha256": "45823bcae7a3d350a769d6495d651509fe8d00c0b5f140bb951ca817c7a1ee4e",
     "builds": [
         {
             "minecraft": "1.21.11",
             "status": "ready",
-            "version": "2.1.33",
-            "jar": "https://raw.githubusercontent.com/nth-oficiell/test/refs/heads/vibe/vortex-394c92/dist/matrix-client-2.1.33-mc1.21.11.jar",
-            "size": 26678775,
-            "sha256": "db67b2cb1471d65d4e25780b645e38f2cb56c62ba84e32b505d912c1af5fdec3"
+            "version": "2.1.34",
+            "jar": "https://raw.githubusercontent.com/nth-oficiell/test/refs/heads/port/26.1.2/dist/matrix-client-2.1.34-mc1.21.11.jar",
+            "size": 26680019,
+            "sha256": "45823bcae7a3d350a769d6495d651509fe8d00c0b5f140bb951ca817c7a1ee4e"
         },
         {
             "minecraft": "26.1",
@@ -21,10 +21,10 @@
         {
             "minecraft": "26.1.2",
             "status": "ready",
-            "version": "2.1.36",
-            "jar": "https://raw.githubusercontent.com/nth-oficiell/test/refs/heads/port/26.1.2/dist/matrix-client-2.1.36-mc26.1.2.jar",
-            "size": 26486601,
-            "sha256": "c1bef8fdf8ecd4da4d53edadcedb9404622e3f9a04c0766bac5ff75ca7859e8d"
+            "version": "2.1.37",
+            "jar": "https://raw.githubusercontent.com/nth-oficiell/test/refs/heads/port/26.1.2/dist/matrix-client-2.1.37-mc26.1.2.jar",
+            "size": 26487777,
+            "sha256": "dff56134a5dfd1013963988c15d7463a22bd83b19cb80230dfe9468b717ba10d"
         },
         {
             "minecraft": "26.2",

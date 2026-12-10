@@ -1,15 +1,15 @@
 package com.matrix.client.mixins;
 
 import com.matrix.client.categories.misc.OpSec;
-import net.minecraft.client.ClientBrandRetriever;
 import net.minecraft.client.multiplayer.ClientHandshakePacketListenerImpl;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Redirect;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 
 @Mixin({ClientHandshakePacketListenerImpl.class})
 public abstract class MixinClientLoginNetworkHandler {
-   @Redirect(
+   @WrapOperation(
       require = 0,
       method = {"handleLoginFinished"},
       at = @At(
@@ -17,12 +17,12 @@ public abstract class MixinClientLoginNetworkHandler {
          target = "Lnet/minecraft/client/ClientBrandRetriever;getClientModName()Ljava/lang/String;"
       )
    )
-   private static String matrix$spoofBrand() {
+   private static String matrix$spoofBrand(Operation<String> original) {
       OpSec opSec = OpSec.getInstance();
       if (opSec != null && opSec.isVanillaBrand()) {
          return "vanilla";
       }
 
-      return ClientBrandRetriever.getClientModName();
+      return original.call();
    }
 }

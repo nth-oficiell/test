@@ -4,7 +4,8 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
-import org.spongepowered.asm.mixin.injection.Redirect;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import com.matrix.client.categories.donutsmp.FakeStats;
 import net.minecraft.client.gui.Font;
@@ -30,7 +31,7 @@ public class MixinScoreboardFakeStats {
       }
    }
 
-   @Redirect(
+   @WrapOperation(
       method = {"method_1757(Lnet/minecraft/class_332;Lnet/minecraft/class_266;)V"},
       at = @At(
          value = "INVOKE",
@@ -39,7 +40,7 @@ public class MixinScoreboardFakeStats {
       ),
       require = 0
    )
-   private int matrix_lineWidth(Font textRenderer, FormattedText stringVisitable) {
+   private int matrix_lineWidth(Font textRenderer, FormattedText stringVisitable, Operation<Integer> original) {
       FakeStats fs = fakeStats();
       if (fs != null && stringVisitable instanceof Component t) {
          try {
@@ -48,7 +49,7 @@ public class MixinScoreboardFakeStats {
          }
       }
 
-      return textRenderer.width(stringVisitable);
+      return original.call(textRenderer, stringVisitable);
    }
 
    @ModifyArg(
