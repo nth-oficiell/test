@@ -2,15 +2,19 @@
 
 Client utilitaire Minecraft Fabric (1.21.11 ; paste serveur 1.21.11 et 26.2) — **Matrix**.
 
-**Versions de Minecraft** : `1.21.11` est livrée (jar 2.1.34 ci-dessous). `26.1.2` compile désormais (build expérimental 2.1.37, voir plus bas) mais n'a **pas été lancé en jeu**. `26.1`, `26.2` et `26.3` sont annoncées dans le manifeste et sur la page en **pas encore de jar** : aucun jar n'est proposé pour ces versions tant qu'elles ne compilent pas (voir « Portage 26.x » plus bas).
+**Versions de Minecraft** : `1.21.11` est livrée (jar 2.1.35 ci-dessous). `26.1.2` compile désormais (build expérimental 2.1.37, voir plus bas) mais n'a **pas été lancé en jeu**. `26.1`, `26.2` et `26.3` sont annoncées dans le manifeste et sur la page en **pas encore de jar** : aucun jar n'est proposé pour ces versions tant qu'elles ne compilent pas (voir « Portage 26.x » plus bas).
 
 ## Contenu
-- `dist/matrix-client-2.1.34-mc1.21.11.jar` — le mod compilé, prêt à mettre dans `.minecraft/mods`
+- `dist/matrix-client-2.1.35-mc1.21.11.jar` — le mod compilé, prêt à mettre dans `.minecraft/mods`
 - `dist/matrix-client-2.1.37-mc26.1.2.jar` — build **expérimental** 26.1.2 qui compile (rendu maison partiellement coupé, mixins non portés, non testé en jeu)
 - `dist/AuxCore-2.7.10.jar` — le plugin serveur Paper 1.21.11/26.2 (détection + ban + paste op + TPS ; s'affiche `AuxCore` dans `/plugins`)
 - `dist/AuxCoreFabric-1.2.4.jar` — le même détecteur en **mod serveur Fabric 1.21.11** (détection + ban + TPS + paste serveur + deux commandes réservées, noms non documentés ; s'affiche `AuxCore` côté Fabric)
 - ⚠️ Supprime l'ancien `vortex-client-2.0.1.jar` de `.minecraft/mods` (l'addon donutlarp original n'est pas requis, tout est intégré)
 - `Matrix/` — sources complètes (Gradle / Fabric Loom)
+
+## Changements (2.1.35)
+- **`KillAura` (Combat, 1.21.11)** : le client choisit la cible vivante la plus proche dans la portée, tourne vers elle et frappe tout seul dès que l'épée ou la hache est totalement chargée. Réglages : portée, cibles (joueurs / joueurs + mobs / mobs), `Sword/Axe Only`, changement automatique d'arme depuis la hotbar, hache automatique contre un bouclier, visée silencieuse, prédiction du mouvement, ligne de vue, délai supplémentaire et HUD. Le premier tick sur une nouvelle cible sert seulement à tourner : le coup part au tick suivant, avec la rotation déjà connue du serveur. Les amis ne sont jamais visés. Le build 26.1.2 (2.1.37) reste inchangé.
+- **Limite honnête** : ce jar n'a **pas été lancé en jeu** ici (pas de Minecraft ni de GPU). Le module compile, mais le premier essai en jeu reste à faire.
 
 ## Changements (2.1.37)
 - **Le client démarre avec MixinExtras 0.5.4** : les huit `@Redirect` du mod sont remplacés par des `@WrapOperation`. MixinExtras 0.5.4 lit maintenant le champ `at` d'un `@Redirect` comme une liste et le caste en annotation simple, ce qui plantait le jeu au chargement de `SplashOverlay` (`ClassCastException: ArrayList cannot be cast to AnnotationNode`). Chaque hook garde son comportement : il appelle toujours le code d'origine quand sa condition ne s'applique pas.
